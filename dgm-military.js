@@ -2481,8 +2481,7 @@ function damageArmyTank(rt, amt) {
       ARMY.tossedTurrets.push({ m: U.turret, p: wp, v: V3(rnd(-5, 5), rnd(22, 29), rnd(-5, 5)), rx: rnd(-7, 7), rz: rnd(-7, 7), t: 0 });
     }
     boom(rt.x, rt.y + 1.2, rt.z, 1.3, { src: "none", fromArmy: true, quiet: true });
-    popText(rt.x, rt.y + 4.2, rt.z, pick(["TURRET TOSS! +$500", "BLYAT-BOOM! +$500", "RUST-TOAST! +$500"]), "#fde047");
-    if (C.mode === "game") C.addCash(500, rt.name + " DESTROYED");
+    if (C.mode === "game") { popText(rt.x, rt.y + 4.2, rt.z, pick(["TURRET TOSS! +$500", "BLYAT-BOOM! +$500", "RUST-TOAST! +$500"]), "#fde047"); C.addCash(500, rt.name + " DESTROYED"); }
   }
 }
 function damageArmyJet(rj, amt) {
@@ -2491,8 +2490,7 @@ function damageArmyJet(rj, amt) {
   if (rj.hp <= 0) {
     rj.crashing = true; rj.deadT = 0; rj.vy = -8; ARMY.kills++;
     boom(rj.x, rj.y, rj.z, 1.15, { src: "none", fromArmy: true, quiet: true });
-    popText(rj.x, rj.y + 3, rj.z, pick(["SMOKED MIG! +$750", "FLOPBED DOWN! +$750", "EJECTED! +$750"]), "#fde047");
-    if (C.mode === "game") C.addCash(750, rj.name + " SHOT DOWN");
+    if (C.mode === "game") { popText(rj.x, rj.y + 3, rj.z, pick(["SMOKED MIG! +$750", "FLOPBED DOWN! +$750", "EJECTED! +$750"]), "#fde047"); C.addCash(750, rj.name + " SHOT DOWN"); }
   }
 }
 function hitArmyPoint(x, y, z, rTank, rJet, dmg) {
@@ -2561,6 +2559,17 @@ function updateArmy(dt) {
   if (!play) {
     if (C.mode === "busted") clearArmy();
     if (ARMY.hudEl) ARMY.hudEl.style.display = "none";
+    if (C.mode === "trailer") {
+      for (let i = ARMY.tossedTurrets.length - 1; i >= 0; i--) {
+        const tt = ARMY.tossedTurrets[i]; tt.t += dt;
+        tt.v.y -= 18 * dt; tt.p.addScaledVector(tt.v, dt);
+        const g = gY(tt.p.x, tt.p.z) + 0.55;
+        if (tt.p.y < g) { tt.p.y = g; tt.v.y = Math.abs(tt.v.y) * 0.28; tt.v.x *= 0.6; tt.v.z *= 0.6; tt.rx *= 0.5; tt.rz *= 0.5; }
+        tt.m.position.copy(tt.p); tt.m.rotation.x += tt.rx * dt; tt.m.rotation.z += tt.rz * dt;
+        if (tt.t < 4 && Math.random() < dt * 14) C.emitSmoke(tt.p.x, tt.p.y, tt.p.z, 0.35, 1.5, 0.4, 0.2);
+        if (tt.t > 12) { scene.remove(tt.m); ARMY.tossedTurrets.splice(i, 1); }
+      }
+    }
     return;
   }
   const tp = armyTargetPos();
@@ -2879,6 +2888,72 @@ window.DGM_MIL = {
     zoom: (z) => { gunship.zoomIdx = z % AC130_ZOOMS.length; },
     aim: (x, z) => { gunship.gunAimX = x; gunship.gunAimZ = z; gunship.orbitCx = x; gunship.orbitCz = z; },
     fire: () => fireGunship()
+  },
+  trailer: {
+    poseAir(id, o) {
+      const v = MILV[id]; if (!v || v.mil !== "air") return;
+      v.x = o.x; v.y = o.y; v.z = o.z;
+      v.q.setFromEuler(new THREE.Euler(o.pitch || 0, o.h || 0, o.roll || 0, "YXZ"));
+      v.onGround = !!o.onGround;
+      v.gear = v.gearT = o.gear != null ? o.gear : 0;
+      v.throttle = o.throttle != null ? o.throttle : 1;
+      v.abOn = !!o.ab;
+      v.scramjet = !!o.scramjet;
+      v.mach = o.mach != null ? o.mach : 0;
+      v.brakeT = o.brake || 0;
+      v.vel.copy(fwdOf(v)).multiplyScalar(o.speed != null ? o.speed : 80);
+      animAir(v, o.dt || 0.016, true);
+    },
+    poseTank(x, z, h, tYaw = 0, gunEl = 0.05) {
+      tank.x = x; tank.z = z; tank.y = gY(x, z); tank.h = h; tank.tYaw = tYaw; tank.gunEl = gunEl; tank.speed = 0;
+      tank.mesh.position.set(x, tank.y, z); tank.mesh.rotation.set(0, h, 0, "YXZ");
+      const U = tank.mesh.userData;
+      if (U.turret) U.turret.rotation.y = tYaw;
+      if (U.gun) U.gun.rotation.x = -gunEl;
+    },
+    fireTank() { tank.reload = 0; tank.ammo = Math.max(tank.ammo, 10); fireCannon(); },
+    ring(x, y, z, r = 90, col = 0xffffff, life = 0.9) { shockRing(x, y, z, r, col, life); },
+    angelFlares() {
+      const v = gunship, p = worldPt(v, 0, 1.6, -9.5), lt = leftOf(v), up = upOf(v);
+      for (let k = 0; k < 6; k++) for (const s of [-1, 1]) {
+        const fan = 10 + k * 4.5, lift = 5 - k * 1.4;
+        const vx = v.vel.x * 0.25 + lt.x * s * fan + up.x * lift;
+        const vy = v.vel.y * 0.25 + lt.y * s * fan + up.y * lift - 2.0;
+        const vz = v.vel.z * 0.25 + lt.z * s * fan + up.z * lift;
+        C.spawnQ(1, p.x, p.y, p.z, vx, vy, vz, 2.2, 1.8, 1, 0.88, 0.55, 5.5, 0.85);
+        C.spawnQ(0, p.x, p.y, p.z, vx * 0.8, vy * 0.8, vz * 0.8, 2.6, 1.4, 0.94, 0.94, 0.94, 1.2, 0.85);
+      }
+    },
+    armyDemo(tx, tz, th, jx, jy, jz, jh) {
+      clearArmy();
+      const tm = buildRussianTank(); const ty = gY(tx, tz);
+      tm.position.set(tx, ty, tz); tm.rotation.set(0, th, 0, "YXZ"); scene.add(tm);
+      const rt = { kind: "tank", name: "T-72B RUSTBUCKET", mesh: tm, x: tx, y: ty, z: tz, h: th, tYaw: 0, speed: 0, hp: 90, dead: false, deadT: 0, stallT: 0, fireCd: 99, smokeT: 0, turretPhase: 0 };
+      ARMY.tanks.push(rt);
+      const jm = buildRussianJet(); jm.position.set(jx, jy, jz); jm.rotation.set(0, jh, 0, "YXZ"); scene.add(jm);
+      const rj = { kind: "jet", name: "MiG-21 FLOPBED", mesh: jm, x: jx, y: jy, z: jz, h: jh, pitch: 0, roll: 0, speed: 55, hp: 65, dead: false, crashing: false, deadT: 0, fireCd: 99, phase: 0, coughT: 99, pullUpT: 0, vy: 0 };
+      ARMY.jets.push(rj);
+      return { tank: rt, jet: rj };
+    },
+    armyStep(dt, jx, jy, jz, jh, roll = 0) {
+      const rt = ARMY.tanks[0];
+      if (rt && !rt.dead && Math.random() < dt * 16) C.emitSmoke(rt.x - Math.sin(rt.h) * 3.1, rt.y + 1.5, rt.z - Math.cos(rt.h) * 3.1, 0.42, 1.6, 0.45, 0.14);
+      const rj = ARMY.jets[0];
+      if (rj && !rj.dead) {
+        rj.x = jx; rj.y = jy; rj.z = jz; rj.h = jh; rj.roll = roll;
+        rj.mesh.position.set(jx, jy, jz); rj.mesh.rotation.set(0, jh, roll, "YXZ");
+        if (Math.random() < dt * 28) C.emitSmoke(jx - Math.sin(jh) * 7.8, jy, jz - Math.cos(jh) * 7.8, 0.55, 2.1, 0.4, 0.16);
+      }
+    },
+    armyToss() { const rt = ARMY.tanks[0]; if (rt && !rt.dead) damageArmyTank(rt, 999); },
+    clear() {
+      clearArmy();
+      for (const a of [jet, hog, gunship, sr71, darkstar]) { resetAir(a); animAir(a, 0.016, false); }
+      Object.assign(tank, { x: tank.home.x, z: tank.home.z, y: gY(tank.home.x, tank.home.z), h: tank.home.h, tYaw: 0, gunEl: 0, speed: 0 });
+      tank.mesh.position.set(tank.x, tank.y, tank.z); tank.mesh.rotation.set(0, tank.h, 0, "YXZ");
+      if (tank.mesh.userData.turret) tank.mesh.userData.turret.rotation.y = 0;
+      if (tank.mesh.userData.gun) tank.mesh.userData.gun.rotation.x = 0;
+    }
   },
   aim(yaw, pitch) { if (yaw != null) tank.aimYaw = yaw; if (pitch != null) tank.aimPitch = pitch; },
   fire() { fireCannon(); }, missile() { fireMissile(jet); }, rockets() { fireRockets(hog); }, bomb() { dropBomb(hog); }, flares(id = "jet") { dropFlares(MILV[id]); },
