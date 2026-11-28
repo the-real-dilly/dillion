@@ -313,6 +313,21 @@ function buildJet() {
   for (const s of [-1, 1]) { const d = new THREE.Group(); d.position.set(s * 0.62, -0.62, 1.2); af.add(d); mesh(boxG(0.6, 0.03, 3.4), MAT.stealthDk, d, s * -0.3, 0, 0); d.userData.s = s; U.bay.push(d); }
   // internal-bay missile visible while doors are open
   U.bayMissile = mesh(cylZ(0.09, 0.09, 3, 10), MAT.pickle, af, 0, -0.35, 1.2);
+  // dorsal speedbrake behind the spine (hinges open when braking)
+  const spb = new THREE.Group(); spb.position.set(0, 0.80, -1.2); af.add(spb);
+  mesh(boxG(1.18, 0.06, 1.95), MAT.stealthDk, spb, 0, 0.03, -0.95);
+  U.brake = spb;
+  // over-wing LEX condensation vapor clouds (visible at high G / high AoA)
+  U.lexVapor = [];
+  for (const s of [-1, 1]) {
+    const lv = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 5.2),
+      new THREE.MeshBasicMaterial({ color: 0xf4faff, alphaMap: noiseTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
+    );
+    lv.rotation.x = -Math.PI / 2; lv.rotation.z = s * 0.28; lv.position.set(s * 2.55, 0.34, -0.6);
+    af.add(lv); U.lexVapor.push(lv);
+  }
+  const abLight = new THREE.PointLight(0xff9238, 0, 26, 2); abLight.position.set(0, 0.1, -10.5); af.add(abLight); U.abLight = abLight;
   // vapor cone (shown near "mach 1")
   const vg = new THREE.LatheGeometry([[0.1, 4.2], [1.8, 3.4], [3.2, 1.6], [4.1, -1.0], [4.7, -4.2], [4.9, -6.4]].map(([r, y]) => new THREE.Vector2(r, y)), 32);
   vg.rotateX(Math.PI / 2); // lathe axis -> z: apex forward, bell opening backwards
@@ -323,8 +338,8 @@ function buildJet() {
   for (const [x, c] of [[6.8, 0x34ff6a], [-6.8, 0xff3030]]) mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }), af, x, -0.16, -2.4);
   // national-gherkin roundel (low-vis)
   for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.65), new THREE.MeshStandardMaterial({ map: decalTex("DF-22", "#3a4048"), transparent: true, opacity: 0.8, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); r.position.set(s * 4.4, 0.0, -2.5); r.rotation.set(-Math.PI / 2, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2); af.add(r); }
-  root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending) && o !== vapor) { o.castShadow = true; o.receiveShadow = true; } });
-  U.belly = 1.45; U.gearLen = 0;
+  root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending) && o !== vapor && !U.lexVapor.includes(o)) { o.castShadow = true; o.receiveShadow = true; } });
+  U.belly = 1.45; U.gearLen = 0; U.baseY = 2.15;
   return root;
 }
 
@@ -352,12 +367,17 @@ function buildHog() {
   U.helmet = mesh(new THREE.SphereGeometry(0.2, 14, 10), MAT.helmet, af, 0, 1.12, 4.7);
   mesh(boxG(0.9, 0.2, 0.4), MAT.dark, af, 0, 0.86, 5.85);
   U.cockpit = V3(0, 1.34, 4.5);
-  // thick straight wings (low-mounted), wheel pods, 11 pylons with stores
-  U.ail = []; U.stores = [];
+  // thick straight wings (low-mounted), wheel pods, STOL flaps, iconic split-aileron deceleron airbrakes, 11 pylons with stores
+  U.ail = []; U.flap = []; U.decelTop = []; U.decelBot = []; U.stores = [];
   for (const s of [-1, 1]) {
     mesh(wingPanel({ x: s * 0.6, y: -0.38, zLE: 1.9, zTE: -1.15, t: 0.42 }, { x: s * 3.4, y: -0.38, zLE: 1.75, zTE: -1.05, t: 0.38 }), MAT.hog, af);
     mesh(wingPanel({ x: s * 3.4, y: -0.38, zLE: 1.75, zTE: -1.05, t: 0.38 }, { x: s * 8.7, y: 0.25, zLE: 1.3, zTE: -0.4, t: 0.2 }), MAT.hog, af);
-    const ail = new THREE.Group(); ail.position.set(s * 6.8, 0.02, -0.55); ail.rotation.z = s * 0.11; af.add(ail); mesh(boxG(3.2, 0.08, 0.5), MAT.hogDk, ail, 0, 0, -0.25); U.ail.push(ail);
+    const fl = new THREE.Group(); fl.position.set(s * 2.1, -0.38, -1.10); af.add(fl);
+    mesh(boxG(2.3, 0.08, 0.56), MAT.hogDk, fl, 0, 0, -0.28); U.flap.push(fl);
+    const ail = new THREE.Group(); ail.position.set(s * 6.8, 0.02, -0.55); ail.rotation.z = s * 0.11; af.add(ail);
+    const dt = new THREE.Group(); ail.add(dt); mesh(boxG(3.2, 0.05, 0.54), MAT.hogDk, dt, 0, 0.025, -0.27); U.decelTop.push(dt);
+    const db = new THREE.Group(); ail.add(db); mesh(boxG(3.2, 0.05, 0.54), MAT.hogDk, db, 0, -0.025, -0.27); U.decelBot.push(db);
+    U.ail.push(ail);
     mesh(new THREE.SphereGeometry(1, 14, 10), MAT.hog, af, s * 2.3, -0.62, 0.6).scale.set(0.42, 0.42, 1.5); // wheel pod
     for (const [x, kind] of [[1.6, "bomb"], [3.0, "bomb"], [4.3, "rkt"], [5.5, "bomb"], [6.7, "msl"], [7.8, "pod"]]) {
       mesh(boxG(0.1, 0.22, 1.0), MAT.hogDk, af, s * x, -0.62 + (x > 3.4 ? (x - 3.4) / 5.3 * 0.63 : 0), 0.4);
@@ -398,17 +418,23 @@ function buildHog() {
   for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshStandardMaterial({ map: decalTex("GA-7", "#2b3330"), transparent: true, opacity: 0.85, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); r.position.set(s * 0.97, 0.2, -2.6); r.rotation.y = s * Math.PI / 2; af.add(r); }
   for (const [x, c] of [[8.72, 0x34ff6a], [-8.72, 0xff3030]]) mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }), af, x, 0.26, 0.5);
   root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.castShadow = true; o.receiveShadow = true; } });
-  U.belly = 1.0;
+  U.belly = 1.0; U.baseY = 1.85;
   return root;
 }
 
 // =====================================================================
-// REGISTER VEHICLES
+// REGISTER VEHICLES & RUNWAYS
 // =====================================================================
 const AP = LOC.AIRPORT, BS = LOC.BASE;
+const RUNWAYS = [
+  { id: "GKF 09", x0: AP.runway.x0 + 60, z0: AP.runway.z, x1: AP.runway.x1 - 50, z1: AP.runway.z, y: AP.y, h: Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 0 },
+  { id: "GKF 27", x0: AP.runway.x1 - 60, z0: AP.runway.z, x1: AP.runway.x0 + 50, z1: AP.runway.z, y: AP.y, h: -Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 160 },
+  { id: "BRINE 09", x0: BS.strip.x0 + 24, z0: BS.strip.z, x1: BS.strip.x1 - 24, z1: BS.strip.z, y: BS.y, h: Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 90 },
+  { id: "BRINE 27", x0: BS.strip.x1 - 24, z0: BS.strip.z, x1: BS.strip.x0 + 24, z1: BS.strip.z, y: BS.y, h: -Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 190 }
+];
 const AIR = {
-  jet: { name: "DF-22 DILLWING", thr: 22, ab: 42, drag: 0.00088, gearDrag: 0.0007, stall: 58, rotate: 66, pitch: 0.95, roll: 3.6, yaw: 0.45, grip: 2.6, auth: 105, gLim: 9, hp: 120, mach: 205, cannonRate: 26, cannonDmg: 12 },
-  hog: { name: "GA-7 BRINEHOG", thr: 15, ab: 19, drag: 0.00112, gearDrag: 0.0004, stall: 34, rotate: 44, pitch: 1.15, roll: 2.5, yaw: 0.65, grip: 3.6, auth: 52, gLim: 7, hp: 420, mach: 999, cannonRate: 32, cannonDmg: 20 }
+  jet: { name: "DF-22 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.25, roll: 1.85, yaw: 0.65, grip: 4.5, auth: 56, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
+  hog: { name: "GA-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.20, roll: 1.45, yaw: 0.80, grip: 5.0, auth: 36, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 }
 };
 function mkVeh(id, o) {
   const pad = padRing(o.padCol, o.padR); const y = gY(o.x, o.z); pad.position.set(o.x, y, o.z); scene.add(pad);
@@ -418,7 +444,7 @@ function mkVeh(id, o) {
 }
 const tank = mkVeh("tank", { kind: "tank", name: "BRINEBREAKER MBT", icon: "🪖", x: BS.tankSpawn.x, z: BS.tankSpawn.z, h: BS.tankSpawn.h, mesh: buildTank(), padCol: 0xa3e635, padR: 5.5, hp: 1000,
   extra: { tYaw: 0, gunEl: 0, reload: 0, ammo: 40, mg: 1500, mgCd: 0, dist: 0, distL: 0, distR: 0, bob: 0, bobV: 0, recoil: 0, rp: 0, rpV: 0, sight: false, aimYaw: BS.tankSpawn.h, aimPitch: 0, turn: 0 } });
-function airExtra(id, o) { return { P: AIR[id], q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, o.h, 0, "YXZ")), vel: V3(), throttle: 0, abOn: false, gear: 1, gearT: 1, onGround: true, gPull: 1, ammoGun: id === "jet" ? 480 : 1350, ammoMsl: id === "jet" ? 8 : 0, ammoRkt: id === "hog" ? 38 : 0, ammoBomb: id === "hog" ? 6 : 0, flares: 60, cd: 0, mslCd: 0, bayT: 0, cockpit: false, mach: 0, wasSuper: false, abandoned: false, wreckT: 0, stall: false, lock: null, lockT: 0, groundPitch: 0, ctl: { p: 0, r: 0, y: 0 }, spin: 0 }; }
+function airExtra(id, o) { return { P: AIR[id], q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, o.h, 0, "YXZ")), vel: V3(), throttle: 0, abOn: false, wasAb: false, gear: 1, gearT: 1, brake: 0, brakeT: 0, flapT: 0, squat: 0, squatV: 0, autoLand: false, landRw: null, landPhase: "", touchCount: 0, autoGearCd: 0, onGround: true, gPull: 1, ammoGun: id === "jet" ? 480 : 1350, ammoMsl: id === "jet" ? 8 : 0, ammoRkt: id === "hog" ? 38 : 0, ammoBomb: id === "hog" ? 6 : 0, flares: 60, cd: 0, mslCd: 0, bayT: 0, cockpit: false, mach: 0, wasSuper: false, abandoned: false, wreckT: 0, stall: false, lock: null, lockT: 0, groundPitch: 0, ctl: { p: 0, r: 0, y: 0 }, spin: 0 }; }
 const jet = mkVeh("jet", { kind: "air", name: "DF-22 DILLWING", icon: "🛩️", x: AP.jetSpawn.x, z: AP.jetSpawn.z, h: AP.jetSpawn.h, mesh: buildJet(), padCol: 0x7dd3fc, padR: 7.2, hp: AIR.jet.hp, extra: airExtra("jet", AP.jetSpawn) });
 const hog = mkVeh("hog", { kind: "air", name: "GA-7 BRINEHOG", icon: "🐗", x: BS.hogSpawn.x, z: BS.hogSpawn.z, h: BS.hogSpawn.h, mesh: buildHog(), padCol: 0xfacc15, padR: 7.2, hp: AIR.hog.hp, extra: airExtra("hog", BS.hogSpawn) });
 const MILV = { tank, jet, hog };
@@ -428,25 +454,26 @@ const flashLight = new THREE.PointLight(0xffb060, 0, 60, 2); scene.add(flashLigh
 // =====================================================================
 // INPUT
 // =====================================================================
-const MK = { lmb: false, rmb: false, f: false, space: false, mx: 0, my: 0 };
+const MK = { lmb: false, rmb: false, f: false, space: false, b: false, mx: 0, my: 0 };
 const myVeh = () => (isMil(EXP.veh) ? EXP.veh : null);
-const INTERCEPT = new Set(["g", "f", "c", "r", "x", "q", " ", "v"]);
+const INTERCEPT = new Set(["g", "f", "c", "r", "x", "q", " ", "v", "b", "l"]);
 window.addEventListener("keydown", (e) => {
   const v = myVeh(); if (!v || C.mode !== "game") return;
   const k = e.key.toLowerCase();
   if (!INTERCEPT.has(k)) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (k === "f") MK.f = true; if (k === " ") MK.space = true;
+  if (k === "f") MK.f = true; if (k === " ") MK.space = true; if (k === "b") MK.b = true;
   if (e.repeat) return;
   if (k === "c") { if (v === tank) { tank.sight = !tank.sight; C.toast(tank.sight ? "🎯 GUNNER'S SIGHT" : "🪖 THIRD-PERSON", "gold"); } else { v.cockpit = !v.cockpit; C.toast(v.cockpit ? "👨‍✈️ COCKPIT VIEW" : "🎥 CHASE CAM", "gold"); } }
-  if (k === "g" && v.mil === "air") { if (v.onGround && v.gear) { C.toast("WEIGHT ON WHEELS — GEAR LOCKED", "red"); } else { v.gear = v.gear ? 0 : 1; C.toast(v.gear ? "⬇ GEAR DOWN" : "⬆ GEAR UP", "gold"); sfxGear(); } }
+  if (k === "g" && v.mil === "air") { if (v.onGround && v.gear) { C.toast("WEIGHT ON WHEELS — GEAR LOCKED", "red"); } else { v.gear = v.gear ? 0 : 1; v.autoGearCd = v.gear ? 0 : 6; C.toast(v.gear ? "⬇ GEAR DOWN" : "⬆ GEAR UP", "gold"); sfxGear(); } }
+  if (k === "l" && v.mil === "air") toggleAutoLand(v);
   if (k === "r" && v === jet) fireMissile(jet);
   if (k === "r" && v === hog) fireRockets(hog);
   if ((k === "q" || k === "v") && v === hog) dropBomb(hog);
   if (k === "x" && v.mil === "air") dropFlares(v);
   if (k === " " && v === tank) fireCannon();
 }, true);
-window.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (k === "f") MK.f = false; if (k === " ") MK.space = false; }, true);
+window.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (k === "f") MK.f = false; if (k === " ") MK.space = false; if (k === "b") MK.b = false; }, true);
 window.addEventListener("mousedown", (e) => {
   const v = myVeh(); if (!v || C.mode !== "game" || e.target !== C.canvas) return;
   e.stopImmediatePropagation(); e.preventDefault();
@@ -457,7 +484,7 @@ window.addEventListener("mousedown", (e) => {
 window.addEventListener("mouseup", (e) => { if (e.button === 0) MK.lmb = false; if (e.button === 2) MK.rmb = false; }, true);
 window.addEventListener("contextmenu", (e) => { if (myVeh()) e.preventDefault(); });
 document.addEventListener("mousemove", (e) => { if (!myVeh() || document.pointerLockElement !== C.canvas) return; MK.mx += e.movementX || 0; MK.my += e.movementY || 0; });
-window.addEventListener("blur", () => { MK.lmb = MK.rmb = MK.f = MK.space = false; });
+window.addEventListener("blur", () => { MK.lmb = MK.rmb = MK.f = MK.space = MK.b = false; });
 // armour: cop bullets ping off military vehicles instead of hurting Dilly
 window.__dgmArmor = (p) => { const v = myVeh(); if (!v) return false; v.hp -= v === tank ? 2 : v === hog ? 3 : 6; C.emitSparks(p.x, p.y, p.z, 8); if (Math.random() < 0.3) C.sfxCrash(3); if (v.mil === "air" && v.hp <= 0) crashAir(v, "SHOT DOWN BY A VERY LUCKY COP"); return true; };
 
@@ -476,13 +503,17 @@ function audioNodes() {
   SND.tRumG = gain(0); SND.tRumF = filt("lowpass", 160, 2, SND.tRumG); SND.tRum = osc("square", 34, SND.tRumF); osc("sawtooth", 51, SND.tRumF);
   SND.tWhG = gain(0); SND.tWhF = filt("bandpass", 1300, 6, SND.tWhG); SND.tWh = osc("triangle", 1300, SND.tWhF);
   SND.tTrkG = gain(0); noise(filt("bandpass", 380, 1.4, SND.tTrkG));
-  // jets: roar (noise), whine (osc), afterburner rumble, wind
+  // jets: roar (noise), whine (osc), afterburner rumble, wind, airbrake buffet
   SND.roarG = gain(0); SND.roarF = filt("lowpass", 600, 0.8, SND.roarG); noise(SND.roarF);
   SND.whG = gain(0); SND.whF = filt("bandpass", 900, 5, SND.whG); SND.wh = osc("sawtooth", 900, SND.whF); SND.wh2 = osc("triangle", 2400, SND.whF);
   SND.abG = gain(0); noise(filt("lowpass", 170, 1.2, SND.abG));
   SND.windG = gain(0); SND.windF = filt("bandpass", 700, 0.7, SND.windG); noise(SND.windF);
-  // rotary cannon "BRRRT": low buzzy saw + gritty noise, gated
-  SND.brG = gain(0); const brF = filt("lowpass", 900, 1.5, SND.brG); SND.br = osc("sawtooth", 66, brF); const dist = ctx.createWaveShaper(); const cu = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; cu[i] = Math.tanh(x * 6); } dist.curve = cu; SND.br.disconnect(); SND.br.connect(dist); dist.connect(brF); noise(filt("bandpass", 420, 2, SND.brG));
+  SND.brkG = gain(0); SND.brkF = filt("bandpass", 260, 1.1, SND.brkG); noise(SND.brkF);
+  // rotary cannon "BRRRT": dual-layer sub-bass thump + gritty rotary saw + mechanical rattle
+  SND.brG = gain(0); const brF = filt("lowpass", 980, 1.7, SND.brG); SND.br = osc("sawtooth", 68, brF); SND.brSub = osc("square", 34, brF);
+  const dist = ctx.createWaveShaper(); const cu = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; cu[i] = Math.tanh(x * 7); } dist.curve = cu;
+  SND.br.disconnect(); SND.brSub.disconnect(); SND.br.connect(dist); SND.brSub.connect(dist); dist.connect(brF);
+  noise(filt("bandpass", 460, 1.8, SND.brG));
   SND.mgG = gain(0); const mgF = filt("bandpass", 1500, 1.2, SND.mgG); noise(mgF); SND.mgO = osc("square", 22, mgF);
   SND.ready = true; return SND;
 }
@@ -500,19 +531,35 @@ function audioUpdate(dt) {
   } else { setG(S.tRumG, 0); setG(S.tWhG, 0); setG(S.tTrkG, 0); }
   if (v && v.mil === "air" && on) {
     const thr = v.throttle, ab = v.abOn ? 1 : 0, sp = v.vel.length(), hogT = v === hog;
-    setG(S.roarG, 0.06 + thr * 0.2 + ab * 0.15); setF(S.roarF.frequency, 380 + thr * 1300 + ab * 600);
-    setG(S.whG, hogT ? 0.03 + thr * 0.05 : 0.018 + thr * 0.03); setF(S.wh.frequency, (hogT ? 1600 : 520) + thr * (hogT ? 900 : 700)); setF(S.wh2.frequency, (hogT ? 3600 : 2100) + thr * 800); setF(S.whF.frequency, (hogT ? 2600 : 900) + thr * 900);
-    setG(S.abG, ab * 0.5); setG(S.windG, clamp(sp / 220, 0, 1) * (v.cockpit ? 0.12 : 0.2)); setF(S.windF.frequency, 400 + sp * 4);
+    setG(S.roarG, 0.06 + thr * 0.22 + ab * 0.18); setF(S.roarF.frequency, 380 + thr * 1350 + ab * 700);
+    setG(S.whG, hogT ? 0.035 + thr * 0.055 : 0.02 + thr * 0.035); setF(S.wh.frequency, (hogT ? 1550 : 540) + thr * (hogT ? 950 : 750)); setF(S.wh2.frequency, (hogT ? 3500 : 2100) + thr * 850); setF(S.whF.frequency, (hogT ? 2600 : 920) + thr * 900);
+    setG(S.abG, ab * 0.55); setG(S.windG, clamp(sp / 210, 0, 1) * (v.cockpit ? 0.13 : 0.22)); setF(S.windF.frequency, 400 + sp * 4);
+    setG(S.brkG, v.brakeT * clamp(sp / 45, 0, 1) * 0.28, 0.06); setF(S.brkF.frequency, 190 + sp * 1.8);
     const firing = (MK.lmb || MK.f) && v.ammoGun > 0;
-    setG(S.brG, firing && hogT ? 0.55 : 0, firing ? 0.01 : 0.12);
-    setG(S.mgG, firing && !hogT ? 0.22 : 0, 0.02); setF(S.mgO.frequency, 100);
-  } else { setG(S.roarG, 0); setG(S.whG, 0); setG(S.abG, 0); setG(S.windG, 0); setG(S.brG, 0, 0.15); setG(S.mgG, 0); }
+    setG(S.brG, firing && hogT ? 0.65 : 0, firing ? 0.008 : 0.16);
+    setG(S.mgG, firing && !hogT ? 0.25 : 0, 0.02); setF(S.mgO.frequency, 100);
+  } else { setG(S.roarG, 0); setG(S.whG, 0); setG(S.abG, 0); setG(S.windG, 0); setG(S.brkG, 0); setG(S.brG, 0, 0.15); setG(S.mgG, 0); }
   if (v === tank && on) { const mg = (MK.rmb || MK.f) && tank.mg > 0; setG(S.mgG, mg ? 0.2 : 0, 0.02); setF(S.mgO.frequency, 13); }
 }
-function sfxGear() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime; C.tone(t, 160, 0.6, "sawtooth", 0.05, 600, C.AU.sfx, 120); C.noiseHit(t + 0.55, 0.08, 0.3, "bandpass", 900, C.AU.sfx, 3); }
+function sfxGear() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime; C.tone(t, 160, 0.48, "sawtooth", 0.05, 600, C.AU.sfx, 120); C.noiseHit(t + 0.44, 0.08, 0.3, "bandpass", 900, C.AU.sfx, 3); }
 function sfxWhoosh(len = 0.7, f = 900) { const ctx = C.AU && C.AU.ctx; if (!ctx) return; C.noiseHit(ctx.currentTime, len, 0.6, "bandpass", f, C.AU.sfx, 0.7); }
 function sfxTankGun() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime; C.sfxBoom(1.1); C.noiseHit(t, 0.12, 0.95, "highpass", 1800, C.AU.sfx); C.tone(t, 48, 0.9, "sine", 0.9, 300, C.AU.sfx, 20); C.noiseHit(t + 2.6, 0.06, 0.3, "bandpass", 2200, C.AU.sfx, 4); C.noiseHit(t + 2.75, 0.08, 0.35, "bandpass", 1500, C.AU.sfx, 4); }
 function sfxSonic() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; C.sfxBoom(0.9); setTimeout(() => C.sfxBoom(0.7), 140); }
+function sfxTouchdown(sink = 3) {
+  const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime;
+  const k = clamp(sink / 8, 0.35, 1.2);
+  C.noiseHit(t, 0.18, 0.36 * k, "bandpass", 2200, C.AU.sfx, 3.2); // rubber chirp
+  C.tone(t, 82, 0.22, "sine", 0.42 * k, 220, C.AU.sfx, 36); // gear strut thump
+}
+function sfxAbIgnite() {
+  const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime;
+  C.tone(t, 92, 0.32, "sine", 0.36, 260, C.AU.sfx, 38);
+  C.noiseHit(t, 0.35, 0.42, "lowpass", 420, C.AU.sfx, 0.8);
+}
+function sfxLock() {
+  const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime;
+  C.tone(t, 1320, 0.06, "sine", 0.14, 2400, C.AU.sfx, 1680);
+}
 
 // =====================================================================
 // FX: tracers, shockwaves, comic pop-text, slapstick explosions
@@ -790,7 +837,8 @@ function updateTank(dt, active) {
   }
   const relT = wrapA(t.aimYaw - t.h);
   t.tYaw += clamp(wrapA(relT - t.tYaw), -TANK.trav * dt, TANK.trav * dt);
-  const elT = clamp(t.aimPitch + (t.sight ? 0 : 0.05) - t.pitch * 0, TANK.elMin, TANK.elMax);
+  const hullSlope = -t.pitch * Math.cos(t.tYaw) + t.roll * Math.sin(t.tYaw);
+  const elT = clamp(t.aimPitch + (t.sight ? 0 : 0.05) - hullSlope, TANK.elMin, TANK.elMax);
   t.gunEl += clamp(elT - t.gunEl, -TANK.elev * dt, TANK.elev * dt);
   U.turret.rotation.y = t.tYaw; U.gun.rotation.x = -t.gunEl;
   t.recoil = Math.max(0, t.recoil - dt * 2.2); U.barrel.position.z = -0.55 * Math.pow(t.recoil, 0.6);
@@ -839,21 +887,51 @@ function tankCamera(dt) {
 }
 
 // =====================================================================
-// AIRCRAFT FLIGHT MODEL (shared, tuned per airframe)
+// AIRCRAFT FLIGHT MODEL (Fly-By-Wire, Airbrakes, Auto-Land, Easy Landings)
 // =====================================================================
+function bestRunway(v) {
+  let best = RUNWAYS[0], bestScore = Infinity;
+  for (const rw of RUNWAYS) {
+    const rdx = Math.sin(rw.h), rdz = Math.cos(rw.h);
+    const d = Math.hypot(rw.x0 - v.x, rw.z0 - v.z);
+    const along = (v.x - rw.x0) * rdx + (v.z - rw.z0) * rdz;
+    const hDiff = Math.abs(wrapA(v.h - rw.h));
+    const score = d + hDiff * 160 + (along > 90 ? 380 : 0) + (v === jet ? rw.pref : rw.pref * 0.2);
+    if (score < bestScore) { bestScore = score; best = rw; }
+  }
+  return best;
+}
+function toggleAutoLand(v, force) {
+  if (!v || v.mil !== "air") return;
+  const want = force != null ? !!force : !v.autoLand;
+  if (want && v.onGround && v.vel.length() < 3) { C.toast("🛬 ALREADY PARKED ON THE GROUND", "gold"); return; }
+  v.autoLand = want;
+  if (want) {
+    v.landRw = bestRunway(v);
+    v.landPhase = v.onGround ? "ROLLOUT" : "APPROACH";
+    v.abOn = false;
+    C.toast("🛬 AUTO-LAND ENGAGED · " + v.landRw.id + " · [L] OR STEER TO OVERRIDE", "gold");
+  } else {
+    v.landPhase = "";
+    C.toast("✋ MANUAL FLIGHT CONTROL", "gold");
+  }
+}
 function poseAir(v) {
   v.mesh.position.set(v.x, v.y, v.z); v.mesh.quaternion.copy(v.q);
   const f = fwdOf(v, _v1); v.h = Math.atan2(f.x, f.z); _e.setFromQuaternion(v.q, "YXZ"); v.pitch = _e.x; v.roll = _e.z;
 }
 function resetAir(v) {
   const h = v.home; v.x = h.x; v.z = h.z; v.y = gY(h.x, h.z); v.q.setFromEuler(new THREE.Euler(0, h.h, 0, "YXZ")); v.vel.set(0, 0, 0);
-  v.throttle = 0; v.abOn = false; v.gear = 1; v.gearT = 1; v.onGround = true; v.groundPitch = 0; v.hp = v.P.hp; v.abandoned = false; v.mesh.visible = true; v.lock = null;
+  v.throttle = 0; v.abOn = false; v.wasAb = false; v.gear = 1; v.gearT = 1; v.brake = 0; v.brakeT = 0; v.flapT = 0; v.squat = 0; v.squatV = 0;
+  v.autoLand = false; v.landRw = null; v.landPhase = ""; v.autoGearCd = 0;
+  v.onGround = true; v.groundPitch = 0; v.hp = v.P.hp; v.abandoned = false; v.mesh.visible = true; v.lock = null;
   v.ammoGun = v === jet ? 480 : 1350; v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0; v.flares = 60; v.wasSuper = false;
   poseAir(v);
 }
 function crashAir(v, why) {
   if (v.wreckT > 0) return;
   const piloted = EXP.veh === v;
+  v.autoLand = false; v.landPhase = "";
   boom(v.x, v.y + 1, v.z, 2.2, { src: piloted ? "me" : "none", why: "AIRCRAFT CRASH!" });
   for (let i = 0; i < 40; i++) C.spawnQ(0, v.x, v.y + 1, v.z, rnd(-14, 14), rnd(4, 18), rnd(-14, 14), rnd(2, 4), rnd(1.5, 3.5), 0.2, 0.2, 0.2, -0.5, 0.8);
   v.mesh.visible = false; v.wreckT = 5; v.vel.set(0, 0, 0);
@@ -864,80 +942,277 @@ function crashAir(v, why) {
     popText(D.x, D.y, D.z, "EJECT-O-SEAT!", "#facc15");
   }
 }
+function emitTireSmoke(v, count = 10) {
+  const offs = v === jet ? [-1.45, 1.45] : [-2.3, 2.3];
+  for (const sx of offs) {
+    const p = worldPt(v, sx, 0.25, v === jet ? -1.3 : 0.9);
+    for (let i = 0; i < count; i++) {
+      C.spawnQ(0, p.x + rnd(-0.3, 0.3), gY(p.x, p.z) + 0.25, p.z + rnd(-0.3, 0.3), rnd(-2.2, 2.2), rnd(0.6, 2.4), rnd(-2.2, 2.2), rnd(0.8, 1.6), rnd(0.9, 1.9), 0.92, 0.93, 0.95, -0.4, 1.2);
+    }
+  }
+}
 function updateAir(v, dt, active) {
   const P = v.P, U = v.mesh.userData;
   if (v.wreckT > 0) { v.wreckT -= dt; if (v.wreckT <= 0) { resetAir(v); } return; }
   if (!active && !v.abandoned && v.onGround && v.vel.lengthSq() < 0.01) { animAir(v, dt, false); return; }
   const k = keys;
-  let thrIn = 0, pIn = 0, rIn = 0, yIn = 0, steer = 0;
+  v.autoGearCd = Math.max(0, (v.autoGearCd || 0) - dt);
+  let thrIn = 0, pIn = 0, rIn = 0, yIn = 0, steer = 0, brakeCmd = 0;
+  let manualOverride = false;
   if (active) {
     thrIn = (k.w ? 1 : 0) - (k.s ? 1 : 0);
-    pIn = ((k.arrowdown || MK.space) ? 1 : 0) - (k.arrowup ? 1 : 0) - MK.my * 0.012;
-    rIn = (k.d ? 1 : 0) - (k.a ? 1 : 0) + MK.mx * 0.01;
+    pIn = ((k.arrowdown || MK.space) ? 1 : 0) - (k.arrowup ? 1 : 0) - MK.my * 0.008;
+    rIn = (k.d ? 1 : 0) - (k.a ? 1 : 0) + MK.mx * 0.007;
     yIn = (k.arrowleft ? 1 : 0) - (k.arrowright ? 1 : 0);
     steer = (k.a ? 1 : 0) - (k.d ? 1 : 0) + yIn;
     pIn = clamp(pIn, -1, 1); rIn = clamp(rIn, -1, 1);
-    v.throttle = clamp(v.throttle + thrIn * dt * 0.7, 0, 1);
-    v.abOn = !!k.shift && v.throttle > 0.05; if (v.abOn) v.throttle = Math.min(1, v.throttle + dt * 2);
-  } else { v.throttle = Math.max(0, v.throttle - dt * 0.4); v.abOn = false; }
-  v.ctl.p = lerp(v.ctl.p, pIn, Math.min(1, dt * 8)); v.ctl.r = lerp(v.ctl.r, rIn, Math.min(1, dt * 8)); v.ctl.y = lerp(v.ctl.y, yIn, Math.min(1, dt * 6));
-  v.gearT += clamp(v.gear - v.gearT, -dt / 2.2, dt / 2.2);
+    manualOverride = Math.abs(pIn) > 0.25 || Math.abs(rIn) > 0.25 || !!k.shift;
+    if (v.autoLand && manualOverride) { v.autoLand = false; v.landPhase = ""; C.toast("✋ MANUAL CONTROL", "gold"); }
+    if (!v.autoLand) {
+      if (v.onGround && (k.s || MK.b)) v.throttle = Math.max(0, v.throttle - dt * 3.4);
+      else v.throttle = clamp(v.throttle + thrIn * dt * 1.05, 0, 1);
+      v.abOn = !!k.shift && (v.throttle > 0.05 || k.w || !v.onGround);
+      if (v.abOn) v.throttle = Math.min(1, v.throttle + dt * 2.4);
+      brakeCmd = (MK.b || (k.s && (v.onGround || v.throttle <= 0.08))) ? 1 : 0;
+    }
+  } else {
+    v.throttle = Math.max(0, v.throttle - dt * 0.45); v.abOn = false; brakeCmd = v.onGround ? 1 : 0;
+  }
+
+  // Afterburner ignition punch
+  if (active && v.abOn && !v.wasAb) {
+    sfxAbIgnite();
+    camState.shake += v === jet ? 0.28 : 0.14;
+  }
+  v.wasAb = v.abOn;
+
   const f = fwdOf(v, V3()), up = upOf(v, V3()), left = leftOf(v, V3());
   let sp = v.vel.length();
-  const thrust = v.throttle * (v.abOn ? P.ab : P.thr);
   const g0 = gY(v.x, v.z);
+  const agl0 = Math.max(0, v.y - g0);
+  _e.setFromQuaternion(v.q, "YXZ");
+  const curPitchUp = -_e.x, curBank = _e.z;
+
+  // --- Auto-Land Autopilot (guides smoothly to nearest runway, flares, touches down, and stops) ---
+  if (active && v.autoLand) {
+    const rw = v.landRw || (v.landRw = bestRunway(v));
+    const rdx = Math.sin(rw.h), rdz = Math.cos(rw.h);
+    const along = (v.x - rw.x0) * rdx + (v.z - rw.z0) * rdz;
+    const cross = (v.x - rw.x0) * rdz - (v.z - rw.z0) * rdx;
+    v.abOn = false;
+    if (v.onGround) {
+      v.landPhase = "ROLLOUT";
+      v.throttle = 0; brakeCmd = 1;
+      const aimX = rw.x0 + rdx * Math.min(rw.len, along + 120), aimZ = rw.z0 + rdz * Math.min(rw.len, along + 120);
+      const hErr = wrapA(Math.atan2(aimX - v.x, aimZ - v.z) - v.h);
+      steer = clamp(hErr * 2.5, -1, 1);
+      if (sp < 1.2) {
+        v.vel.set(0, 0, 0); v.autoLand = false; v.landPhase = "";
+        C.toast("🛬 AUTO-LAND COMPLETE · " + rw.id + " · REARMED!", "gold");
+      }
+    } else {
+      const hAlign = Math.abs(wrapA(v.h - rw.h));
+      const onFinal = along < rw.len * 0.65 && along > -950 && Math.abs(cross) < 120 && hAlign < 1.1;
+      let tx, ty, tz, wantSp;
+      const aheadG = Math.max(gY(v.x + f.x * 65, v.z + f.z * 65), gY(v.x + f.x * 130, v.z + f.z * 130));
+      const obsAhead = along < -90 && (C.solidAt(v.x + f.x * 75, v.z + f.z * 75) || C.solidAt(v.x + f.x * 135, v.z + f.z * 135));
+      if (!onFinal) {
+        v.landPhase = "APPROACH";
+        const backDist = Math.hypot(v.x - (rw.x0 - rdx * 460), v.z - (rw.z0 - rdz * 460)) < 170 ? 230 : 460;
+        tx = clamp(rw.x0 - rdx * backDist, -1720, 2180); tz = clamp(rw.z0 - rdz * backDist, -1820, 2320);
+        ty = Math.max(rw.y + (backDist > 300 ? 58 : 30), aheadG + (obsAhead ? 36 : 20), gY(tx, tz) + 26);
+        wantSp = P.approach * 1.4;
+      } else {
+        const tdAlong = clamp(along + 185, 45, rw.len - 15);
+        tx = rw.x0 + rdx * tdAlong; tz = rw.z0 + rdz * tdAlong;
+        const distToTd = Math.max(0, 75 - along);
+        ty = rw.y + clamp(distToTd * 0.12, -1.2, 72);
+        if (along < -95) ty = Math.max(ty, aheadG + (obsAhead ? 34 : 12));
+        wantSp = P.approach * (agl0 < 12 ? 0.82 : 0.96);
+        if (!v.gear) { v.gear = 1; sfxGear(); }
+        v.landPhase = (agl0 < 8 && along > -25 && !obsAhead) ? "FLARE" : "FINAL";
+      }
+      const horizD = Math.max(15, Math.hypot(tx - v.x, tz - v.z));
+      const wantH = Math.atan2(tx - v.x, tz - v.z);
+      const hErr = wrapA(wantH - v.h);
+      const maxBank = v.landPhase === "FLARE" ? 0.04 : (v.landPhase === "FINAL" ? 0.34 : 0.56);
+      const wantBank = clamp(-hErr * 1.2, -maxBank, maxBank);
+      const pitchD = v.landPhase === "FINAL" ? Math.max(55, 95 - along) : horizD;
+      const pitchTargetY = (v.landPhase === "FINAL" && along > -95) ? (rw.y - 1.0) : ty;
+      const wantPitch = v.landPhase === "FLARE" ? -0.06 : clamp(Math.atan2(pitchTargetY - v.y, pitchD), -0.26, 0.28);
+      rIn = clamp((wantBank - curBank) * 2.5, -0.85, 0.85);
+      pIn = clamp((wantPitch - curPitchUp) * 3.0, -0.85, 0.85);
+      yIn = clamp(hErr * 1.2, -0.7, 0.7);
+      if (v.landPhase === "FLARE") {
+        v.throttle = Math.max(0, v.throttle - dt * 3.0);
+        brakeCmd = sp > P.approach * 0.78 ? 0.85 : 0.35;
+      } else {
+        const spErr = wantSp - sp;
+        if (spErr > 1.5) { v.throttle = clamp(v.throttle + dt * 1.1, 0, 0.88); brakeCmd = 0; }
+        else if (spErr < -3) { v.throttle = Math.max(0, v.throttle - dt * 1.4); brakeCmd = clamp((-spErr - 3) / 18, 0, 1); }
+        else { v.throttle = lerp(v.throttle, 0.34, Math.min(1, dt * 2)); brakeCmd = 0; }
+      }
+    }
+  }
+
+  v.brake = brakeCmd;
+  v.brakeT = lerp(v.brakeT, brakeCmd, Math.min(1, dt * 7));
+  v.ctl.p = lerp(v.ctl.p, pIn, Math.min(1, dt * 10));
+  v.ctl.r = lerp(v.ctl.r, rIn, Math.min(1, dt * 10));
+  v.ctl.y = lerp(v.ctl.y, yIn, Math.min(1, dt * 8));
+  v.gearT += clamp(v.gear - v.gearT, -dt / 1.25, dt / 1.25);
+  const wantFlap = (!v.onGround && (v.gearT > 0.35 || sp < P.approach * 1.25)) ? 1 : (v.onGround && v.throttle > 0.3 ? 0.55 : 0);
+  v.flapT = lerp(v.flapT, wantFlap, Math.min(1, dt * 4));
+  // Suspension strut spring recovery
+  v.squatV += (-v.squat * 55 - v.squatV * 9) * dt;
+  v.squat = clamp(v.squat + v.squatV * dt, -0.08, 0.45);
+
+  const thrust = v.throttle * (v.abOn ? P.ab : P.thr);
   if (v.onGround) {
-    // --- taxi / takeoff roll ---
+    // --- taxi / takeoff roll / landing rollout ---
     const fl = V3(f.x, 0, f.z).normalize();
     let s = v.vel.dot(fl);
-    s += thrust * dt; s -= Math.sign(s) * Math.min(Math.abs(s), (0.25 + (active && k.s && v.throttle < 0.02 ? 8 : 0)) * dt); s -= P.drag * s * Math.abs(s) * dt;
-    const h0 = Math.atan2(f.x, f.z), steerRate = steer * 0.85 * clamp(1.5 - Math.abs(s) / 50, 0.12, 1) * clamp(Math.abs(s) / 3, 0, 1) * Math.sign(s || 1);
+    const groundBraking = active && (k.s || MK.b || v.autoLand);
+    if (groundBraking && s <= 0.6 && active && k.s && !v.autoLand) {
+      // Smooth reverse pushback so you can back out of hangars or reposition easily
+      s = Math.max(-7.5, s - 6.5 * dt);
+    } else {
+      s += thrust * dt;
+      const decel = 0.45 + (groundBraking ? P.gBrake : 0);
+      s -= Math.sign(s) * Math.min(Math.abs(s), decel * dt);
+      s -= (P.drag + P.brakeDrag * v.brakeT) * s * Math.abs(s) * dt;
+    }
+    const h0 = Math.atan2(f.x, f.z);
+    const lowSpdTurn = clamp(Math.abs(s) / 2.2, 0.25, 1);
+    const steerRate = steer * 1.15 * clamp(1.35 - Math.abs(s) / 48, 0.16, 1) * lowSpdTurn * (s < -0.2 ? -1 : 1);
     const h1 = h0 + steerRate * dt;
-    if (s > P.rotate * 0.85 && pIn > 0.2) v.groundPitch = Math.min(0.24, v.groundPitch + dt * 0.35 * pIn); else v.groundPitch = Math.max(0, v.groundPitch - dt * 0.4);
+    // Easy takeoff rotation: Space/ArrowDown rotates at P.rotate*0.8, and auto-rotate helps once well above rotation speed!
+    const autoRot = active && v.throttle > 0.55 && s > P.rotate * 1.14 && !groundBraking;
+    if (s > P.rotate * 0.78 && (pIn > 0.15 || autoRot)) {
+      v.groundPitch = Math.min(0.24, v.groundPitch + dt * (autoRot ? 0.28 : 0.45 * Math.max(0.4, pIn)));
+    } else {
+      v.groundPitch = Math.max(0, v.groundPitch - dt * 0.55);
+    }
     v.q.setFromEuler(_e.set(-v.groundPitch, h1, 0, "YXZ"));
     fwdOf(v, f);
     v.vel.set(Math.sin(h1) * s, 0, Math.cos(h1) * s);
     v.x += v.vel.x * dt; v.z += v.vel.z * dt; v.y = gY(v.x, v.z);
-    if (C.solidAt(v.x, v.z) && Math.abs(s) > 3) { if (Math.abs(s) > 22) crashAir(v, "TAXIED INTO A BUILDING"); else { v.x -= v.vel.x * dt * 2; v.z -= v.vel.z * dt * 2; v.vel.multiplyScalar(-0.2); C.sfxCrash(8); } }
-    if (s > P.rotate && v.groundPitch > 0.05) { v.onGround = false; v.vel.copy(f).multiplyScalar(s); v.y += 0.05; C.toast("🛫 WHEELS UP — " + v.name, "gold"); }
-    if (v.gearT < 0.5) { crashAir(v, "GEAR UP ON THE RUNWAY"); return; }
+    if (C.solidAt(v.x, v.z) && Math.abs(s) > 2.5) {
+      if (Math.abs(s) > 34) { crashAir(v, "TAXIED INTO A BUILDING"); return; }
+      v.x -= v.vel.x * dt * 2.2; v.z -= v.vel.z * dt * 2.2; v.vel.multiplyScalar(-0.25); C.sfxCrash(6); C.emitSparks(v.x, v.y + 1, v.z, 8);
+    }
+    if (s > P.rotate && v.groundPitch > 0.045) {
+      v.onGround = false;
+      const liftPitch = Math.max(v.groundPitch, 0.14);
+      v.q.setFromEuler(_e.set(-liftPitch, h1, 0, "YXZ"));
+      fwdOf(v, f);
+      v.vel.copy(f).multiplyScalar(s); v.vel.y = Math.max(v.vel.y, 8.5); v.y += 0.2;
+      C.toast("🛫 WHEELS UP — " + v.name + " · [G] GEAR · [L] AUTO-LAND", "gold");
+    }
+    if (v.gearT < 0.4) { v.gear = 1; v.gearT = 1; }
     for (const c of traffic.concat(cops)) if (!c.off && Math.hypot(c.x - v.x, c.z - v.z) < 4.5 && Math.abs(s) > 6) yeetCar(c, f.x, f.z, 0.5);
     v.gPull = 1; v.stall = false;
   } else {
-    // --- flight ---
-    const liftF = clamp((sp - P.stall * 0.55) / (P.stall * 0.45), 0, 1);
-    const auth = clamp(sp / P.auth, 0.15, 1) * (sp > 260 ? 0.85 : 1);
-    let pr = v.ctl.p * P.pitch * auth;
-    const gMax = (P.gLim * 9.8) / Math.max(sp, 1); pr = clamp(pr, -gMax * 0.6, gMax);
+    // --- Smart Fly-By-Wire (FBW) Flight ---
+    const effStall = P.stall * (1 - v.flapT * 0.18);
+    const liftF = clamp((sp - effStall * 0.45) / (effStall * 0.55), 0.12, 1);
+    const auth = clamp(sp / P.auth, 0.35, 1) * (sp > 260 ? 0.85 : 1);
+
+    // Gentle auto-leveling bank & pitch stability when stick is centered (still permits full 360° rolls & loops while held!)
+    let rCmd = v.ctl.r;
+    if (active && !v.autoLand && Math.abs(rIn) < 0.04 && Math.abs(curPitchUp) < 1.25) {
+      rCmd = clamp(-curBank * 2.15, -1.0, 1.0);
+    }
+    let pCmd = v.ctl.p;
+    if (active && !v.autoLand && Math.abs(pIn) < 0.04 && Math.abs(curPitchUp) < 0.65 && up.y > 0.25 && liftF > 0.45) {
+      const targetPitch = (v.gearT > 0.5 && (v.throttle < 0.18 || v.brakeT > 0.3)) ? -0.055 : (v.throttle > 0.78 && agl0 < 30 ? 0.08 : 0.0);
+      pCmd = clamp((targetPitch - curPitchUp) * 1.5, -0.45, 0.45);
+    }
+
+    let pr = pCmd * P.pitch * auth;
+    const gMax = (P.gLim * 9.8) / Math.max(sp, 1); pr = clamp(pr, -gMax * 0.65, gMax);
     v.gPull = 1 + (pr * sp) / 9.8;
     _q1.setFromAxisAngle(AXX, -pr * dt); v.q.multiply(_q1);
-    _q1.setFromAxisAngle(AXZ, v.ctl.r * P.roll * auth * dt); v.q.multiply(_q1);
+    _q1.setFromAxisAngle(AXZ, rCmd * P.roll * auth * dt); v.q.multiply(_q1);
     _q1.setFromAxisAngle(AXY, v.ctl.y * P.yaw * auth * dt); v.q.multiply(_q1);
-    leftOf(v, left); const yawW = -left.y * 0.5 * liftF * clamp(sp / 80, 0.3, 1.2); _q1.setFromAxisAngle(AXY, yawW * dt); v.q.premultiply(_q1);
+    // Smooth coordinated bank-to-turn yaw (carves graceful turns when rolling with A/D)
+    leftOf(v, left);
+    const turnGain = v === jet ? 0.92 : 0.82;
+    const yawW = -left.y * turnGain * liftF * clamp(sp / 55, 0.38, 1.35);
+    _q1.setFromAxisAngle(AXY, yawW * dt); v.q.premultiply(_q1);
     v.q.normalize(); fwdOf(v, f); upOf(v, up);
-    // forces
+
+    // Thrust, airbrakes, flaps drag, lift + turn-lift compensation
     v.vel.addScaledVector(f, thrust * dt);
-    const drag = (P.drag + P.gearDrag * v.gearT) * sp * sp; if (sp > 0.1) v.vel.addScaledVector(v.vel, -drag / sp * dt);
-    v.vel.y -= 9.8 * dt; v.vel.y += 9.8 * liftF * Math.max(0, up.y) * dt;
+    const dragK = P.drag + P.gearDrag * v.gearT + P.brakeDrag * v.brakeT + 0.00035 * v.flapT;
+    const drag = dragK * sp * sp;
+    if (sp > 0.1) v.vel.addScaledVector(v.vel, -drag / sp * dt);
+    const wingLift = 9.8 * liftF * clamp(Math.max(0, up.y) * 1.25 + (1 - Math.abs(up.y)) * 0.25, 0, 1.0);
+    v.vel.y += (wingLift - 9.8) * dt;
+    // Gentle vertical-speed trim when flying level with no stick input
+    if (active && !v.autoLand && Math.abs(pIn) < 0.04 && Math.abs(curPitchUp) < 0.25 && up.y > 0.5 && v.gearT < 0.5 && liftF > 0.7) {
+      v.vel.y *= Math.exp(-dt * 1.6);
+    }
+    // Aerodynamic ground effect cushion below 9m AGL when landing with gear down (cushions hard sink without blocking touchdown!)
+    if (agl0 < 9 && v.gearT > 0.5 && v.vel.y < -2.4) {
+      v.vel.y = lerp(v.vel.y, -2.0, Math.min(1, dt * (1 - agl0 / 9) * 3.0));
+    }
     sp = v.vel.length();
-    // align velocity with the nose (lift), weathervane the nose into the airflow when slow (stall)
     if (sp > 0.5) { _v1.copy(v.vel).divideScalar(sp); _v1.lerp(f, 1 - Math.exp(-P.grip * liftF * dt)).normalize(); v.vel.copy(_v1).multiplyScalar(sp); }
-    v.stall = sp < P.stall && liftF < 1;
-    if (v.stall) { _v1.copy(v.vel).normalize(); _m4.lookAt(V3(0, 0, 0), _v1.negate(), up); _q2.setFromRotationMatrix(_m4); v.q.slerp(_q2, Math.min(1, (1 - liftF) * 1.4 * dt)); }
+
+    // Soft FBW stall warning & gentle nose-drop protection (never snaps violently!)
+    v.stall = sp < effStall && agl0 > 8;
+    if (v.stall && curPitchUp > -0.15) {
+      _q1.setFromAxisAngle(AXX, 0.35 * (1 - liftF) * dt); v.q.multiply(_q1); v.q.normalize();
+    }
+
     v.x += v.vel.x * dt; v.y += v.vel.y * dt; v.z += v.vel.z * dt;
     if (v.y > 1500) { v.y = 1500; v.vel.y = Math.min(0, v.vel.y); }
-    v.x = clamp(v.x, -1780, 1780); v.z = clamp(v.z, -1880, 2400);
-    // contact
-    const g = gY(v.x, v.z), belly = v.gearT > 0.9 ? 0 : U.belly * (1 - v.gearT * 0.6);
+    v.x = clamp(v.x, -1780, 2250); v.z = clamp(v.z, -1880, 2400);
+
+    // Auto-Gear Assist on low-speed approach so landing is smooth & natural
+    const g = gY(v.x, v.z), agl = v.y - g;
+    if (active && !v.gear && v.autoGearCd <= 0 && agl < 58 && sp < P.approach * 1.48 && (v.throttle < 0.42 || v.vel.y < -1.5)) {
+      v.gear = 1; sfxGear(); C.toast("⬇ AUTO-GEAR DEPLOYED — READY TO LAND", "gold");
+    }
+
+    // Contact & Forgiving Landing Touchdown
+    const belly = v.gearT > 0.55 ? 0 : U.belly * (1 - v.gearT * 0.7);
     if (v.y - belly <= g) {
       const sink = -v.vel.y; _e.setFromQuaternion(v.q, "YXZ"); const pitchUp = -_e.x, bank = Math.abs(_e.z);
-      if (v.gearT > 0.9 && sink < 8.5 && bank < 0.4 && pitchUp > -0.12 && pitchUp < 0.4 && !C.solidAt(v.x, v.z)) {
-        v.onGround = true; v.y = g; v.groundPitch = Math.max(0, pitchUp); const fl = V3(f.x, 0, f.z).normalize(); const s = Math.max(0, v.vel.dot(fl)); v.vel.copy(fl).multiplyScalar(s);
-        camState.shake += clamp(sink / 12, 0.05, 0.4); C.sfxCrash(sink * 2);
-        if (active) { if (sink < 2.2) { C.toast("🧈 BUTTER LANDING! +$150", "gold"); C.addCash(150, "GREASED IT"); } else C.toast("🛬 TOUCHDOWN", "gold"); }
-        if (active) { v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0; v.ammoGun = v === jet ? 480 : 1350; v.flares = 60; }
-      } else { crashAir(v, v.gearT < 0.9 ? "FORGOT THE LANDING GEAR" : "THAT WAS NOT A LANDING"); return; }
-    } else if (v.y - g < 16 && C.solidAt(v.x, v.z)) { crashAir(v, "FLEW INTO A BUILDING"); return; }
+      const gearReady = v.gearT > 0.38 || (v.gear === 1 && sink < 11);
+      const safeAttitude = sink < 17.5 && bank < 0.68 && pitchUp > -0.32 && pitchUp < 0.58 && !C.solidAt(v.x, v.z);
+      if (gearReady && safeAttitude) {
+        v.onGround = true; v.gear = 1; v.gearT = 1; v.y = g; v.groundPitch = clamp(pitchUp, 0, 0.22);
+        const fl = V3(f.x, 0, f.z).normalize(); const s = Math.max(0, v.vel.dot(fl)); v.vel.copy(fl).multiplyScalar(s);
+        v.q.setFromEuler(_e.set(-v.groundPitch, Math.atan2(fl.x, fl.z), 0, "YXZ"));
+        v.squatV += clamp(sink * 0.28, 0.5, 3.2);
+        v.touchCount = (v.touchCount || 0) + 1;
+        emitTireSmoke(v, sink > 8 ? 14 : 8);
+        sfxTouchdown(sink);
+        camState.shake += clamp(sink / 16, 0.06, 0.42);
+        if (active) {
+          v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0;
+          v.ammoGun = v === jet ? 480 : 1350; v.flares = 60; v.hp = P.hp;
+          if (sink < 3.5) { C.toast("🧈 BUTTER LANDING! +$250 · REARMED & REPAIRED", "gold"); C.addCash(250, "GREASED IT"); }
+          else if (sink < 9.5) { C.toast("🛬 CLEAN TOUCHDOWN! +$100 · REARMED & REPAIRED", "gold"); C.addCash(100, "SOLID LANDING"); }
+          else { C.toast("💥 HARD LANDING — GEAR HELD! · REARMED & REPAIRED", "gold"); C.emitSparks(v.x, g + 0.3, v.z, 12); }
+        }
+      } else {
+        crashAir(v, !gearReady ? "FORGOT THE LANDING GEAR" : "TOO FAST / STEEP FOR LANDING"); return;
+      }
+    } else {
+      const inRwyCorridor = (Math.abs(v.z - AP.runway.z) < 36 && v.x > AP.rect.x0 - 30 && v.x < AP.rect.x1 + 30)
+        || (Math.abs(v.z - BS.strip.z) < 22 && v.x > BS.rect.x0 - 30 && v.x < BS.rect.x1 + 30);
+      const colH = inRwyCorridor ? 3.2 : 9.0;
+      if (agl < colH && C.solidAt(v.x, v.z)) {
+        if (sp < 45 && v.hp > 40) {
+          v.hp -= 35; v.y = g + colH + 1.5; v.vel.y = Math.max(v.vel.y, 5.5); C.emitSparks(v.x, v.y, v.z, 16); C.sfxCrash(12);
+          C.toast("⚠️ WING SCRAPED STRUCTURE — PULL UP!", "red");
+        } else { crashAir(v, "FLEW INTO A BUILDING"); return; }
+      }
+    }
+
     // vapor / mach
     v.mach = sp / P.mach;
     if (v === jet) {
@@ -945,7 +1220,12 @@ function updateAir(v, dt, active) {
       if (v.mach < 0.96) v.wasSuper = false;
     }
     // wingtip vortices at high G
-    if (v.gPull > 4.5 && sp > 70 && Math.random() < 0.7) for (const s of [-1, 1]) { const p = worldPt(v, s * (v === jet ? 6.7 : 8.6), v === jet ? 1.95 : 2.1, v === jet ? -2.6 : 0.4); C.spawnQ(0, p.x, p.y, p.z, 0, 0, 0, 0.7, 0.35, 0.95, 0.97, 1, 0, 0); }
+    if (v.gPull > 3.2 && sp > 58 && Math.random() < 0.8) {
+      for (const s of [-1, 1]) {
+        const p = worldPt(v, s * (v === jet ? 6.7 : 8.6), v === jet ? 1.95 : 2.1, v === jet ? -2.6 : 0.4);
+        C.spawnQ(0, p.x, p.y, p.z, 0, 0, 0, 0.85, 0.38, 0.95, 0.98, 1, 0, 0);
+      }
+    }
   }
   // weapons
   v.cd -= dt; v.mslCd -= dt; v.bayT = Math.max(0, v.bayT - dt);
@@ -953,13 +1233,27 @@ function updateAir(v, dt, active) {
   if (firing && v.cd <= 0) {
     v.cd = 1 / P.cannonRate; v.ammoGun--;
     const mz = v === hog ? worldPt(v, U.muzzle.x, U.muzzle.y, U.muzzle.z) : worldPt(v, -1.95, 2.35, 3.2), d = fwdOf(v, V3());
-    spawnBullet(mz.x, mz.y, mz.z, d.x, d.y, d.z, (v === hog ? 520 : 600) + v.vel.length(), v === hog ? "brrt" : "jet", v === hog ? 0.008 : 0.006);
-    if (v === hog) { v.vel.addScaledVector(d, -1.6 * dt * P.cannonRate * 0.1); if (C.mode === "game" && Math.random() < 0.2) C.addHeat(1); }
-    if (Math.random() < 0.6) C.spawnQ(0, mz.x, mz.y, mz.z, v.vel.x * 0.8, v.vel.y * 0.8, v.vel.z * 0.8, 0.5, 0.6, 0.8, 0.8, 0.8, 0, 2);
+    spawnBullet(mz.x, mz.y, mz.z, d.x, d.y, d.z, (v === hog ? 540 : 620) + v.vel.length(), v === hog ? "brrt" : "jet", v === hog ? 0.008 : 0.006);
+    if (v === hog) {
+      v.vel.addScaledVector(d, -1.4 * dt * P.cannonRate * 0.08);
+      camState.shake = Math.min(camState.shake + 0.055, 0.45);
+      if (C.mode === "game" && Math.random() < 0.2) C.addHeat(1);
+    } else {
+      camState.shake = Math.min(camState.shake + 0.02, 0.2);
+    }
+    if (Math.random() < 0.7) C.spawnQ(0, mz.x, mz.y, mz.z, v.vel.x * 0.78, v.vel.y * 0.78, v.vel.z * 0.78, 0.55, v === hog ? 0.85 : 0.55, 0.82, 0.82, 0.82, 0, 2);
   }
-  if (v === hog) { U.gflash.visible = firing && Math.random() < 0.8; if (U.gflash.visible) U.gflash.scale.setScalar(rnd(0.7, 1.3)); v.spin += dt * (firing ? 60 : 0); U.gat.rotation.z = v.spin; }
-  // missile lock (jet)
-  if (v === jet && active) { v.lockT -= dt; if (v.lockT <= 0) { v.lockT = 0.25; v.lock = findLock(v); } } else v.lock = null;
+  if (v === hog) { U.gflash.visible = firing && Math.random() < 0.85; if (U.gflash.visible) U.gflash.scale.setScalar(rnd(0.85, 1.45)); v.spin += dt * (firing ? 68 : 0); U.gat.rotation.z = v.spin; }
+  // missile lock (jet) + lock audio chirp
+  if (v === jet && active) {
+    v.lockT -= dt;
+    if (v.lockT <= 0) {
+      v.lockT = 0.22;
+      const prevLock = v.lock;
+      v.lock = findLock(v);
+      if (v.lock && v.lock !== prevLock) sfxLock();
+    }
+  } else v.lock = null;
   animAir(v, dt, active);
 }
 function sonicBoom(v) {
@@ -978,6 +1272,7 @@ function findLock(v) {
 function animAir(v, dt, active) {
   const U = v.mesh.userData, P = v.P;
   poseAir(v);
+  if (U.af && U.baseY != null) U.af.position.y = U.baseY - (v.squat || 0);
   // gear (struts swing into the airframe), doors
   const gt = v.gearT;
   for (const { g, axis } of U.gearParts) {
@@ -986,45 +1281,62 @@ function animAir(v, dt, active) {
   }
   if (U.doors) for (const d of U.doors) d.rotation.z = d.userData.s * (gt > 0.02 && gt < 0.98 ? 1.3 : gt >= 0.98 ? 1.3 : 0) * Math.min(1, gt * 4 + (gt > 0.02 ? 0.5 : 0));
   if (U.bay) { const o = clamp(v.bayT * 3, 0, 1); for (const d of U.bay) d.rotation.z = d.userData.s * o * 1.4; U.bayMissile.visible = o > 0.3 && v.ammoMsl > 0; }
-  // control surfaces
-  if (U.stab) for (const s of U.stab) s.rotation.x = v.ctl.p * -0.3;
-  if (U.ail) U.ail.forEach((a, i) => { a.rotation.x = (i ? -1 : 1) * v.ctl.r * 0.35; });
-  if (U.flap) U.flap.forEach((a, i) => { a.rotation.x = (i ? -1 : 1) * v.ctl.r * 0.2 + (v.gearT > 0.5 && !v.onGround ? 0.25 : 0); });
-  if (U.rud) for (const r of U.rud) r.rotation.y = v.ctl.y * 0.35;
-  if (U.noz) for (const n of U.noz) { const a = v.ctl.p * 0.25; n.up.rotation.x = 0.0 + a - v.throttle * 0.1; n.dn.rotation.x = a + v.throttle * 0.1; }
-  // engines: hot cores, flames
-  MAT.hot.emissiveIntensity = (active || v.abandoned ? 0.25 : 0.03) + v.throttle * 2.0 + (v.abOn ? 3 : 0);
+  // control surfaces, flaps & airbrakes
+  if (U.stab) for (const s of U.stab) s.rotation.x = v.ctl.p * -0.34;
+  if (U.ail) U.ail.forEach((a, i) => { a.rotation.x = (i ? -1 : 1) * v.ctl.r * 0.38; });
+  if (U.flap) U.flap.forEach((a, i) => { a.rotation.x = (v === jet ? (i ? -1 : 1) * v.ctl.r * 0.2 : 0) + v.flapT * (v === hog ? 0.55 : 0.32); });
+  if (U.decelTop) U.decelTop.forEach((d) => { d.rotation.x = -v.brakeT * 0.72; });
+  if (U.decelBot) U.decelBot.forEach((d) => { d.rotation.x = v.brakeT * 0.72; });
+  if (U.brake) U.brake.rotation.x = -v.brakeT * 0.78;
+  if (U.rud) U.rud.forEach((r, i) => {
+    const flare = v === jet ? (i ? -1 : 1) * v.brakeT * 0.36 : 0;
+    r.rotation.y = v.ctl.y * 0.35 + flare;
+  });
+  if (U.noz) U.noz.forEach((n, i) => {
+    const a = v.ctl.p * 0.28 + (i ? -1 : 1) * v.ctl.r * 0.12;
+    n.up.rotation.x = a - v.throttle * 0.1; n.dn.rotation.x = a + v.throttle * 0.1;
+  });
+  // engines: hot cores, flames, afterburner glow light
+  MAT.hot.emissiveIntensity = (active || v.abandoned ? 0.25 : 0.03) + v.throttle * 2.1 + (v.abOn ? 3.4 : 0);
+  if (U.abLight) U.abLight.intensity = (active && v.abOn) ? 28 + Math.random() * 10 : (active && v.throttle > 0.4 ? v.throttle * 5 : 0);
   if (U.flames) for (const F of U.flames) {
-    const ab = v.abOn ? 1 : 0, len = 0.4 + v.throttle * 1.3 + ab * (5.5 + Math.random() * 0.8);
+    const ab = v.abOn ? 1 : 0, len = 0.4 + v.throttle * 1.4 + ab * (6.2 + Math.random() * 0.9);
     F.fl.visible = v.throttle > 0.05 && (active || v.abandoned);
-    F.outer.scale.set(1 + ab * 0.3, len, 1 + ab * 0.3); F.outer.material.opacity = 0.15 + ab * 0.55; F.core.scale.set(1, len * 0.7, 1); F.core.material.opacity = 0.35 + ab * 0.45;
-    F.diam.forEach((d, i) => { d.visible = ab > 0; d.position.z = -0.9 - i * len * 0.2; d.scale.set(0.9 - i * 0.12, 0.65 - i * 0.08, 1.4); d.material.opacity = 0.7 - i * 0.12; });
+    F.outer.scale.set(1 + ab * 0.35, len, 1 + ab * 0.35); F.outer.material.opacity = 0.15 + ab * 0.58; F.core.scale.set(1, len * 0.72, 1); F.core.material.opacity = 0.35 + ab * 0.48;
+    F.diam.forEach((d, i) => { d.visible = ab > 0; d.position.z = -0.9 - i * len * 0.2; d.scale.set(0.92 - i * 0.12, 0.65 - i * 0.08, 1.45); d.material.opacity = 0.74 - i * 0.12; });
   }
-  if (U.fans) for (const f of U.fans) f.rotation.z += dt * (8 + v.throttle * 60);
+  if (U.fans) for (const f of U.fans) f.rotation.z += dt * (8 + v.throttle * 65);
   if (U.hogHot) for (const h of U.hogHot) h.material = MAT.hot;
-  if (U.vapor) {
-    const m = v.mach || 0, near = clamp(1 - Math.abs(m - 1.0) / 0.08, 0, 1), hiG = v.gPull > 5 && m > 0.75 ? clamp((v.gPull - 5) / 3, 0, 0.6) : 0;
-    const a = Math.max(near, hiG) * (v.onGround ? 0 : 1);
-    U.vapor.visible = a > 0.01; U.vapor.material.opacity = a * (0.26 + Math.random() * 0.08); U.vapor.material.alphaMap.offset.x += dt * 0.6; U.vapor.scale.set(0.82 + Math.random() * 0.03, 0.62, 0.9 - near * 0.12);
+  if (U.lexVapor) {
+    const lvA = (!v.onGround && v.vel.length() > 65) ? clamp((v.gPull - 2.6) / 3.2, 0, 0.52) : 0;
+    for (const lv of U.lexVapor) { lv.visible = lvA > 0.02; lv.material.opacity = lvA * (0.85 + Math.random() * 0.2); }
   }
-  if (U.helmet) U.helmet.visible = (active && !v.cockpit) || (!active && false) ? true : active ? !v.cockpit : false;
+  if (U.vapor) {
+    const m = v.mach || 0, near = clamp(1 - Math.abs(m - 1.0) / 0.08, 0, 1), hiG = v.gPull > 4.6 && m > 0.72 ? clamp((v.gPull - 4.6) / 3, 0, 0.65) : 0;
+    const a = Math.max(near, hiG) * (v.onGround ? 0 : 1);
+    U.vapor.visible = a > 0.01; U.vapor.material.opacity = a * (0.28 + Math.random() * 0.08); U.vapor.material.alphaMap.offset.x += dt * 0.6; U.vapor.scale.set(0.82 + Math.random() * 0.03, 0.62, 0.9 - near * 0.12);
+  }
+  if (U.helmet) U.helmet.visible = active ? !v.cockpit : false;
 }
 function airCamera(v, dt) {
   const U = v.mesh.userData, f = fwdOf(v, V3()), up = upOf(v, V3());
   if (v.cockpit) {
-    const p = worldPt(v, U.cockpit.x, U.cockpit.y + (v === jet ? 2.15 : 1.85), U.cockpit.z);
+    const p = worldPt(v, U.cockpit.x, U.cockpit.y + (v === jet ? 2.15 : 1.85) - (v.squat || 0), U.cockpit.z);
     camera.up.copy(up);
-    return [p.x, p.y, p.z, p.x + f.x * 100, p.y + f.y * 100, p.z + f.z * 100, 72];
+    return [p.x, p.y, p.z, p.x + f.x * 100, p.y + f.y * 100, p.z + f.z * 100, 72 + (v.abOn ? 4 : 0)];
   }
-  const sp = v.vel.length(), dist = (v === jet ? 22 : 19) + sp * 0.025, hgt = v === jet ? 5.2 : 4.8;
-  const camUp = V3(0, 1, 0).lerp(up, v.onGround ? 0 : 0.4).normalize();
+  const sp = v.vel.length();
+  const dist = (v === jet ? 21.5 : 18.5) + sp * 0.024 + (v.abOn ? 2.2 : 0) - v.brakeT * 1.4;
+  const hgt = (v === jet ? 5.6 : 5.2) + (v.onGround || v.gearT > 0.5 ? 1.0 : 0);
+  const camUp = V3(0, 1, 0).lerp(up, v.onGround ? 0 : (v.gearT > 0.5 ? 0.15 : 0.32)).normalize();
   const back = f.clone().negate(); if (v.camYaw) back.applyAxisAngle(camUp, v.camYaw);
-  const want = V3(v.x, v.y + 2, v.z).addScaledVector(back, dist).addScaledVector(camUp, hgt);
-  v.camPos = v.camPos || want.clone(); v.camPos.lerp(want, 1 - Math.exp(-dt * 7));
-  const gp = gY(v.camPos.x, v.camPos.z) + 1.2; if (v.camPos.y < gp) v.camPos.y = gp;
+  const want = V3(v.x, v.y + 2.1, v.z).addScaledVector(back, dist).addScaledVector(camUp, hgt);
+  v.camPos = v.camPos || want.clone(); v.camPos.lerp(want, 1 - Math.exp(-dt * 8.5));
+  const gp = gY(v.camPos.x, v.camPos.z) + 1.4; if (v.camPos.y < gp) v.camPos.y = gp;
   camera.up.copy(camUp);
-  const look = V3(v.x, v.y + 2.2, v.z).addScaledVector(f, v.camYaw ? 2 : 18);
-  return [v.camPos.x, v.camPos.y, v.camPos.z, look.x, look.y, look.z, 60 + clamp(sp / 12, 0, 14) + (v.abOn ? 4 : 0)];
+  const look = V3(v.x, v.y + (v.onGround ? 2.6 : 2.3), v.z).addScaledVector(f, v.camYaw ? 2 : 24);
+  const fov = 59 + clamp(sp / 11, 0, 15) + (v.abOn ? 5 : 0) - v.brakeT * 2.5;
+  return [v.camPos.x, v.camPos.y, v.camPos.z, look.x, look.y, look.z, fov];
 }
 
 // =====================================================================
@@ -1086,11 +1398,12 @@ function hudUpdate(dt) {
   } else {
     retEl.style.display = "none"; aimEl.style.display = "none"; sightEl.style.display = "none"; if (sightActive) { C.canvas.style.filter = ""; sightActive = false; }
     drawFlightHud(W, H, v);
+    const modeTag = v.autoLand ? `AUTO-LAND · ${v.landPhase || "ON"}` : (v.onGround ? "GROUND · [W] ROLL" : (v.brakeT > 0.2 ? "AIRBRAKE ON" : "FBW STABILIZED"));
     panelEl.innerHTML = `<div class="t">${v.icon} ${v.name}</div>
       <div class="row"><span>THR ${Math.round(v.throttle * 100)}%${v.abOn ? (v === jet ? " · AB" : " · WEP") : ""}</span><span>GEAR ${v.gearT > 0.98 ? "DOWN" : v.gearT < 0.02 ? "UP" : "TRANSIT"}</span></div>
       <div class="row"><span>GUN ${v.ammoGun}</span><span>${v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + " · BMB " + v.ammoBomb}</span></div>
       <div class="row"><span>FLR ${v.flares}</span><span>HULL ${Math.max(0, Math.round(v.hp / v.P.hp * 100))}%</span></div>
-      <div class="row" style="font-size:11px;color:#a8b89a;"><span>${v.cockpit ? "COCKPIT" : "CHASE"} · [C]</span></div>`;
+      <div class="row" style="font-size:11px;color:${v.autoLand ? "#38bdf8" : "#a8b89a"};"><span>${modeTag}</span><span>${v.cockpit ? "COCKPIT" : "CHASE"} [C]</span></div>`;
   }
 }
 let sightActive = false;
@@ -1111,7 +1424,7 @@ function drawSight(W, H, t) {
   c.fillText("x10  GPS · NATL GHERKIN", cx - R + 20, cy - R + 30);
 }
 function drawFlightHud(W, H, v) {
-  const c = hctx, col = v.cockpit ? "rgba(110,255,140,0.92)" : "rgba(110,255,140,0.62)", f = fwdOf(v, V3());
+  const c = hctx, col = v.cockpit ? "rgba(110,255,140,0.92)" : "rgba(110,255,140,0.68)", f = fwdOf(v, V3());
   c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.6; c.font = "bold 14px monospace"; c.textAlign = "center";
   _e.setFromQuaternion(v.q, "YXZ"); const pitch = -_e.x, roll = _e.z, ppd = H / 60; // px per degree
   const cx = W / 2, cy = H / 2;
@@ -1124,16 +1437,54 @@ function drawFlightHud(W, H, v) {
     if (d !== 0) { c.setLineDash([]); c.fillText(String(Math.abs(d)), -w - 18, y + 5); c.fillText(String(Math.abs(d)), w + 18, y + 5); }
   }
   c.setLineDash([]); c.restore();
-  // boresight + flight path marker
+  // boresight + flight path marker (velocity vector)
   c.beginPath(); c.moveTo(cx - 18, cy); c.lineTo(cx - 6, cy); c.lineTo(cx, cy + 6); c.lineTo(cx + 6, cy); c.lineTo(cx + 18, cy); c.stroke();
-  if (v.vel.lengthSq() > 4) { const p = V3(v.x, v.y + 2, v.z).addScaledVector(v.vel.clone().normalize(), 300); const [fx, fy, vis] = proj(p.x, p.y, p.z); if (vis) { c.beginPath(); c.arc(fx, fy, 7, 0, 7); c.moveTo(fx - 18, fy); c.lineTo(fx - 7, fy); c.moveTo(fx + 7, fy); c.lineTo(fx + 18, fy); c.moveTo(fx, fy - 7); c.lineTo(fx, fy - 14); c.stroke(); } }
-  // gun pipper
-  { const p = V3(v.x, v.y + 2, v.z).addScaledVector(f, 600); const [gx, gy, vis] = proj(p.x, p.y, p.z); if (vis) { c.beginPath(); c.arc(gx, gy, 14, 0, 7); c.stroke(); c.fillRect(gx - 1.5, gy - 1.5, 3, 3); } }
+  let fpmX = cx, fpmY = cy, fpmVis = false;
+  if (v.vel.lengthSq() > 4) {
+    const p = V3(v.x, v.y + 2, v.z).addScaledVector(v.vel.clone().normalize(), 300);
+    const [fx, fy, vis] = proj(p.x, p.y, p.z);
+    if (vis) {
+      fpmX = fx; fpmY = fy; fpmVis = true;
+      c.beginPath(); c.arc(fx, fy, 7, 0, 7); c.moveTo(fx - 18, fy); c.lineTo(fx - 7, fy); c.moveTo(fx + 7, fy); c.lineTo(fx + 18, fy); c.moveTo(fx, fy - 7); c.lineTo(fx, fy - 14); c.stroke();
+    }
+  }
+  // gun pipper + A-10 CCIP ground bomb/strafe impact pipper
+  {
+    const p = V3(v.x, v.y + 2, v.z).addScaledVector(f, 600);
+    const [gx, gy, vis] = proj(p.x, p.y, p.z);
+    if (vis) { c.beginPath(); c.arc(gx, gy, 14, 0, 7); c.stroke(); c.fillRect(gx - 1.5, gy - 1.5, 3, 3); }
+    if (v === hog && !v.onGround && v.y > gY(v.x, v.z) + 10) {
+      const aglM = Math.max(4, v.y - gY(v.x, v.z));
+      const vy = v.vel.y - 2, disc = vy * vy + 2 * 9.8 * aglM;
+      const tImp = clamp((vy + Math.sqrt(Math.max(0, disc))) / 9.8, 0.2, 8);
+      const bx = v.x + v.vel.x * tImp, bz = v.z + v.vel.z * tImp, by = gY(bx, bz) + 0.4;
+      const [ix, iy, ivis] = proj(bx, by, bz);
+      if (ivis && iy > 40 && iy < H - 40 && ix > 40 && ix < W - 40) {
+        c.save(); c.strokeStyle = "rgba(250,204,21,0.88)"; c.fillStyle = "rgba(250,204,21,0.9)";
+        if (fpmVis) { c.setLineDash([5, 5]); c.beginPath(); c.moveTo(fpmX, fpmY); c.lineTo(ix, iy); c.stroke(); c.setLineDash([]); }
+        c.beginPath(); c.arc(ix, iy, 10, 0, 7); c.stroke(); c.fillRect(ix - 2, iy - 2, 4, 4);
+        c.font = "bold 11px monospace"; c.fillText("CCIP", ix, iy + 22);
+        c.restore();
+      }
+    }
+  }
+  // 3D Runway Approach Guide (ILS diamond + distance when gear down, auto-land, or near a runway)
+  const rw = v.landRw || bestRunway(v);
+  const rwDist = Math.hypot(rw.x0 - v.x, rw.z0 - v.z);
+  if (!v.onGround && (v.autoLand || v.gearT > 0.3 || rwDist < 1450)) {
+    const [rx, ry, rvis] = proj(rw.x0, rw.y + 1.5, rw.z0);
+    if (rvis && rx > 20 && rx < W - 20 && ry > 20 && ry < H - 20) {
+      c.save(); c.strokeStyle = "rgba(56,189,248,0.92)"; c.fillStyle = "rgba(56,189,248,0.95)"; c.lineWidth = 2;
+      c.translate(rx, ry); c.beginPath(); c.moveTo(0, -11); c.lineTo(11, 0); c.lineTo(0, 11); c.lineTo(-11, 0); c.closePath(); c.stroke();
+      c.font = "bold 12px monospace"; c.fillText(`${rw.id} · ${Math.round(rwDist)}m`, 0, -16);
+      c.restore();
+    }
+  }
   // heading tape
   const hd = (Math.PI - v.h) * 57.2958; c.save(); c.translate(0, 64); c.beginPath(); c.rect(cx - 160, 40, 320, 40); c.clip();
   for (let d = Math.floor((hd - 40) / 5) * 5; d <= hd + 40; d += 5) { const x = cx + (d - hd) * 4; c.beginPath(); c.moveTo(x, 70); c.lineTo(x, d % 10 === 0 ? 58 : 64); c.stroke(); if (d % 10 === 0) { let n = ((d % 360) + 360) % 360; c.fillText(String(n / 10).padStart(2, "0"), x, 52); } }
   c.restore(); c.strokeRect(cx - 24, 98, 48, 20); c.fillText(hdg(v.h), cx, 113);
-  // speed / altitude boxes, throttle, G, mach, gear, warnings
+  // speed / altitude boxes, throttle, G, mach, gear, airbrake, flaps, warnings
   const sp = v.vel.length(), kts = Math.round(sp * 1.944 * (v === jet ? 1.6 : 1.25)), alt = Math.round((v.y - gY(v.x, v.z)) * 3.28), msl = Math.round(v.y * 3.28);
   c.textAlign = "right"; c.strokeRect(cx - W * 0.25 - 80, cy - 16, 84, 32); c.font = "bold 20px monospace"; c.fillText(String(kts), cx - W * 0.25, cy + 7);
   c.font = "bold 13px monospace"; c.fillText("KTS", cx - W * 0.25, cy + 34); c.fillText("M " + (v === jet ? (v.mach || 0).toFixed(2) : (sp / 343).toFixed(2)), cx - W * 0.25, cy - 26);
@@ -1144,11 +1495,23 @@ function drawFlightHud(W, H, v) {
   // throttle bar
   const tx = cx - W * 0.3, ty = cy + H * 0.12; c.strokeRect(tx - 6, ty, 12, 110); c.fillRect(tx - 5, ty + 110 - v.throttle * 108, 10, v.throttle * 108);
   c.textAlign = "center"; c.fillText(v.abOn ? (v === jet ? "AB" : "WEP") : "THR", tx, ty + 128);
-  if (v.abOn) { c.fillStyle = "rgba(255,170,60,.95)"; c.fillText("▲ AFTERBURNER ▲", cx, cy + H * 0.27); c.fillStyle = col; }
+  if (v.abOn) { c.fillStyle = "rgba(255,170,60,.95)"; c.fillText(v === jet ? "▲ AFTERBURNER ▲" : "▲ WEP BOOST ▲", cx, cy + H * 0.26); c.fillStyle = col; }
+  if (v.brakeT > 0.2) { c.fillStyle = "rgba(250,204,21,.95)"; c.fillText("◆ AIRBRAKE ◆", cx - 120, cy + H * 0.3); c.fillStyle = col; }
+  if (v.flapT > 0.35) { c.fillText("FLAPS " + Math.round(v.flapT * 100) + "%", cx + 120, cy + H * 0.3); }
   c.fillText("GEAR " + (v.gearT > 0.98 ? "DN" : v.gearT < 0.02 ? "UP" : "▒▒"), cx, cy + H * 0.3);
+  if (v.autoLand) {
+    c.fillStyle = "rgba(56,189,248,.96)"; c.font = "bold 16px monospace";
+    c.fillText(`🛬 AUTO-LAND · ${(v.landRw ? v.landRw.id : "RWY")} · ${v.landPhase}`, cx, cy - H * 0.28);
+    c.fillStyle = col; c.font = "bold 14px monospace";
+  } else if (!v.onGround && v.gearT > 0.5 && alt < 380) {
+    const okSink = -v.vel.y < 14, okSpd = sp < v.P.approach * 1.45;
+    c.fillStyle = (okSink && okSpd) ? "rgba(110,255,140,.95)" : "rgba(250,204,21,.95)";
+    c.fillText(okSpd ? (alt < 40 ? "FLARE · CUT THROTTLE [S]" : "LANDING READY · TOUCHDOWN OK") : "SLOW DOWN · HOLD [B] AIRBRAKE", cx, cy - H * 0.25);
+    c.fillStyle = col;
+  }
   c.textAlign = "left"; c.fillText((v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + "  BMB " + v.ammoBomb) + "   GUN " + v.ammoGun, cx + W * 0.25 - 4, cy + H * 0.2);
-  if (v.stall && Math.sin(hudT * 12) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 26px monospace"; c.fillText("STALL", cx, cy - H * 0.22); }
-  if (!v.onGround && v.gearT < 0.5 && alt < 120 && v.vel.y < -2 && Math.sin(hudT * 10) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 22px monospace"; c.fillText("PULL UP · GEAR", cx, cy - H * 0.18); }
+  if (v.stall && Math.sin(hudT * 12) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 24px monospace"; c.fillText("LOW SPEED · ADD THRUST", cx, cy - H * 0.21); }
+  if (!v.onGround && v.gearT < 0.45 && alt < 100 && v.vel.y < -4 && Math.sin(hudT * 10) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 22px monospace"; c.fillText("PULL UP · [G] GEAR / [L] AUTO-LAND", cx, cy - H * 0.17); }
   if (v.lock) { const [lx, ly, vis] = proj(v.lock.x, (v.lock.y || 0) + 1, v.lock.z); if (vis) { c.strokeStyle = "rgba(255,90,70,.95)"; c.lineWidth = 2; c.save(); c.translate(lx, ly); c.rotate(Math.PI / 4); c.strokeRect(-14, -14, 28, 28); c.restore(); c.fillStyle = "rgba(255,90,70,.95)"; c.textAlign = "center"; c.fillText("LOCK", lx, ly - 24); } }
 }
 
@@ -1157,9 +1520,9 @@ function drawFlightHud(W, H, v) {
 // =====================================================================
 let prevVeh = null;
 function onEnter(v) {
-  C.toast(v === tank ? "🪖 BRINEBREAKER ONLINE · LMB/SPACE FIRE · RMB/F COAX · C SIGHT" : v === jet ? "🛩️ DILLWING · W THROTTLE · SHIFT AB · G GEAR · R MISSILE" : "🐗 BRINEHOG · LMB/F BRRRT · R ROCKETS · Q BOMBS", "gold");
+  C.toast(v === tank ? "🪖 BRINEBREAKER ONLINE · LMB/SPACE FIRE · RMB/F COAX · C SIGHT" : v === jet ? "🛩️ DF-22 DILLWING · W/S THR · SHIFT AB · B AIRBRAKE · L AUTO-LAND · G GEAR" : "🐗 GA-7 BRINEHOG · W/S THR · B AIRBRAKE · L AUTO-LAND · LMB BRRRT · Q BOMBS", "gold");
   if (C.mode === "game") C.addHeat(Math.max(0, 31 - C.W.heat), "STOLEN MILITARY HARDWARE!");
-  if (v.mil === "air") { if (v.wreckT > 0) { v.wreckT = 0; resetAir(v); } v.abandoned = false; v.mesh.visible = true; v.camPos = null; }
+  if (v.mil === "air") { if (v.wreckT > 0) { v.wreckT = 0; resetAir(v); } v.abandoned = false; v.autoLand = false; v.landPhase = ""; v.mesh.visible = true; v.camPos = null; }
   if (v === tank) { tank.aimYaw = tank.h + tank.tYaw; tank.aimPitch = tank.gunEl; }
   MK.mx = MK.my = 0;
 }
@@ -1167,6 +1530,7 @@ function onExit(v) {
   camera.up.set(0, 1, 0);
   if (sightActive) { C.canvas.style.filter = ""; sightActive = false; }
   tank.sight = false;
+  if (v.mil === "air") v.autoLand = false;
   if (v.mil === "air" && !v.onGround && v.wreckT <= 0) { v.abandoned = true; C.toast("🪂 DILLY BAILED OUT — THE " + v.name + " IS ON ITS OWN", "red"); D.y = Math.max(D.y, gY(D.x, D.z)); }
   if (v.mil === "air" && v.onGround) { v.vel.multiplyScalar(0.3); }
 }
@@ -1202,8 +1566,8 @@ function milTick(dt) {
     } else if (v.wreckT <= 0) {
       D.x = v.x; D.y = v.y + 1.5; D.z = v.z; D.h = v.h; D.vx = v.vel.x; D.vz = v.vel.z; D.vy = 0;
       cam = airCamera(v, dt);
-      C.showPrompt(v === jet ? `🛩️ ${v.name} · [W/S] Throttle · [Shift] Afterburner · [A/D] Roll · [↑↓/Space] Pitch · [←→] Rudder · [LMB/F] Gun · [RMB/R] Missile · [X] Flares · [G] Gear · [C] Cam · [E] Eject`
-        : `🐗 ${v.name} · [W/S] Throttle · [A/D] Roll · [↑↓/Space] Pitch · [LMB/F] BRRRT · [RMB/R] Rockets · [Q] Bomb · [X] Flares · [G] Gear · [C] Cam · [E] Eject`);
+      C.showPrompt(v === jet ? `🛩️ DF-22 · [W/S] Thr · [Shift] AB · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] Gun · [R] Msl · [C] Cam · [E] Exit`
+        : `🐗 GA-7 · [W/S] Thr · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
     }
     if (cam) {
       const sh = Math.min(camState.shake, 1.2) * 0.35; camState.shake *= Math.exp(-dt * 4.5);
@@ -1231,18 +1595,19 @@ function milTick(dt) {
 
 // ---------------------------------------------------------------- public API (tests / trailer)
 window.DGM_MIL = {
-  vehs: MILV, locations: locs,
+  vehs: MILV, locations: locs, runways: RUNWAYS,
   aim(yaw, pitch) { if (yaw != null) tank.aimYaw = yaw; if (pitch != null) tank.aimPitch = pitch; },
   fire() { fireCannon(); }, missile() { fireMissile(jet); }, rockets() { fireRockets(hog); }, bomb() { dropBomb(hog); }, flares(id = "jet") { dropFlares(MILV[id]); },
-  trigger(on) { MK.lmb = !!on; }, coax(on) { MK.f = !!on; },
+  trigger(on) { MK.lmb = !!on; }, coax(on) { MK.f = !!on; }, brake(on) { MK.b = !!on; },
   gear(id) { const v = MILV[id]; if (v && !(v.onGround && v.gear)) v.gear = v.gear ? 0 : 1; },
+  autoLand(id, on) { const v = MILV[id]; if (v && v.mil === "air") toggleAutoLand(v, on); },
   camYaw(id, a) { MILV[id].camYaw = a; MILV[id].camPos = null; },
   cam(id, on) { const v = MILV[id]; if (v === tank) tank.sight = on; else if (v) v.cockpit = on; },
   boom: (x, y, z, p) => boom(x, y, z, p, { src: "none" }),
-  setAir(id, o) { const v = MILV[id]; if (o.x != null) { v.x = o.x; v.z = o.z; v.y = o.y; } if (o.h != null) v.q.setFromEuler(new THREE.Euler(o.pitch || 0, o.h, 0, "YXZ")); if (o.speed != null) v.vel.copy(fwdOf(v)).multiplyScalar(o.speed); if (o.onGround != null) v.onGround = o.onGround; if (o.gear != null) { v.gear = v.gearT = o.gear; } if (o.throttle != null) v.throttle = o.throttle; poseAir(v); },
+  setAir(id, o) { const v = MILV[id]; if (o.x != null) { v.x = o.x; v.z = o.z; v.y = o.y; } if (o.h != null) v.q.setFromEuler(new THREE.Euler(o.pitch || 0, o.h, 0, "YXZ")); if (o.speed != null) v.vel.copy(fwdOf(v)).multiplyScalar(o.speed); if (o.onGround != null) v.onGround = o.onGround; if (o.gear != null) { v.gear = v.gearT = o.gear; } if (o.throttle != null) v.throttle = o.throttle; if (o.autoLand != null) v.autoLand = !!o.autoLand; poseAir(v); },
   reset(id) { const v = MILV[id]; if (v.mil === "air") resetAir(v); else { Object.assign(tank, { x: tank.home.x, z: tank.home.z, h: tank.home.h, speed: 0 }); } },
   get state() {
-    const a = (v) => ({ x: +v.x.toFixed(1), y: +v.y.toFixed(1), z: +v.z.toFixed(1), speed: +v.vel.length().toFixed(1), throttle: +v.throttle.toFixed(2), ab: v.abOn, gear: v.gear, gearT: +v.gearT.toFixed(2), onGround: v.onGround, mach: +(v.mach || 0).toFixed(2), hp: v.hp, wreck: v.wreckT > 0, cockpit: v.cockpit, ammoGun: v.ammoGun, ammoMsl: v.ammoMsl, ammoRkt: v.ammoRkt, ammoBomb: v.ammoBomb, lock: !!v.lock });
+    const a = (v) => ({ x: +v.x.toFixed(1), y: +v.y.toFixed(1), z: +v.z.toFixed(1), speed: +v.vel.length().toFixed(1), throttle: +v.throttle.toFixed(2), ab: v.abOn, gear: v.gear, gearT: +v.gearT.toFixed(2), brake: +v.brakeT.toFixed(2), flap: +v.flapT.toFixed(2), autoLand: v.autoLand, landPhase: v.landPhase, touchCount: v.touchCount || 0, onGround: v.onGround, mach: +(v.mach || 0).toFixed(2), hp: v.hp, wreck: v.wreckT > 0, cockpit: v.cockpit, ammoGun: v.ammoGun, ammoMsl: v.ammoMsl, ammoRkt: v.ammoRkt, ammoBomb: v.ammoBomb, lock: !!v.lock });
     return { active: myVeh() ? myVeh().id : null, tank: { x: +tank.x.toFixed(1), z: +tank.z.toFixed(1), h: +tank.h.toFixed(2), speed: +tank.speed.toFixed(1), tYaw: +tank.tYaw.toFixed(2), gunEl: +tank.gunEl.toFixed(2), reload: +tank.reload.toFixed(2), ammo: tank.ammo, mg: tank.mg, sight: tank.sight, crushed: CRUSHED.length }, jet: a(jet), hog: a(hog), fx: { bullets: BUL.length, shells: SHELLS.length, missiles: MSL.length }, alarm: locs.alarm };
   }
 };
