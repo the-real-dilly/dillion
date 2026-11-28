@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261128191420";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261128192650";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -4492,6 +4492,7 @@ function drawMinimap() {
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 34 * sc, ang - 0.45, ang + 0.45); ctx.closePath(); ctx.fill();
   }
   for (const c of cops) if (!c.blown) blip(c.x, c.z, Math.floor(gameTime * 6) % 2 ? blipCol("copA") : blipCol("copB"), 4.8, true, S.cbBlips ? "sq" : null);
+  if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, Math.floor(gameTime * 5) % 2 ? "#ef4444" : "#facc15", a.kind === "jet" ? 6.2 : 5.4, true, "star");
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 4, false);
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 5.5, true);
   if (window.__ambReady && EVT.cur && EVT.cur.x != null) blip(EVT.cur.x, EVT.cur.z, "#3888d8", 5.5, true, "sq");
@@ -4721,7 +4722,8 @@ function stealCar(target) {
   }
   avatarInCar(); camState.init = false; camState.yaw = P.h;
   const label = (CAR_NAMES[P.kind] || P.kind).toUpperCase();
-  addHeat(isCop ? 24 : 14, isCop ? "STOLE A POLICE CRUISER!" : "STOLE " + label + "!");
+  addHeat(isCop ? Math.max(24, 34 - W.heat) : 14, isCop ? "STOLE A POLICE CRUISER!" : "STOLE " + label + "!");
+  if (isCop) window.dispatchEvent(new CustomEvent("dgm-stole-cop", { detail: { x: P.x, z: P.z } }));
   sfxCrash(4);
 }
 function findNearestRobPed() {
@@ -7146,6 +7148,7 @@ function drawBigMap() {
   for (const p of PICKLES) if (!p.got) blip(p.x, p.z, blipCol("pickle"), 5);
   for (const p of PICKUPS) if (p.cd <= 0) blip(p.x, p.z, blipCol(p.kind), p.kind === "nuke" ? 7 : 4.5, p.kind === "party" ? "sq" : null);
   const cbl = Math.floor(performance.now() / 300) % 2; for (const c of cops) if (!c.blown) blip(c.x, c.z, cbl ? blipCol("copA") : blipCol("copB"), 6, S.cbBlips ? "sq" : null);
+  if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, cbl ? "#ef4444" : "#facc15", a.kind === "jet" ? 8 : 7, "star");
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 5);
   if (mission) blip(mission.x, mission.z, mission.stage === "pickup" ? blipCol("pickup") : blipCol("drop"), 11, "star");
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 7, "pin");
@@ -7160,7 +7163,7 @@ function drawBigMap() {
   ctx.fillStyle = "#fff"; ctx.font = `700 ${10 * dpr}px 'Barlow Condensed', sans-serif`; ctx.textAlign = "center"; ctx.fillText(targetM + " M", bx + barW / 2, by - 8 * dpr);
 }
 function legend() {
-  const L = [["You", "#fff"], ["Your car", blipCol("car")], ["Mission pickup", blipCol("pickup"), "st"], ["Drop-off", blipCol("drop"), "st"], ["Waypoint", blipCol("wp")], ["Golden pickle", blipCol("pickle")], ["Ammo / Weapons", blipCol("party"), "sq"], ["Helipad / Bank / Fuel", "#f2c94c"], ["Police", blipCol("copA"), S.cbBlips ? "sq" : ""]];
+  const L = [["You", "#fff"], ["Your car", blipCol("car")], ["Mission pickup", blipCol("pickup"), "st"], ["Drop-off", blipCol("drop"), "st"], ["Waypoint", blipCol("wp")], ["Golden pickle", blipCol("pickle")], ["Ammo / Weapons", blipCol("party"), "sq"], ["Helipad / Bank / Fuel", "#f2c94c"], ["Police", blipCol("copA"), S.cbBlips ? "sq" : ""], ["Budget Army (T-72 / MiG)", "#ef4444", "st"]];
   $("legendList").innerHTML = L.map(([n, c, s]) => `<div class="li"><i class="${s || ""}" style="background:${c}"></i>${n}</div>`).join("") + `<p style="font:500 12px/1.5 var(--body);color:rgba(255,255,255,.6);margin-top:12px">Districts: ${DLABELS.filter((d) => !d[0].includes("Ocean")).map((d) => d[0]).join(" · ")}</p>`;
 }
 {
@@ -9968,6 +9971,6 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261128191420"></script>
+<script type="module" src="dgm-military.js?v=20261128192650"></script>
 </body>
 </html>

@@ -97,8 +97,19 @@ const MAT = {
   white: new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.5, metalness: 0.15 }),
   helmet: new THREE.MeshPhysicalMaterial({ color: 0x3f7f2a, roughness: 0.3, metalness: 0.1, clearcoat: 1 }),
   gear: new THREE.MeshStandardMaterial({ color: 0xd6d8da, roughness: 0.4, metalness: 0.6 }),
+  rusOlive: new THREE.MeshStandardMaterial({ color: 0x455234, roughness: 0.86, metalness: 0.16 }),
+  rusRust: new THREE.MeshStandardMaterial({ color: 0x6e4222, roughness: 0.94, metalness: 0.1 }),
+  rusStar: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55, metalness: 0.1 }),
+  rusSilver: new THREE.MeshStandardMaterial({ color: 0xa6aeb6, map: panelTex, roughness: 0.44, metalness: 0.38, envMapIntensity: 1.25 }),
+  rusCone: new THREE.MeshStandardMaterial({ color: 0x2c6e3b, roughness: 0.45, metalness: 0.2 }),
   add: (col, op = 1) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
 };
+const redStarTex = (() => {
+  const [c, x] = cv(128, 128); x.clearRect(0, 0, 128, 128);
+  const star = (r, col) => { x.fillStyle = col; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.4 : r; x.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr); } x.closePath(); x.fill(); };
+  star(56, "#f8fafc"); star(49, "#dc2626");
+  return mkTex(c, false);
+})();
 camoTex.repeat.set(0.9, 0.9); panelTex.repeat.set(0.25, 0.25);
 
 // pad ring like the expansion's (base update spins userData.ring and hides it while boarded)
@@ -620,7 +631,8 @@ function boom(x, y, z, power = 1, opt = {}) {
     if (d < R + 3) yeetCar(c, dx / (d || 1), dz / (d || 1), (1 - d / (R + 3)) * power, opt.src !== "none");
   }
   for (const pr of PROPS) { const dx = pr.x - x, dz = pr.z - z, d = Math.hypot(dx, dz); if (d < R) C.hitProp(pr, dx / (d || 1) * 12, 9 + rnd(0, 5), dz / (d || 1) * 12); }
-  if (opt.src !== "none" && C.mode === "game") C.addHeat(Math.round(10 * power), opt.why || pick(["MILITARY-GRADE CHAOS!", "EXPLOSION!", "KA-BRINE!"]));
+  if (!opt.fromArmy) hitArmyArea(x, y, z, R + 5, 115 * power);
+  if (opt.src !== "none" && !opt.fromArmy && C.mode === "game") C.addHeat(Math.round(10 * power), opt.why || pick(["MILITARY-GRADE CHAOS!", "EXPLOSION!", "KA-BRINE!"]));
 }
 function yeetCar(c, nx, nz, k, byMe = true) {
   if (k <= 0) return;
@@ -680,6 +692,7 @@ function updateBullets(dt) {
     let dead = b.life > 2.2;
     const sx = b.x - b.px, sy = b.y - b.py, sz = b.z - b.pz, L2 = sx * sx + sy * sy + sz * sz || 1;
     const segD = (x, y, z) => { const t = clamp(((x - b.px) * sx + (y - b.py) * sy + (z - b.pz) * sz) / L2, 0, 1); return [Math.hypot(b.px + sx * t - x, b.py + sy * t - y, b.pz + sz * t - z), t]; };
+    if (!dead && hitArmyPoint(b.x, b.y, b.z, 3.6, 5.2, b.kind === "brrt" ? 30 : b.kind === "jet" ? 18 : 7)) { C.emitSparks(b.x, b.y, b.z, 8); dead = true; }
     if (!dead) for (const c of cars) { if (c.off) continue; const [d, t] = segD(c.x, (c.y || 0) + 0.8, c.z); if (d < 1.9) { bulletImpact(b, b.px + sx * t, b.py + sy * t, b.pz + sz * t, c, null); dead = true; break; } }
     if (!dead) for (const p of peds) { if (p.state === "dead" || p.state === "tumble") continue; const [d, t] = segD(p.x, (p.y || 0) + 0.9, p.z); if (d < 0.8) { bulletImpact(b, p.x, p.y + 0.9, p.z, null, p); dead = true; break; } }
     if (!dead) { const g = gY(b.x, b.z); if (b.y <= g) { bulletImpact(b, b.x, g, b.z); dead = true; } else if (b.y < g + 14 && C.solidAt(b.x, b.z)) { C.emitSparks(b.px, b.py, b.pz, 4); dead = true; } }
@@ -703,6 +716,7 @@ function updateShells(dt) {
     s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt); s.m.position.copy(s.p); s.m.lookAt(_v1.copy(s.p).add(s.v));
     if (Math.random() < 0.6) C.emitSmoke(s.p.x, s.p.y, s.p.z, 0.18, 0.5, 0.05, 0.9);
     let hit = s.t > 6, at = s.p;
+    if (!hit && hitArmyPoint(s.p.x, s.p.y, s.p.z, 4.0, 6.0, 140)) hit = true;
     if (!hit) for (const c of cars) { if (c.off) continue; if (Math.hypot(c.x - s.p.x, c.z - s.p.z) < 2.8 && Math.abs((c.y || 0) + 0.8 - s.p.y) < 2.2) { hit = true; break; } }
     if (!hit) { const g = gY(s.p.x, s.p.z); if (s.p.y <= g) { hit = true; at = V3(s.p.x, g, s.p.z); } else if (s.p.y < g + 18 && C.solidAt(s.p.x, s.p.z)) { hit = true; at = p0; } }
     if (hit) { scene.remove(s.m); SHELLS.splice(i, 1); boom(at.x, at.y, at.z, 1.35, { why: "TANK SHELLING!" }); }
@@ -723,7 +737,7 @@ function updateMissiles(dt) {
       if (s.t < s.ign) { s.v.y -= 9.8 * dt; s.fl.visible = false; }
       else {
         s.fl.visible = true; const sp = Math.min(330, s.v.length() + 140 * dt);
-        if (s.target && !s.target.off) { _v1.set(s.target.x - s.p.x, (s.target.y || 0) + 0.8 - s.p.y, s.target.z - s.p.z).normalize(); _v2.copy(s.v).normalize(); const ang = _v2.angleTo(_v1), mx = 2.6 * dt; if (ang > 1e-4) _v2.lerp(_v1, Math.min(1, mx / ang)).normalize(); s.v.copy(_v2).multiplyScalar(sp); }
+        if (s.target && !s.target.off && !s.target.dead) { _v1.set(s.target.x - s.p.x, (s.target.y || 0) + 0.8 - s.p.y, s.target.z - s.p.z).normalize(); _v2.copy(s.v).normalize(); const ang = _v2.angleTo(_v1), mx = 3.2 * dt; if (ang > 1e-4) _v2.lerp(_v1, Math.min(1, mx / ang)).normalize(); s.v.copy(_v2).multiplyScalar(sp); }
         else s.v.setLength(sp);
         C.emitSmoke(s.p.x, s.p.y, s.p.z, 0.3, 0.9, 0.1, 0.95);
       }
@@ -734,7 +748,8 @@ function updateMissiles(dt) {
     const g = gY(s.p.x, s.p.z);
     if (s.p.y <= g) { hit = true; at = V3(s.p.x, g, s.p.z); }
     else if (s.p.y < g + 14 && C.solidAt(s.p.x, s.p.z)) hit = true;
-    else if (s.target && Math.hypot(s.target.x - s.p.x, s.target.z - s.p.z) < 4 && Math.abs((s.target.y || 0) - s.p.y) < 5) hit = true;
+    else if (s.kind !== "bomb" && hitArmyPoint(s.p.x, s.p.y, s.p.z, 4.5, 7.5, 160)) hit = true;
+    else if (s.target && !s.target.dead && Math.hypot(s.target.x - s.p.x, s.target.z - s.p.z) < 5 && Math.abs((s.target.y || 0) - s.p.y) < 6) hit = true;
     else if (s.kind !== "bomb") for (const c of traffic.concat(cops)) if (!c.off && Math.hypot(c.x - s.p.x, c.z - s.p.z) < 2.6 && Math.abs((c.y || 0) + 0.8 - s.p.y) < 2) { hit = true; break; }
     if (hit) { scene.remove(s.m); MSL.splice(i, 1); boom(at.x, at.y, at.z, s.kind === "bomb" ? 2.1 : s.kind === "rocket" ? 0.95 : 1.6, { why: s.kind === "bomb" ? "BRINE BOMB!" : s.kind === "rocket" ? "ROCKET STRIKE!" : "DILL PICKLE MISSILE!" }); }
   }
@@ -861,6 +876,15 @@ function updateTank(dt, active) {
       if (sp > 1.2 && Math.abs(lz) < 4.6) crushCar(c);
       else { const push = (2.9 - Math.abs(lx)) * Math.sign(lx || 1); c.x += cs * push * 0.3; c.z -= sn * push * 0.3; }
       t.speed *= 0.985;
+    }
+  }
+  for (const rt of ARMY.tanks) {
+    if (rt.dead) continue;
+    const dx = rt.x - t.x, dz = rt.z - t.z, d = Math.hypot(dx, dz);
+    if (d < 5.6 && d > 0.01) {
+      const nx = dx / d, nz = dz / d, pen = 5.6 - d;
+      rt.x += nx * pen * 0.7; rt.z += nz * pen * 0.7;
+      if (sp > 2.5) { damageArmyTank(rt, sp * 6.5); C.emitSparks((t.x + rt.x) / 2, t.y + 1.2, (t.z + rt.z) / 2, 16); C.sfxCrash(16); t.speed *= 0.75; }
     }
   }
   if (sp > 0.8) for (const p of peds) {
@@ -1266,6 +1290,8 @@ function sonicBoom(v) {
 }
 function findLock(v) {
   const f = fwdOf(v, V3()); let best = null, ba = 0.55;
+  for (const a of ARMY.jets.concat(ARMY.tanks)) { if (a.dead) continue; _v1.set(a.x - v.x, (a.y || 0) - v.y, a.z - v.z); const d = _v1.length(); if (d > 1800 || d < 25) continue; const ang = _v1.divideScalar(d).angleTo(f); if (ang < ba) { ba = ang; best = a; } }
+  if (best) return best;
   for (const c of traffic.concat(cops)) { if (c.off) continue; _v1.set(c.x - v.x, (c.y || 0) - v.y, c.z - v.z); const d = _v1.length(); if (d > 1500 || d < 30) continue; const a = _v1.divideScalar(d).angleTo(f); if (a < ba) { ba = a; best = c; } }
   return best;
 }
@@ -1516,6 +1542,509 @@ function drawFlightHud(W, H, v) {
 }
 
 // =====================================================================
+// BUDGET RUSSIAN SURPLUS ARMY PURSUIT (triggered when stealing cop car or tank!)
+// They bought cheap surplus T-72s & MiG-21s so they aren't very good.
+// =====================================================================
+const starDecalMat = new THREE.MeshBasicMaterial({ map: redStarTex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+const rusShellGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.85, 8); rusShellGeo.rotateX(Math.PI / 2);
+const rusRktGeo = new THREE.CylinderGeometry(0.09, 0.09, 1.35, 8); rusRktGeo.rotateX(Math.PI / 2);
+
+function buildRussianTank() {
+  const root = new THREE.Group();
+  // Low-profile Soviet olive hull + rusty armor patches
+  mesh(polyLoft([
+    hex6(-3.4, 1.62, 1.38, 1.05, 1.48, 0.45, 1.42),
+    hex6(-1.8, 1.72, 1.44, 1.08, 1.56, 0.45, 1.5),
+    hex6(2.1, 1.72, 1.44, 1.08, 1.56, 0.45, 1.5),
+    hex6(3.55, 1.58, 0.96, 0.82, 1.46, 0.56, 1.4)
+  ]), MAT.rusOlive, root);
+  mesh(boxG(1.15, 0.08, 1.25), MAT.rusRust, root, 0.42, 1.44, -1.6); // rusty engine deck patch
+  mesh(boxG(0.75, 0.42, 1.6), MAT.rusRust, root, -1.7, 0.95, 0.5); // rusty skirt patch
+  // Track runs + 5 iconic large Soviet road wheels per side
+  for (const s of [-1, 1]) {
+    mesh(boxG(0.62, 0.95, 6.75), MAT.rubber, root, s * 1.44, 0.5, 0.05);
+    mesh(boxG(0.68, 0.34, 6.95), MAT.rusOlive, root, s * 1.48, 1.08, 0.05);
+    for (let i = 0; i < 5; i++) {
+      mesh(cylX(0.42, 0.58, 14), MAT.dark, root, s * 1.45, 0.44, -2.2 + i * 1.12);
+      mesh(cylX(0.24, 0.62, 12), MAT.rusOlive, root, s * 1.45, 0.44, -2.2 + i * 1.12);
+    }
+  }
+  // Classic twin rear external diesel fuel drums + smoky exhaust + snorkel log
+  for (const s of [-0.72, 0.72]) mesh(cylX(0.32, 1.18, 12), MAT.rusRust, root, s, 1.32, -3.55);
+  mesh(cylZ(0.11, 0.11, 1.2, 8), MAT.dark, root, -1.35, 1.28, -3.25); // exhaust stub
+  mesh(cylX(0.16, 2.7, 8), MAT.rusRust, root, 0, 0.95, -3.62); // unditching log
+  // Detachable cast hemisphere "frying-pan" dome turret (pops off on Turret Toss!)
+  const turret = new THREE.Group(); turret.position.set(0, 1.46, 0.15); root.add(turret);
+  const dome = mesh(new THREE.SphereGeometry(1.42, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), MAT.rusOlive, turret);
+  dome.scale.set(1.06, 0.72, 1.18);
+  mesh(boxG(0.75, 0.58, 0.65), MAT.dark, turret, 0, 0.42, 1.48); // mantlet
+  // Long 125mm barrel + bore evacuator
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.46, 1.6); turret.add(barrel);
+  mesh(cylZ(0.11, 0.09, 4.6, 12), MAT.rusOlive, barrel, 0, 0, 2.3);
+  mesh(cylZ(0.16, 0.16, 0.85, 12), MAT.rusRust, barrel, 0, 0, 2.05); // bore evacuator
+  mesh(cylZ(0.08, 0.08, 0.16, 10), MAT.dark, barrel, 0, 0, 4.62);
+  // Commander cupola + red star emblems on turret cheeks
+  mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.34, 12), MAT.rusOlive, turret, -0.45, 0.96, -0.2);
+  for (const s of [-1, 1]) {
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), starDecalMat);
+    st.position.set(s * 1.42, 0.48, 0.25); st.rotation.y = s * Math.PI / 2; turret.add(st);
+  }
+  // Comical welded "cope cage" slatted metal roof rack
+  for (const [cx, cz] of [[-0.92, -0.75], [0.92, -0.75], [-0.92, 0.75], [0.92, 0.75]]) {
+    mesh(boxG(0.06, 0.85, 0.06), MAT.rusRust, turret, cx, 1.32, cz);
+  }
+  for (let i = -2; i <= 2; i++) mesh(boxG(2.05, 0.05, 0.09), MAT.rusRust, turret, 0, 1.74, i * 0.36);
+  for (const sx of [-0.95, 0.95]) mesh(boxG(0.06, 0.06, 1.62), MAT.rusRust, turret, sx, 1.74, 0);
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6), MAT.add(0xffaa30, 0.95));
+  flash.position.set(0, 0, 4.75); flash.visible = false; barrel.add(flash);
+  root.userData = { turret, barrel, flash };
+  return root;
+}
+
+function buildRussianJet() {
+  const root = new THREE.Group();
+  // Iconic MiG-21 pencil-tube bare-metal fuselage
+  mesh(cylZ(0.58, 0.72, 11.4, 14), MAT.rusSilver, root, 0, 0, 0.2);
+  mesh(cylZ(0.72, 0.62, 1.8, 14), MAT.rusSilver, root, 0, 0, 6.4); // forward nose ring
+  mesh(cylZ(0.54, 0.54, 0.4, 14), MAT.dark, root, 0, 0, 7.22); // open intake mouth
+  // Iconic MiG-21 green radar shock cone protruding from nose intake!
+  const cone = mesh(new THREE.ConeGeometry(0.36, 1.65, 14), MAT.rusCone, root, 0, 0, 7.65, Math.PI / 2);
+  void cone;
+  // Dorsal avionics spine + framed bubble canopy
+  mesh(boxG(0.46, 0.42, 7.4), MAT.rusOlive, root, 0, 0.68, -0.8);
+  const can = mesh(new THREE.SphereGeometry(0.56, 14, 10), MAT.canopyClr, root, 0, 0.64, 3.25);
+  can.scale.set(0.82, 0.72, 2.35);
+  // Sharp cropped delta wings + red stars + underwing rocket pods
+  for (const s of [-1, 1]) {
+    const w = mesh(wingPanel(
+      { x: s * 0.65, y: -0.05, zLE: 2.3, zTE: -2.6, t: 0.22 },
+      { x: s * 4.75, y: -0.18, zLE: -1.65, zTE: -2.65, t: 0.08 }
+    ), MAT.rusSilver, root);
+    void w;
+    // Red star wing roundels (top & bottom)
+    for (const wy of [0.12, -0.22]) {
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), starDecalMat);
+      st.position.set(s * 2.75, wy, -1.35); st.rotation.x = -Math.PI / 2; root.add(st);
+    }
+    // Swept horizontal tailplane
+    mesh(wingPanel(
+      { x: s * 0.55, y: -0.05, zLE: -4.1, zTE: -5.4, t: 0.12 },
+      { x: s * 2.25, y: -0.1, zLE: -5.1, zTE: -5.65, t: 0.06 }
+    ), MAT.rusSilver, root);
+    // Rusty underwing rocket pod
+    mesh(cylZ(0.2, 0.2, 1.75, 10), MAT.rusRust, root, s * 2.4, -0.38, -0.65);
+  }
+  // Tall swept vertical tailfin + red star insignia on both sides
+  const fin = mesh(new THREE.ExtrudeGeometry((() => {
+    const sh = new THREE.Shape(); sh.moveTo(-2.6, 0.55); sh.lineTo(-4.7, 3.15); sh.lineTo(-5.65, 3.15); sh.lineTo(-5.35, 0.55); sh.closePath(); return sh;
+  })(), { depth: 0.14, bevelEnabled: false }), MAT.rusSilver, root, 0.07, 0, 0);
+  fin.rotation.y = -Math.PI / 2;
+  for (const s of [-1, 1]) {
+    const fst = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), starDecalMat);
+    fst.position.set(s * 0.1, 2.05, -4.65); fst.rotation.y = s * Math.PI / 2; root.add(fst);
+  }
+  // Exhaust nozzle + sputtering orange flame
+  mesh(cylZ(0.48, 0.56, 0.9, 14), MAT.nozzle, root, 0, 0, -5.75);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.4, 10, 1, true), MAT.add(0xff7a1a, 0.78));
+  flame.rotation.x = -Math.PI / 2; flame.position.set(0, 0, -7.8); root.add(flame);
+  root.userData = { flame };
+  return root;
+}
+
+const ARMY_CHATTER = [
+  "📻 ARMY HQ: T-72 #1 THREW A TRACK... AGAIN!",
+  "📻 ARMY HQ: MIG-21 PILOT FORGOT TO REMOVE ENGINE COVERS!",
+  "📻 ARMY HQ: TARGET LOCK FAILED — AIMING BY VIBES!",
+  "📻 ARMY HQ: OUR T-55 TURRET ONLY TURNS LEFT TODAY!",
+  "📻 ARMY HQ: COMRADE PILOT, THAT'S A PALM TREE NOT THE SUSPECT!",
+  "📻 ARMY HQ: HALF OUR SHELLS ARE FROM 1963 — WATCH FOR DUDS!",
+  "📻 ARMY HQ: MIG FUEL GAUGE SAYS 'MAYBE'!"
+];
+const ARMY = {
+  active: false, reason: "", graceT: 0, spawnT: 0, chatterT: 0, kills: 0,
+  tanks: [], jets: [], shells: [], rockets: [], tossedTurrets: [],
+  hudEl: null
+};
+window.__dgmArmyBlips = [];
+(() => {
+  const el = document.createElement("div");
+  el.id = "dgm-army-hud";
+  el.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:925;display:none;pointer-events:none;padding:6px 14px;border-radius:999px;background:rgba(127,29,29,.88);border:1.5px solid rgba(250,204,21,.85);color:#fef08a;font:800 13px/1.1 'Barlow Condensed',Impact,sans-serif;letter-spacing:1.1px;text-transform:uppercase;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap;";
+  document.body.appendChild(el);
+  ARMY.hudEl = el;
+})();
+
+function armyTargetPos() {
+  const v = myVeh();
+  if (v) return V3(v.x, v.y || gY(v.x, v.z), v.z);
+  const me = C.ME || D;
+  return V3(me.x, me.y != null ? me.y : gY(me.x, me.z), me.z);
+}
+function spawnRussianTank(nearPos) {
+  let sx = nearPos.x + 125, sz = nearPos.z + 40;
+  for (let tries = 0; tries < 24; tries++) {
+    const a = rnd(0, Math.PI * 2), dist = rnd(105, 165);
+    const tx = nearPos.x + Math.cos(a) * dist, tz = nearPos.z + Math.sin(a) * dist;
+    if (C.groundH(tx, tz) > -0.25 && !C.solidAt(tx, tz)) { sx = tx; sz = tz; break; }
+  }
+  const m = buildRussianTank();
+  const sy = gY(sx, sz);
+  const h = Math.atan2(nearPos.x - sx, nearPos.z - sz);
+  m.position.set(sx, sy, sz); m.rotation.y = h;
+  scene.add(m);
+  const rt = {
+    kind: "tank", name: Math.random() < 0.5 ? "T-72B RUSTBUCKET" : "T-55M BORSCHT-BOX",
+    mesh: m, x: sx, y: sy, z: sz, h, speed: 0, tYaw: 0,
+    hp: 110, dead: false, deadT: 0, fireCd: rnd(2.2, 4.0), stallT: 0, nextStall: rnd(9, 17)
+  };
+  ARMY.tanks.push(rt);
+  return rt;
+}
+function spawnRussianJet(nearPos) {
+  const a = rnd(0, Math.PI * 2), dist = rnd(260, 360);
+  const sx = nearPos.x + Math.cos(a) * dist, sz = nearPos.z + Math.sin(a) * dist;
+  const sy = Math.max(gY(sx, sz), nearPos.y) + rnd(62, 102);
+  const h = Math.atan2(nearPos.x - sx, nearPos.z - sz);
+  const m = buildRussianJet();
+  m.position.set(sx, sy, sz);
+  scene.add(m);
+  const rj = {
+    kind: "jet", name: Math.random() < 0.55 ? "MiG-21 FLOPBED" : "Su-25 SMOKEFROG",
+    mesh: m, x: sx, y: sy, z: sz, h, pitch: 0, roll: 0, speed: rnd(50, 58),
+    hp: 65, dead: false, crashing: false, deadT: 0, fireCd: rnd(2.5, 4.5),
+    phase: rnd(0, 6.28), coughT: rnd(7, 14), pullUpT: 0, vy: 0
+  };
+  ARMY.jets.push(rj);
+  return rj;
+}
+function triggerArmy(reason = "cop") {
+  const wasActive = ARMY.active;
+  ARMY.active = true;
+  ARMY.reason = reason;
+  ARMY.graceT = 18;
+  ARMY.chatterT = Math.min(ARMY.chatterT || 7, 7);
+  if (C.mode === "game" && !C.W.noHeat) {
+    C.addHeat(Math.max(0, 36 - C.W.heat), reason === "tank" ? "TANK STOLEN — ARMY DEPLOYED!" : "COP CAR STOLEN — ARMY DEPLOYED!");
+  }
+  const tp = armyTargetPos();
+  while (ARMY.tanks.filter((t) => !t.dead).length < 2) spawnRussianTank(tp);
+  while (ARMY.jets.filter((j) => !j.dead && !j.crashing).length < 2) spawnRussianJet(tp);
+  if (!wasActive) {
+    C.toast("🚨 ARMY MOBILIZED! WATCH OUT FOR BUDGET RUSSIAN T-72s & MiG-21s!", "red");
+  }
+}
+function clearArmy() {
+  ARMY.active = false; ARMY.reason = ""; ARMY.graceT = 0;
+  for (const rt of ARMY.tanks) scene.remove(rt.mesh);
+  for (const rj of ARMY.jets) scene.remove(rj.mesh);
+  for (const s of ARMY.shells) scene.remove(s.m);
+  for (const r of ARMY.rockets) scene.remove(r.m);
+  for (const tt of ARMY.tossedTurrets) scene.remove(tt.m);
+  ARMY.tanks.length = 0; ARMY.jets.length = 0; ARMY.shells.length = 0; ARMY.rockets.length = 0; ARMY.tossedTurrets.length = 0;
+  window.__dgmArmyBlips = [];
+  if (ARMY.hudEl) ARMY.hudEl.style.display = "none";
+}
+function damageArmyTank(rt, amt) {
+  if (rt.dead) return;
+  rt.hp -= amt;
+  if (rt.hp <= 0) {
+    rt.dead = true; rt.deadT = 0; ARMY.kills++;
+    // Classic T-72 Turret Toss! Detach turret and launch it spinning into the sky!
+    const U = rt.mesh.userData;
+    if (U && U.turret && U.turret.parent) {
+      rt.mesh.updateMatrixWorld(true);
+      const wp = V3(), wq = new THREE.Quaternion();
+      U.turret.getWorldPosition(wp); U.turret.getWorldQuaternion(wq);
+      U.turret.parent.remove(U.turret);
+      U.turret.position.copy(wp); U.turret.quaternion.copy(wq);
+      scene.add(U.turret);
+      ARMY.tossedTurrets.push({ m: U.turret, p: wp, v: V3(rnd(-5, 5), rnd(22, 29), rnd(-5, 5)), rx: rnd(-7, 7), rz: rnd(-7, 7), t: 0 });
+    }
+    boom(rt.x, rt.y + 1.2, rt.z, 1.3, { src: "none", fromArmy: true, quiet: true });
+    popText(rt.x, rt.y + 4.2, rt.z, pick(["TURRET TOSS! +$500", "BLYAT-BOOM! +$500", "RUST-TOAST! +$500"]), "#fde047");
+    if (C.mode === "game") C.addCash(500, rt.name + " DESTROYED");
+  }
+}
+function damageArmyJet(rj, amt) {
+  if (rj.dead || rj.crashing) return;
+  rj.hp -= amt;
+  if (rj.hp <= 0) {
+    rj.crashing = true; rj.deadT = 0; rj.vy = -8; ARMY.kills++;
+    boom(rj.x, rj.y, rj.z, 1.15, { src: "none", fromArmy: true, quiet: true });
+    popText(rj.x, rj.y + 3, rj.z, pick(["SMOKED MIG! +$750", "FLOPBED DOWN! +$750", "EJECTED! +$750"]), "#fde047");
+    if (C.mode === "game") C.addCash(750, rj.name + " SHOT DOWN");
+  }
+}
+function hitArmyPoint(x, y, z, rTank, rJet, dmg) {
+  for (const rt of ARMY.tanks) {
+    if (rt.dead) continue;
+    if (Math.hypot(rt.x - x, rt.z - z) < rTank && Math.abs((rt.y + 1.2) - y) < 2.8) { damageArmyTank(rt, dmg); return true; }
+  }
+  for (const rj of ARMY.jets) {
+    if (rj.dead || rj.crashing) continue;
+    if (Math.hypot(rj.x - x, rj.y - y, rj.z - z) < rJet) { damageArmyJet(rj, dmg); return true; }
+  }
+  return false;
+}
+function hitArmyArea(x, y, z, radius, dmg) {
+  for (const rt of ARMY.tanks) {
+    if (rt.dead) continue;
+    const d = Math.hypot(rt.x - x, rt.z - z);
+    if (d < radius && Math.abs((rt.y + 1.2) - y) < radius * 0.7) damageArmyTank(rt, dmg * (1 - d / (radius * 1.2)));
+  }
+  for (const rj of ARMY.jets) {
+    if (rj.dead || rj.crashing) continue;
+    const d = Math.hypot(rj.x - x, rj.y - y, rj.z - z);
+    if (d < radius + 5) damageArmyJet(rj, dmg * (1 - d / ((radius + 5) * 1.2)));
+  }
+}
+function armySplashPlayer(x, y, z, power) {
+  const tp = armyTargetPos(), d = Math.hypot(tp.x - x, tp.z - z);
+  if (d > 14 * power) return;
+  const k = clamp(1 - d / (14 * power), 0, 1);
+  camState.shake += 0.65 * k;
+  const nx = (tp.x - x) / (d || 1), nz = (tp.z - z) / (d || 1);
+  if (!myVeh() && !D.onFoot && C.P) {
+    C.P.vx += nx * 9 * k; C.P.vz += nz * 9 * k; C.P.vy = Math.max(C.P.vy || 0, 2.5 * k);
+  }
+}
+function fireRussianTankShell(rt, tp) {
+  const U = rt.mesh.userData; if (!U || !U.barrel) return;
+  rt.mesh.updateMatrixWorld(true);
+  const muzzle = U.barrel.localToWorld(V3(0, 0, 4.7));
+  // Terrible aim: huge random scatter so they miss constantly!
+  const yaw = rt.h + rt.tYaw + rnd(-0.26, 0.26);
+  const dist = Math.hypot(tp.x - muzzle.x, tp.z - muzzle.z);
+  const pitch = clamp(Math.atan2(tp.y - muzzle.y + dist * 0.08, dist) + rnd(-0.08, 0.08), -0.05, 0.36);
+  const dir = V3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
+  const dud = Math.random() < 0.28;
+  const m = new THREE.Mesh(rusShellGeo, MAT.add(dud ? 0x9ca3af : 0xff6b35, 0.95));
+  m.position.copy(muzzle); scene.add(m);
+  ARMY.shells.push({ m, p: muzzle, v: dir.multiplyScalar(72), t: 0, dud });
+  if (U.flash) { U.flash.visible = true; U.flash.userData.t = 0.08; }
+  C.emitSmoke(muzzle.x, muzzle.y, muzzle.z, 0.35, 1.3, 0.35, 0.7);
+  if (Math.hypot(tp.x - rt.x, tp.z - rt.z) < 220) C.sfxBoom(0.45);
+}
+function fireRussianJetRocket(rj, tp) {
+  const fwd = V3(Math.sin(rj.h), Math.sin(rj.pitch), Math.cos(rj.h)).normalize();
+  // Wildly inaccurate unguided dumb rockets
+  const aim = V3(tp.x - rj.x, tp.y - rj.y, tp.z - rj.z).normalize();
+  const dir = fwd.clone().lerp(aim, 0.55).add(V3(rnd(-0.30, 0.30), rnd(-0.14, 0.14), rnd(-0.30, 0.30))).normalize();
+  const pos = V3(rj.x + rnd(-2, 2), rj.y - 0.5, rj.z + rnd(-2, 2));
+  const m = new THREE.Mesh(rusRktGeo, MAT.add(0xff8c42, 0.95));
+  m.position.copy(pos); scene.add(m);
+  ARMY.rockets.push({ m, p: pos, v: dir.multiplyScalar(118), t: 0 });
+  if (Math.hypot(tp.x - rj.x, tp.z - rj.z) < 380) sfxWhoosh(0.35, 1100);
+}
+function updateArmy(dt) {
+  const play = C.mode === "game";
+  if (!play) {
+    if (C.mode === "busted") clearArmy();
+    if (ARMY.hudEl) ARMY.hudEl.style.display = "none";
+    return;
+  }
+  const tp = armyTargetPos();
+  if (ARMY.active) {
+    ARMY.graceT = Math.max(0, ARMY.graceT - dt);
+    const stolenVehicleActive = myVeh() === tank || (!D.onFoot && !myVeh() && C.P && C.P.kind === "cop");
+    if (ARMY.graceT <= 0 && !stolenVehicleActive && C.W.stars === 0) {
+      C.toast("📻 ARMY STANDING DOWN — THEY RAN OUT OF DIESEL", "gold");
+      clearArmy();
+      return;
+    }
+    // Keep up to 2 T-72s and 2 MiG-21s rolling in (slowly, because Russian logistics!)
+    ARMY.spawnT -= dt;
+    if (ARMY.spawnT <= 0) {
+      ARMY.spawnT = 8.5;
+      if (ARMY.tanks.filter((t) => !t.dead).length < 2) spawnRussianTank(tp);
+      if (ARMY.jets.filter((j) => !j.dead && !j.crashing).length < 2) spawnRussianJet(tp);
+    }
+    ARMY.chatterT -= dt;
+    if (ARMY.chatterT <= 0) {
+      ARMY.chatterT = rnd(14, 22);
+      C.toast(pick(ARMY_CHATTER), "red");
+    }
+  }
+  // --- Update Russian Tanks ---
+  for (let i = ARMY.tanks.length - 1; i >= 0; i--) {
+    const rt = ARMY.tanks[i], U = rt.mesh.userData;
+    if (U && U.flash && U.flash.visible) { U.flash.userData.t -= dt; if (U.flash.userData.t <= 0) U.flash.visible = false; }
+    if (rt.dead) {
+      rt.deadT += dt;
+      if (Math.random() < dt * 7) C.emitSmoke(rt.x, rt.y + 1.3, rt.z, 0.45, 2.2, 0.5, 0.12);
+      if (rt.deadT > 16) { scene.remove(rt.mesh); ARMY.tanks.splice(i, 1); }
+      continue;
+    }
+    const dx = tp.x - rt.x, dz = tp.z - rt.z, dist = Math.hypot(dx, dz);
+    // Despawn & redeploy if player sped way out of range (these tanks are super slow!)
+    if (dist > 460) { scene.remove(rt.mesh); ARMY.tanks.splice(i, 1); continue; }
+    // Random stalls / thrown tracks!
+    rt.nextStall -= dt;
+    if (rt.stallT > 0) {
+      rt.stallT -= dt;
+      rt.speed *= Math.exp(-dt * 4);
+      if (Math.random() < dt * 10) C.emitSmoke(rt.x, rt.y + 1.5, rt.z, 0.55, 2.0, 0.5, 0.14);
+    } else if (rt.nextStall <= 0) {
+      rt.stallT = rnd(2.6, 4.0); rt.nextStall = rnd(14, 24);
+      if (dist < 180) popText(rt.x, rt.y + 3.2, rt.z, pick(["STALLED!", "THROWN TRACK!", "ENGINE SPUTTER!"]), "#fb923c");
+    } else {
+      const wantH = Math.atan2(dx, dz);
+      const dh = wrapA(wantH - rt.h);
+      rt.h = wrapA(rt.h + clamp(dh, -0.55 * dt, 0.55 * dt));
+      const wantSpd = dist > 52 ? 10.5 : dist < 28 ? 0 : 5.5;
+      rt.speed = lerp(rt.speed, wantSpd * Math.max(0.2, Math.cos(dh)), dt * 1.4);
+    }
+    const nx = rt.x + Math.sin(rt.h) * rt.speed * dt, nz = rt.z + Math.cos(rt.h) * rt.speed * dt;
+    if (!C.solidAt(nx, nz) && C.groundH(nx, nz) > -0.3) { rt.x = nx; rt.z = nz; }
+    else { rt.h = wrapA(rt.h + 0.9 * dt); rt.speed *= 0.4; }
+    rt.y = gY(rt.x, rt.z);
+    // Constant smoky diesel exhaust
+    if (Math.random() < dt * 9) {
+      C.emitSmoke(rt.x - Math.sin(rt.h) * 3.4, rt.y + 1.35, rt.z - Math.cos(rt.h) * 3.4, 0.3, 1.5, 0.45, 0.16);
+    }
+    // Slow creaky turret traversal + lousy aim wobble
+    const aimH = Math.atan2(dx, dz) + Math.sin(C.gameTime * 1.3 + i * 2) * 0.16;
+    const rel = wrapA(aimH - rt.h);
+    rt.tYaw = wrapA(rt.tYaw + clamp(wrapA(rel - rt.tYaw), -0.48 * dt, 0.48 * dt));
+    if (U && U.turret && U.turret.parent === rt.mesh) U.turret.rotation.y = rt.tYaw;
+    rt.mesh.position.set(rt.x, rt.y, rt.z);
+    rt.mesh.rotation.set(0, rt.h, 0);
+    // Fire inaccurate cannon every 4.5-6.5s
+    rt.fireCd -= dt;
+    if (rt.fireCd <= 0 && rt.stallT <= 0 && dist < 250 && dist > 22 && Math.abs(wrapA(rel - rt.tYaw)) < 0.42) {
+      rt.fireCd = rnd(4.5, 6.5);
+      fireRussianTankShell(rt, tp);
+    }
+  }
+  // --- Update Russian MiG-21 Jets ---
+  for (let i = ARMY.jets.length - 1; i >= 0; i--) {
+    const rj = ARMY.jets[i], U = rj.mesh.userData;
+    if (rj.dead) { scene.remove(rj.mesh); ARMY.jets.splice(i, 1); continue; }
+    if (rj.crashing) {
+      rj.deadT += dt;
+      rj.vy -= 18 * dt;
+      rj.h += dt * 2.4;
+      rj.roll += dt * 5.2;
+      rj.pitch = clamp(rj.pitch - dt * 0.6, -1.1, 0.4);
+      rj.x += Math.sin(rj.h) * rj.speed * 0.65 * dt;
+      rj.z += Math.cos(rj.h) * rj.speed * 0.65 * dt;
+      rj.y += rj.vy * dt;
+      if (Math.random() < dt * 20) C.emitSmoke(rj.x, rj.y, rj.z, 0.65, 2.8, 0.6, 0.14);
+      rj.mesh.position.set(rj.x, rj.y, rj.z);
+      rj.mesh.rotation.set(-rj.pitch, rj.h, rj.roll, "YXZ");
+      if (rj.y <= gY(rj.x, rj.z) + 1.5 || rj.deadT > 6) {
+        boom(rj.x, gY(rj.x, rj.z), rj.z, 1.5, { src: "none", fromArmy: true, quiet: true });
+        rj.dead = true;
+      }
+      continue;
+    }
+    rj.phase += dt;
+    const dx = tp.x - rj.x, dz = tp.z - rj.z, dist = Math.hypot(dx, dz);
+    if (dist > 780) { scene.remove(rj.mesh); ARMY.jets.splice(i, 1); continue; }
+    // Clumsy wide turns & panic pull-ups if too close
+    if (dist < 115 && rj.pullUpT <= 0) {
+      rj.pullUpT = rnd(3.2, 4.8);
+      if (dist < 130 && Math.random() < 0.45) popText(rj.x, rj.y - 3, rj.z, pick(["TOO CLOSE!", "MISSED WIDE!", "PULL UP!"]), "#fca5a5");
+    }
+    let wantH = Math.atan2(dx, dz);
+    if (rj.pullUpT > 0) { rj.pullUpT -= dt; wantH = wrapA(wantH + Math.PI * 0.72); }
+    const dh = wrapA(wantH - rj.h);
+    const turn = clamp(dh, -0.68 * dt, 0.68 * dt); // clumsy turning radius
+    rj.h = wrapA(rj.h + turn);
+    const groundAlt = Math.max(gY(rj.x, rj.z), tp.y);
+    const wantY = rj.pullUpT > 0 ? groundAlt + 95 : groundAlt + clamp(dist * 0.24, 34, 92);
+    const wantPitch = clamp((wantY - rj.y) * 0.012, -0.22, 0.28);
+    rj.pitch = lerp(rj.pitch, wantPitch, dt * 1.8);
+    // Visible Russian surplus flight wobble!
+    const wobble = Math.sin(rj.phase * 2.8) * 0.22;
+    rj.roll = lerp(rj.roll, clamp(-dh * 0.85, -0.75, 0.75) + wobble, dt * 3.0);
+    // Occasional engine cough
+    rj.coughT -= dt;
+    if (rj.coughT <= 0) {
+      rj.coughT = rnd(9, 16);
+      rj.pitch -= 0.1;
+      C.emitSmoke(rj.x, rj.y, rj.z, 0.9, 3.0, 0.8, 0.12);
+      if (dist < 260) popText(rj.x, rj.y - 4, rj.z, "ENGINE COUGH!", "#fdba74");
+    }
+    const csP = Math.cos(rj.pitch);
+    rj.x += Math.sin(rj.h) * csP * rj.speed * dt;
+    rj.z += Math.cos(rj.h) * csP * rj.speed * dt;
+    rj.y = Math.max(gY(rj.x, rj.z) + 20, rj.y + Math.sin(rj.pitch) * rj.speed * dt);
+    rj.mesh.position.set(rj.x, rj.y, rj.z);
+    rj.mesh.rotation.set(-rj.pitch, rj.h, rj.roll, "YXZ");
+    if (U && U.flame) { U.flame.scale.setScalar(0.65 + Math.random() * 0.65); }
+    // Thick black kerosene smoke trail!
+    if (Math.random() < dt * 16) {
+      C.emitSmoke(rj.x - Math.sin(rj.h) * 6.5, rj.y, rj.z - Math.cos(rj.h) * 6.5, 0.48, 2.2, 0.55, 0.16);
+    }
+    // Wildly inaccurate strafing rocket salvo
+    rj.fireCd -= dt;
+    if (rj.fireCd <= 0 && rj.pullUpT <= 0 && dist > 125 && dist < 340 && Math.abs(dh) < 0.45) {
+      rj.fireCd = rnd(4.2, 6.2);
+      fireRussianJetRocket(rj, tp);
+      fireRussianJetRocket(rj, tp);
+    }
+  }
+  // --- Update Russian Tank Shells (with comic DUDS!) ---
+  for (let i = ARMY.shells.length - 1; i >= 0; i--) {
+    const s = ARMY.shells[i]; s.t += dt;
+    s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt);
+    s.m.position.copy(s.p); s.m.lookAt(_v1.copy(s.p).add(s.v));
+    if (Math.random() < 0.5) C.emitSmoke(s.p.x, s.p.y, s.p.z, 0.16, 0.5, 0.08, 0.35);
+    const g = gY(s.p.x, s.p.z);
+    if (s.t > 6 || s.p.y <= g || (s.p.y < g + 16 && C.solidAt(s.p.x, s.p.z))) {
+      scene.remove(s.m); ARMY.shells.splice(i, 1);
+      if (s.dud) {
+        C.emitSparks(s.p.x, Math.max(s.p.y, g) + 0.2, s.p.z, 5);
+        C.emitSmoke(s.p.x, Math.max(s.p.y, g) + 0.2, s.p.z, 0.25, 1.0, 0.4, 0.65);
+        if (Math.hypot(tp.x - s.p.x, tp.z - s.p.z) < 160) popText(s.p.x, Math.max(s.p.y, g) + 1.8, s.p.z, "DUD!", "#cbd5e1");
+      } else {
+        boom(s.p.x, Math.max(s.p.y, g), s.p.z, 0.72, { src: "none", fromArmy: true, quiet: true });
+        armySplashPlayer(s.p.x, s.p.y, s.p.z, 0.75);
+      }
+    }
+  }
+  // --- Update Russian MiG Rockets ---
+  for (let i = ARMY.rockets.length - 1; i >= 0; i--) {
+    const r = ARMY.rockets[i]; r.t += dt;
+    r.v.y -= 3.5 * dt; r.p.addScaledVector(r.v, dt);
+    r.m.position.copy(r.p); r.m.lookAt(_v1.copy(r.p).add(r.v));
+    if (Math.random() < 0.7) C.emitSmoke(r.p.x, r.p.y, r.p.z, 0.24, 0.8, 0.1, 0.45);
+    const g = gY(r.p.x, r.p.z);
+    if (r.t > 5.5 || r.p.y <= g || (r.p.y < g + 14 && C.solidAt(r.p.x, r.p.z))) {
+      scene.remove(r.m); ARMY.rockets.splice(i, 1);
+      boom(r.p.x, Math.max(r.p.y, g), r.p.z, 0.65, { src: "none", fromArmy: true, quiet: true });
+      armySplashPlayer(r.p.x, r.p.y, r.p.z, 0.65);
+    }
+  }
+  // --- Update T-72 Tossed Turrets ---
+  for (let i = ARMY.tossedTurrets.length - 1; i >= 0; i--) {
+    const tt = ARMY.tossedTurrets[i]; tt.t += dt;
+    tt.v.y -= 18 * dt; tt.p.addScaledVector(tt.v, dt);
+    const g = gY(tt.p.x, tt.p.z) + 0.55;
+    if (tt.p.y < g) { tt.p.y = g; tt.v.y = Math.abs(tt.v.y) * 0.28; tt.v.x *= 0.6; tt.v.z *= 0.6; tt.rx *= 0.5; tt.rz *= 0.5; }
+    tt.m.position.copy(tt.p); tt.m.rotation.x += tt.rx * dt; tt.m.rotation.z += tt.rz * dt;
+    if (tt.t < 4 && Math.random() < dt * 14) C.emitSmoke(tt.p.x, tt.p.y, tt.p.z, 0.35, 1.5, 0.4, 0.2);
+    if (tt.t > 12) { scene.remove(tt.m); ARMY.tossedTurrets.splice(i, 1); }
+  }
+  // --- Sync minimap/big-map blips & HUD badge ---
+  const blips = [];
+  let liveT = 0, liveJ = 0;
+  for (const rt of ARMY.tanks) if (!rt.dead) { liveT++; blips.push({ x: rt.x, z: rt.z, kind: "tank", dead: false }); }
+  for (const rj of ARMY.jets) if (!rj.dead && !rj.crashing) { liveJ++; blips.push({ x: rj.x, z: rj.z, kind: "jet", dead: false }); }
+  window.__dgmArmyBlips = blips;
+  if (ARMY.hudEl) {
+    if (ARMY.active && (liveT > 0 || liveJ > 0)) {
+      ARMY.hudEl.style.display = "block";
+      ARMY.hudEl.textContent = `☭ BUDGET ARMY PURSUIT · ${liveT} T-72 · ${liveJ} MiG-21`;
+    } else {
+      ARMY.hudEl.style.display = "none";
+    }
+  }
+}
+window.addEventListener("dgm-stole-cop", () => triggerArmy("cop"));
+
+// =====================================================================
 // MAIN TICK (wraps the expansion updater)
 // =====================================================================
 let prevVeh = null;
@@ -1523,7 +2052,7 @@ function onEnter(v) {
   C.toast(v === tank ? "🪖 BRINEBREAKER ONLINE · LMB/SPACE FIRE · RMB/F COAX · C SIGHT" : v === jet ? "🛩️ DF-22 DILLWING · W/S THR · SHIFT AB · B AIRBRAKE · L AUTO-LAND · G GEAR" : "🐗 GA-7 BRINEHOG · W/S THR · B AIRBRAKE · L AUTO-LAND · LMB BRRRT · Q BOMBS", "gold");
   if (C.mode === "game") C.addHeat(Math.max(0, 31 - C.W.heat), "STOLEN MILITARY HARDWARE!");
   if (v.mil === "air") { if (v.wreckT > 0) { v.wreckT = 0; resetAir(v); } v.abandoned = false; v.autoLand = false; v.landPhase = ""; v.mesh.visible = true; v.camPos = null; }
-  if (v === tank) { tank.aimYaw = tank.h + tank.tYaw; tank.aimPitch = tank.gunEl; }
+  if (v === tank) { tank.aimYaw = tank.h + tank.tYaw; tank.aimPitch = tank.gunEl; if (C.mode === "game") triggerArmy("tank"); }
   MK.mx = MK.my = 0;
 }
 function onExit(v) {
@@ -1549,6 +2078,7 @@ function milTick(dt) {
     if (play && (v === tank || tank.speed !== 0)) updateTank(sdt, play && v === tank);
     if (play) for (const a of [jet, hog]) updateAir(a, sdt, v === a);
     updateBullets(sdt); updateShells(sdt); updateMissiles(sdt);
+    updateArmy(sdt);
   }
   // FX housekeeping
   for (let i = RINGS.length - 1; i >= 0; i--) { const r = RINGS[i]; r.t += sdt; const u = r.t / r.life; r.m.scale.setScalar(1 + u * r.r); r.m.material.opacity = 0.9 * (1 - u); if (u >= 1) { scene.remove(r.m); RINGS.splice(i, 1); } }
@@ -1596,6 +2126,21 @@ function milTick(dt) {
 // ---------------------------------------------------------------- public API (tests / trailer)
 window.DGM_MIL = {
   vehs: MILV, locations: locs, runways: RUNWAYS,
+  army: {
+    trigger: (r = "cop") => triggerArmy(r),
+    clear: () => clearArmy(),
+    damage(kind, idx = 0, amt = 120) { const a = kind === "jet" ? ARMY.jets[idx] : ARMY.tanks[idx]; if (!a) return; if (kind === "jet") damageArmyJet(a, amt); else damageArmyTank(a, amt); },
+    get state() {
+      return {
+        active: ARMY.active, reason: ARMY.reason, kills: ARMY.kills,
+        tanks: ARMY.tanks.map((t) => ({ name: t.name, x: +t.x.toFixed(1), y: +t.y.toFixed(1), z: +t.z.toFixed(1), hp: Math.round(t.hp), dead: t.dead, stalled: t.stallT > 0 })),
+        jets: ARMY.jets.map((j) => ({ name: j.name, x: +j.x.toFixed(1), y: +j.y.toFixed(1), z: +j.z.toFixed(1), hp: Math.round(j.hp), dead: j.dead, crashing: j.crashing })),
+        tossedTurrets: ARMY.tossedTurrets.length,
+        shells: ARMY.shells.length,
+        rockets: ARMY.rockets.length
+      };
+    }
+  },
   aim(yaw, pitch) { if (yaw != null) tank.aimYaw = yaw; if (pitch != null) tank.aimPitch = pitch; },
   fire() { fireCannon(); }, missile() { fireMissile(jet); }, rockets() { fireRockets(hog); }, bomb() { dropBomb(hog); }, flares(id = "jet") { dropFlares(MILV[id]); },
   trigger(on) { MK.lmb = !!on; }, coax(on) { MK.f = !!on; }, brake(on) { MK.b = !!on; },
@@ -1608,7 +2153,7 @@ window.DGM_MIL = {
   reset(id) { const v = MILV[id]; if (v.mil === "air") resetAir(v); else { Object.assign(tank, { x: tank.home.x, z: tank.home.z, h: tank.home.h, speed: 0 }); } },
   get state() {
     const a = (v) => ({ x: +v.x.toFixed(1), y: +v.y.toFixed(1), z: +v.z.toFixed(1), speed: +v.vel.length().toFixed(1), throttle: +v.throttle.toFixed(2), ab: v.abOn, gear: v.gear, gearT: +v.gearT.toFixed(2), brake: +v.brakeT.toFixed(2), flap: +v.flapT.toFixed(2), autoLand: v.autoLand, landPhase: v.landPhase, touchCount: v.touchCount || 0, onGround: v.onGround, mach: +(v.mach || 0).toFixed(2), hp: v.hp, wreck: v.wreckT > 0, cockpit: v.cockpit, ammoGun: v.ammoGun, ammoMsl: v.ammoMsl, ammoRkt: v.ammoRkt, ammoBomb: v.ammoBomb, lock: !!v.lock });
-    return { active: myVeh() ? myVeh().id : null, tank: { x: +tank.x.toFixed(1), z: +tank.z.toFixed(1), h: +tank.h.toFixed(2), speed: +tank.speed.toFixed(1), tYaw: +tank.tYaw.toFixed(2), gunEl: +tank.gunEl.toFixed(2), reload: +tank.reload.toFixed(2), ammo: tank.ammo, mg: tank.mg, sight: tank.sight, crushed: CRUSHED.length }, jet: a(jet), hog: a(hog), fx: { bullets: BUL.length, shells: SHELLS.length, missiles: MSL.length }, alarm: locs.alarm };
+    return { active: myVeh() ? myVeh().id : null, tank: { x: +tank.x.toFixed(1), z: +tank.z.toFixed(1), h: +tank.h.toFixed(2), speed: +tank.speed.toFixed(1), tYaw: +tank.tYaw.toFixed(2), gunEl: +tank.gunEl.toFixed(2), reload: +tank.reload.toFixed(2), ammo: tank.ammo, mg: tank.mg, sight: tank.sight, crushed: CRUSHED.length }, jet: a(jet), hog: a(hog), fx: { bullets: BUL.length, shells: SHELLS.length, missiles: MSL.length }, alarm: locs.alarm, army: window.DGM_MIL.army.state };
   }
 };
-console.info("[dgm-military] Brinebreaker, Dillwing & Brinehog ready; Gherkin Field + Fort Brinewater built");
+console.info("[dgm-military] Brinebreaker, Dillwing & Brinehog ready; Gherkin Field + Fort Brinewater + Russian Surplus Army built");
