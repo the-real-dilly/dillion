@@ -102,6 +102,9 @@ const MAT = {
   rusStar: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55, metalness: 0.1 }),
   rusSilver: new THREE.MeshStandardMaterial({ color: 0xa6aeb6, map: panelTex, roughness: 0.44, metalness: 0.38, envMapIntensity: 1.25 }),
   rusCone: new THREE.MeshStandardMaterial({ color: 0x2c6e3b, roughness: 0.45, metalness: 0.2 }),
+  gunship: new THREE.MeshPhysicalMaterial({ color: 0x6a737d, map: panelTex, roughness: 0.58, metalness: 0.22, clearcoat: 0.1, envMapIntensity: 1.05 }),
+  gunshipDk: new THREE.MeshStandardMaterial({ color: 0x3e454d, roughness: 0.68, metalness: 0.28 }),
+  propBlur: new THREE.MeshBasicMaterial({ color: 0x1a1e22, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
   add: (col, op = 1) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
 };
 const redStarTex = (() => {
@@ -436,7 +439,137 @@ function buildHog() {
 // =====================================================================
 // REGISTER VEHICLES & RUNWAYS
 // =====================================================================
+// =====================================================================
+// AC-130J "GHOSTPICKLE" GUNSHIP MODEL (high-wing 4-turboprop + port 25/40/105mm)
+// =====================================================================
+function buildAc130() {
+  const root = new THREE.Group();
+  const U = root.userData;
+  const af = new THREE.Group(); af.position.y = 2.65; root.add(af); U.af = af;
+  // High-volume C-130 cargo fuselage (blunt radome nose, boxy cabin, upswept cargo ramp tail)
+  mesh(polyLoft([
+    round(11.3, 0.28, 0.26, -0.42, 16),
+    round(10.5, 0.92, 0.85, -0.35, 16),
+    round(8.6, 1.55, 1.48, -0.05, 16, 0.72),
+    round(6.6, 1.92, 1.95, 0.12, 16, 0.66),
+    round(2.8, 1.98, 2.02, 0.12, 16, 0.64),
+    round(-4.6, 1.98, 2.02, 0.12, 16, 0.64),
+    round(-8.2, 1.42, 1.55, 0.58, 16, 0.72),
+    round(-11.4, 0.58, 0.72, 1.15, 16)
+  ]), MAT.gunship, af);
+  // Dark weather radar nosecone + chin EO/IR FLIR sensor ball
+  mesh(new THREE.SphereGeometry(0.95, 14, 10), MAT.gunshipDk, af, 0, -0.35, 10.6).scale.set(0.96, 0.88, 1.12);
+  mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.35, 10), MAT.gunshipDk, af, 0.55, -1.48, 8.75);
+  mesh(new THREE.SphereGeometry(0.42, 12, 10), MAT.dark, af, 0.55, -1.82, 8.75);
+  mesh(new THREE.SphereGeometry(0.16, 8, 8), MAT.glassDk, af, 0.86, -1.86, 8.82); // FLIR lens
+  // Multi-pane greenhouse cockpit windows
+  mesh(boxG(2.35, 0.74, 1.45), MAT.glassDk, af, 0, 0.76, 8.25, 0.36);
+  mesh(boxG(1.45, 0.42, 0.62), MAT.glassDk, af, 0, 1.24, 7.65, 0.15);
+  // Wheel-well fuselage sponsons (classic C-130 bulge)
+  for (const s of [-1, 1]) {
+    mesh(polyLoft([
+      hex6(-4.2, 0.52, 0.45, 0.0, 0.48, -0.58, 0.35),
+      hex6(-2.4, 0.72, 0.55, 0.0, 0.66, -0.68, 0.5),
+      hex6(2.2, 0.72, 0.55, 0.0, 0.66, -0.68, 0.5),
+      hex6(3.6, 0.48, 0.42, 0.0, 0.42, -0.52, 0.32)
+    ]), MAT.gunshipDk, af, s * 1.98, -0.85, 0);
+  }
+  // High-mounted C-130 straight/tapered wings (30m span!)
+  U.flap = []; U.ail = [];
+  for (const s of [-1, 1]) {
+    mesh(wingPanel(
+      { x: s * 1.5, y: 1.58, zLE: 3.1, zTE: -1.65, t: 0.55 },
+      { x: s * 7.8, y: 1.52, zLE: 2.85, zTE: -1.45, t: 0.44 }
+    ), MAT.gunship, af);
+    mesh(wingPanel(
+      { x: s * 7.8, y: 1.52, zLE: 2.85, zTE: -1.45, t: 0.44 },
+      { x: s * 15.2, y: 1.38, zLE: 1.85, zTE: -0.92, t: 0.18 }
+    ), MAT.gunship, af);
+    // Wingtip nav strobes (port +X = red, starboard -X = green)
+    mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: s > 0 ? 0xff3030 : 0x34ff6a, toneMapped: false }), af, s * 15.25, 1.38, 0.45);
+    const fl = new THREE.Group(); fl.position.set(s * 5.4, 1.46, -1.48); af.add(fl);
+    mesh(boxG(5.4, 0.12, 0.85), MAT.gunshipDk, fl, 0, 0, -0.4); U.flap.push(fl);
+    const al = new THREE.Group(); al.position.set(s * 11.8, 1.42, -1.16); af.add(al);
+    mesh(boxG(4.6, 0.1, 0.65), MAT.gunshipDk, al, 0, 0, -0.32); U.ail.push(al);
+  }
+  // 4 Wing-Mounted Turboprop Engines + 6-blade spinning scimitar propellers + prop blur discs
+  U.props = []; U.propBlurs = [];
+  for (const ex of [-9.4, -4.9, 4.9, 9.4]) {
+    const ey = Math.abs(ex) > 7 ? 1.12 : 1.18;
+    mesh(cylZ(0.46, 0.54, 4.4, 14), MAT.gunshipDk, af, ex, ey, 2.35);
+    mesh(cylZ(0.54, 0.42, 1.15, 14), MAT.gunship, af, ex, ey, 4.75);
+    mesh(boxG(0.48, 0.36, 1.3), MAT.dark, af, ex, ey - 0.54, 3.8); // chin oil-cooler scoop
+    mesh(cylZ(0.18, 0.22, 0.5, 10), MAT.nozzle, af, ex, ey - 0.1, -0.05); // turbine exhaust
+    const hub = new THREE.Group(); hub.position.set(ex, ey, 5.42); af.add(hub);
+    mesh(new THREE.ConeGeometry(0.32, 0.85, 12), MAT.gear, hub, 0, 0, 0.36, Math.PI / 2);
+    for (let b = 0; b < 6; b++) {
+      const a = b / 6 * Math.PI * 2;
+      const bl = mesh(boxG(0.14, 1.95, 0.04), MAT.dark, hub, Math.sin(a) * 1.05, Math.cos(a) * 1.05, 0, 0, 0.22, -a);
+      void bl;
+    }
+    const blur = new THREE.Mesh(new THREE.CircleGeometry(2.05, 22), MAT.propBlur);
+    blur.position.z = 0.04; blur.visible = false; hub.add(blur);
+    U.props.push(hub); U.propBlurs.push(blur);
+  }
+  // Tall swept C-130 vertical tailfin + rudder + wide horizontal stabilizers
+  const fin = mesh(new THREE.ExtrudeGeometry((() => {
+    const sh = new THREE.Shape(); sh.moveTo(-5.8, 1.45); sh.lineTo(-9.6, 8.15); sh.lineTo(-11.4, 8.15); sh.lineTo(-11.2, 1.2); sh.closePath(); return sh;
+  })(), { depth: 0.34, bevelEnabled: false }), MAT.gunship, af, 0.17, 0, 0);
+  fin.rotation.y = -Math.PI / 2;
+  const rud = new THREE.Group(); rud.position.set(0, 4.6, -11.25); af.add(rud);
+  mesh(boxG(0.22, 5.6, 0.95), MAT.gunshipDk, rud, 0, 0, -0.48);
+  U.rud = [rud];
+  U.stab = [];
+  for (const s of [-1, 1]) {
+    mesh(wingPanel(
+      { x: s * 0.55, y: 1.55, zLE: -8.6, zTE: -11.3, t: 0.28 },
+      { x: s * 6.0, y: 1.55, zLE: -9.5, zTE: -11.2, t: 0.12 }
+    ), MAT.gunship, af);
+    const el = new THREE.Group(); el.position.set(s * 3.3, 1.55, -11.25); af.add(el);
+    mesh(boxG(4.9, 0.1, 0.65), MAT.gunshipDk, el, 0, 0, -0.32); U.stab.push(el);
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.4), new THREE.MeshStandardMaterial({ map: decalTex("AC-130J", "#d9f99d", "GHOSTPICKLE"), transparent: true, opacity: 0.9, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
+    dec.position.set(s * 0.22, 5.4, -9.85); dec.rotation.y = s * Math.PI / 2; af.add(dec);
+  }
+  // PORT-SIDE (+X) SIDE-FIRING GUNSHIP ARTILLERY BATTERY (25mm GAU-12, 40mm Bofors, 105mm M102 Howitzer!)
+  // 1) Forward 25mm GAU-12 Gatling gun (+X, z: +3.6)
+  mesh(boxG(0.45, 0.55, 0.95), MAT.gunshipDk, af, 1.95, -0.25, 3.6);
+  mesh(cylX(0.14, 1.55, 10), MAT.steel, af, 2.75, -0.35, 3.6, 0, 0, -0.18);
+  const f25 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), MAT.add(0xffd060, 0.95)); f25.position.set(3.6, -0.5, 3.6); f25.visible = false; af.add(f25);
+  // 2) Mid 40mm L/60 Bofors autocannon (+X, z: -0.2)
+  mesh(boxG(0.52, 0.62, 1.05), MAT.gunshipDk, af, 1.98, -0.22, -0.2);
+  mesh(cylX(0.11, 2.25, 10), MAT.dark, af, 3.05, -0.38, -0.2, 0, 0, -0.18);
+  mesh(cylX(0.18, 0.28, 10), MAT.steel, af, 4.15, -0.56, -0.2, 0, 0, -0.18); // flared flash suppressor
+  const f40 = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), MAT.add(0xff9a30, 0.95)); f40.position.set(4.35, -0.6, -0.2); f40.visible = false; af.add(f40);
+  // 3) Aft 105mm M102 Howitzer heavy cannon (+X, z: -3.5)
+  mesh(boxG(0.75, 0.85, 1.55), MAT.gunshipDk, af, 1.98, -0.18, -3.5);
+  mesh(cylX(0.19, 3.15, 12), MAT.steel, af, 3.45, -0.44, -3.5, 0, 0, -0.18);
+  mesh(cylX(0.26, 0.42, 12), MAT.dark, af, 4.95, -0.7, -3.5, 0, 0, -0.18); // heavy muzzle brake
+  const f105 = new THREE.Mesh(new THREE.SphereGeometry(1.75, 12, 8), MAT.add(0xffb440, 0.98)); f105.position.set(5.25, -0.75, -3.5); f105.visible = false; af.add(f105);
+  U.gunFlashes = [f25, f40, f105];
+  U.gunMuzzles = [V3(3.6, 2.15, 3.6), V3(4.35, 2.05, -0.2), V3(5.25, 1.9, -3.5)];
+  // Retractable Heavy Landing Gear (twin nose + tandem main pods)
+  U.gearParts = []; U.doors = [];
+  const strut = (x, z, h, r, axis, twin = false) => {
+    const g = new THREE.Group(); g.position.set(x, 1.48, z); root.add(g);
+    mesh(new THREE.CylinderGeometry(0.1, 0.12, h, 8), MAT.gear, g, 0, -h / 2, 0);
+    if (twin) { for (const ox of [-0.26, 0.26]) mesh(cylX(r, 0.28, 16), MAT.rubber, g, ox, -h, 0); }
+    else mesh(cylX(r, 0.44, 16), MAT.rubber, g, 0, -h, 0);
+    U.gearParts.push({ g, axis });
+  };
+  strut(0, 8.6, 1.05, 0.42, "nose", true);
+  strut(-2.05, -0.2, 1.0, 0.52, "L"); strut(2.05, -0.2, 1.0, 0.52, "R");
+  strut(-2.05, -1.9, 1.0, 0.52, "L"); strut(2.05, -1.9, 1.0, 0.52, "R");
+  U.cockpit = V3(0, 0.9, 8.2);
+  U.belly = 1.2; U.baseY = 2.65;
+  root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.castShadow = true; o.receiveShadow = true; } });
+  return root;
+}
+
+// =====================================================================
+// REGISTER VEHICLES & RUNWAYS
+// =====================================================================
 const AP = LOC.AIRPORT, BS = LOC.BASE;
+const AC130_SPAWN = { x: 1330, z: -942, h: 0 };
 const RUNWAYS = [
   { id: "GKF 09", x0: AP.runway.x0 + 60, z0: AP.runway.z, x1: AP.runway.x1 - 50, z1: AP.runway.z, y: AP.y, h: Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 0 },
   { id: "GKF 27", x0: AP.runway.x1 - 60, z0: AP.runway.z, x1: AP.runway.x0 + 50, z1: AP.runway.z, y: AP.y, h: -Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 160 },
@@ -445,8 +578,15 @@ const RUNWAYS = [
 ];
 const AIR = {
   jet: { name: "DF-22 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.25, roll: 1.85, yaw: 0.65, grip: 4.5, auth: 56, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
-  hog: { name: "GA-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.20, roll: 1.45, yaw: 0.80, grip: 5.0, auth: 36, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 }
+  hog: { name: "GA-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.20, roll: 1.45, yaw: 0.80, grip: 5.0, auth: 36, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 },
+  gunship: { name: "AC-130J GHOSTPICKLE", thr: 16, ab: 22, drag: 0.00118, gearDrag: 0.0008, brakeDrag: 0.0062, gBrake: 30, stall: 23, rotate: 29, approach: 33, pitch: 0.88, roll: 0.96, yaw: 0.72, grip: 5.2, auth: 34, gLim: 4.5, hp: 900, mach: 999, cannonRate: 24, cannonDmg: 18 }
 };
+const AC130_WEPS = [
+  { id: "25mm", name: "25MM GAU-12", rate: 22, key: "ammo25", max: 1800, power: 0.0, desc: "RAPID GATLING" },
+  { id: "40mm", name: "40MM BOFORS", rate: 2.2, key: "ammo40", max: 120, power: 1.05, desc: "AUTOCANNON" },
+  { id: "105mm", name: "105MM HOWITZER", rate: 0.28, key: "ammo105", max: 40, power: 2.6, desc: "HEAVY ARTILLERY" }
+];
+const AC130_ZOOMS = [46, 26, 13];
 function mkVeh(id, o) {
   const pad = padRing(o.padCol, o.padR); const y = gY(o.x, o.z); pad.position.set(o.x, y, o.z); scene.add(pad);
   o.mesh.position.set(o.x, y, o.z); o.mesh.rotation.set(0, o.h, 0, "YXZ"); scene.add(o.mesh);
@@ -455,11 +595,21 @@ function mkVeh(id, o) {
 }
 const tank = mkVeh("tank", { kind: "tank", name: "BRINEBREAKER MBT", icon: "🪖", x: BS.tankSpawn.x, z: BS.tankSpawn.z, h: BS.tankSpawn.h, mesh: buildTank(), padCol: 0xa3e635, padR: 5.5, hp: 1000,
   extra: { tYaw: 0, gunEl: 0, reload: 0, ammo: 40, mg: 1500, mgCd: 0, dist: 0, distL: 0, distR: 0, bob: 0, bobV: 0, recoil: 0, rp: 0, rpV: 0, sight: false, aimYaw: BS.tankSpawn.h, aimPitch: 0, turn: 0 } });
-function airExtra(id, o) { return { P: AIR[id], q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, o.h, 0, "YXZ")), vel: V3(), throttle: 0, abOn: false, wasAb: false, gear: 1, gearT: 1, brake: 0, brakeT: 0, flapT: 0, squat: 0, squatV: 0, autoLand: false, landRw: null, landPhase: "", touchCount: 0, autoGearCd: 0, onGround: true, gPull: 1, ammoGun: id === "jet" ? 480 : 1350, ammoMsl: id === "jet" ? 8 : 0, ammoRkt: id === "hog" ? 38 : 0, ammoBomb: id === "hog" ? 6 : 0, flares: 60, cd: 0, mslCd: 0, bayT: 0, cockpit: false, mach: 0, wasSuper: false, abandoned: false, wreckT: 0, stall: false, lock: null, lockT: 0, groundPitch: 0, ctl: { p: 0, r: 0, y: 0 }, spin: 0 }; }
+function airExtra(id, o) {
+  return {
+    P: AIR[id], q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, o.h, 0, "YXZ")), vel: V3(), throttle: 0, abOn: false, wasAb: false, gear: 1, gearT: 1, brake: 0, brakeT: 0, flapT: 0, squat: 0, squatV: 0, autoLand: false, landRw: null, landPhase: "", touchCount: 0, autoGearCd: 0, onGround: true, gPull: 1,
+    ammoGun: id === "jet" ? 480 : id === "hog" ? 1350 : 1800, ammoMsl: id === "jet" ? 8 : 0, ammoRkt: id === "hog" ? 38 : 0, ammoBomb: id === "hog" ? 6 : 0,
+    ammo25: 1800, ammo40: 120, ammo105: 40, wepIdx: 2, wepCd: 0,
+    orbit: false, orbitCx: o.x, orbitCz: o.z, orbitR: 155, orbitAlt: 150, orbitAng: 0,
+    gunner: false, flir: 1, zoomIdx: 0, gunAimX: o.x, gunAimZ: o.z,
+    flares: id === "gunship" ? 120 : 60, cd: 0, mslCd: 0, bayT: 0, cockpit: false, mach: 0, wasSuper: false, abandoned: false, wreckT: 0, stall: false, lock: null, lockT: 0, groundPitch: 0, ctl: { p: 0, r: 0, y: 0 }, spin: 0
+  };
+}
 const jet = mkVeh("jet", { kind: "air", name: "DF-22 DILLWING", icon: "🛩️", x: AP.jetSpawn.x, z: AP.jetSpawn.z, h: AP.jetSpawn.h, mesh: buildJet(), padCol: 0x7dd3fc, padR: 7.2, hp: AIR.jet.hp, extra: airExtra("jet", AP.jetSpawn) });
 const hog = mkVeh("hog", { kind: "air", name: "GA-7 BRINEHOG", icon: "🐗", x: BS.hogSpawn.x, z: BS.hogSpawn.z, h: BS.hogSpawn.h, mesh: buildHog(), padCol: 0xfacc15, padR: 7.2, hp: AIR.hog.hp, extra: airExtra("hog", BS.hogSpawn) });
-const MILV = { tank, jet, hog };
-for (const v of [jet, hog]) poseAir(v);
+const gunship = mkVeh("gunship", { kind: "air", name: "AC-130J GHOSTPICKLE", icon: "🦅", x: AC130_SPAWN.x, z: AC130_SPAWN.z, h: AC130_SPAWN.h, mesh: buildAc130(), padCol: 0xf97316, padR: 11.5, hp: AIR.gunship.hp, extra: airExtra("gunship", AC130_SPAWN) });
+const MILV = { tank, jet, hog, gunship };
+for (const v of [jet, hog, gunship]) poseAir(v);
 const flashLight = new THREE.PointLight(0xffb060, 0, 60, 2); scene.add(flashLight);
 
 // =====================================================================
@@ -468,16 +618,28 @@ const flashLight = new THREE.PointLight(0xffb060, 0, 60, 2); scene.add(flashLigh
 const MK = { lmb: false, rmb: false, f: false, space: false, b: false, mx: 0, my: 0 };
 const myVeh = () => (isMil(EXP.veh) ? EXP.veh : null);
 const INTERCEPT = new Set(["g", "f", "c", "r", "x", "q", " ", "v", "b", "l"]);
+const GUNSHIP_KEYS = new Set(["1", "2", "3", "o", "z"]);
 window.addEventListener("keydown", (e) => {
   const v = myVeh(); if (!v || C.mode !== "game") return;
   const k = e.key.toLowerCase();
-  if (!INTERCEPT.has(k)) return;
+  if (!INTERCEPT.has(k) && !(v === gunship && GUNSHIP_KEYS.has(k))) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (k === "f") MK.f = true; if (k === " ") MK.space = true; if (k === "b") MK.b = true;
   if (e.repeat) return;
-  if (k === "c") { if (v === tank) { tank.sight = !tank.sight; C.toast(tank.sight ? "🎯 GUNNER'S SIGHT" : "🪖 THIRD-PERSON", "gold"); } else { v.cockpit = !v.cockpit; C.toast(v.cockpit ? "👨‍✈️ COCKPIT VIEW" : "🎥 CHASE CAM", "gold"); } }
+  if (k === "c") {
+    if (v === tank) { tank.sight = !tank.sight; C.toast(tank.sight ? "🎯 GUNNER'S SIGHT" : "🪖 THIRD-PERSON", "gold"); }
+    else if (v === gunship) { toggleGunshipGunner(!gunship.gunner); }
+    else { v.cockpit = !v.cockpit; C.toast(v.cockpit ? "👨‍✈️ COCKPIT VIEW" : "🎥 CHASE CAM", "gold"); }
+  }
+  if (k === "o" && v === gunship) toggleGunshipOrbit();
+  if (k === "1" && v === gunship) selectGunshipWep(0);
+  if (k === "2" && v === gunship) selectGunshipWep(1);
+  if (k === "3" && v === gunship) selectGunshipWep(2);
+  if (k === "r" && v === gunship) selectGunshipWep((gunship.wepIdx + 1) % 3);
+  if (k === "z" && v === gunship) { gunship.zoomIdx = (gunship.zoomIdx + 1) % AC130_ZOOMS.length; C.toast("🔭 FLIR ZOOM " + ["1X WIDE", "2X MED", "4X NARROW"][gunship.zoomIdx], "gold"); }
+  if ((k === "v" || k === "q") && v === gunship) { gunship.flir = (gunship.flir + 1) % 3; C.toast("📺 FLIR MODE: " + ["OPTICAL", "WHOT (WHITE-HOT)", "BHOT (BLACK-HOT)"][gunship.flir], "gold"); }
   if (k === "g" && v.mil === "air") { if (v.onGround && v.gear) { C.toast("WEIGHT ON WHEELS — GEAR LOCKED", "red"); } else { v.gear = v.gear ? 0 : 1; v.autoGearCd = v.gear ? 0 : 6; C.toast(v.gear ? "⬇ GEAR DOWN" : "⬆ GEAR UP", "gold"); sfxGear(); } }
-  if (k === "l" && v.mil === "air") toggleAutoLand(v);
+  if (k === "l" && v.mil === "air") { if (v === gunship) { gunship.orbit = false; gunship.gunner = false; } toggleAutoLand(v); }
   if (k === "r" && v === jet) fireMissile(jet);
   if (k === "r" && v === hog) fireRockets(hog);
   if ((k === "q" || k === "v") && v === hog) dropBomb(hog);
@@ -490,14 +652,19 @@ window.addEventListener("mousedown", (e) => {
   e.stopImmediatePropagation(); e.preventDefault();
   if (document.pointerLockElement !== C.canvas && C.canvas.requestPointerLock) { try { const r = C.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
   if (e.button === 0) { MK.lmb = true; if (v === tank) fireCannon(); }
-  if (e.button === 2) { MK.rmb = true; if (v === jet) fireMissile(jet); if (v === hog) fireRockets(hog); }
+  if (e.button === 2) {
+    MK.rmb = true;
+    if (v === jet) fireMissile(jet);
+    if (v === hog) fireRockets(hog);
+    if (v === gunship) { gunship.zoomIdx = (gunship.zoomIdx + 1) % AC130_ZOOMS.length; C.toast("🔭 FLIR ZOOM " + ["1X WIDE", "2X MED", "4X NARROW"][gunship.zoomIdx], "gold"); }
+  }
 }, true);
 window.addEventListener("mouseup", (e) => { if (e.button === 0) MK.lmb = false; if (e.button === 2) MK.rmb = false; }, true);
 window.addEventListener("contextmenu", (e) => { if (myVeh()) e.preventDefault(); });
 document.addEventListener("mousemove", (e) => { if (!myVeh() || document.pointerLockElement !== C.canvas) return; MK.mx += e.movementX || 0; MK.my += e.movementY || 0; });
 window.addEventListener("blur", () => { MK.lmb = MK.rmb = MK.f = MK.space = MK.b = false; });
 // armour: cop bullets ping off military vehicles instead of hurting Dilly
-window.__dgmArmor = (p) => { const v = myVeh(); if (!v) return false; v.hp -= v === tank ? 2 : v === hog ? 3 : 6; C.emitSparks(p.x, p.y, p.z, 8); if (Math.random() < 0.3) C.sfxCrash(3); if (v.mil === "air" && v.hp <= 0) crashAir(v, "SHOT DOWN BY A VERY LUCKY COP"); return true; };
+window.__dgmArmor = (p) => { const v = myVeh(); if (!v) return false; v.hp -= v === tank ? 2 : v === gunship ? 2 : v === hog ? 3 : 6; C.emitSparks(p.x, p.y, p.z, 8); if (Math.random() < 0.3) C.sfxCrash(3); if (v.mil === "air" && v.hp <= 0) crashAir(v, "SHOT DOWN BY A VERY LUCKY COP"); return true; };
 
 // =====================================================================
 // AUDIO (synthesised, routed through the game's SFX bus)
@@ -541,17 +708,19 @@ function audioUpdate(dt) {
     if (tank.clank > 1) { tank.clank = 0; C.noiseHit(C.AU.ctx.currentTime, 0.03, 0.12 + Math.random() * 0.1, "bandpass", 1600 + Math.random() * 800, C.AU.sfx, 3); }
   } else { setG(S.tRumG, 0); setG(S.tWhG, 0); setG(S.tTrkG, 0); }
   if (v && v.mil === "air" && on) {
-    const thr = v.throttle, ab = v.abOn ? 1 : 0, sp = v.vel.length(), hogT = v === hog;
-    setG(S.roarG, 0.06 + thr * 0.22 + ab * 0.18); setF(S.roarF.frequency, 380 + thr * 1350 + ab * 700);
-    setG(S.whG, hogT ? 0.035 + thr * 0.055 : 0.02 + thr * 0.035); setF(S.wh.frequency, (hogT ? 1550 : 540) + thr * (hogT ? 950 : 750)); setF(S.wh2.frequency, (hogT ? 3500 : 2100) + thr * 850); setF(S.whF.frequency, (hogT ? 2600 : 920) + thr * 900);
-    setG(S.abG, ab * 0.55); setG(S.windG, clamp(sp / 210, 0, 1) * (v.cockpit ? 0.13 : 0.22)); setF(S.windF.frequency, 400 + sp * 4);
+    const thr = v.throttle, ab = v.abOn ? 1 : 0, sp = v.vel.length(), hogT = v === hog, acT = v === gunship;
+    setG(S.roarG, acT ? (0.09 + thr * 0.16) : (0.06 + thr * 0.22 + ab * 0.18)); setF(S.roarF.frequency, acT ? (145 + thr * 195) : (380 + thr * 1350 + ab * 700));
+    setG(S.whG, acT ? (0.04 + thr * 0.045) : (hogT ? 0.035 + thr * 0.055 : 0.02 + thr * 0.035)); setF(S.wh.frequency, (acT ? 112 : hogT ? 1550 : 540) + thr * (acT ? 62 : hogT ? 950 : 750)); setF(S.wh2.frequency, (acT ? 224 : hogT ? 3500 : 2100) + thr * (acT ? 120 : 850)); setF(S.whF.frequency, (acT ? 320 : hogT ? 2600 : 920) + thr * (acT ? 220 : 900));
+    setG(S.abG, acT ? 0 : ab * 0.55); setG(S.windG, clamp(sp / 210, 0, 1) * (v.cockpit || v.gunner ? 0.10 : 0.22)); setF(S.windF.frequency, 400 + sp * 4);
     setG(S.brkG, v.brakeT * clamp(sp / 45, 0, 1) * 0.28, 0.06); setF(S.brkF.frequency, 190 + sp * 1.8);
-    const firing = (MK.lmb || MK.f) && v.ammoGun > 0;
-    setG(S.brG, firing && hogT ? 0.65 : 0, firing ? 0.008 : 0.16);
-    setG(S.mgG, firing && !hogT ? 0.25 : 0, 0.02); setF(S.mgO.frequency, 100);
+    const firing = acT ? ((MK.lmb || MK.f || MK.space) && gunship.wepIdx === 0 && gunship.ammo25 > 0) : ((MK.lmb || MK.f) && v.ammoGun > 0);
+    setG(S.brG, firing && (hogT || acT) ? (acT ? 0.48 : 0.65) : 0, firing ? 0.008 : 0.16);
+    setG(S.mgG, firing && !hogT && !acT ? 0.25 : 0, 0.02); setF(S.mgO.frequency, 100);
   } else { setG(S.roarG, 0); setG(S.whG, 0); setG(S.abG, 0); setG(S.windG, 0); setG(S.brkG, 0); setG(S.brG, 0, 0.15); setG(S.mgG, 0); }
   if (v === tank && on) { const mg = (MK.rmb || MK.f) && tank.mg > 0; setG(S.mgG, mg ? 0.2 : 0, 0.02); setF(S.mgO.frequency, 13); }
 }
+function sfxBofors() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime; C.tone(t, 96, 0.16, "triangle", 0.52, 220, C.AU.sfx, 42); C.noiseHit(t, 0.11, 0.48, "bandpass", 620, C.AU.sfx, 1.4); }
+function sfxHowitzer() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime; C.sfxBoom(1.35); C.tone(t, 42, 0.85, "sine", 0.95, 190, C.AU.sfx, 18); C.noiseHit(t, 0.24, 0.9, "lowpass", 520, C.AU.sfx, 0.9); }
 function sfxGear() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime; C.tone(t, 160, 0.48, "sawtooth", 0.05, 600, C.AU.sfx, 120); C.noiseHit(t + 0.44, 0.08, 0.3, "bandpass", 900, C.AU.sfx, 3); }
 function sfxWhoosh(len = 0.7, f = 900) { const ctx = C.AU && C.AU.ctx; if (!ctx) return; C.noiseHit(ctx.currentTime, len, 0.6, "bandpass", f, C.AU.sfx, 0.7); }
 function sfxTankGun() { const ctx = C.AU && C.AU.ctx; if (!ctx) return; const t = ctx.currentTime; C.sfxBoom(1.1); C.noiseHit(t, 0.12, 0.95, "highpass", 1800, C.AU.sfx); C.tone(t, 48, 0.9, "sine", 0.9, 300, C.AU.sfx, 20); C.noiseHit(t + 2.6, 0.06, 0.3, "bandpass", 2200, C.AU.sfx, 4); C.noiseHit(t + 2.75, 0.08, 0.35, "bandpass", 1500, C.AU.sfx, 4); }
@@ -704,10 +873,12 @@ function updateBullets(dt) {
 
 // ---- tank shell, missiles, rockets, bombs ----
 const shellGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.9, 8); shellGeo.rotateX(Math.PI / 2);
-function launchShell(pos, dir) {
-  const m = new THREE.Mesh(shellGeo, MAT.add(0xffd27a, 1)); m.position.copy(pos); scene.add(m);
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), MAT.add(0xffa040, 0.85)); m.add(glow);
-  SHELLS.push({ m, p: pos.clone(), v: dir.clone().multiplyScalar(175), t: 0 });
+function launchShell(pos, dir, opt = {}) {
+  const m = new THREE.Mesh(shellGeo, MAT.add(opt.col || 0xffd27a, 1)); m.position.copy(pos);
+  if (opt.scale) m.scale.setScalar(opt.scale);
+  scene.add(m);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), MAT.add(opt.glow || 0xffa040, 0.85)); m.add(glow);
+  SHELLS.push({ m, p: pos.clone(), v: dir.clone().multiplyScalar(opt.speed || 175), t: 0, power: opt.power || 1.35, why: opt.why || "TANK SHELLING!", dmg: opt.dmg || 140 });
 }
 function updateShells(dt) {
   const cars = traffic.concat(cops);
@@ -716,10 +887,10 @@ function updateShells(dt) {
     s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt); s.m.position.copy(s.p); s.m.lookAt(_v1.copy(s.p).add(s.v));
     if (Math.random() < 0.6) C.emitSmoke(s.p.x, s.p.y, s.p.z, 0.18, 0.5, 0.05, 0.9);
     let hit = s.t > 6, at = s.p;
-    if (!hit && hitArmyPoint(s.p.x, s.p.y, s.p.z, 4.0, 6.0, 140)) hit = true;
+    if (!hit && hitArmyPoint(s.p.x, s.p.y, s.p.z, 4.0, 6.0, s.dmg || 140)) hit = true;
     if (!hit) for (const c of cars) { if (c.off) continue; if (Math.hypot(c.x - s.p.x, c.z - s.p.z) < 2.8 && Math.abs((c.y || 0) + 0.8 - s.p.y) < 2.2) { hit = true; break; } }
     if (!hit) { const g = gY(s.p.x, s.p.z); if (s.p.y <= g) { hit = true; at = V3(s.p.x, g, s.p.z); } else if (s.p.y < g + 18 && C.solidAt(s.p.x, s.p.z)) { hit = true; at = p0; } }
-    if (hit) { scene.remove(s.m); SHELLS.splice(i, 1); boom(at.x, at.y, at.z, 1.35, { why: "TANK SHELLING!" }); }
+    if (hit) { scene.remove(s.m); SHELLS.splice(i, 1); boom(at.x, at.y, at.z, s.power || 1.35, { why: s.why || "TANK SHELLING!" }); }
   }
 }
 const mslGeo = (() => { const g = new THREE.Group(); mesh(cylZ(0.13, 0.13, 2.6, 12), MAT.pickle, g); mesh(new THREE.ConeGeometry(0.13, 0.45, 12), MAT.white, g, 0, 0, 1.52, Math.PI / 2); for (let k = 0; k < 4; k++) mesh(boxG(0.02, 0.4, 0.4), MAT.white, g, 0, 0, -1.1, 0, 0, k * Math.PI / 2); for (let k = 0; k < 4; k++) mesh(boxG(0.02, 0.3, 0.3), MAT.white, g, 0, 0, 0.5, 0, 0, k * Math.PI / 2); return g; })();
@@ -778,9 +949,110 @@ function dropBomb(v) {
   addMissile("bomb", p, v.vel.clone().add(V3(0, -2, 0)), null, { src: v.id }); C.toast("💣 BRINE BOMB AWAY!", "gold"); sfxWhoosh(0.4, 500);
 }
 function dropFlares(v) {
-  if (v.flares <= 0) return; v.flares -= 6; let k = 0;
+  if (v.flares <= 0) return;
+  if (v === gunship) {
+    // Iconic AC-130 "Angel of Death" sweeping dual-wing countermeasure flare pattern!
+    v.flares = Math.max(0, v.flares - 14);
+    let k = 0;
+    const iv = setInterval(() => {
+      if (k++ >= 7) return clearInterval(iv);
+      const p = worldPt(v, 0, 1.6, -9.5), lt = leftOf(v), up = upOf(v);
+      for (const s of [-1, 1]) {
+        const fan = 10 + k * 4.2, lift = 5 - k * 1.4;
+        const vx = v.vel.x * 0.35 + lt.x * s * fan + up.x * lift;
+        const vy = v.vel.y * 0.35 + lt.y * s * fan + up.y * lift - 2.2;
+        const vz = v.vel.z * 0.35 + lt.z * s * fan + up.z * lift;
+        C.spawnQ(1, p.x, p.y, p.z, vx, vy, vz, 3.0, 1.7, 1, 0.88, 0.55, 5.5, 0.85);
+        C.spawnQ(0, p.x, p.y, p.z, vx * 0.8, vy * 0.8, vz * 0.8, 3.6, 1.4, 0.94, 0.94, 0.94, 1.2, 0.85);
+      }
+      C.noiseHit(C.AU.ctx ? C.AU.ctx.currentTime : 0, 0.09, 0.35, "highpass", 2600, C.AU.sfx);
+    }, 85);
+    C.toast("👼 ANGEL-WING FLARES DEPLOYED!", "gold");
+    return;
+  }
+  v.flares -= 6; let k = 0;
   const iv = setInterval(() => { if (k++ >= 6) return clearInterval(iv); const p = worldPt(v, rnd(-1, 1), 1.8, -6); for (const s of [-1, 1]) { const l = leftOf(v).multiplyScalar(s * rnd(10, 18)); C.spawnQ(1, p.x, p.y, p.z, v.vel.x * 0.4 + l.x, v.vel.y * 0.4 - 3 + l.y, v.vel.z * 0.4 + l.z, 2.4, 1.3, 1, 0.85, 0.55, 6, 0.9); C.spawnQ(3, p.x, p.y, p.z, v.vel.x * 0.4 + l.x, v.vel.y * 0.4 - 3, v.vel.z * 0.4 + l.z, 2.0, 0.8, 1, 0.9, 0.7, 6, 0.9); } C.noiseHit(C.AU.ctx ? C.AU.ctx.currentTime : 0, 0.08, 0.3, "highpass", 3000, C.AU.sfx); }, 90);
   C.toast("✨ FLARES", "gold");
+}
+function selectGunshipWep(idx) {
+  gunship.wepIdx = ((idx % 3) + 3) % 3;
+  const w = AC130_WEPS[gunship.wepIdx];
+  C.toast(`🎯 ${w.name} SELECTED · ${gunship[w.key]} RDS`, "gold");
+}
+function toggleGunshipOrbit(forceOn) {
+  const next = forceOn != null ? !!forceOn : !gunship.orbit;
+  gunship.orbit = next;
+  if (next) {
+    gunship.autoLand = false; gunship.landPhase = "";
+    if (gunship.onGround) {
+      // Instant airborne pylon-orbit deployment right above the current zone so you can jump straight into FLIR gunner action!
+      gunship.onGround = false; gunship.gear = 0; gunship.gearT = 0; gunship.throttle = 0.72;
+      gunship.orbitCx = gunship.x; gunship.orbitCz = gunship.z;
+      gunship.orbitAng = 0;
+      gunship.x = gunship.orbitCx + gunship.orbitR;
+      gunship.z = gunship.orbitCz;
+      gunship.y = gY(gunship.orbitCx, gunship.orbitCz) + gunship.orbitAlt;
+      gunship.vel.set(0, 0, -44);
+      gunship.gunAimX = gunship.orbitCx; gunship.gunAimZ = gunship.orbitCz;
+      gunship.gunner = true;
+      C.toast("🦅 AC-130 AIRBORNE ON STATION! [1/2/3] WEAPONS · [LMB] FIRE · [Z] ZOOM · [V] FLIR", "gold");
+    } else {
+      const lt = leftOf(gunship, V3());
+      gunship.orbitCx = gunship.x + lt.x * gunship.orbitR;
+      gunship.orbitCz = gunship.z + lt.z * gunship.orbitR;
+      gunship.orbitAng = Math.atan2(gunship.z - gunship.orbitCz, gunship.x - gunship.orbitCx);
+      gunship.gunAimX = gunship.orbitCx; gunship.gunAimZ = gunship.orbitCz;
+      C.toast("🔄 PYLON ORBIT ENGAGED · PRESS [C] FOR FLIR GUNNER VIEW", "gold");
+    }
+  } else {
+    gunship.gunner = false;
+    C.toast("✋ PILOT FLIGHT CONTROL", "gold");
+  }
+}
+function toggleGunshipGunner(forceOn) {
+  const next = forceOn != null ? !!forceOn : !gunship.gunner;
+  if (next && gunship.onGround) { toggleGunshipOrbit(true); return; }
+  gunship.gunner = next;
+  if (next && !gunship.orbit) toggleGunshipOrbit(true);
+  C.toast(gunship.gunner ? "📺 FLIR GUNNER STATION · [1] 25MM · [2] 40MM · [3] 105MM · [Z] ZOOM · [V] WHOT/BHOT" : "🎥 PILOT CHASE CAM", "gold");
+}
+function fireGunship() {
+  const g = gunship, w = AC130_WEPS[g.wepIdx], U = g.mesh.userData;
+  if (g.wepCd > 0) return;
+  if (g[w.key] <= 0) { C.toast(`OUT OF ${w.name} — LAND TO REARM`, "red"); g.wepCd = 0.6; return; }
+  g[w.key]--;
+  g.wepCd = 1 / w.rate;
+  const mz = worldPt(g, U.gunMuzzles[g.wepIdx].x, U.gunMuzzles[g.wepIdx].y - (g.squat || 0), U.gunMuzzles[g.wepIdx].z);
+  const tgt = g.gunner
+    ? V3(g.gunAimX, gY(g.gunAimX, g.gunAimZ) + 0.6, g.gunAimZ)
+    : mz.clone().addScaledVector(leftOf(g, V3()), 160).add(V3(0, -110, 0));
+  const dist = mz.distanceTo(tgt);
+  // Lead slightly for gravity drop on heavy shells
+  const spd = g.wepIdx === 0 ? 480 : g.wepIdx === 1 ? 245 : 195;
+  const flightT = dist / spd;
+  const aimPt = tgt.clone();
+  aimPt.y += (g.wepIdx === 0 ? 0.5 * 3.0 : 0.5 * 9.8) * flightT * flightT;
+  const dir = aimPt.sub(mz).normalize();
+  const fl = U.gunFlashes && U.gunFlashes[g.wepIdx];
+  if (fl) { fl.visible = true; fl.userData.t = g.wepIdx === 2 ? 0.14 : 0.07; fl.scale.setScalar(rnd(0.85, 1.35)); }
+  if (g.wepIdx === 0) {
+    // 25mm GAU-12 Equalizer rapid gatling stream
+    spawnBullet(mz.x, mz.y, mz.z, dir.x, dir.y, dir.z, spd, "brrt", 0.011);
+    camState.shake = Math.min(camState.shake + 0.035, 0.35);
+    if (C.mode === "game" && Math.random() < 0.16) C.addHeat(1);
+  } else if (g.wepIdx === 1) {
+    // 40mm L/60 Bofors autocannon
+    launchShell(mz, dir, { speed: spd, power: 1.15, scale: 1.35, dmg: 130, why: "AC-130 40MM BOFORS!" });
+    sfxBofors();
+    camState.shake = Math.min(camState.shake + 0.18, 0.65);
+  } else {
+    // 105mm M102 Howitzer — earth-shattering heavy artillery!
+    launchShell(mz, dir, { speed: spd, power: 2.6, scale: 2.4, dmg: 260, col: 0xffe49e, glow: 0xff7b29, why: "AC-130 105MM HOWITZER!" });
+    sfxHowitzer();
+    camState.shake = Math.min(camState.shake + 0.55, 1.2);
+    C.emitSmoke(mz.x, mz.y, mz.z, 0.9, 3.2, 0.5, 0.75);
+    if (C.mode === "game") C.toast("💥 105MM SHOT OUT — SPLASH INBOUND!", "gold");
+  }
 }
 
 // =====================================================================
@@ -949,13 +1221,15 @@ function resetAir(v) {
   v.throttle = 0; v.abOn = false; v.wasAb = false; v.gear = 1; v.gearT = 1; v.brake = 0; v.brakeT = 0; v.flapT = 0; v.squat = 0; v.squatV = 0;
   v.autoLand = false; v.landRw = null; v.landPhase = ""; v.autoGearCd = 0;
   v.onGround = true; v.groundPitch = 0; v.hp = v.P.hp; v.abandoned = false; v.mesh.visible = true; v.lock = null;
-  v.ammoGun = v === jet ? 480 : 1350; v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0; v.flares = 60; v.wasSuper = false;
+  v.ammoGun = v === jet ? 480 : v === hog ? 1350 : 1800; v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0;
+  v.ammo25 = 1800; v.ammo40 = 120; v.ammo105 = 40; v.wepCd = 0; v.orbit = false; v.gunner = false;
+  v.flares = v === gunship ? 120 : 60; v.wasSuper = false;
   poseAir(v);
 }
 function crashAir(v, why) {
   if (v.wreckT > 0) return;
   const piloted = EXP.veh === v;
-  v.autoLand = false; v.landPhase = "";
+  v.autoLand = false; v.landPhase = ""; v.orbit = false; v.gunner = false;
   boom(v.x, v.y + 1, v.z, 2.2, { src: piloted ? "me" : "none", why: "AIRCRAFT CRASH!" });
   for (let i = 0; i < 40; i++) C.spawnQ(0, v.x, v.y + 1, v.z, rnd(-14, 14), rnd(4, 18), rnd(-14, 14), rnd(2, 4), rnd(1.5, 3.5), 0.2, 0.2, 0.2, -0.5, 0.8);
   v.mesh.visible = false; v.wreckT = 5; v.vel.set(0, 0, 0);
@@ -967,9 +1241,9 @@ function crashAir(v, why) {
   }
 }
 function emitTireSmoke(v, count = 10) {
-  const offs = v === jet ? [-1.45, 1.45] : [-2.3, 2.3];
+  const offs = v === jet ? [-1.45, 1.45] : v === gunship ? [-2.05, 2.05] : [-2.3, 2.3];
   for (const sx of offs) {
-    const p = worldPt(v, sx, 0.25, v === jet ? -1.3 : 0.9);
+    const p = worldPt(v, sx, 0.25, v === jet ? -1.3 : v === gunship ? -1.0 : 0.9);
     for (let i = 0; i < count; i++) {
       C.spawnQ(0, p.x + rnd(-0.3, 0.3), gY(p.x, p.z) + 0.25, p.z + rnd(-0.3, 0.3), rnd(-2.2, 2.2), rnd(0.6, 2.4), rnd(-2.2, 2.2), rnd(0.8, 1.6), rnd(0.9, 1.9), 0.92, 0.93, 0.95, -0.4, 1.2);
     }
@@ -981,6 +1255,49 @@ function updateAir(v, dt, active) {
   if (!active && !v.abandoned && v.onGround && v.vel.lengthSq() < 0.01) { animAir(v, dt, false); return; }
   const k = keys;
   v.autoGearCd = Math.max(0, (v.autoGearCd || 0) - dt);
+  // --- AC-130J Pylon-Orbit Autopilot + Stabilized FLIR Gunner Aiming ---
+  if (v === gunship && v.orbit) {
+    v.wepCd = Math.max(0, (v.wepCd || 0) - dt);
+    v.gear = 0; v.gearT = Math.max(0, v.gearT - dt * 1.4);
+    v.throttle = 0.72; v.abOn = false; v.brakeT = 0; v.flapT = 0.12;
+    const orbSpd = 44, omega = orbSpd / v.orbitR;
+    v.orbitAng -= omega * dt; // counter-clockwise so port (+X) cannons point straight into the orbit center!
+    const targetX = v.orbitCx + Math.cos(v.orbitAng) * v.orbitR;
+    const targetZ = v.orbitCz + Math.sin(v.orbitAng) * v.orbitR;
+    const targetY = Math.max(gY(v.orbitCx, v.orbitCz), gY(targetX, targetZ)) + v.orbitAlt;
+    v.x = lerp(v.x, targetX, Math.min(1, dt * 3.5));
+    v.z = lerp(v.z, targetZ, Math.min(1, dt * 3.5));
+    v.y = lerp(v.y, targetY, Math.min(1, dt * 2.2));
+    const vx = Math.sin(v.orbitAng) * orbSpd, vz = -Math.cos(v.orbitAng) * orbSpd;
+    v.vel.set(vx, 0, vz);
+    const h = Math.atan2(vx, vz);
+    v.q.setFromEuler(new THREE.Euler(0.02, h, -0.36, "YXZ")); // steady 21-deg left-wing-down pylon bank!
+    v.ctl.p = 0; v.ctl.r = -0.25; v.ctl.y = 0;
+    if (active) {
+      // Pan stabilized FLIR ground crosshair relative to current camera heading (mouse OR WASD/Arrows)
+      const zoomScale = [1.0, 0.52, 0.24][v.zoomIdx];
+      const panSpd = 125 * zoomScale;
+      const dxLook = v.gunAimX - v.x, dzLook = v.gunAimZ - v.z;
+      const lLen = Math.hypot(dxLook, dzLook) || 1;
+      const fwdX = dxLook / lLen, fwdZ = dzLook / lLen;
+      const rgtX = -fwdZ, rgtZ = fwdX;
+      const inR = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0);
+      const inF = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0);
+      const mR = MK.mx * 0.42 * zoomScale, mF = -MK.my * 0.42 * zoomScale;
+      v.gunAimX += (rgtX * (inR * panSpd * dt + mR) + fwdX * (inF * panSpd * dt + mF));
+      v.gunAimZ += (rgtZ * (inR * panSpd * dt + mR) + fwdZ * (inF * panSpd * dt + mF));
+      // Orbit center gently drifts along if gunner pans far away so you can sweep the entire map!
+      const offD = Math.hypot(v.gunAimX - v.orbitCx, v.gunAimZ - v.orbitCz);
+      if (offD > 55) {
+        const pull = Math.min(1, dt * 0.65);
+        v.orbitCx = lerp(v.orbitCx, v.gunAimX, pull);
+        v.orbitCz = lerp(v.orbitCz, v.gunAimZ, pull);
+      }
+      if (MK.lmb || MK.f || MK.space) fireGunship();
+    }
+    animAir(v, dt, active);
+    return;
+  }
   let thrIn = 0, pIn = 0, rIn = 0, yIn = 0, steer = 0, brakeCmd = 0;
   let manualOverride = false;
   if (active) {
@@ -1217,7 +1534,8 @@ function updateAir(v, dt, active) {
         camState.shake += clamp(sink / 16, 0.06, 0.42);
         if (active) {
           v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0;
-          v.ammoGun = v === jet ? 480 : 1350; v.flares = 60; v.hp = P.hp;
+          v.ammoGun = v === jet ? 480 : v === hog ? 1350 : 1800; v.flares = v === gunship ? 120 : 60; v.hp = P.hp;
+          if (v === gunship) { v.ammo25 = 1800; v.ammo40 = 120; v.ammo105 = 40; }
           if (sink < 3.5) { C.toast("🧈 BUTTER LANDING! +$250 · REARMED & REPAIRED", "gold"); C.addCash(250, "GREASED IT"); }
           else if (sink < 9.5) { C.toast("🛬 CLEAN TOUCHDOWN! +$100 · REARMED & REPAIRED", "gold"); C.addCash(100, "SOLID LANDING"); }
           else { C.toast("💥 HARD LANDING — GEAR HELD! · REARMED & REPAIRED", "gold"); C.emitSparks(v.x, g + 0.3, v.z, 12); }
@@ -1246,28 +1564,32 @@ function updateAir(v, dt, active) {
     // wingtip vortices at high G
     if (v.gPull > 3.2 && sp > 58 && Math.random() < 0.8) {
       for (const s of [-1, 1]) {
-        const p = worldPt(v, s * (v === jet ? 6.7 : 8.6), v === jet ? 1.95 : 2.1, v === jet ? -2.6 : 0.4);
+        const p = worldPt(v, s * (v === jet ? 6.7 : v === gunship ? 15.1 : 8.6), v === jet ? 1.95 : v === gunship ? 4.0 : 2.1, v === jet ? -2.6 : 0.4);
         C.spawnQ(0, p.x, p.y, p.z, 0, 0, 0, 0.85, 0.38, 0.95, 0.98, 1, 0, 0);
       }
     }
   }
   // weapons
-  v.cd -= dt; v.mslCd -= dt; v.bayT = Math.max(0, v.bayT - dt);
-  const firing = active && (MK.lmb || MK.f) && v.ammoGun > 0;
-  if (firing && v.cd <= 0) {
-    v.cd = 1 / P.cannonRate; v.ammoGun--;
-    const mz = v === hog ? worldPt(v, U.muzzle.x, U.muzzle.y, U.muzzle.z) : worldPt(v, -1.95, 2.35, 3.2), d = fwdOf(v, V3());
-    spawnBullet(mz.x, mz.y, mz.z, d.x, d.y, d.z, (v === hog ? 540 : 620) + v.vel.length(), v === hog ? "brrt" : "jet", v === hog ? 0.008 : 0.006);
-    if (v === hog) {
-      v.vel.addScaledVector(d, -1.4 * dt * P.cannonRate * 0.08);
-      camState.shake = Math.min(camState.shake + 0.055, 0.45);
-      if (C.mode === "game" && Math.random() < 0.2) C.addHeat(1);
-    } else {
-      camState.shake = Math.min(camState.shake + 0.02, 0.2);
+  v.cd -= dt; v.mslCd -= dt; v.bayT = Math.max(0, v.bayT - dt); v.wepCd = Math.max(0, (v.wepCd || 0) - dt);
+  if (v === gunship) {
+    if (active && (MK.lmb || MK.f)) fireGunship();
+  } else {
+    const firing = active && (MK.lmb || MK.f) && v.ammoGun > 0;
+    if (firing && v.cd <= 0) {
+      v.cd = 1 / P.cannonRate; v.ammoGun--;
+      const mz = v === hog ? worldPt(v, U.muzzle.x, U.muzzle.y, U.muzzle.z) : worldPt(v, -1.95, 2.35, 3.2), d = fwdOf(v, V3());
+      spawnBullet(mz.x, mz.y, mz.z, d.x, d.y, d.z, (v === hog ? 540 : 620) + v.vel.length(), v === hog ? "brrt" : "jet", v === hog ? 0.008 : 0.006);
+      if (v === hog) {
+        v.vel.addScaledVector(d, -1.4 * dt * P.cannonRate * 0.08);
+        camState.shake = Math.min(camState.shake + 0.055, 0.45);
+        if (C.mode === "game" && Math.random() < 0.2) C.addHeat(1);
+      } else {
+        camState.shake = Math.min(camState.shake + 0.02, 0.2);
+      }
+      if (Math.random() < 0.7) C.spawnQ(0, mz.x, mz.y, mz.z, v.vel.x * 0.78, v.vel.y * 0.78, v.vel.z * 0.78, 0.55, v === hog ? 0.85 : 0.55, 0.82, 0.82, 0.82, 0, 2);
     }
-    if (Math.random() < 0.7) C.spawnQ(0, mz.x, mz.y, mz.z, v.vel.x * 0.78, v.vel.y * 0.78, v.vel.z * 0.78, 0.55, v === hog ? 0.85 : 0.55, 0.82, 0.82, 0.82, 0, 2);
+    if (v === hog) { U.gflash.visible = firing && Math.random() < 0.85; if (U.gflash.visible) U.gflash.scale.setScalar(rnd(0.85, 1.45)); v.spin += dt * (firing ? 68 : 0); U.gat.rotation.z = v.spin; }
   }
-  if (v === hog) { U.gflash.visible = firing && Math.random() < 0.85; if (U.gflash.visible) U.gflash.scale.setScalar(rnd(0.85, 1.45)); v.spin += dt * (firing ? 68 : 0); U.gat.rotation.z = v.spin; }
   // missile lock (jet) + lock audio chirp
   if (v === jet && active) {
     v.lockT -= dt;
@@ -1322,7 +1644,7 @@ function animAir(v, dt, active) {
     const a = v.ctl.p * 0.28 + (i ? -1 : 1) * v.ctl.r * 0.12;
     n.up.rotation.x = a - v.throttle * 0.1; n.dn.rotation.x = a + v.throttle * 0.1;
   });
-  // engines: hot cores, flames, afterburner glow light
+  // engines: hot cores, flames, afterburner glow light, spinning turboprops
   MAT.hot.emissiveIntensity = (active || v.abandoned ? 0.25 : 0.03) + v.throttle * 2.1 + (v.abOn ? 3.4 : 0);
   if (U.abLight) U.abLight.intensity = (active && v.abOn) ? 28 + Math.random() * 10 : (active && v.throttle > 0.4 ? v.throttle * 5 : 0);
   if (U.flames) for (const F of U.flames) {
@@ -1332,6 +1654,12 @@ function animAir(v, dt, active) {
     F.diam.forEach((d, i) => { d.visible = ab > 0; d.position.z = -0.9 - i * len * 0.2; d.scale.set(0.92 - i * 0.12, 0.65 - i * 0.08, 1.45); d.material.opacity = 0.74 - i * 0.12; });
   }
   if (U.fans) for (const f of U.fans) f.rotation.z += dt * (8 + v.throttle * 65);
+  if (U.props) {
+    const rpm = (active || !v.onGround ? 12 : 0) + v.throttle * 42;
+    U.props.forEach((p, i) => { p.rotation.z += dt * rpm * (i % 2 ? 1 : -1); });
+    if (U.propBlurs) for (const b of U.propBlurs) b.visible = rpm > 18;
+  }
+  if (U.gunFlashes) for (const gf of U.gunFlashes) { if (gf.visible) { gf.userData.t -= dt; if (gf.userData.t <= 0) gf.visible = false; } }
   if (U.hogHot) for (const h of U.hogHot) h.material = MAT.hot;
   if (U.lexVapor) {
     const lvA = (!v.onGround && v.vel.length() > 65) ? clamp((v.gPull - 2.6) / 3.2, 0, 0.52) : 0;
@@ -1346,21 +1674,28 @@ function animAir(v, dt, active) {
 }
 function airCamera(v, dt) {
   const U = v.mesh.userData, f = fwdOf(v, V3()), up = upOf(v, V3());
+  // AC-130J Side-Looking EO/IR FLIR Thermal Gunner Camera!
+  if (v === gunship && v.gunner) {
+    const camP = worldPt(v, 3.2, 0.75, 4.0);
+    const ty = gY(v.gunAimX, v.gunAimZ) + 0.5;
+    camera.up.set(0, 1, 0);
+    return [camP.x, camP.y, camP.z, v.gunAimX, ty, v.gunAimZ, AC130_ZOOMS[v.zoomIdx]];
+  }
   if (v.cockpit) {
-    const p = worldPt(v, U.cockpit.x, U.cockpit.y + (v === jet ? 2.15 : 1.85) - (v.squat || 0), U.cockpit.z);
+    const p = worldPt(v, U.cockpit.x, U.cockpit.y + (v === jet ? 2.15 : v === gunship ? 2.65 : 1.85) - (v.squat || 0), U.cockpit.z);
     camera.up.copy(up);
     return [p.x, p.y, p.z, p.x + f.x * 100, p.y + f.y * 100, p.z + f.z * 100, 72 + (v.abOn ? 4 : 0)];
   }
   const sp = v.vel.length();
-  const dist = (v === jet ? 21.5 : 18.5) + sp * 0.024 + (v.abOn ? 2.2 : 0) - v.brakeT * 1.4;
-  const hgt = (v === jet ? 5.6 : 5.2) + (v.onGround || v.gearT > 0.5 ? 1.0 : 0);
+  const dist = (v === gunship ? 34.0 : v === jet ? 21.5 : 18.5) + sp * 0.024 + (v.abOn ? 2.2 : 0) - v.brakeT * 1.4;
+  const hgt = (v === gunship ? 9.8 : v === jet ? 5.6 : 5.2) + (v.onGround || v.gearT > 0.5 ? 1.0 : 0);
   const camUp = V3(0, 1, 0).lerp(up, v.onGround ? 0 : (v.gearT > 0.5 ? 0.15 : 0.32)).normalize();
   const back = f.clone().negate(); if (v.camYaw) back.applyAxisAngle(camUp, v.camYaw);
-  const want = V3(v.x, v.y + 2.1, v.z).addScaledVector(back, dist).addScaledVector(camUp, hgt);
+  const want = V3(v.x, v.y + (v === gunship ? 3.2 : 2.1), v.z).addScaledVector(back, dist).addScaledVector(camUp, hgt);
   v.camPos = v.camPos || want.clone(); v.camPos.lerp(want, 1 - Math.exp(-dt * 8.5));
   const gp = gY(v.camPos.x, v.camPos.z) + 1.4; if (v.camPos.y < gp) v.camPos.y = gp;
   camera.up.copy(camUp);
-  const look = V3(v.x, v.y + (v.onGround ? 2.6 : 2.3), v.z).addScaledVector(f, v.camYaw ? 2 : 24);
+  const look = V3(v.x, v.y + (v === gunship ? 3.4 : v.onGround ? 2.6 : 2.3), v.z).addScaledVector(f, v.camYaw ? 2 : 24);
   const fov = 59 + clamp(sp / 11, 0, 15) + (v.abOn ? 5 : 0) - v.brakeT * 2.5;
   return [v.camPos.x, v.camPos.y, v.camPos.z, look.x, look.y, look.z, fov];
 }
@@ -1421,8 +1756,22 @@ function hudUpdate(dt) {
     cc.fillStyle = "#a3e635"; cc.font = "bold 11px sans-serif"; cc.textAlign = "center"; cc.fillText("N", 0, -30);
     cc.save(); cc.rotate(Math.PI - t.h); cc.fillStyle = "rgba(200,220,180,.35)"; cc.fillRect(-11, -18, 22, 36); cc.restore();
     cc.save(); cc.rotate(Math.PI - (t.h + t.tYaw)); cc.fillStyle = "#facc15"; cc.beginPath(); cc.arc(0, 0, 8, 0, 7); cc.fill(); cc.fillRect(-1.5, -34, 3, 30); cc.restore();
+  } else if (v === gunship) {
+    retEl.style.display = "none"; aimEl.style.display = "none"; sightEl.style.display = "none";
+    const wantFlir = gunship.gunner ? gunship.flir : 0;
+    const flirCss = wantFlir === 1 ? "grayscale(1) contrast(1.55) brightness(0.94)" : wantFlir === 2 ? "grayscale(1) invert(0.92) contrast(1.45) brightness(1.08)" : "";
+    if (flirCss !== flirApplied) { C.canvas.style.filter = flirCss; flirApplied = flirCss; sightActive = !!flirCss; }
+    if (gunship.gunner) drawGunshipHud(W, H, gunship);
+    else drawFlightHud(W, H, gunship);
+    const w = AC130_WEPS[gunship.wepIdx];
+    const modeTag = gunship.orbit ? (gunship.gunner ? "PYLON ORBIT · FLIR GUNNER" : "PYLON ORBIT · CHASE") : (gunship.autoLand ? `AUTO-LAND · ${gunship.landPhase || "ON"}` : (gunship.onGround ? "GROUND · [O] ORBIT / [W] ROLL" : "PILOT MANUAL"));
+    panelEl.innerHTML = `<div class="t">🦅 AC-130J · GHOSTPICKLE</div>
+      <div class="row"><span>${w.name}</span><span>${gunship[w.key]} RDS</span></div>
+      <div class="row"><span>25MM ${gunship.ammo25}</span><span>40MM ${gunship.ammo40}</span><span>105MM ${gunship.ammo105}</span></div>
+      <div class="row"><span>FLR ${gunship.flares}</span><span>HULL ${Math.max(0, Math.round(gunship.hp / gunship.P.hp * 100))}%</span></div>
+      <div class="row" style="font-size:11px;color:${gunship.orbit ? "#facc15" : "#a8b89a"};"><span>${modeTag}</span><span>${["EO", "WHOT", "BHOT"][gunship.flir]} [V]</span></div>`;
   } else {
-    retEl.style.display = "none"; aimEl.style.display = "none"; sightEl.style.display = "none"; if (sightActive) { C.canvas.style.filter = ""; sightActive = false; }
+    retEl.style.display = "none"; aimEl.style.display = "none"; sightEl.style.display = "none"; if (sightActive || flirApplied) { C.canvas.style.filter = ""; sightActive = false; flirApplied = ""; }
     drawFlightHud(W, H, v);
     const modeTag = v.autoLand ? `AUTO-LAND · ${v.landPhase || "ON"}` : (v.onGround ? "GROUND · [W] ROLL" : (v.brakeT > 0.2 ? "AIRBRAKE ON" : "FBW STABILIZED"));
     panelEl.innerHTML = `<div class="t">${v.icon} ${v.name}</div>
@@ -1432,7 +1781,100 @@ function hudUpdate(dt) {
       <div class="row" style="font-size:11px;color:${v.autoLand ? "#38bdf8" : "#a8b89a"};"><span>${modeTag}</span><span>${v.cockpit ? "COCKPIT" : "CHASE"} [C]</span></div>`;
   }
 }
-let sightActive = false;
+let sightActive = false, flirApplied = "";
+function drawGunshipHud(W, H, g) {
+  const c = hctx, cx = W / 2, cy = H / 2;
+  const darkInk = g.flir === 2;
+  const col = darkInk ? "rgba(18,22,26,0.92)" : "rgba(225,245,235,0.92)";
+  const dim = darkInk ? "rgba(18,22,26,0.55)" : "rgba(225,245,235,0.55)";
+  const warn = darkInk ? "rgba(180,24,24,0.95)" : "rgba(255,95,80,0.95)";
+  c.save();
+  // Subtle CRT scanlines + vignette border
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.6;
+  const m = 34, bLen = 28;
+  for (const [sx, sy, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+    c.beginPath(); c.moveTo(sx + dx * bLen, sy); c.lineTo(sx, sy); c.lineTo(sx, sy + dy * bLen); c.stroke();
+  }
+  // Weapon-specific AC-130 FLIR reticle
+  const w = AC130_WEPS[g.wepIdx];
+  c.lineWidth = 2;
+  if (g.wepIdx === 2) {
+    // 105mm Howitzer: iconic large blast-zone box + corner ticks + center cross
+    const rw = 58, rh = 44;
+    c.strokeRect(cx - rw, cy - rh, rw * 2, rh * 2);
+    c.beginPath();
+    c.moveTo(cx - rw - 24, cy); c.lineTo(cx - rw, cy); c.moveTo(cx + rw, cy); c.lineTo(cx + rw + 24, cy);
+    c.moveTo(cx, cy - rh - 20); c.lineTo(cx, cy - rh); c.moveTo(cx, cy + rh); c.lineTo(cx, cy + rh + 20);
+    c.moveTo(cx - 8, cy); c.lineTo(cx + 8, cy); c.moveTo(cx, cy - 8); c.lineTo(cx, cy + 8);
+    c.stroke();
+  } else if (g.wepIdx === 1) {
+    // 40mm Bofors: calibrated crosshairs with stadia ticks
+    c.beginPath();
+    c.moveTo(cx - 90, cy); c.lineTo(cx - 12, cy); c.moveTo(cx + 12, cy); c.lineTo(cx + 90, cy);
+    c.moveTo(cx, cy - 72); c.lineTo(cx, cy - 12); c.moveTo(cx, cy + 12); c.lineTo(cx, cy + 72);
+    for (const d of [28, 52, 76]) {
+      c.moveTo(cx - d, cy - 6); c.lineTo(cx - d, cy + 6); c.moveTo(cx + d, cy - 6); c.lineTo(cx + d, cy + 6);
+    }
+    c.stroke();
+  } else {
+    // 25mm GAU-12 Equalizer: tight rotary ring + center pip
+    c.beginPath(); c.arc(cx, cy, 22, 0, Math.PI * 2); c.stroke();
+    c.beginPath();
+    c.moveTo(cx - 46, cy); c.lineTo(cx - 26, cy); c.moveTo(cx + 26, cy); c.lineTo(cx + 46, cy);
+    c.moveTo(cx, cy - 46); c.lineTo(cx, cy - 26); c.moveTo(cx, cy + 26); c.lineTo(cx, cy + 46);
+    c.stroke();
+    c.fillRect(cx - 2, cy - 2, 4, 4);
+  }
+  // Thermal ground target highlight markers (Russian Army + Police + Vehicles)
+  c.font = "bold 11px monospace"; c.textAlign = "center";
+  for (const rt of ARMY.tanks) {
+    if (rt.dead) continue;
+    const [tx, ty, vis] = proj(rt.x, rt.y + 1.5, rt.z);
+    if (!vis || tx < 40 || tx > W - 40 || ty < 40 || ty > H - 40) continue;
+    c.strokeStyle = warn; c.fillStyle = warn; c.lineWidth = 1.8;
+    c.strokeRect(tx - 15, ty - 15, 30, 30); c.fillText("T-72", tx, ty - 19);
+  }
+  for (const rj of ARMY.jets) {
+    if (rj.dead || rj.crashing) continue;
+    const [tx, ty, vis] = proj(rj.x, rj.y, rj.z);
+    if (!vis || tx < 40 || tx > W - 40 || ty < 40 || ty > H - 40) continue;
+    c.strokeStyle = warn; c.fillStyle = warn; c.lineWidth = 1.8;
+    c.save(); c.translate(tx, ty); c.rotate(Math.PI / 4); c.strokeRect(-12, -12, 24, 24); c.restore();
+    c.fillText("MIG-21", tx, ty - 20);
+  }
+  c.strokeStyle = dim; c.lineWidth = 1.2;
+  for (const cp of cops) {
+    if (cp.blown || cp.off) continue;
+    const [tx, ty, vis] = proj(cp.x, (cp.y || 0) + 1.0, cp.z);
+    if (!vis || tx < 50 || tx > W - 50 || ty < 50 || ty > H - 50) continue;
+    c.strokeRect(tx - 9, ty - 9, 18, 18);
+  }
+  // FLIR Telemetry Strip (top) + Weapon Selector Bar (above bottom prompt)
+  const bg = darkInk ? "rgba(235,240,245,0.68)" : "rgba(8,12,14,0.62)";
+  c.fillStyle = bg;
+  c.fillRect(m + 8, m + 4, 290, 48);
+  c.fillRect(W - m - 298, m + 4, 290, 48);
+  c.fillStyle = col; c.font = "bold 15px monospace"; c.textAlign = "left";
+  const alt = Math.round((g.y - gY(g.x, g.z)) * 3.281);
+  const slant = Math.round(Math.hypot(g.gunAimX - g.x, g.y - gY(g.gunAimX, g.gunAimZ), g.gunAimZ - g.z));
+  c.fillText(`FLIR ${["EO-DAY", "WHOT", "BHOT"][g.flir]}  ·  ZOOM ${["1X", "2X", "4X"][g.zoomIdx]}`, m + 16, m + 23);
+  c.fillText(`ALT ${alt} FT  ·  SLANT ${slant} M  ·  HDG ${hdg(g.h)}°`, m + 16, m + 43);
+  c.textAlign = "right";
+  c.fillText("SPOOKY-01 · PYLON ORBIT", W - m - 16, m + 23);
+  c.fillText(g.wepCd > 0.25 ? `RELOADING ${g.wepCd.toFixed(1)}S` : "WEAPONS FREE · READY", W - m - 16, m + 43);
+  // Weapon selector bar (clear of bottom control prompt & subtitles)
+  c.textAlign = "center"; c.font = "bold 15px monospace";
+  const barY = H - 132;
+  AC130_WEPS.forEach((wp, i) => {
+    const bx = cx + (i - 1) * 185;
+    const sel = i === g.wepIdx;
+    c.fillStyle = bg; c.fillRect(bx - 82, barY - 18, 164, 28);
+    c.strokeStyle = sel ? col : dim; c.fillStyle = sel ? col : dim; c.lineWidth = sel ? 2.4 : 1.1;
+    c.strokeRect(bx - 82, barY - 18, 164, 28);
+    c.fillText(`[${i + 1}] ${wp.id.toUpperCase()} · ${g[wp.key]}`, bx, barY + 1);
+  });
+  c.restore();
+}
 const hdg = (h) => { let d = Math.round((Math.PI - h) * 57.2958) % 360; if (d < 0) d += 360; return String(d).padStart(3, "0"); };
 function drawSight(W, H, t) {
   const c = hctx, cx = W / 2, cy = H / 2, R = H * 0.31;
@@ -2049,7 +2491,10 @@ window.addEventListener("dgm-stole-cop", () => triggerArmy("cop"));
 // =====================================================================
 let prevVeh = null;
 function onEnter(v) {
-  C.toast(v === tank ? "🪖 BRINEBREAKER ONLINE · LMB/SPACE FIRE · RMB/F COAX · C SIGHT" : v === jet ? "🛩️ DF-22 DILLWING · W/S THR · SHIFT AB · B AIRBRAKE · L AUTO-LAND · G GEAR" : "🐗 GA-7 BRINEHOG · W/S THR · B AIRBRAKE · L AUTO-LAND · LMB BRRRT · Q BOMBS", "gold");
+  C.toast(v === tank ? "🪖 BRINEBREAKER ONLINE · LMB/SPACE FIRE · RMB/F COAX · C SIGHT"
+    : v === jet ? "🛩️ DF-22 DILLWING · W/S THR · SHIFT AB · B AIRBRAKE · L AUTO-LAND · G GEAR"
+    : v === gunship ? "🦅 AC-130J GHOSTPICKLE · [O] AIRBORNE ORBIT + FLIR GUNNER · [1/2/3] 25/40/105MM · [L] AUTO-LAND"
+    : "🐗 GA-7 BRINEHOG · W/S THR · B AIRBRAKE · L AUTO-LAND · LMB BRRRT · Q BOMBS", "gold");
   if (C.mode === "game") C.addHeat(Math.max(0, 31 - C.W.heat), "STOLEN MILITARY HARDWARE!");
   if (v.mil === "air") { if (v.wreckT > 0) { v.wreckT = 0; resetAir(v); } v.abandoned = false; v.autoLand = false; v.landPhase = ""; v.mesh.visible = true; v.camPos = null; }
   if (v === tank) { tank.aimYaw = tank.h + tank.tYaw; tank.aimPitch = tank.gunEl; if (C.mode === "game") triggerArmy("tank"); }
@@ -2057,8 +2502,9 @@ function onEnter(v) {
 }
 function onExit(v) {
   camera.up.set(0, 1, 0);
-  if (sightActive) { C.canvas.style.filter = ""; sightActive = false; }
+  if (sightActive || flirApplied) { C.canvas.style.filter = ""; sightActive = false; flirApplied = ""; }
   tank.sight = false;
+  if (v === gunship) { gunship.gunner = false; gunship.orbit = false; }
   if (v.mil === "air") v.autoLand = false;
   if (v.mil === "air" && !v.onGround && v.wreckT <= 0) { v.abandoned = true; C.toast("🪂 DILLY BAILED OUT — THE " + v.name + " IS ON ITS OWN", "red"); D.y = Math.max(D.y, gY(D.x, D.z)); }
   if (v.mil === "air" && v.onGround) { v.vel.multiplyScalar(0.3); }
@@ -2076,7 +2522,7 @@ function milTick(dt) {
   locs.update(dt);
   if (play || C.mode === "trailer") {
     if (play && (v === tank || tank.speed !== 0)) updateTank(sdt, play && v === tank);
-    if (play) for (const a of [jet, hog]) updateAir(a, sdt, v === a);
+    if (play) for (const a of [jet, hog, gunship]) updateAir(a, sdt, v === a);
     updateBullets(sdt); updateShells(sdt); updateMissiles(sdt);
     updateArmy(sdt);
   }
@@ -2097,12 +2543,14 @@ function milTick(dt) {
       D.x = v.x; D.y = v.y + 1.5; D.z = v.z; D.h = v.h; D.vx = v.vel.x; D.vz = v.vel.z; D.vy = 0;
       cam = airCamera(v, dt);
       C.showPrompt(v === jet ? `🛩️ DF-22 · [W/S] Thr · [Shift] AB · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] Gun · [R] Msl · [C] Cam · [E] Exit`
+        : v === gunship ? (gunship.gunner ? `🦅 AC-130J FLIR GUNNER · [Mouse/WASD] Aim · [1] 25mm · [2] 40mm · [3] 105mm · [LMB/Space] Fire · [Z/RMB] Zoom · [V] WHOT/BHOT · [X] Angel Flares · [C] Chase · [O] Pilot`
+          : `🦅 AC-130J GHOSTPICKLE · [O] Airborne Orbit + FLIR · [C] Gunner Cam · [W/S] Thr · [A/D] Bank · [L] Auto-Land · [G] Gear · [X] Angel Flares · [E] Exit`)
         : `🐗 GA-7 · [W/S] Thr · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
     }
     if (cam) {
       const sh = Math.min(camState.shake, 1.2) * 0.35; camState.shake *= Math.exp(-dt * 4.5);
       cam[0] += rnd(-sh, sh); cam[1] += rnd(-sh, sh); cam[2] += rnd(-sh, sh);
-      if (v === tank) camera.up.set(0, 1, 0);
+      if (v === tank || (v === gunship && gunship.gunner)) camera.up.set(0, 1, 0);
       C.camOverride = cam;
       camera.position.set(cam[0], cam[1], cam[2]); camera.lookAt(cam[3], cam[4], cam[5]); camera.updateMatrixWorld();
     }
@@ -2141,19 +2589,28 @@ window.DGM_MIL = {
       };
     }
   },
+  gunship: {
+    orbit: (on) => toggleGunshipOrbit(on),
+    gunner: (on) => toggleGunshipGunner(on),
+    wep: (i) => selectGunshipWep(i),
+    flir: (m) => { gunship.flir = m % 3; },
+    zoom: (z) => { gunship.zoomIdx = z % AC130_ZOOMS.length; },
+    aim: (x, z) => { gunship.gunAimX = x; gunship.gunAimZ = z; gunship.orbitCx = x; gunship.orbitCz = z; },
+    fire: () => fireGunship()
+  },
   aim(yaw, pitch) { if (yaw != null) tank.aimYaw = yaw; if (pitch != null) tank.aimPitch = pitch; },
   fire() { fireCannon(); }, missile() { fireMissile(jet); }, rockets() { fireRockets(hog); }, bomb() { dropBomb(hog); }, flares(id = "jet") { dropFlares(MILV[id]); },
   trigger(on) { MK.lmb = !!on; }, coax(on) { MK.f = !!on; }, brake(on) { MK.b = !!on; },
   gear(id) { const v = MILV[id]; if (v && !(v.onGround && v.gear)) v.gear = v.gear ? 0 : 1; },
   autoLand(id, on) { const v = MILV[id]; if (v && v.mil === "air") toggleAutoLand(v, on); },
   camYaw(id, a) { MILV[id].camYaw = a; MILV[id].camPos = null; },
-  cam(id, on) { const v = MILV[id]; if (v === tank) tank.sight = on; else if (v) v.cockpit = on; },
+  cam(id, on) { const v = MILV[id]; if (v === tank) tank.sight = on; else if (v === gunship) toggleGunshipGunner(on); else if (v) v.cockpit = on; },
   boom: (x, y, z, p) => boom(x, y, z, p, { src: "none" }),
   setAir(id, o) { const v = MILV[id]; if (o.x != null) { v.x = o.x; v.z = o.z; v.y = o.y; } if (o.h != null) v.q.setFromEuler(new THREE.Euler(o.pitch || 0, o.h, 0, "YXZ")); if (o.speed != null) v.vel.copy(fwdOf(v)).multiplyScalar(o.speed); if (o.onGround != null) v.onGround = o.onGround; if (o.gear != null) { v.gear = v.gearT = o.gear; } if (o.throttle != null) v.throttle = o.throttle; if (o.autoLand != null) v.autoLand = !!o.autoLand; poseAir(v); },
   reset(id) { const v = MILV[id]; if (v.mil === "air") resetAir(v); else { Object.assign(tank, { x: tank.home.x, z: tank.home.z, h: tank.home.h, speed: 0 }); } },
   get state() {
     const a = (v) => ({ x: +v.x.toFixed(1), y: +v.y.toFixed(1), z: +v.z.toFixed(1), speed: +v.vel.length().toFixed(1), throttle: +v.throttle.toFixed(2), ab: v.abOn, gear: v.gear, gearT: +v.gearT.toFixed(2), brake: +v.brakeT.toFixed(2), flap: +v.flapT.toFixed(2), autoLand: v.autoLand, landPhase: v.landPhase, touchCount: v.touchCount || 0, onGround: v.onGround, mach: +(v.mach || 0).toFixed(2), hp: v.hp, wreck: v.wreckT > 0, cockpit: v.cockpit, ammoGun: v.ammoGun, ammoMsl: v.ammoMsl, ammoRkt: v.ammoRkt, ammoBomb: v.ammoBomb, lock: !!v.lock });
-    return { active: myVeh() ? myVeh().id : null, tank: { x: +tank.x.toFixed(1), z: +tank.z.toFixed(1), h: +tank.h.toFixed(2), speed: +tank.speed.toFixed(1), tYaw: +tank.tYaw.toFixed(2), gunEl: +tank.gunEl.toFixed(2), reload: +tank.reload.toFixed(2), ammo: tank.ammo, mg: tank.mg, sight: tank.sight, crushed: CRUSHED.length }, jet: a(jet), hog: a(hog), fx: { bullets: BUL.length, shells: SHELLS.length, missiles: MSL.length }, alarm: locs.alarm, army: window.DGM_MIL.army.state };
+    return { active: myVeh() ? myVeh().id : null, tank: { x: +tank.x.toFixed(1), z: +tank.z.toFixed(1), h: +tank.h.toFixed(2), speed: +tank.speed.toFixed(1), tYaw: +tank.tYaw.toFixed(2), gunEl: +tank.gunEl.toFixed(2), reload: +tank.reload.toFixed(2), ammo: tank.ammo, mg: tank.mg, sight: tank.sight, crushed: CRUSHED.length }, jet: a(jet), hog: a(hog), gunship: Object.assign(a(gunship), { orbit: gunship.orbit, gunner: gunship.gunner, flir: gunship.flir, zoomIdx: gunship.zoomIdx, wepIdx: gunship.wepIdx, ammo25: gunship.ammo25, ammo40: gunship.ammo40, ammo105: gunship.ammo105 }), fx: { bullets: BUL.length, shells: SHELLS.length, missiles: MSL.length }, alarm: locs.alarm, army: window.DGM_MIL.army.state };
   }
 };
-console.info("[dgm-military] Brinebreaker, Dillwing & Brinehog ready; Gherkin Field + Fort Brinewater + Russian Surplus Army built");
+console.info("[dgm-military] Brinebreaker, Dillwing, Brinehog & AC-130J Ghostpickle ready; Gherkin Field + Fort Brinewater + Russian Surplus Army built");
