@@ -105,6 +105,10 @@ const MAT = {
   gunship: new THREE.MeshPhysicalMaterial({ color: 0x6a737d, map: panelTex, roughness: 0.58, metalness: 0.22, clearcoat: 0.1, envMapIntensity: 1.05 }),
   gunshipDk: new THREE.MeshStandardMaterial({ color: 0x3e454d, roughness: 0.68, metalness: 0.28 }),
   propBlur: new THREE.MeshBasicMaterial({ color: 0x1a1e22, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
+  blackbird: new THREE.MeshPhysicalMaterial({ color: 0x262b33, map: panelTex, roughness: 0.42, metalness: 0.48, clearcoat: 0.3, clearcoatRoughness: 0.25, envMapIntensity: 1.45 }),
+  blackbirdDk: new THREE.MeshStandardMaterial({ color: 0x15181e, roughness: 0.55, metalness: 0.55 }),
+  darkstar: new THREE.MeshPhysicalMaterial({ color: 0x222730, map: panelTex, roughness: 0.34, metalness: 0.55, clearcoat: 0.42, clearcoatRoughness: 0.18, envMapIntensity: 1.65 }),
+  chute: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.85, side: THREE.DoubleSide }),
   add: (col, op = 1) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
 };
 const redStarTex = (() => {
@@ -566,10 +570,195 @@ function buildAc130() {
 }
 
 // =====================================================================
+// SR-71 "BLACKPICKLE" (Mach 3.3+ Titanium Recon Jet) & DARKSTAR MACH-10
+// =====================================================================
+function mkBurner(parent, x, y, z, colOut, colCore, colDiam, r = 0.52) {
+  const fl = new THREE.Group(); fl.position.set(x, y, z); parent.add(fl);
+  const outer = new THREE.Mesh(new THREE.ConeGeometry(r, 1.0, 14, 1, true), MAT.add(colOut, 0.55));
+  outer.geometry.translate(0, 0.5, 0); outer.rotation.x = -Math.PI / 2; fl.add(outer);
+  const core = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, 1.0, 12, 1, true), MAT.add(colCore, 0.72));
+  core.geometry.translate(0, 0.5, 0); core.rotation.x = -Math.PI / 2; fl.add(core);
+  const diam = [];
+  for (let i = 0; i < 5; i++) {
+    const d = new THREE.Mesh(new THREE.OctahedronGeometry(r * 0.42, 0), MAT.add(colDiam, 0.78));
+    d.position.z = -0.9 - i * 1.1; fl.add(d); diam.push(d);
+  }
+  return { fl, outer, core, diam };
+}
+
+function buildSr71() {
+  const root = new THREE.Group();
+  const U = root.userData;
+  const af = new THREE.Group(); af.position.y = 2.05; root.add(af); U.af = af;
+  // Iconic SR-71 long needle fuselage with razor-sharp cobra-hood chines (uniform 8-pt chine8 loft)
+  mesh(polyLoft([
+    chine8(12.2, 0.14, 0.14, 0.0, -0.1, 0.0),
+    chine8(10.6, 0.85, 0.36, 0.02, -0.22, 0.02),
+    chine8(8.4, 1.38, 0.54, 0.04, -0.34, 0.04),
+    chine8(5.8, 1.56, 0.68, 0.06, -0.44, 0.05),
+    chine8(2.6, 1.68, 0.74, 0.06, -0.46, 0.04),
+    chine8(-2.4, 1.85, 0.72, 0.04, -0.46, 0.02),
+    chine8(-6.6, 1.72, 0.62, 0.04, -0.38, 0.02),
+    chine8(-9.8, 0.92, 0.36, 0.04, -0.22, 0.04),
+    chine8(-11.4, 0.18, 0.16, 0.04, -0.1, 0.06)
+  ]), MAT.blackbird, af);
+  // Sleek tandem flush-framed pilot & RSO cockpits + red Skunk Works accent stripes
+  mesh(boxG(0.86, 0.44, 1.95), MAT.glassDk, af, 0, 0.72, 5.45, 0.24);
+  mesh(boxG(0.82, 0.34, 1.65), MAT.glassDk, af, 0, 0.74, 3.25, -0.06);
+  for (const s of [-1, 1]) {
+    mesh(boxG(0.06, 0.06, 6.2), MAT.rusStar, af, s * 1.48, 0.18, 4.6); // signature SR-71 red no-step chine stripe
+  }
+  // Blended double-delta wings (inner fuselage-to-nacelle strake + sleek outer delta!)
+  U.ail = []; U.stab = []; U.flap = []; U.flames = []; U.rud = []; U.heatEdge = [];
+  for (const s of [-1, 1]) {
+    mesh(wingPanel(
+      { x: s * 1.25, y: 0.04, zLE: 2.2, zTE: -7.8, t: 0.24 },
+      { x: s * 3.15, y: 0.02, zLE: 1.4, zTE: -8.0, t: 0.22 }
+    ), MAT.blackbird, af);
+    mesh(wingPanel(
+      { x: s * 3.15, y: 0.02, zLE: 1.6, zTE: -8.0, t: 0.22 },
+      { x: s * 6.95, y: -0.08, zLE: -5.4, zTE: -7.9, t: 0.09 }
+    ), MAT.blackbird, af);
+    // Elevons along delta trailing edge
+    const el = new THREE.Group(); el.position.set(s * 5.05, -0.04, -7.95); af.add(el);
+    mesh(boxG(3.1, 0.07, 0.65), MAT.blackbirdDk, el, 0, 0, -0.32);
+    U.ail.push(el); U.stab.push(el);
+    // Iconic mid-wing Pratt & Whitney J58 turboramjet nacelles + pointed shock cones!
+    mesh(cylZ(0.84, 0.92, 11.4, 18), MAT.blackbird, af, s * 3.15, 0.08, -2.5);
+    mesh(cylZ(0.86, 0.78, 0.65, 18), MAT.blackbirdDk, af, s * 3.15, 0.08, 3.35); // inlet lip
+    mesh(new THREE.ConeGeometry(0.58, 2.35, 16), MAT.steel, af, s * 3.15, 0.08, 4.15, Math.PI / 2); // pointed inlet spike!
+    mesh(cylZ(0.68, 0.82, 1.35, 16), MAT.nozzle, af, s * 3.15, 0.08, -8.55); // turkey-feather nozzle
+    mesh(cylZ(0.56, 0.56, 0.2, 14), MAT.hot, af, s * 3.15, 0.08, -9.15);
+    U.flames.push(mkBurner(af, s * 3.15, 0.08, -9.2, 0x8b5cf6, 0xffd080, 0xffe4b5, 0.58));
+    // Signature INWARD-canted twin vertical tailfins perched right atop the J58 nacelles!
+    const finG = new THREE.Group(); finG.position.set(s * 3.15, 0.88, -6.2); finG.rotation.z = s * 0.27; af.add(finG);
+    const fin = mesh(new THREE.ExtrudeGeometry((() => {
+      const sh = new THREE.Shape(); sh.moveTo(2.4, 0); sh.lineTo(-0.4, 3.35); sh.lineTo(-2.1, 3.35); sh.lineTo(-2.4, 0); sh.closePath(); return sh;
+    })(), { depth: 0.12, bevelEnabled: false }), MAT.blackbird, finG, 0.06, 0, 0);
+    fin.rotation.y = -Math.PI / 2;
+    const rud = new THREE.Group(); rud.position.set(0, 1.6, -2.25); finG.add(rud);
+    mesh(boxG(0.08, 2.9, 0.55), MAT.blackbirdDk, rud, 0, 0, -0.28); U.rud.push(rud);
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshStandardMaterial({ map: decalTex("SR-71", "#ef4444", "MACH 3.3"), transparent: true, opacity: 0.92, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+    dec.position.set(s * 0.14, 1.75, -0.7); dec.rotation.y = s * Math.PI / 2; finG.add(dec);
+    // Thermal leading-edge heat glow strips (fade in above Mach 2.2!)
+    const hg = new THREE.Mesh(boxG(0.18, 0.12, 8.2), MAT.add(0xff6b20, 0));
+    hg.position.set(s * 5.05, 0.02, -1.9); hg.rotation.y = -s * 0.48; hg.visible = false; af.add(hg);
+    U.heatEdge.push(hg);
+    mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: s > 0 ? 0xff3030 : 0x34ff6a, toneMapped: false }), af, s * 6.98, -0.06, -6.7);
+  }
+  const nhg = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.6, 12, 1, true), MAT.add(0xff7a28, 0));
+  nhg.rotation.x = Math.PI / 2; nhg.position.set(0, 0.05, 10.2); nhg.visible = false; af.add(nhg); U.heatEdge.push(nhg);
+  U.abLight = new THREE.PointLight(0xa78bfa, 0, 22, 2); U.abLight.position.set(0, 0.1, -12.5); af.add(U.abLight);
+  // Iconic SR-71 orange/white runway drag chute (blossoms out the tailcone when braking on ground!)
+  const chute = new THREE.Group(); chute.position.set(0, 0.15, -11.4); chute.visible = false; af.add(chute);
+  for (const [ox, oy] of [[-0.6, 0.4], [0.6, 0.4], [-0.6, -0.4], [0.6, -0.4]]) {
+    mesh(cylZ(0.03, 0.03, 7.2, 6), MAT.white, chute, ox * 0.45, oy * 0.45, -3.6, oy * 0.09, -ox * 0.09);
+  }
+  const canop = mesh(new THREE.SphereGeometry(2.7, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), MAT.chute, chute, 0, 0, -8.8);
+  canop.rotation.x = Math.PI / 2;
+  U.chute = chute;
+  // Retractable Tricycle Gear
+  U.gearParts = []; U.doors = [];
+  const strut = (x, z, h, r, axis) => {
+    const g = new THREE.Group(); g.position.set(x, 1.55, z); root.add(g);
+    mesh(new THREE.CylinderGeometry(0.07, 0.09, h, 8), MAT.gear, g, 0, -h / 2, 0);
+    mesh(cylX(r, 0.34, 16), MAT.rubber, g, 0, -h, 0);
+    U.gearParts.push({ g, axis });
+  };
+  strut(0, 8.2, 1.15, 0.36, "nose"); strut(-3.15, -2.6, 1.1, 0.44, "L"); strut(3.15, -2.6, 1.1, 0.44, "R");
+  U.cockpit = V3(0, 0.88, 5.2); U.belly = 1.05; U.baseY = 2.05;
+  root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.castShadow = true; o.receiveShadow = true; } });
+  return root;
+}
+
+function buildDarkstar() {
+  const root = new THREE.Group();
+  const U = root.userData;
+  const af = new THREE.Group(); af.position.y = 1.95; root.add(af); U.af = af;
+  // Top Gun: Maverick Darkstar — razor-flat faceted hypersonic dart lifting-body (uniform 8-pt chine8 loft)
+  mesh(polyLoft([
+    chine8(12.2, 0.16, 0.08, 0.0, -0.06, 0.0),
+    chine8(9.6, 1.42, 0.32, 0.02, -0.18, 0.0),
+    chine8(6.4, 2.38, 0.62, 0.04, -0.32, 0.02),
+    chine8(2.4, 2.95, 0.88, 0.05, -0.44, 0.03),
+    chine8(-2.2, 3.15, 0.82, 0.04, -0.44, 0.02),
+    chine8(-6.8, 2.75, 0.66, 0.04, -0.36, 0.02),
+    chine8(-9.6, 2.15, 0.42, 0.02, -0.26, 0.02),
+    chine8(-10.8, 1.25, 0.22, 0.02, -0.14, 0.02)
+  ]), MAT.darkstar, af);
+  // Signature flush zero-bubble recessed slit-window Mach-10 cockpit!
+  mesh(boxG(1.18, 0.24, 2.45), MAT.blackbirdDk, af, 0, 0.82, 3.85, 0.08);
+  for (const s of [-1, 1]) {
+    mesh(boxG(0.08, 0.14, 1.55), MAT.canopyGold, af, s * 0.58, 0.82, 3.95, 0.08, s * 0.12); // sleek gold slit windows
+  }
+  mesh(boxG(0.88, 0.12, 0.72), MAT.canopyGold, af, 0, 0.85, 5.15, 0.32);
+  // Dorsal stealth airbrake panel
+  const brk = new THREE.Group(); brk.position.set(0, 0.86, -1.8); af.add(brk);
+  mesh(boxG(1.85, 0.08, 2.8), MAT.blackbirdDk, brk, 0, 0.04, -1.4);
+  U.brake = brk;
+  // Twin under-chine rectangular stealth scramjet inlet boxes + cranked razor-delta wings + OUTWARD-canted V-tails!
+  U.ail = []; U.stab = []; U.flap = []; U.rud = []; U.flames = []; U.plasmaFlames = []; U.heatEdge = [];
+  for (const s of [-1, 1]) {
+    // Under-chine scramjet intake housing
+    mesh(boxG(1.22, 0.56, 11.4), MAT.blackbirdDk, af, s * 1.48, -0.32, -3.4);
+    mesh(boxG(1.12, 0.42, 0.35), MAT.dark, af, s * 1.48, -0.32, 2.35);
+    // Razor-swept cranked delta wings (14.2m span)
+    mesh(wingPanel(
+      { x: s * 2.15, y: 0.02, zLE: 5.2, zTE: -8.6, t: 0.22 },
+      { x: s * 4.95, y: -0.04, zLE: -1.6, zTE: -8.5, t: 0.14 }
+    ), MAT.darkstar, af);
+    mesh(wingPanel(
+      { x: s * 4.95, y: -0.04, zLE: -1.6, zTE: -8.5, t: 0.14 },
+      { x: s * 7.25, y: -0.1, zLE: -6.2, zTE: -8.6, t: 0.07 }
+    ), MAT.darkstar, af);
+    const el = new THREE.Group(); el.position.set(s * 5.2, -0.06, -8.55); af.add(el);
+    mesh(boxG(3.6, 0.06, 0.62), MAT.blackbirdDk, el, 0, 0, -0.3);
+    U.ail.push(el); U.stab.push(el);
+    // Iconic widely-splayed OUTWARD-canted stealth V-tailfins (Top Gun Darkstar signature!)
+    const finG = new THREE.Group(); finG.position.set(s * 2.25, 0.58, -6.6); finG.rotation.z = -s * 0.54; af.add(finG);
+    const fin = mesh(new THREE.ExtrudeGeometry((() => {
+      const sh = new THREE.Shape(); sh.moveTo(2.6, 0); sh.lineTo(-0.5, 3.15); sh.lineTo(-2.3, 3.15); sh.lineTo(-2.7, 0); sh.closePath(); return sh;
+    })(), { depth: 0.11, bevelEnabled: false }), MAT.darkstar, finG, 0.055, 0, 0);
+    fin.rotation.y = -Math.PI / 2;
+    const rud = new THREE.Group(); rud.position.set(0, 1.5, -2.3); finG.add(rud);
+    mesh(boxG(0.07, 2.7, 0.5), MAT.blackbirdDk, rud, 0, 0, -0.25); U.rud.push(rud);
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.9), new THREE.MeshStandardMaterial({ map: decalTex("DARKSTAR", "#38bdf8", "MACH 10"), transparent: true, opacity: 0.95, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
+    dec.position.set(s * 0.14, 1.65, -0.75); dec.rotation.y = s * Math.PI / 2; finG.add(dec);
+    // Dual-cycle twin rear exhausts: Turbojet (amber) + Scramjet Hypersonic Plasma (electric cyan!)
+    mesh(boxG(1.15, 0.52, 1.25), MAT.nozzle, af, s * 1.48, -0.18, -9.6);
+    mesh(boxG(0.95, 0.36, 0.18), MAT.hot, af, s * 1.48, -0.18, -10.22);
+    U.flames.push(mkBurner(af, s * 1.48, -0.18, -10.25, 0xff7b29, 0xffe8a3, 0xfff5d6, 0.52));
+    U.plasmaFlames.push(mkBurner(af, s * 1.48, -0.18, -10.3, 0x06b6d4, 0xe0f2fe, 0x38bdf8, 0.68));
+    // Leading-edge hypersonic plasma glow bars (white-orange plasma bow wave above Mach 4!)
+    const hg = new THREE.Mesh(boxG(0.22, 0.14, 11.4), MAT.add(0xff8c32, 0));
+    hg.position.set(s * 4.45, 0.02, -0.8); hg.rotation.y = -s * 0.42; hg.visible = false; af.add(hg);
+    U.heatEdge.push(hg);
+    mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: s > 0 ? 0xff3030 : 0x38bdf8, toneMapped: false }), af, s * 7.28, -0.08, -7.4);
+  }
+  const nhg = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.4, 12, 1, true), MAT.add(0xffaa44, 0));
+  nhg.rotation.x = Math.PI / 2; nhg.position.set(0, 0.04, 10.0); nhg.visible = false; af.add(nhg); U.heatEdge.push(nhg);
+  U.abLight = new THREE.PointLight(0x38bdf8, 0, 56, 2); U.abLight.position.set(0, 0.0, -11.5); af.add(U.abLight);
+  // Retractable Tricycle Stealth Gear
+  U.gearParts = []; U.doors = [];
+  const strut = (x, z, h, r, axis) => {
+    const g = new THREE.Group(); g.position.set(x, 1.48, z); root.add(g);
+    mesh(new THREE.CylinderGeometry(0.07, 0.09, h, 8), MAT.gear, g, 0, -h / 2, 0);
+    mesh(cylX(r, 0.34, 16), MAT.rubber, g, 0, -h, 0);
+    U.gearParts.push({ g, axis });
+  };
+  strut(0, 7.8, 1.08, 0.34, "nose"); strut(-2.6, -2.8, 1.05, 0.42, "L"); strut(2.6, -2.8, 1.05, 0.42, "R");
+  U.cockpit = V3(0, 0.92, 4.3); U.belly = 1.0; U.baseY = 1.95;
+  root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.castShadow = true; o.receiveShadow = true; } });
+  return root;
+}
+
+// =====================================================================
 // REGISTER VEHICLES & RUNWAYS
 // =====================================================================
 const AP = LOC.AIRPORT, BS = LOC.BASE;
 const AC130_SPAWN = { x: 1330, z: -942, h: 0 };
+const SR71_SPAWN = { x: 1000, z: -918, h: 0 };
+const DARKSTAR_SPAWN = { x: 1124, z: -918, h: 0 };
 const RUNWAYS = [
   { id: "GKF 09", x0: AP.runway.x0 + 60, z0: AP.runway.z, x1: AP.runway.x1 - 50, z1: AP.runway.z, y: AP.y, h: Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 0 },
   { id: "GKF 27", x0: AP.runway.x1 - 60, z0: AP.runway.z, x1: AP.runway.x0 + 50, z1: AP.runway.z, y: AP.y, h: -Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 160 },
@@ -579,7 +768,9 @@ const RUNWAYS = [
 const AIR = {
   jet: { name: "DF-22 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.25, roll: 1.85, yaw: 0.65, grip: 4.5, auth: 56, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
   hog: { name: "GA-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.20, roll: 1.45, yaw: 0.80, grip: 5.0, auth: 36, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 },
-  gunship: { name: "AC-130J GHOSTPICKLE", thr: 16, ab: 22, drag: 0.00118, gearDrag: 0.0008, brakeDrag: 0.0062, gBrake: 30, stall: 23, rotate: 29, approach: 33, pitch: 0.88, roll: 0.96, yaw: 0.72, grip: 5.2, auth: 34, gLim: 4.5, hp: 900, mach: 999, cannonRate: 24, cannonDmg: 18 }
+  gunship: { name: "AC-130J GHOSTPICKLE", thr: 16, ab: 22, drag: 0.00118, gearDrag: 0.0008, brakeDrag: 0.0062, gBrake: 30, stall: 23, rotate: 29, approach: 33, pitch: 0.88, roll: 0.96, yaw: 0.72, grip: 5.2, auth: 34, gLim: 4.5, hp: 900, mach: 999, cannonRate: 24, cannonDmg: 18 },
+  sr71: { name: "SR-71 BLACKPICKLE", thr: 34, ab: 78, drag: 0.00068, gearDrag: 0.0011, brakeDrag: 0.0072, gBrake: 34, stall: 34, rotate: 44, approach: 48, pitch: 1.05, roll: 1.48, yaw: 0.62, grip: 4.8, auth: 58, gLim: 7.5, hp: 260, mach: 98, cannonRate: 1, cannonDmg: 0 },
+  darkstar: { name: "DARKSTAR MACH-10", thr: 42, ab: 140, drag: 0.00050, gearDrag: 0.0011, brakeDrag: 0.0094, gBrake: 36, stall: 34, rotate: 44, approach: 48, pitch: 1.15, roll: 1.65, yaw: 0.68, grip: 5.0, auth: 64, gLim: 10.5, hp: 320, mach: 52, cannonRate: 22, cannonDmg: 20 }
 };
 const AC130_WEPS = [
   { id: "25mm", name: "25MM GAU-12", rate: 22, key: "ammo25", max: 1800, power: 0.0, desc: "RAPID GATLING" },
@@ -598,18 +789,21 @@ const tank = mkVeh("tank", { kind: "tank", name: "BRINEBREAKER MBT", icon: "🪖
 function airExtra(id, o) {
   return {
     P: AIR[id], q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, o.h, 0, "YXZ")), vel: V3(), throttle: 0, abOn: false, wasAb: false, gear: 1, gearT: 1, brake: 0, brakeT: 0, flapT: 0, squat: 0, squatV: 0, autoLand: false, landRw: null, landPhase: "", touchCount: 0, autoGearCd: 0, onGround: true, gPull: 1,
-    ammoGun: id === "jet" ? 480 : id === "hog" ? 1350 : 1800, ammoMsl: id === "jet" ? 8 : 0, ammoRkt: id === "hog" ? 38 : 0, ammoBomb: id === "hog" ? 6 : 0,
+    ammoGun: id === "jet" ? 480 : id === "hog" ? 1350 : id === "darkstar" ? 600 : id === "sr71" ? 0 : 1800, ammoMsl: id === "jet" ? 8 : 0, ammoRkt: id === "hog" ? 38 : 0, ammoBomb: id === "hog" ? 6 : 0,
     ammo25: 1800, ammo40: 120, ammo105: 40, wepIdx: 2, wepCd: 0,
     orbit: false, orbitCx: o.x, orbitCz: o.z, orbitR: 155, orbitAlt: 150, orbitAng: 0,
     gunner: false, flir: 1, zoomIdx: 0, gunAimX: o.x, gunAimZ: o.z,
+    scramjet: false, maxMach: 0, hitMach10: false, reconCd: 0,
     flares: id === "gunship" ? 120 : 60, cd: 0, mslCd: 0, bayT: 0, cockpit: false, mach: 0, wasSuper: false, abandoned: false, wreckT: 0, stall: false, lock: null, lockT: 0, groundPitch: 0, ctl: { p: 0, r: 0, y: 0 }, spin: 0
   };
 }
 const jet = mkVeh("jet", { kind: "air", name: "DF-22 DILLWING", icon: "🛩️", x: AP.jetSpawn.x, z: AP.jetSpawn.z, h: AP.jetSpawn.h, mesh: buildJet(), padCol: 0x7dd3fc, padR: 7.2, hp: AIR.jet.hp, extra: airExtra("jet", AP.jetSpawn) });
 const hog = mkVeh("hog", { kind: "air", name: "GA-7 BRINEHOG", icon: "🐗", x: BS.hogSpawn.x, z: BS.hogSpawn.z, h: BS.hogSpawn.h, mesh: buildHog(), padCol: 0xfacc15, padR: 7.2, hp: AIR.hog.hp, extra: airExtra("hog", BS.hogSpawn) });
 const gunship = mkVeh("gunship", { kind: "air", name: "AC-130J GHOSTPICKLE", icon: "🦅", x: AC130_SPAWN.x, z: AC130_SPAWN.z, h: AC130_SPAWN.h, mesh: buildAc130(), padCol: 0xf97316, padR: 11.5, hp: AIR.gunship.hp, extra: airExtra("gunship", AC130_SPAWN) });
-const MILV = { tank, jet, hog, gunship };
-for (const v of [jet, hog, gunship]) poseAir(v);
+const sr71 = mkVeh("sr71", { kind: "air", name: "SR-71 BLACKPICKLE", icon: "🖤", x: SR71_SPAWN.x, z: SR71_SPAWN.z, h: SR71_SPAWN.h, mesh: buildSr71(), padCol: 0xef4444, padR: 8.6, hp: AIR.sr71.hp, extra: airExtra("sr71", SR71_SPAWN) });
+const darkstar = mkVeh("darkstar", { kind: "air", name: "DARKSTAR MACH-10", icon: "⚡", x: DARKSTAR_SPAWN.x, z: DARKSTAR_SPAWN.z, h: DARKSTAR_SPAWN.h, mesh: buildDarkstar(), padCol: 0x38bdf8, padR: 8.6, hp: AIR.darkstar.hp, extra: airExtra("darkstar", DARKSTAR_SPAWN) });
+const MILV = { tank, jet, hog, gunship, sr71, darkstar };
+for (const v of [jet, hog, gunship, sr71, darkstar]) poseAir(v);
 const flashLight = new THREE.PointLight(0xffb060, 0, 60, 2); scene.add(flashLight);
 
 // =====================================================================
@@ -1221,15 +1415,16 @@ function resetAir(v) {
   v.throttle = 0; v.abOn = false; v.wasAb = false; v.gear = 1; v.gearT = 1; v.brake = 0; v.brakeT = 0; v.flapT = 0; v.squat = 0; v.squatV = 0;
   v.autoLand = false; v.landRw = null; v.landPhase = ""; v.autoGearCd = 0;
   v.onGround = true; v.groundPitch = 0; v.hp = v.P.hp; v.abandoned = false; v.mesh.visible = true; v.lock = null;
-  v.ammoGun = v === jet ? 480 : v === hog ? 1350 : 1800; v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0;
+  v.ammoGun = v === jet ? 480 : v === hog ? 1350 : v === darkstar ? 600 : v === sr71 ? 0 : 1800; v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0;
   v.ammo25 = 1800; v.ammo40 = 120; v.ammo105 = 40; v.wepCd = 0; v.orbit = false; v.gunner = false;
+  v.scramjet = false; v.reconCd = 0;
   v.flares = v === gunship ? 120 : 60; v.wasSuper = false;
   poseAir(v);
 }
 function crashAir(v, why) {
   if (v.wreckT > 0) return;
   const piloted = EXP.veh === v;
-  v.autoLand = false; v.landPhase = ""; v.orbit = false; v.gunner = false;
+  v.autoLand = false; v.landPhase = ""; v.orbit = false; v.gunner = false; v.scramjet = false;
   boom(v.x, v.y + 1, v.z, 2.2, { src: piloted ? "me" : "none", why: "AIRCRAFT CRASH!" });
   for (let i = 0; i < 40; i++) C.spawnQ(0, v.x, v.y + 1, v.z, rnd(-14, 14), rnd(4, 18), rnd(-14, 14), rnd(2, 4), rnd(1.5, 3.5), 0.2, 0.2, 0.2, -0.5, 0.8);
   v.mesh.visible = false; v.wreckT = 5; v.vel.set(0, 0, 0);
@@ -1241,9 +1436,9 @@ function crashAir(v, why) {
   }
 }
 function emitTireSmoke(v, count = 10) {
-  const offs = v === jet ? [-1.45, 1.45] : v === gunship ? [-2.05, 2.05] : [-2.3, 2.3];
+  const offs = v === jet ? [-1.45, 1.45] : v === gunship ? [-2.05, 2.05] : v === sr71 ? [-3.15, 3.15] : v === darkstar ? [-2.6, 2.6] : [-2.3, 2.3];
   for (const sx of offs) {
-    const p = worldPt(v, sx, 0.25, v === jet ? -1.3 : v === gunship ? -1.0 : 0.9);
+    const p = worldPt(v, sx, 0.25, v === jet ? -1.3 : v === gunship ? -1.0 : (v === sr71 || v === darkstar) ? -2.7 : 0.9);
     for (let i = 0; i < count; i++) {
       C.spawnQ(0, p.x + rnd(-0.3, 0.3), gY(p.x, p.z) + 0.25, p.z + rnd(-0.3, 0.3), rnd(-2.2, 2.2), rnd(0.6, 2.4), rnd(-2.2, 2.2), rnd(0.8, 1.6), rnd(0.9, 1.9), 0.92, 0.93, 0.95, -0.4, 1.2);
     }
@@ -1534,7 +1729,7 @@ function updateAir(v, dt, active) {
         camState.shake += clamp(sink / 16, 0.06, 0.42);
         if (active) {
           v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0;
-          v.ammoGun = v === jet ? 480 : v === hog ? 1350 : 1800; v.flares = v === gunship ? 120 : 60; v.hp = P.hp;
+          v.ammoGun = v === jet ? 480 : v === hog ? 1350 : v === darkstar ? 600 : v === sr71 ? 0 : 1800; v.flares = v === gunship ? 120 : 60; v.hp = P.hp;
           if (v === gunship) { v.ammo25 = 1800; v.ammo40 = 120; v.ammo105 = 40; }
           if (sink < 3.5) { C.toast("🧈 BUTTER LANDING! +$250 · REARMED & REPAIRED", "gold"); C.addCash(250, "GREASED IT"); }
           else if (sink < 9.5) { C.toast("🛬 CLEAN TOUCHDOWN! +$100 · REARMED & REPAIRED", "gold"); C.addCash(100, "SOLID LANDING"); }
@@ -1555,30 +1750,61 @@ function updateAir(v, dt, active) {
       }
     }
 
-    // vapor / mach
+    // vapor / mach / Darkstar dual-cycle Scramjet Ignition!
     v.mach = sp / P.mach;
-    if (v === jet) {
+    v.maxMach = Math.max(v.maxMach || 0, v.mach);
+    if (v === jet || v === sr71 || v === darkstar) {
       if (v.mach >= 1 && !v.wasSuper) { v.wasSuper = true; sonicBoom(v); }
       if (v.mach < 0.96) v.wasSuper = false;
+    }
+    if (v === darkstar) {
+      const wantScram = active && v.abOn && v.mach >= 2.6;
+      if (wantScram && !v.scramjet) {
+        v.scramjet = true;
+        sfxAbIgnite();
+        camState.shake += 0.45;
+        C.toast("⚡ SCRAMJET IGNITION — HYPERSONIC PLASMA ONLINE!", "gold");
+      } else if (!wantScram && (v.mach < 2.2 || !v.abOn)) {
+        v.scramjet = false;
+      }
+      if (v.scramjet && sp < 545) {
+        // Hypersonic scramjet surge all the way past Mach 10.0!
+        v.vel.addScaledVector(fwdOf(v, _v1), 42 * dt);
+      }
+      if (active && v.mach >= 10.0 && !v.hitMach10) {
+        v.hitMach10 = true;
+        C.toast("🏆 MACH 10.0! MAVERICK HYPERSONIC RECORD! +$500", "gold");
+        C.addCash(500, "MACH 10 RECORD");
+        popText(v.x, v.y + 4, v.z, "MACH 10.0!", "#38bdf8");
+      }
     }
     // wingtip vortices at high G
     if (v.gPull > 3.2 && sp > 58 && Math.random() < 0.8) {
       for (const s of [-1, 1]) {
-        const p = worldPt(v, s * (v === jet ? 6.7 : v === gunship ? 15.1 : 8.6), v === jet ? 1.95 : v === gunship ? 4.0 : 2.1, v === jet ? -2.6 : 0.4);
+        const p = worldPt(v, s * (v === jet ? 6.7 : v === gunship ? 15.1 : v === sr71 ? 6.9 : v === darkstar ? 7.2 : 8.6), v === jet ? 1.95 : v === gunship ? 4.0 : 2.0, v === jet ? -2.6 : (v === sr71 || v === darkstar) ? -6.5 : 0.4);
         C.spawnQ(0, p.x, p.y, p.z, 0, 0, 0, 0.85, 0.38, 0.95, 0.98, 1, 0, 0);
       }
     }
   }
-  // weapons
-  v.cd -= dt; v.mslCd -= dt; v.bayT = Math.max(0, v.bayT - dt); v.wepCd = Math.max(0, (v.wepCd || 0) - dt);
+  // weapons & recon pulse
+  v.cd -= dt; v.mslCd -= dt; v.bayT = Math.max(0, v.bayT - dt); v.wepCd = Math.max(0, (v.wepCd || 0) - dt); v.reconCd = Math.max(0, (v.reconCd || 0) - dt);
   if (v === gunship) {
     if (active && (MK.lmb || MK.f)) fireGunship();
+  } else if (v === sr71) {
+    if (active && (MK.lmb || MK.f) && v.reconCd <= 0) {
+      v.reconCd = 6.0;
+      const gx = v.x, gz = v.z, gy = gY(gx, gz) + 0.6;
+      shockRing(gx, gy, gz, 220, 0x38bdf8, 0.95);
+      sfxLock();
+      const hostiles = ARMY.tanks.filter((t) => !t.dead).length + ARMY.jets.filter((j) => !j.dead).length + cops.filter((c) => !c.blown).length;
+      if (C.mode === "game") { C.addCash(150, "SR-71 RECON INTEL"); C.toast(`📡 SR-71 RECON SCAN · ${hostiles} TARGETS TAGGED · +$150`, "gold"); }
+    }
   } else {
     const firing = active && (MK.lmb || MK.f) && v.ammoGun > 0;
     if (firing && v.cd <= 0) {
       v.cd = 1 / P.cannonRate; v.ammoGun--;
-      const mz = v === hog ? worldPt(v, U.muzzle.x, U.muzzle.y, U.muzzle.z) : worldPt(v, -1.95, 2.35, 3.2), d = fwdOf(v, V3());
-      spawnBullet(mz.x, mz.y, mz.z, d.x, d.y, d.z, (v === hog ? 540 : 620) + v.vel.length(), v === hog ? "brrt" : "jet", v === hog ? 0.008 : 0.006);
+      const mz = v === hog ? worldPt(v, U.muzzle.x, U.muzzle.y, U.muzzle.z) : v === darkstar ? worldPt(v, 0, 1.85, 11.4) : worldPt(v, -1.95, 2.35, 3.2), d = fwdOf(v, V3());
+      spawnBullet(mz.x, mz.y, mz.z, d.x, d.y, d.z, (v === hog ? 540 : v === darkstar ? 880 : 620) + v.vel.length(), v === hog ? "brrt" : "jet", v === hog ? 0.008 : 0.004);
       if (v === hog) {
         v.vel.addScaledVector(d, -1.4 * dt * P.cannonRate * 0.08);
         camState.shake = Math.min(camState.shake + 0.055, 0.45);
@@ -1644,14 +1870,39 @@ function animAir(v, dt, active) {
     const a = v.ctl.p * 0.28 + (i ? -1 : 1) * v.ctl.r * 0.12;
     n.up.rotation.x = a - v.throttle * 0.1; n.dn.rotation.x = a + v.throttle * 0.1;
   });
-  // engines: hot cores, flames, afterburner glow light, spinning turboprops
+  // engines: hot cores, flames, Darkstar cyan scramjet plasma plumes, thermal heat glow & SR-71 drag chute!
   MAT.hot.emissiveIntensity = (active || v.abandoned ? 0.25 : 0.03) + v.throttle * 2.1 + (v.abOn ? 3.4 : 0);
-  if (U.abLight) U.abLight.intensity = (active && v.abOn) ? 28 + Math.random() * 10 : (active && v.throttle > 0.4 ? v.throttle * 5 : 0);
+  if (U.abLight) U.abLight.intensity = (active && v.abOn) ? (v.scramjet ? 44 : 28) + Math.random() * 12 : (active && v.throttle > 0.4 ? v.throttle * 5 : 0);
   if (U.flames) for (const F of U.flames) {
-    const ab = v.abOn ? 1 : 0, len = 0.4 + v.throttle * 1.4 + ab * (6.2 + Math.random() * 0.9);
-    F.fl.visible = v.throttle > 0.05 && (active || v.abandoned);
+    const ab = v.abOn ? 1 : 0, len = 0.4 + v.throttle * 1.4 + ab * ((v === sr71 ? 9.5 : 6.2) + Math.random() * 1.1);
+    F.fl.visible = v.throttle > 0.05 && (active || v.abandoned) && !v.scramjet;
     F.outer.scale.set(1 + ab * 0.35, len, 1 + ab * 0.35); F.outer.material.opacity = 0.15 + ab * 0.58; F.core.scale.set(1, len * 0.72, 1); F.core.material.opacity = 0.35 + ab * 0.48;
     F.diam.forEach((d, i) => { d.visible = ab > 0; d.position.z = -0.9 - i * len * 0.2; d.scale.set(0.92 - i * 0.12, 0.65 - i * 0.08, 1.45); d.material.opacity = 0.74 - i * 0.12; });
+  }
+  if (U.plasmaFlames) for (const F of U.plasmaFlames) {
+    const on = !!v.scramjet && (active || v.abandoned);
+    F.fl.visible = on;
+    if (on) {
+      const k = clamp((v.mach - 2.5) / 7.5, 0.25, 1.0);
+      const len = 7.5 + k * 7.5 + Math.random() * 1.4;
+      F.outer.scale.set(1.25 + k * 0.35, len, 1.25 + k * 0.35); F.outer.material.opacity = 0.55 + k * 0.35;
+      F.core.scale.set(1.1, len * 0.78, 1.1); F.core.material.opacity = 0.72 + k * 0.25;
+      F.diam.forEach((d, i) => { d.visible = true; d.position.z = -1.1 - i * len * 0.19; d.scale.set(1.05 - i * 0.1, 0.78 - i * 0.08, 1.65); d.material.opacity = 0.85 - i * 0.12; });
+    }
+  }
+  if (U.heatEdge) {
+    const thresh = v === darkstar ? 3.5 : 2.1, span = v === darkstar ? 5.5 : 1.3;
+    const glow = !v.onGround ? clamp((v.mach - thresh) / span, 0, 0.78) : 0;
+    for (const hg of U.heatEdge) { hg.visible = glow > 0.02; hg.material.opacity = glow * (0.88 + Math.random() * 0.18); }
+  }
+  if (U.chute) {
+    const deploy = v.onGround && v.brakeT > 0.25 && v.vel.length() > 8;
+    U.chute.visible = deploy;
+    if (deploy) {
+      const s = clamp(v.vel.length() / 32, 0.45, 1.15);
+      U.chute.scale.set(s, s, 0.85 + Math.random() * 0.08);
+      U.chute.rotation.z = Math.sin(hudT * 8) * 0.08;
+    }
   }
   if (U.fans) for (const f of U.fans) f.rotation.z += dt * (8 + v.throttle * 65);
   if (U.props) {
@@ -1682,21 +1933,22 @@ function airCamera(v, dt) {
     return [camP.x, camP.y, camP.z, v.gunAimX, ty, v.gunAimZ, AC130_ZOOMS[v.zoomIdx]];
   }
   if (v.cockpit) {
-    const p = worldPt(v, U.cockpit.x, U.cockpit.y + (v === jet ? 2.15 : v === gunship ? 2.65 : 1.85) - (v.squat || 0), U.cockpit.z);
+    const p = worldPt(v, U.cockpit.x, U.cockpit.y + (v === jet ? 2.15 : v === gunship ? 2.65 : v === sr71 ? 2.05 : v === darkstar ? 1.95 : 1.85) - (v.squat || 0), U.cockpit.z);
     camera.up.copy(up);
-    return [p.x, p.y, p.z, p.x + f.x * 100, p.y + f.y * 100, p.z + f.z * 100, 72 + (v.abOn ? 4 : 0)];
+    return [p.x, p.y, p.z, p.x + f.x * 100, p.y + f.y * 100, p.z + f.z * 100, 72 + (v.abOn ? 4 : 0) + (v.scramjet ? 4 : 0)];
   }
   const sp = v.vel.length();
-  const dist = (v === gunship ? 34.0 : v === jet ? 21.5 : 18.5) + sp * 0.024 + (v.abOn ? 2.2 : 0) - v.brakeT * 1.4;
-  const hgt = (v === gunship ? 9.8 : v === jet ? 5.6 : 5.2) + (v.onGround || v.gearT > 0.5 ? 1.0 : 0);
+  const baseDist = v === gunship ? 34.0 : (v === sr71 || v === darkstar) ? 24.5 : v === jet ? 21.5 : 18.5;
+  const dist = baseDist + clamp(sp * 0.018, 0, 7.5) + (v.abOn ? 2.2 : 0) - v.brakeT * 1.4;
+  const hgt = (v === gunship ? 9.8 : (v === sr71 || v === darkstar) ? 6.0 : v === jet ? 5.6 : 5.2) + (v.onGround || v.gearT > 0.5 ? 1.0 : 0);
   const camUp = V3(0, 1, 0).lerp(up, v.onGround ? 0 : (v.gearT > 0.5 ? 0.15 : 0.32)).normalize();
   const back = f.clone().negate(); if (v.camYaw) back.applyAxisAngle(camUp, v.camYaw);
   const want = V3(v.x, v.y + (v === gunship ? 3.2 : 2.1), v.z).addScaledVector(back, dist).addScaledVector(camUp, hgt);
-  v.camPos = v.camPos || want.clone(); v.camPos.lerp(want, 1 - Math.exp(-dt * 8.5));
+  v.camPos = v.camPos || want.clone(); v.camPos.lerp(want, 1 - Math.exp(-dt * 9.5));
   const gp = gY(v.camPos.x, v.camPos.z) + 1.4; if (v.camPos.y < gp) v.camPos.y = gp;
   camera.up.copy(camUp);
-  const look = V3(v.x, v.y + (v === gunship ? 3.4 : v.onGround ? 2.6 : 2.3), v.z).addScaledVector(f, v.camYaw ? 2 : 24);
-  const fov = 59 + clamp(sp / 11, 0, 15) + (v.abOn ? 5 : 0) - v.brakeT * 2.5;
+  const look = V3(v.x, v.y + (v === gunship ? 3.4 : v.onGround ? 2.6 : 2.3), v.z).addScaledVector(f, v.camYaw ? 2 : 26);
+  const fov = 59 + clamp(sp / 22, 0, 16) + (v.abOn ? 4 : 0) + (v.scramjet ? 4 : 0) - v.brakeT * 2.5;
   return [v.camPos.x, v.camPos.y, v.camPos.z, look.x, look.y, look.z, fov];
 }
 
@@ -1773,12 +2025,18 @@ function hudUpdate(dt) {
   } else {
     retEl.style.display = "none"; aimEl.style.display = "none"; sightEl.style.display = "none"; if (sightActive || flirApplied) { C.canvas.style.filter = ""; sightActive = false; flirApplied = ""; }
     drawFlightHud(W, H, v);
-    const modeTag = v.autoLand ? `AUTO-LAND · ${v.landPhase || "ON"}` : (v.onGround ? "GROUND · [W] ROLL" : (v.brakeT > 0.2 ? "AIRBRAKE ON" : "FBW STABILIZED"));
+    const modeTag = v.autoLand ? `AUTO-LAND · ${v.landPhase || "ON"}` : (v.onGround ? (v === sr71 && v.brakeT > 0.25 && v.vel.length() > 3 ? "DRAG CHUTE DEPLOYED" : "GROUND · [W] ROLL") : (v.scramjet ? "SCRAMJET HYPERSONIC" : v.brakeT > 0.2 ? "AIRBRAKE ON" : "FBW STABILIZED"));
+    const abTag = v.scramjet ? " · SCRAMJET" : (v.abOn ? ((v === jet || v === sr71 || v === darkstar) ? " · AB" : " · WEP") : "");
+    const wepRow = v === sr71
+      ? `<span>MACH ${(v.mach || 0).toFixed(2)}</span><span>${v.reconCd > 0 ? "RECON " + v.reconCd.toFixed(1) + "S" : "RECON READY"}</span>`
+      : v === darkstar
+        ? `<span>MACH ${(v.mach || 0).toFixed(2)} · MAX ${(v.maxMach || 0).toFixed(1)}</span><span>GUN ${v.ammoGun}</span>`
+        : `<span>GUN ${v.ammoGun}</span><span>${v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + " · BMB " + v.ammoBomb}</span>`;
     panelEl.innerHTML = `<div class="t">${v.icon} ${v.name}</div>
-      <div class="row"><span>THR ${Math.round(v.throttle * 100)}%${v.abOn ? (v === jet ? " · AB" : " · WEP") : ""}</span><span>GEAR ${v.gearT > 0.98 ? "DOWN" : v.gearT < 0.02 ? "UP" : "TRANSIT"}</span></div>
-      <div class="row"><span>GUN ${v.ammoGun}</span><span>${v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + " · BMB " + v.ammoBomb}</span></div>
+      <div class="row"><span>THR ${Math.round(v.throttle * 100)}%${abTag}</span><span>GEAR ${v.gearT > 0.98 ? "DOWN" : v.gearT < 0.02 ? "UP" : "TRANSIT"}</span></div>
+      <div class="row">${wepRow}</div>
       <div class="row"><span>FLR ${v.flares}</span><span>HULL ${Math.max(0, Math.round(v.hp / v.P.hp * 100))}%</span></div>
-      <div class="row" style="font-size:11px;color:${v.autoLand ? "#38bdf8" : "#a8b89a"};"><span>${modeTag}</span><span>${v.cockpit ? "COCKPIT" : "CHASE"} [C]</span></div>`;
+      <div class="row" style="font-size:11px;color:${v.scramjet ? "#38bdf8" : v.autoLand ? "#38bdf8" : "#a8b89a"};"><span>${modeTag}</span><span>${v.cockpit ? "COCKPIT" : "CHASE"} [C]</span></div>`;
   }
 }
 let sightActive = false, flirApplied = "";
@@ -1953,18 +2211,34 @@ function drawFlightHud(W, H, v) {
   for (let d = Math.floor((hd - 40) / 5) * 5; d <= hd + 40; d += 5) { const x = cx + (d - hd) * 4; c.beginPath(); c.moveTo(x, 70); c.lineTo(x, d % 10 === 0 ? 58 : 64); c.stroke(); if (d % 10 === 0) { let n = ((d % 360) + 360) % 360; c.fillText(String(n / 10).padStart(2, "0"), x, 52); } }
   c.restore(); c.strokeRect(cx - 24, 98, 48, 20); c.fillText(hdg(v.h), cx, 113);
   // speed / altitude boxes, throttle, G, mach, gear, airbrake, flaps, warnings
-  const sp = v.vel.length(), kts = Math.round(sp * 1.944 * (v === jet ? 1.6 : 1.25)), alt = Math.round((v.y - gY(v.x, v.z)) * 3.28), msl = Math.round(v.y * 3.28);
+  const isSuper = v === jet || v === sr71 || v === darkstar;
+  const sp = v.vel.length(), machVal = isSuper ? (v.mach || 0) : (sp / 343);
+  const kts = (v === sr71 || v === darkstar) ? Math.round(machVal * 661) : Math.round(sp * 1.944 * (v === jet ? 1.6 : 1.25));
+  const alt = Math.round((v.y - gY(v.x, v.z)) * 3.28), msl = Math.round(v.y * 3.28);
   c.textAlign = "right"; c.strokeRect(cx - W * 0.25 - 80, cy - 16, 84, 32); c.font = "bold 20px monospace"; c.fillText(String(kts), cx - W * 0.25, cy + 7);
-  c.font = "bold 13px monospace"; c.fillText("KTS", cx - W * 0.25, cy + 34); c.fillText("M " + (v === jet ? (v.mach || 0).toFixed(2) : (sp / 343).toFixed(2)), cx - W * 0.25, cy - 26);
+  c.font = "bold 13px monospace"; c.fillText("KTS", cx - W * 0.25, cy + 34);
+  if (v === darkstar && machVal >= 9.95) c.fillStyle = "rgba(56,189,248,0.98)";
+  c.fillText("MACH " + machVal.toFixed(2), cx - W * 0.25, cy - 26);
+  c.fillStyle = col;
   c.fillText("G " + v.gPull.toFixed(1), cx - W * 0.25, cy + 56);
   c.textAlign = "left"; c.strokeRect(cx + W * 0.25 - 4, cy - 16, 96, 32); c.font = "bold 20px monospace"; c.fillText(String(msl), cx + W * 0.25 + 4, cy + 7);
   c.font = "bold 13px monospace"; c.fillText("AGL " + alt, cx + W * 0.25, cy + 34);
   const vs = Math.round(v.vel.y * 196.85); c.fillText("VS " + vs, cx + W * 0.25, cy - 26);
   // throttle bar
   const tx = cx - W * 0.3, ty = cy + H * 0.12; c.strokeRect(tx - 6, ty, 12, 110); c.fillRect(tx - 5, ty + 110 - v.throttle * 108, 10, v.throttle * 108);
-  c.textAlign = "center"; c.fillText(v.abOn ? (v === jet ? "AB" : "WEP") : "THR", tx, ty + 128);
-  if (v.abOn) { c.fillStyle = "rgba(255,170,60,.95)"; c.fillText(v === jet ? "▲ AFTERBURNER ▲" : "▲ WEP BOOST ▲", cx, cy + H * 0.26); c.fillStyle = col; }
-  if (v.brakeT > 0.2) { c.fillStyle = "rgba(250,204,21,.95)"; c.fillText("◆ AIRBRAKE ◆", cx - 120, cy + H * 0.3); c.fillStyle = col; }
+  c.textAlign = "center"; c.fillText(v.scramjet ? "SCRAM" : v.abOn ? (isSuper ? "AB" : "WEP") : "THR", tx, ty + 128);
+  if (v.scramjet) {
+    c.fillStyle = "rgba(56,189,248,.98)"; c.font = "bold 16px monospace";
+    c.fillText(machVal >= 10.0 ? "⚡ SCRAMJET · MACH 10+ HYPERSONIC ⚡" : "⚡ SCRAMJET HYPERSONIC ⚡", cx, cy + H * 0.26);
+    c.fillStyle = col; c.font = "bold 14px monospace";
+  } else if (v.abOn) {
+    c.fillStyle = v === sr71 ? "rgba(216,180,254,.96)" : "rgba(255,170,60,.95)";
+    c.fillText(v === sr71 ? "▲ J58 AFTERBURNER ▲" : isSuper ? "▲ AFTERBURNER ▲" : "▲ WEP BOOST ▲", cx, cy + H * 0.26);
+    c.fillStyle = col;
+  }
+  if (v === sr71 && v.onGround && v.brakeT > 0.25 && sp > 3) {
+    c.fillStyle = "rgba(251,146,60,.96)"; c.fillText("🪂 DRAG CHUTE", cx - 125, cy + H * 0.3); c.fillStyle = col;
+  } else if (v.brakeT > 0.2) { c.fillStyle = "rgba(250,204,21,.95)"; c.fillText("◆ AIRBRAKE ◆", cx - 120, cy + H * 0.3); c.fillStyle = col; }
   if (v.flapT > 0.35) { c.fillText("FLAPS " + Math.round(v.flapT * 100) + "%", cx + 120, cy + H * 0.3); }
   c.fillText("GEAR " + (v.gearT > 0.98 ? "DN" : v.gearT < 0.02 ? "UP" : "▒▒"), cx, cy + H * 0.3);
   if (v.autoLand) {
@@ -1977,7 +2251,11 @@ function drawFlightHud(W, H, v) {
     c.fillText(okSpd ? (alt < 40 ? "FLARE · CUT THROTTLE [S]" : "LANDING READY · TOUCHDOWN OK") : "SLOW DOWN · HOLD [B] AIRBRAKE", cx, cy - H * 0.25);
     c.fillStyle = col;
   }
-  c.textAlign = "left"; c.fillText((v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + "  BMB " + v.ammoBomb) + "   GUN " + v.ammoGun, cx + W * 0.25 - 4, cy + H * 0.2);
+  c.textAlign = "left";
+  const armText = v === sr71 ? (v.reconCd > 0 ? "RECON CD " + v.reconCd.toFixed(1) + "S" : "RECON [LMB] READY")
+    : v === darkstar ? ("PULSE GUN " + v.ammoGun + "   MAX M " + (v.maxMach || 0).toFixed(1))
+      : ((v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + "  BMB " + v.ammoBomb) + "   GUN " + v.ammoGun);
+  c.fillText(armText, cx + W * 0.25 - 4, cy + H * 0.2);
   if (v.stall && Math.sin(hudT * 12) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 24px monospace"; c.fillText("LOW SPEED · ADD THRUST", cx, cy - H * 0.21); }
   if (!v.onGround && v.gearT < 0.45 && alt < 100 && v.vel.y < -4 && Math.sin(hudT * 10) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 22px monospace"; c.fillText("PULL UP · [G] GEAR / [L] AUTO-LAND", cx, cy - H * 0.17); }
   if (v.lock) { const [lx, ly, vis] = proj(v.lock.x, (v.lock.y || 0) + 1, v.lock.z); if (vis) { c.strokeStyle = "rgba(255,90,70,.95)"; c.lineWidth = 2; c.save(); c.translate(lx, ly); c.rotate(Math.PI / 4); c.strokeRect(-14, -14, 28, 28); c.restore(); c.fillStyle = "rgba(255,90,70,.95)"; c.textAlign = "center"; c.fillText("LOCK", lx, ly - 24); } }
@@ -2494,6 +2772,8 @@ function onEnter(v) {
   C.toast(v === tank ? "🪖 BRINEBREAKER ONLINE · LMB/SPACE FIRE · RMB/F COAX · C SIGHT"
     : v === jet ? "🛩️ DF-22 DILLWING · W/S THR · SHIFT AB · B AIRBRAKE · L AUTO-LAND · G GEAR"
     : v === gunship ? "🦅 AC-130J GHOSTPICKLE · [O] AIRBORNE ORBIT + FLIR GUNNER · [1/2/3] 25/40/105MM · [L] AUTO-LAND"
+    : v === sr71 ? "🖤 SR-71 BLACKPICKLE · MACH 3.3 RECON · SHIFT J58 AB · B DRAG CHUTE · LMB RECON SCAN · L AUTO-LAND"
+    : v === darkstar ? "⚡ DARKSTAR MACH-10 · HOLD SHIFT PAST MACH 3 FOR SCRAMJET PLASMA · B AIRBRAKE · L AUTO-LAND"
     : "🐗 GA-7 BRINEHOG · W/S THR · B AIRBRAKE · L AUTO-LAND · LMB BRRRT · Q BOMBS", "gold");
   if (C.mode === "game") C.addHeat(Math.max(0, 31 - C.W.heat), "STOLEN MILITARY HARDWARE!");
   if (v.mil === "air") { if (v.wreckT > 0) { v.wreckT = 0; resetAir(v); } v.abandoned = false; v.autoLand = false; v.landPhase = ""; v.mesh.visible = true; v.camPos = null; }
@@ -2522,7 +2802,7 @@ function milTick(dt) {
   locs.update(dt);
   if (play || C.mode === "trailer") {
     if (play && (v === tank || tank.speed !== 0)) updateTank(sdt, play && v === tank);
-    if (play) for (const a of [jet, hog, gunship]) updateAir(a, sdt, v === a);
+    if (play) for (const a of [jet, hog, gunship, sr71, darkstar]) updateAir(a, sdt, v === a);
     updateBullets(sdt); updateShells(sdt); updateMissiles(sdt);
     updateArmy(sdt);
   }
@@ -2545,6 +2825,8 @@ function milTick(dt) {
       C.showPrompt(v === jet ? `🛩️ DF-22 · [W/S] Thr · [Shift] AB · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] Gun · [R] Msl · [C] Cam · [E] Exit`
         : v === gunship ? (gunship.gunner ? `🦅 AC-130J FLIR GUNNER · [Mouse/WASD] Aim · [1] 25mm · [2] 40mm · [3] 105mm · [LMB/Space] Fire · [Z/RMB] Zoom · [V] WHOT/BHOT · [X] Angel Flares · [C] Chase · [O] Pilot`
           : `🦅 AC-130J GHOSTPICKLE · [O] Airborne Orbit + FLIR · [C] Gunner Cam · [W/S] Thr · [A/D] Bank · [L] Auto-Land · [G] Gear · [X] Angel Flares · [E] Exit`)
+        : v === sr71 ? `🖤 SR-71 BLACKPICKLE · [W/S] Thr · [Shift] J58 AB (Mach 3.3+) · [B] Brake/Drag Chute · [A/D] Bank · [↑↓/Space] Pitch · [LMB/F] Recon Scan · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
+        : v === darkstar ? `⚡ DARKSTAR MACH-10 · [W/S] Thr · [Shift] Scramjet Plasma (Mach 10+) · [B] Airbrake · [A/D] Bank · [↑↓/Space] Pitch · [LMB] Pulse Gun · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
         : `🐗 GA-7 · [W/S] Thr · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
     }
     if (cam) {
@@ -2610,7 +2892,17 @@ window.DGM_MIL = {
   reset(id) { const v = MILV[id]; if (v.mil === "air") resetAir(v); else { Object.assign(tank, { x: tank.home.x, z: tank.home.z, h: tank.home.h, speed: 0 }); } },
   get state() {
     const a = (v) => ({ x: +v.x.toFixed(1), y: +v.y.toFixed(1), z: +v.z.toFixed(1), speed: +v.vel.length().toFixed(1), throttle: +v.throttle.toFixed(2), ab: v.abOn, gear: v.gear, gearT: +v.gearT.toFixed(2), brake: +v.brakeT.toFixed(2), flap: +v.flapT.toFixed(2), autoLand: v.autoLand, landPhase: v.landPhase, touchCount: v.touchCount || 0, onGround: v.onGround, mach: +(v.mach || 0).toFixed(2), hp: v.hp, wreck: v.wreckT > 0, cockpit: v.cockpit, ammoGun: v.ammoGun, ammoMsl: v.ammoMsl, ammoRkt: v.ammoRkt, ammoBomb: v.ammoBomb, lock: !!v.lock });
-    return { active: myVeh() ? myVeh().id : null, tank: { x: +tank.x.toFixed(1), z: +tank.z.toFixed(1), h: +tank.h.toFixed(2), speed: +tank.speed.toFixed(1), tYaw: +tank.tYaw.toFixed(2), gunEl: +tank.gunEl.toFixed(2), reload: +tank.reload.toFixed(2), ammo: tank.ammo, mg: tank.mg, sight: tank.sight, crushed: CRUSHED.length }, jet: a(jet), hog: a(hog), gunship: Object.assign(a(gunship), { orbit: gunship.orbit, gunner: gunship.gunner, flir: gunship.flir, zoomIdx: gunship.zoomIdx, wepIdx: gunship.wepIdx, ammo25: gunship.ammo25, ammo40: gunship.ammo40, ammo105: gunship.ammo105 }), fx: { bullets: BUL.length, shells: SHELLS.length, missiles: MSL.length }, alarm: locs.alarm, army: window.DGM_MIL.army.state };
+    return {
+      active: myVeh() ? myVeh().id : null,
+      tank: { x: +tank.x.toFixed(1), z: +tank.z.toFixed(1), h: +tank.h.toFixed(2), speed: +tank.speed.toFixed(1), tYaw: +tank.tYaw.toFixed(2), gunEl: +tank.gunEl.toFixed(2), reload: +tank.reload.toFixed(2), ammo: tank.ammo, mg: tank.mg, sight: tank.sight, crushed: CRUSHED.length },
+      jet: a(jet), hog: a(hog),
+      gunship: Object.assign(a(gunship), { orbit: gunship.orbit, gunner: gunship.gunner, flir: gunship.flir, zoomIdx: gunship.zoomIdx, wepIdx: gunship.wepIdx, ammo25: gunship.ammo25, ammo40: gunship.ammo40, ammo105: gunship.ammo105 }),
+      sr71: Object.assign(a(sr71), { maxMach: +(sr71.maxMach || 0).toFixed(2), reconCd: +(sr71.reconCd || 0).toFixed(2), chuteVis: !!(sr71.mesh.userData.chute && sr71.mesh.userData.chute.visible) }),
+      darkstar: Object.assign(a(darkstar), { scramjet: darkstar.scramjet, maxMach: +(darkstar.maxMach || 0).toFixed(2), hitMach10: darkstar.hitMach10 }),
+      fx: { bullets: BUL.length, shells: SHELLS.length, missiles: MSL.length },
+      alarm: locs.alarm,
+      army: window.DGM_MIL.army.state
+    };
   }
 };
-console.info("[dgm-military] Brinebreaker, Dillwing, Brinehog & AC-130J Ghostpickle ready; Gherkin Field + Fort Brinewater + Russian Surplus Army built");
+console.info("[dgm-military] Brinebreaker, Dillwing, Brinehog, AC-130J Ghostpickle, SR-71 Blackpickle & Darkstar Mach-10 ready");
