@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261128195900";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261128205105";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -6553,7 +6553,7 @@ function attractCam(t) {
 /* =====================================================================
    trailer
    ===================================================================== */
-const TR = { t: 0, dur: 75.0, shot: -1, bus: null, skid: 0, look: new THREE.Vector3(), cops: [], jump: null, unlocked: false, ending: false };
+const TR = { t: 0, dur: 88.6, shot: -1, bus: null, skid: 0, look: new THREE.Vector3(), cops: [], jump: null, unlocked: false, ending: false };
 const tcardWrap = $("tcard"), tcardKicker = tcardWrap.querySelector(".kicker"), tcardEl = tcardWrap.querySelector(".txt"), tlogo = $("tlogo"), fadeEl = $("fade"), flashEl = $("flash"), trProgEl = $("trProg").firstElementChild;
 const CARDS = [
   [1.0, 4.3, "DILLION GAMES", 0, "PRESENTS"],
@@ -6569,13 +6569,18 @@ const CARDS = [
   [51.6, 53.5, "PISS NUKE!", 0, "TOTAL MAYHEM"],
   [54.2, 56.0, "OPEN WATER.", 1, "BRINE RUNNER"],
   [56.6, 58.8, "MAKE WAVES.", 1, "HARBOR PURSUIT"],
-  [59.2, 60.9, "AFTER DARK.", 1, "VCPD PURSUIT"],
-  [61.3, 63.2, "COPS.", 1, "FIVE-STAR HEAT"],
-  [63.6, 65.2, "CHAOS.", 1, "LOS PEPINOS"]
+  [59.2, 61.4, "AIRBASE & FORT.", 1, "DF-22 & GA-7 · GHERKIN FIELD"],
+  [61.8, 64.0, "BUDGET ARMY.", 1, "T-72B RUSTBUCKET & MIG-21"],
+  [64.4, 66.6, "DEATH FROM ABOVE.", 1, "AC-130J GHOSTPICKLE"],
+  [67.0, 69.3, "MACH 3.3 RECON.", 1, "SR-71 BLACKPICKLE"],
+  [69.8, 72.4, "MACH 10.0.", 1, "DARKSTAR HYPERSONIC"],
+  [72.8, 74.5, "AFTER DARK.", 1, "VCPD PURSUIT"],
+  [74.9, 76.8, "COPS.", 1, "FIVE-STAR HEAT"],
+  [77.2, 78.8, "CHAOS.", 1, "LOS PEPINOS"]
 ];
-const TR_DROP = 27.6, TR_BIG = 53.6, LOGO_T = 67.5; // beat drop mid-drift; busier score from the boat chase on; logo slam
-const HITS = [1.0, 5.6, 9.9, 16.8, 19.6, TR_DROP, 29.9, 38.6, 43.6, 46.3, 48.5, 51.6, 54.2, 56.6, 59.2, 61.3, 63.6, LOGO_T];
-const BIG_HITS = new Set([TR_DROP, 29.9, 38.6, 59.2]);
+const TR_DROP = 27.6, TR_BIG = 53.6, LOGO_T = 81.1; // beat drop mid-drift; busier score from the boat chase on; logo slam
+const HITS = [1.0, 5.6, 9.9, 16.8, 19.6, TR_DROP, 29.9, 38.6, 43.6, 46.3, 48.5, 51.6, 54.2, 56.6, 59.2, 61.8, 64.4, 67.0, 69.8, 72.8, 74.9, 77.2, LOGO_T];
+const BIG_HITS = new Set([TR_DROP, 29.9, 38.6, 59.2, 69.8, 72.8]);
 /* ---------- trailer helpers for the expansion's air & sea vehicles and the Brine Bank heist ---------- */
 function trVeh(id) { const E = window.DGM_EXP, v = E && E.vehs && E.vehs[id]; if (v) return v; TR.stub = TR.stub || { x: 0, y: 0, z: 0, h: 0, mesh: new THREE.Group(), home: { x: 24, y: 0, z: 22, h: 0 } }; return TR.stub; }
 function trPose(v, x, y, z, h, pitch = 0, roll = 0) { v.x = x; v.y = y; v.z = z; v.h = h; v.pitch = pitch; v.roll = roll; v.mesh.position.set(x, y, z); v.mesh.rotation.set(pitch, h, roll, "YXZ"); }
@@ -6583,6 +6588,7 @@ const TR_VKEYS = ["x", "y", "z", "h", "pitch", "roll", "vx", "vy", "vz", "speed"
 function trVehSnap() { const E = window.DGM_EXP; TR.vsnap = Object.values((E && E.vehs) || {}).map((v) => { const s = {}; for (const k of TR_VKEYS) if (k in v) s[k] = v[k]; return [v, s, v.mesh.position.clone(), v.mesh.rotation.clone()]; }); }
 function trVehReset() { // park every air/sea vehicle where the player left it and hide the trailer-only props
   for (const [v, s, p, r] of TR.vsnap || []) { Object.assign(v, s); v.mesh.position.copy(p); v.mesh.rotation.copy(r); }
+  if (window.DGM_MIL && DGM_MIL.trailer) DGM_MIL.trailer.clear();
   for (const k of ["blur", "patrol", "vault", "beam"]) if (TR[k]) TR[k].visible = false;
   if (AVA.root.parent && AVA.root.parent !== P.mesh && AVA.root.parent !== scene) avatarInCar();
   TR.fx = [];
@@ -6750,19 +6756,84 @@ const SHOTS = [
       const Q = TR.pq; trPose(Q, TR.qx, TR_BOAT_Y + Math.sin(lt * 8 + 1) * 0.06, z + 3.6 + Math.sin(lt * 1.3) * 0.8, Math.PI / 2 - Math.cos(lt * 1.3) * 0.04, -0.15, -0.04); trBoatFx(Q, v0 * slow);
       const fl = Math.sin(lt * 22) > 0; dynGlow.add(Q.x + 1.05, Q.y + 1.75, Q.z + (fl ? 0.35 : -0.35), fl ? 0.25 : 1, 0.2, fl ? 1 : 0.2, 2.2, 1); },
     focus() { return trVeh("boat"); }, cam(lt, dt) { const B = trVeh("boat"); TR.look.lerp(_v3.set(B.x - 4.5, B.y + 0.6, B.z + 1), 1 - Math.exp(-dt * 6)); setCam(B.x - 2 - lt * 0.3, TR_WATER + 1.2, B.z + 18, TR.look.x, TR.look.y, TR.look.z, 46); } },
+  // AIRBASE & FORT: Gherkin Field International Airport flyover with DF-22 Dillwing & GA-7 Brinehog
+  { t0: 59.0, mb: 0.35, enter() { blockRoads([]); trailerCops(0); WEP.cur = -1; updateWeaponMesh(); scriptCar(P, 0, -2000, 0, 0, 0); setCam(1170, 20, -752, 1100, 16, -812, 48); updateWorld(true); },
+    update(lt, dt) {
+      const M = window.DGM_MIL && DGM_MIL.trailer; if (!M) return;
+      M.poseAir("jet", { x: 1035 + lt * 74, y: 9.5 + lt * lt * 5.2, z: -800, h: Math.PI / 2, pitch: -0.18, roll: -0.12 * lt, ab: true, mach: 0.9, gear: 0, dt });
+      M.poseAir("hog", { x: 985 + lt * 56, y: 26 + lt * 3.2, z: -832, h: Math.PI / 2, pitch: -0.05, roll: 0.24, ab: true, gear: 0, dt });
+    },
+    cam(lt) { setCam(1175 + lt * 24, 18 + lt * 3.5, -750, 1095 + lt * 46, 15 + lt * 4.5, -814, 48); } },
+  // BUDGET RUSSIAN SURPLUS ARMY: Brinebreaker MBT blasts a smoky T-72B Rustbucket (Turret Toss!) as a MiG-21 Flopbed screams overhead
+  { t0: 61.6, enter() {
+      blockRoads([]); trailerCops(0); scriptCar(P, 0, -2000, 0, 0, 0);
+      setCam(1296, 9.2, -1240, 1296, 8.0, -1292, 52); updateWorld(true);
+      const M = window.DGM_MIL && DGM_MIL.trailer;
+      if (M) { M.poseTank(1276, -1290, Math.PI / 2, 0, 0.04); M.armyDemo(1314, -1290, -Math.PI / 2, 1248, 28, -1306, Math.PI / 2); }
+      TR.fired = false; TR.tossed = false;
+    },
+    update(lt, dt) {
+      const M = window.DGM_MIL && DGM_MIL.trailer; if (!M) return;
+      M.armyStep(dt, 1248 + lt * 52, 26 + Math.sin(lt * 3.2) * 2.2, -1306, Math.PI / 2, -0.22 + Math.sin(lt * 4.5) * 0.14);
+      if (lt > 0.68 && !TR.fired) { TR.fired = true; M.fireTank(); camShakeT = 0.35; subtitle("<span class=n>Dilly:</span> Surplus tanks? Really?!", 2.0); }
+      if (lt > 1.02 && !TR.tossed) { TR.tossed = true; M.armyToss(); camShakeT = 0.55; }
+    },
+    cam(lt) { setCam(1296 + lt * 3, 9.2 + lt * 1.4, -1240, 1296, 7.6 + (lt > 1.02 ? (lt - 1.02) * 5.2 : 0), -1292, 52); } },
+  // AC-130J GHOSTPICKLE GUNSHIP: 4-turboprop Hercules banked in pylon orbit deploying Angel-Wing Flares & 105mm Howitzer blast
+  { t0: 64.2, mb: 0.25, enter() {
+      blockRoads([]); trailerCops(0); scriptCar(P, 0, -2000, 0, 0, 0);
+      setCam(1135, 118, -1004, 1110, 112, -980, 48); updateWorld(true);
+      TR.flared = false; TR.fired = false;
+    },
+    update(lt, dt) {
+      const M = window.DGM_MIL && DGM_MIL.trailer; if (!M) return;
+      const gx = 1095 + lt * 34, gy = 112 + Math.sin(lt * 1.1) * 1.4, gz = -980 - lt * 11;
+      M.poseAir("gunship", { x: gx, y: gy, z: gz, h: Math.PI / 2 + 0.32, pitch: 0.02, roll: -0.38, throttle: 0.92, gear: 0, speed: 46, dt });
+      if (lt > 0.52 && !TR.flared) { TR.flared = true; M.angelFlares(); }
+      if (lt > 1.15 && !TR.fired) { TR.fired = true; if (window.DGM_MIL) DGM_MIL.boom(1140, 5, -1042, 2.2); camShakeT = 0.3; }
+    },
+    cam(lt) { const gx = 1095 + lt * 34, gy = 112 + Math.sin(lt * 1.1) * 1.4, gz = -980 - lt * 11; setCam(gx + 17, gy + 7.2, gz - 21, gx - 3, gy + 0.5, gz + 2, 48); } },
+  // SR-71 BLACKPICKLE: Mach 3.3+ titanium recon jet blasting past the skyline with twin J58 Mach-diamond afterburners & Recon Scan
+  { t0: 66.8, mb: 0.42, enter() {
+      blockRoads([]); trailerCops(0); scriptCar(P, 0, -2000, 0, 0, 0);
+      setCam(-140, 158, -242, -110, 152, -260, 48); updateWorld(true);
+      TR.ringed = false;
+    },
+    update(lt, dt) {
+      const M = window.DGM_MIL && DGM_MIL.trailer; if (!M) return;
+      const sx = -125 + lt * 124, sy = 152 + lt * 4.5, sz = -260;
+      M.poseAir("sr71", { x: sx, y: sy, z: sz, h: Math.PI / 2, pitch: -0.04, roll: -0.18 + lt * 0.08, ab: true, mach: 3.35, throttle: 1, gear: 0, speed: 325, dt });
+      if (lt > 1.0 && !TR.ringed) { TR.ringed = true; M.ring(sx, 3, sz, 210, 0x38bdf8, 1.15); }
+    },
+    cam(lt) { const sx = -125 + lt * 124, sy = 152 + lt * 4.5, sz = -260; setCam(sx - 18.5 + lt * 2.2, sy + 5.6, sz + 15.5, sx + 2, sy + 1.4, sz, 48); } },
+  // TOP GUN DARKSTAR MACH-10: dual-cycle turbojet -> electric cyan Scramjet plasma ignition & sonic boom past Mach 10!
+  { t0: 69.5, mb: 0.5, enter() {
+      blockRoads([]); trailerCops(0); scriptCar(P, 0, -2000, 0, 0, 0);
+      setCam(-245, 190, 76, -210, 185, 60, 50); updateWorld(true);
+      TR.scram = false;
+    },
+    update(lt, dt) {
+      const M = window.DGM_MIL && DGM_MIL.trailer; if (!M) return;
+      const ign = lt >= 0.85, u = Math.max(0, lt - 0.85);
+      const dx = -220 + lt * 120 + u * u * 72, dy = 185 + lt * 5 + u * u * 10, dz = 60;
+      const mach = ign ? clamp(3.4 + u * 4.2, 3.4, 10.5) : 2.3 + lt * 0.6;
+      M.poseAir("darkstar", { x: dx, y: dy, z: dz, h: Math.PI / 2, pitch: ign ? -0.11 : -0.04, roll: -0.14 + lt * 0.05, ab: true, scramjet: ign, mach, throttle: 1, gear: 0, speed: ign ? 530 : 140, dt });
+      if (ign && !TR.scram) { TR.scram = true; M.ring(dx - 2, dy, dz, 95, 0xe0f2fe, 0.95); camShakeT = 0.45; subtitle("<span class=n>Dilly:</span> Talk to me, Pickle!", 2.0); }
+    },
+    cam(lt) { const u = Math.max(0, lt - 0.85), dx = -220 + lt * 120 + u * u * 72, dy = 185 + lt * 5 + u * u * 10, dz = 60; setCam(dx - 17.5 - u * 5.2, dy + 5.2, dz + 15.5, dx + 3.5, dy + 1.2, dz, 50 + u * 4); } },
   // night, rain, neon pursuit
-  { t0: 59.0, night: true, mb: 0.35, enter() { blockRoads(["h" + Math.round(NEON.z / CELL + N / 2)]); TR.said = false; trailerCops(1); }, update(lt) { const x = NEON.x0 + 6 + lt * 22; scriptCar(TR.cops[0], x, NEON.z + 2.25, Math.PI / 2, 0, 22); scriptCar(P, x + 14, NEON.z + 2.25, Math.PI / 2, 0, 22); }, cam(lt) { const z = NEON.z, x0 = NEON.x0; setCam(x0 + lt * 9, 2.2, z - NEON.side * 4.5, x0 + lt * 9 + 22, 4.0, z + NEON.side * 9, 54); } },
+  { t0: 72.6, night: true, mb: 0.35, enter() { blockRoads(["h" + Math.round(NEON.z / CELL + N / 2)]); TR.said = false; trailerCops(1); }, update(lt) { const x = NEON.x0 + 6 + lt * 22; scriptCar(TR.cops[0], x, NEON.z + 2.25, Math.PI / 2, 0, 22); scriptCar(P, x + 14, NEON.z + 2.25, Math.PI / 2, 0, 22); }, cam(lt) { const z = NEON.z, x0 = NEON.x0; setCam(x0 + lt * 9, 2.2, z - NEON.side * 4.5, x0 + lt * 9 + 22, 4.0, z + NEON.side * 9, 54); } },
   // banana-peel spin-out (night chase)
-  { t0: 61.1, night: true, enter() { blockRoads(["h6"]); trailerCops(1); TR.ban = null; TR.spin = -1; const c = TR.cops[0]; c.dizzy = 0; c.slip = 0; WEP.cur = WI.banana; updateWeaponMesh(); },
+  { t0: 74.7, night: true, enter() { blockRoads(["h6"]); trailerCops(1); TR.ban = null; TR.spin = -1; const c = TR.cops[0]; c.dizzy = 0; c.slip = 0; WEP.cur = WI.banana; updateWeaponMesh(); },
     update(lt, dt) { const z = roadC(6) + 2.25, x = -40 + 34 * lt, c = TR.cops[0]; scriptCar(P, x, z, Math.PI / 2, 0, 34);
       if (lt > 0.25 && !TR.ban) { TR.ban = { x: x - 3.4, z }; dropMine("banana", TR.ban.x, z); MINES[MINES.length - 1].arm = 0; WEP.throwT = 0.3; subtitle("<span class=n>Dilly:</span> Slippery when wet!", 1.8); }
       if (TR.spin < 0) { scriptCar(c, x - 12, z, Math.PI / 2, 0, 34); if (TR.ban && c.x > TR.ban.x - 1.2) { TR.spin = lt; TR.sx = c.x; dizzyCop(c, 3, 3); } }
       else { const u = lt - TR.spin, v = 34 * Math.exp(-u * 1.6); TR.sx += v * dt; scriptCar(c, TR.sx, z + Math.min(3, u * 2.4), Math.PI / 2 + u * 7.5, 0, v); c.vx = 34 * Math.exp(-u * 1.6); camShakeT = Math.max(camShakeT, u < 0.2 ? 0.2 : 0); if (Math.random() < 0.6) emitSmoke(c.x, 0.4, c.z, 0.35, 1.6, 0.6, 0.85); }
     }, focus() { return TR.cops[0]; }, cam(lt) { const z = roadC(6); setCam(-4 - lt * 1.2, 1.1, z + 9, -22, 0.9, z + 1.2, 46); } },
   // scale: thunderstorm over downtown from the freeway viaduct
-  { t0: 63.4, night: true, enter() { trailerCops(0); WEP.cur = -1; updateWeaponMesh(); while (MINES.length) removeMine(0); scriptCar(P, 0, -2000, 0, 0, 0); rain = true; rainMesh.visible = true; applyTOD(0); setCam(520, 14, 352, 100, 40, 0, 52); updateWorld(true); TR.bolts = 0; }, update(lt) { if ((lt > 0.25 && TR.bolts === 0) || (lt > 1.35 && TR.bolts === 1)) { TR.bolts++; lightning(60 + TR.bolts * 70, -160 - TR.bolts * 40); } }, cam(lt) { setCam(520 - lt * 6, 14 + lt * 1.5, 352, 100, 40, 0, 52); } },
+  { t0: 77.0, night: true, enter() { trailerCops(0); WEP.cur = -1; updateWeaponMesh(); while (MINES.length) removeMine(0); scriptCar(P, 0, -2000, 0, 0, 0); rain = true; rainMesh.visible = true; applyTOD(0); setCam(520, 14, 352, 100, 40, 0, 52); updateWorld(true); TR.bolts = 0; }, update(lt) { if ((lt > 0.25 && TR.bolts === 0) || (lt > 1.35 && TR.bolts === 1)) { TR.bolts++; lightning(60 + TR.bolts * 70, -160 - TR.bolts * 40); } }, cam(lt) { setCam(520 - lt * 6, 14 + lt * 1.5, 352, 100, 40, 0, 52); } },
   // confetti bazooka at a night block party
-  { t0: 65.3, night: true, enter() { blockRoads(["h5"]); trailerCops(1); scriptCar(P, 0, -2000, 0, 0, 0); avatarOnFoot(60, 86.25, -Math.PI / 2); scriptCar(TR.cops[0], 39, 83.8, Math.PI / 2 + 0.4, 0, 0); TR.cops[0].dizzy = 0; WEP.cur = WI.confetti; updateWeaponMesh(); TR.fired = false; trailerPeds([[42, 88.5], [44, 80.5], [41, 79.6], [45.5, 89], [38, 89.5], [47, 82]]); },
+  { t0: 78.9, night: true, enter() { blockRoads(["h5"]); trailerCops(1); scriptCar(P, 0, -2000, 0, 0, 0); avatarOnFoot(60, 86.25, -Math.PI / 2); scriptCar(TR.cops[0], 39, 83.8, Math.PI / 2 + 0.4, 0, 0); TR.cops[0].dizzy = 0; WEP.cur = WI.confetti; updateWeaponMesh(); TR.fired = false; trailerPeds([[42, 88.5], [44, 80.5], [41, 79.6], [45.5, 89], [38, 89.5], [47, 82]]); },
     update(lt) { scriptCar(TR.cops[0], 39, 83.8, Math.PI / 2 + 0.4, 0, 0); D.h = -Math.PI / 2; avatarPose("walk", lt, { speed: 0, k: 1 }); weaponPose();
       if (lt > 0.35 && !TR.fired) { TR.fired = true; const o = muzzlePos(_mz); launchProj("rocket", o.x, o.y, o.z, -36, 0.6, -0.9); subtitle("<span class=n>Dilly:</span> Surprise party!", 1.6); for (let i = 0; i < 8; i++) emitSmoke(o.x + 1, o.y, o.z, 0.45, 1.4, 0.3, 0.95); sfxThunk(); sfxHorn(0.6); camShakeT = 0.3; } },
     focus() { return TR.cops[0]; }, cam(lt) { setCam(67 - lt * 0.8, 1.8 + lt * 0.4, 91.5, 47, 2 + lt * 0.6, 84.8, 50); } },
@@ -6812,13 +6883,19 @@ function startTrailerAudio() {
     }
     const riser = (t, dur) => { if (t < c.currentTime) return; const s = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter(); s.buffer = AU.noise; s.loop = true; fl.type = "bandpass"; fl.Q.value = 4; fl.frequency.setValueAtTime(300, t); fl.frequency.exponentialRampToValueAtTime(6000, t + dur); s.connect(fl); fl.connect(g); g.connect(B); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08); s.start(t); s.stop(t + dur + 0.1); tone(t, 110, dur, "sawtooth", 0.06, 2000, B, 440); };
     const impact = (t, big) => { if (t < c.currentTime) return; tone(t, 70, big ? 2.2 : 1.2, "sine", 0.8, 500, B, 30); noiseHit(t, big ? 1.4 : 0.6, 0.5, "lowpass", 1200, B); tone(t, 55, big ? 3 : 1.6, "sawtooth", 0.12, 300, B); };
-    [[4.0, 1.6], [8.3, 1.6], [15.2, 1.6], [18.0, 1.6], [TR_DROP - 3, 3.0], [36.8, 1.8], [52.4, 1.8], [LOGO_T - 1.5, 1.5]].forEach(([s, d]) => riser(t0 + s, d));
+    [[4.0, 1.6], [8.3, 1.6], [15.2, 1.6], [18.0, 1.6], [TR_DROP - 3, 3.0], [36.8, 1.8], [52.4, 1.8], [57.6, 1.4], [68.5, 1.8], [LOGO_T - 1.5, 1.5]].forEach(([s, d]) => riser(t0 + s, d));
     HITS.forEach((h) => impact(t0 + h, h === LOGO_T || BIG_HITS.has(h)));
     for (const h of [2.6, 3.6, 7.4, 8.2, 13.8, 14.8, 21.4, 22.2, 23.0, 23.6]) if (t0 + h > c.currentTime) kick(t0 + h, 0.6, B);
-    // chopper rotor thump (lift-off, canyon run, rooftop extraction), vault drill whine, speedboat engine
+    // chopper rotor thump (lift-off, canyon run, rooftop extraction), vault drill whine, speedboat engine, military & hypersonic SFX
     for (const [a, b] of [[19.0, 24.2], [43.2, 46.0]]) for (let h = a; h < b; h += 0.115) if (t0 + h > c.currentTime) noiseHit(t0 + h, 0.06, 0.13, "lowpass", 240, B);
     if (t0 + 40.9 > c.currentTime) { tone(t0 + 40.9, 1500, 1.45, "square", 0.016, 5200, B, 2300); noiseHit(t0 + 40.9, 1.45, 0.07, "highpass", 4200, B); }
     if (t0 + 53.8 > c.currentTime) { tone(t0 + 53.8, 64, 5.2, "sawtooth", 0.05, 520, B, 118); tone(t0 + 53.8, 128, 5.2, "square", 0.012, 900, B, 236); }
+    if (t0 + 59.0 > c.currentTime) { noiseHit(t0 + 59.0, 2.5, 0.24, "bandpass", 720, B); tone(t0 + 59.0, 96, 2.4, "sawtooth", 0.045, 840, B, 190); }
+    if (t0 + 62.28 > c.currentTime) { impact(t0 + 62.28, false); impact(t0 + 62.62, true); }
+    for (let h = 64.2; h < 66.8; h += 0.09) if (t0 + h > c.currentTime) noiseHit(t0 + h, 0.05, 0.11, "lowpass", 310, B);
+    if (t0 + 65.35 > c.currentTime) impact(t0 + 65.35, true);
+    if (t0 + 66.8 > c.currentTime) { noiseHit(t0 + 66.8, 2.6, 0.26, "bandpass", 950, B); tone(t0 + 66.8, 120, 2.5, "sawtooth", 0.045, 1100, B, 260); }
+    if (t0 + 70.35 > c.currentTime) { impact(t0 + 70.35, true); noiseHit(t0 + 70.35, 2.1, 0.34, "bandpass", 1500, B); tone(t0 + 70.35, 140, 2.0, "sawtooth", 0.06, 2200, B, 520); }
     if (!TR.themeOn) for (let k = 0; k < 8; k++) { const tt = t0 + 1 + k * 3.2; if (tt > c.currentTime) pad(tt, [[57, 64, 69], [53, 60, 65], [55, 62, 67], [52, 59, 64]][k % 4], 3.4, 0.022, B); }
     if (t0 + LOGO_T > c.currentTime) { pad(t0 + LOGO_T, [45, 52, 57, 61, 64], 8.5, 0.05, B); [0, 7, 12, 16, 19, 24].forEach((n, i) => tone(t0 + LOGO_T + 0.3 + i * 0.12, mtof(69 + n), 0.9, "square", 0.035, 3000, B)); }
     seqStep = 0; seqNext = t0 + TR_DROP;
@@ -9974,6 +10051,6 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261128195900"></script>
+<script type="module" src="dgm-military.js?v=20261128205105"></script>
 </body>
 </html>
