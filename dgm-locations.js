@@ -349,8 +349,8 @@ export function buildLocations(C) {
     // South perimeter service road linking Cargo Depot, ARFF Fire Station, Fuel Farm & Radar + ARFF runway response spur
     roadStrip(C, apG, [[1030, -736], [1655, -736]], 7, M, AY + 0.02);
     roadStrip(C, apG, [[1265, -736], [1265, -772]], 10, M, AY + 0.02);
-    // --- Hangar 1 & 3 ramp ground support equipment (keeping Hangar 2 F-22 spawn x:1030..1095 clear) ---
-    for (const [gx, gz] of [[994, -922], [1132, -920], [1285, -942], [1425, -932]]) {
+    // --- Hangar 1, 2 & 3 ramp ground support equipment (keeping all 3 jet rollout lanes clear) ---
+    for (const [gx, gz] of [[976, -922], [1148, -920], [1285, -942], [1425, -932]]) {
       box(apNear, M.prop, gx, AY + 0.65, gz, 1.5, 1.1, 2.4, 0xfacc15); // yellow GPU generator cart
       box(apNear, M.metal, gx + 2.2, AY + 0.6, gz, 1.2, 1.2, 0.7, 0xdc2626); // red mechanics tool chest
     }
