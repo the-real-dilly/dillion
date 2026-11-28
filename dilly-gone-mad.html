@@ -1312,7 +1312,12 @@ function fbm(x, z) { return vnoise(x, z) * 0.6 + vnoise(x * 2.07, z * 2.07) * 0.
 const INLET = { x: -862, w: 52, zTop: -1250 };
 const RIDGE = { x: 700, z: -900, r: 105, h: 44 };
 const HSIGN = { x: 0, z: -1655 };
-function terrainRaw(x, z) {
+// flattened building pads for add-on locations (dgm-locations.js: airport + military base)
+const TMODS = [{ x0: 900, x1: 1760, z0: -1050, z1: -640, h: 3.4, m: 40 }, { x0: 1135, x1: 1490, z0: -1480, z1: -1135, h: 4.6, m: 28 }];
+function tmodW(x, z, pad = 0) { let w = 0; for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz) - pad; if (d <= 0) return [1, t]; if (d < t.m) w = Math.max(w, 1 - d / t.m); } return [w, null]; }
+function terrainMod(h, x, z) { for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz); if (d < t.m) { const u = 1 - d / t.m; h = lerp(h, t.h, u * u * (3 - 2 * u)); } } return h; }
+function terrainRaw(x, z) { return terrainMod(terrainRaw0(x, z), x, z); }
+function terrainRaw0(x, z) {
   let h = 0;
   const hill = sstep(-800, -1450, z) * (1 - sstep(520, 780, x));
   if (hill > 0) h += hill * (48 + 62 * fbm(x / 240 + 3, z / 240)) + hill * hill * 36;
@@ -5299,6 +5304,7 @@ function bulletHit(p, y, hit, n) {
   const sp = Math.hypot(p.vx, p.vz) || 1, dx = p.vx / sp, dz = p.vz / sp, big = p.kind === "sniper" ? 2.2 : p.dmg || 1;
   emitSparks(p.x, y, p.z, p.kind === "sniper" ? 14 : 6);
   if (p.kind === "copBullet") {
+    if (hit && window.__dgmArmor && window.__dgmArmor(p)) return; // armoured add-on vehicles (dgm-military.js)
     if (hit && mode === "game") {
       hurtScreen(0.75); camState.shake += 0.22;
       if (D.onFoot) {
@@ -6064,7 +6070,7 @@ function treeParts(parts, x, y, z, s, r, kind) {
 }
 const PASTEL = [0xf4d6c6, 0xcfe6e2, 0xf6e9b8, 0xe4d2f0, 0xd8eccd, 0xf3c9b0, 0xffffff, 0xc9dbf2];
 const CONT = [0xc0392b, 0x2e86c1, 0x27ae60, 0xf39c12, 0x8e44ad, 0xd35400, 0x16a085, 0x7f8c8d];
-function freeSpot(x, z, clear) { if (inCore(x, z)) return false; roadQuery(x, z); if (RQ.nd < clear || RQ.on) return false; const h = terrainRaw(x, z); return h > -0.3 && z < SEA - 36; }
+function freeSpot(x, z, clear) { if (inCore(x, z) || tmodW(x, z, -12)[0] > 0) return false; roadQuery(x, z); if (RQ.nd < clear || RQ.on) return false; const h = terrainRaw(x, z); return h > -0.3 && z < SEA - 36; }
 function buildDistrict(ch, parts, accs, solids, near) {
   const r = mkRng(ch.cx * 7919 + ch.cz * 104729 + 99), S = WORLD.CH;
   const solid = (x0, x1, z0, z1) => addOuterSolid(x0, x1, z0, z1, solids);
@@ -7802,7 +7808,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   }
 
   // ==========================================================================
-  // 1. REALISTIC GTA-GRADE AIR & SEA VEHICLES (Lofted PBR Clearcoat + Marine Teak)
+  // 1. REALISTIC AIR & SEA VEHICLES (Lofted PBR Clearcoat + Marine Teak)
   // ==========================================================================
   const mCoat = (col, r = 0.14, m = 0.56, cc = 1.0) =>
     new THREE.MeshPhysicalMaterial({ color: col, roughness: r, metalness: m, clearcoat: cc, clearcoatRoughness: 0.025, envMapIntensity: 2.35 });
@@ -7905,7 +7911,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     return g;
   }
 
-  // --- 1A. BUCKINGHAM SWIFT DELUXE / MAVERICK TURBINE HELICOPTER ---
+  // --- 1A. BRINEBIRD DELUXE TURBINE HELICOPTER ---
   function buildHeliMesh() {
     const root = new THREE.Group();
     const hullMat = mCoat(0xe8eef6, 0.13, 0.42);      // Gloss Executive Pearl Silver-White
@@ -8121,7 +8127,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     return root;
   }
 
-  // --- 1B. MALLARD / ALPHA-Z1 AEROBATIC STUNT PLANE ---
+  // --- 1B. SOURWING AEROBATIC STUNT PLANE ---
   function buildPlaneMesh() {
     const root = new THREE.Group();
     const whiteMat = mCoat(0xf4f6fa, 0.14, 0.38);
@@ -8232,7 +8238,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     return root;
   }
 
-  // --- 1C. LAMPADATI TORO / SHITZU LONGFIN LUXURY OFFSHORE SPEEDBOAT (GTA Boats Class) ---
+  // --- 1C. BRINATI CETRIOLO LUXURY OFFSHORE SPEEDBOAT ---
   function buildBoatMesh() {
     const root = new THREE.Group();
     const gelcoatMat = mCoat(0xf6f8fc, 0.12, 0.22);   // High-Gloss Marine White Gelcoat
@@ -8277,7 +8283,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     ]);
     root.add(new THREE.Mesh(bottomGeo, crimsonHull));
 
-    // Hand-Varnished Mahogany / Teak Foredeck (Italian Lampadati Toro signature!)
+    // Hand-Varnished Mahogany / Teak Foredeck (Brinati Cetriolo signature!)
     const foreShape = new THREE.Shape();
     foreShape.moveTo(-1.38, 1.32); foreShape.lineTo(1.38, 1.32);
     foreShape.quadraticCurveTo(1.18, 2.85, 0.0, 4.54);
@@ -8407,7 +8413,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     return root;
   }
 
-  // --- 1D. SPEEDOPHILE SEASHARK JET SKI (GTA Boats Class Personal Watercraft) ---
+  // --- 1D. DILLRIDER SEA CUKE JET SKI (Personal Watercraft) ---
   function buildJetskiMesh() {
     const root = new THREE.Group();
     const whiteMat = mCoat(0xf8fafc, 0.12, 0.25);
@@ -8524,22 +8530,22 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
 
     EXP.vehs = {
       heli: {
-        id: "heli", name: "SWIFT DELUXE CHOPPER", icon: "🚁",
+        id: "heli", name: "BRINEBIRD DELUXE CHOPPER", icon: "🚁",
         x: 24, y: heliY, z: 22, h: 0, vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0,
         mesh: heliMesh, pad: heliPad, home: { x: 24, y: heliY, z: 22, h: 0 }
       },
       plane: {
-        id: "plane", name: "MALLARD STUNT PLANE", icon: "✈️",
+        id: "plane", name: "SOURWING STUNT PLANE", icon: "✈️",
         x: -36, y: planeY, z: 292, h: Math.PI, speed: 0, vy: 0, pitch: 0, roll: 0,
         mesh: planeMesh, pad: planePad, home: { x: -36, y: planeY, z: 292, h: Math.PI }
       },
       boat: {
-        id: "boat", name: "LAMPADATI TORO", icon: "🚤",
+        id: "boat", name: "BRINATI CETRIOLO", icon: "🚤",
         x: 10, y: 0.42, z: boatZ, h: 0, speed: 0, roll: 0,
         mesh: boatMesh, pad: boatPad, home: { x: 10, y: 0.42, z: boatZ, h: 0 }
       },
       jetski: {
-        id: "jetski", name: "SPEEDOPHILE SEASHARK", icon: "🌊",
+        id: "jetski", name: "DILLRIDER SEA CUKE", icon: "🌊",
         x: 22, y: 0.36, z: skiZ, h: 0, speed: 0, roll: 0,
         mesh: skiMesh, pad: skiPad, home: { x: 22, y: 0.36, z: skiZ, h: 0 }
       }
@@ -9130,11 +9136,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   expMenu.innerHTML = `
     <h4>Air &amp; Sea Vehicles</h4>
     <div class="dgm-grid">
-      <button class="dgm-btn" data-veh="heli">🚁 Swift Deluxe Heli</button>
-      <button class="dgm-btn" data-veh="plane">✈️ Mallard Stunt Plane</button>
-      <button class="dgm-btn" data-veh="boat">🚤 Lampadati Toro</button>
-      <button class="dgm-btn" data-veh="jetski">🌊 Seashark Jet Ski</button>
+      <button class="dgm-btn" data-veh="heli">🚁 Brinebird Deluxe Heli</button>
+      <button class="dgm-btn" data-veh="plane">✈️ Sourwing Stunt Plane</button>
+      <button class="dgm-btn" data-veh="boat">🚤 Brinati Cetriolo</button>
+      <button class="dgm-btn" data-veh="jetski">🌊 Sea Cuke Jet Ski</button>
       <button class="dgm-btn" id="dgm-btn-exit-any" style="grid-column:1 / -1;text-align:center;">🚶 Exit Vehicle / On Foot</button>
+    </div>
+    <h4>Military (Fort Gherkin)</h4>
+    <div class="dgm-grid">
+      <button class="dgm-btn" data-veh="tank">🪖 Brinebreaker MBT</button>
+      <button class="dgm-btn" data-veh="jet">🛩️ DF-22 Dillwing</button>
+      <button class="dgm-btn" data-veh="hog">🐗 GA-7 Brinehog</button>
     </div>
     <h4>Enterable Buildings</h4>
     <div class="dgm-grid">
@@ -9884,6 +9896,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
       };
     }
   };
+  // Live bridge to engine internals for add-on modules (dgm-military.js)
+  window.DGM_CORE = {
+    THREE, scene, camera, renderer, canvas, EXP, keys, D, P, traffic, cops, peds, PROPS, camState, W, AU, WEP, SEA,
+    groundH, isRoad, solidAt, collideCircle, near, toast, splash, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
+    knockPed, knockTraffic, explodeCar, dizzyCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, avatarOnFoot, boardVehicle, exitVehicle, toggleMenu,
+    MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar,
+    hidePrompt() { promptEl.style.display = "none"; },
+    get mode() { return mode; }, get gameTime() { return gameTime; }, get ME() { return ME; },
+    get camOverride() { return camOverride; }, set camOverride(v) { camOverride = v; }
+  };
+  window.dispatchEvent(new Event("dgm-core-ready"));
   window.DGM_MP = {
     connect: mpConnect,
     disconnect: mpDisconnect,
@@ -9944,5 +9967,6 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
+<script type="module" src="dgm-military.js?v=20261125150126"></script>
 </body>
 </html>
