@@ -1,7 +1,7 @@
 // Dilly Gone Mad add-on: military vehicles (all names fictional).
 //   BRINEBREAKER  - Gherkin MBT-1 main battle tank            (spawns at Fort Brinewater motor pool)
-//   DF-22 DILLWING - twin-engine stealth air-superiority jet  (spawns at Gherkin Field hangar 2)
-//   GA-7 BRINEHOG  - straight-wing close-air-support jet      (spawns on the Fort Brinewater airstrip)
+//   DW-1 DILLWING - twin-engine stealth air-superiority jet  (spawns at Gherkin Field hangar 2)
+//   HOG-7 BRINEHOG  - straight-wing close-air-support jet      (spawns on the Fort Brinewater airstrip)
 // Hooks into the expansion through window.DGM_CORE (bridge defined in dilly-gone-mad.html) and
 // registers into DGM_EXP.vehs so E-to-enter, the Vehicles menu, exitVehicle, MP sync and the trailer see them.
 import * as THREE from "three";
@@ -107,7 +107,7 @@ const MAT = {
   propBlur: new THREE.MeshBasicMaterial({ color: 0x1a1e22, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
   blackbird: new THREE.MeshPhysicalMaterial({ color: 0x262b33, map: panelTex, roughness: 0.42, metalness: 0.48, clearcoat: 0.3, clearcoatRoughness: 0.25, envMapIntensity: 1.45 }),
   blackbirdDk: new THREE.MeshStandardMaterial({ color: 0x15181e, roughness: 0.55, metalness: 0.55 }),
-  darkstar: new THREE.MeshPhysicalMaterial({ color: 0x222730, map: panelTex, roughness: 0.34, metalness: 0.55, clearcoat: 0.42, clearcoatRoughness: 0.18, envMapIntensity: 1.65 }),
+  darkstar: new THREE.MeshPhysicalMaterial({ color: 0x8b929c, map: panelTex, roughness: 0.34, metalness: 0.55, clearcoat: 0.42, clearcoatRoughness: 0.18, envMapIntensity: 1.65 }),
   chute: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.85, side: THREE.DoubleSide }),
   add: (col, op = 1) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
 };
@@ -252,7 +252,7 @@ function trackLoop(circles) {
 }
 
 // =====================================================================
-// JET MODEL: DF-22 "Dillwing" (faceted stealth air-superiority fighter)
+// JET MODEL: DW-1 "Dillwing" (faceted stealth air-superiority fighter)
 // =====================================================================
 function buildJet() {
   const root = new THREE.Group(), U = {}; root.userData = U;
@@ -355,14 +355,14 @@ function buildJet() {
   // nav lights
   for (const [x, c] of [[6.8, 0x34ff6a], [-6.8, 0xff3030]]) mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }), af, x, -0.16, -2.4);
   // national-gherkin roundel (low-vis)
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.65), new THREE.MeshStandardMaterial({ map: decalTex("DF-22", "#3a4048"), transparent: true, opacity: 0.8, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); r.position.set(s * 4.4, 0.0, -2.5); r.rotation.set(-Math.PI / 2, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2); af.add(r); }
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.65), new THREE.MeshStandardMaterial({ map: decalTex("DW-1", "#3a4048"), transparent: true, opacity: 0.8, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); r.position.set(s * 4.4, 0.0, -2.5); r.rotation.set(-Math.PI / 2, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2); af.add(r); }
   root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending) && o !== vapor && !U.lexVapor.includes(o)) { o.castShadow = true; o.receiveShadow = true; } });
   U.belly = 1.45; U.gearLen = 0; U.baseY = 2.15;
   return root;
 }
 
 // =====================================================================
-// ATTACK JET MODEL: GA-7 "Brinehog" (straight-wing close air support)
+// ATTACK JET MODEL: HOG-7 "Brinehog" (straight-wing close air support)
 // =====================================================================
 function buildHog() {
   const root = new THREE.Group(), U = {}; root.userData = U;
@@ -433,7 +433,7 @@ function buildHog() {
   const strut = (x, z, h, r, axis) => { const g = new THREE.Group(); g.position.set(x, 1.85 - 0.55, z); root.add(g); mesh(new THREE.CylinderGeometry(0.07, 0.09, h, 8), MAT.gear, g, 0, -h / 2, 0); const w = mesh(cylX(r, 0.3, 18), MAT.rubber, g, 0, -h, 0); mesh(cylX(r * 0.5, 0.32, 10), MAT.gear, w); U.gearParts.push({ g, axis }); };
   strut(0.35, 6.4, 0.95, 0.34, "nose"); strut(-2.3, 0.9, 0.9, 0.4, "fwd"); strut(2.3, 0.9, 0.9, 0.4, "fwd");
   U.doors = [];
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshStandardMaterial({ map: decalTex("GA-7", "#2b3330"), transparent: true, opacity: 0.85, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); r.position.set(s * 0.97, 0.2, -2.6); r.rotation.y = s * Math.PI / 2; af.add(r); }
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshStandardMaterial({ map: decalTex("HOG-7", "#2b3330"), transparent: true, opacity: 0.85, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })); r.position.set(s * 0.97, 0.2, -2.6); r.rotation.y = s * Math.PI / 2; af.add(r); }
   for (const [x, c] of [[8.72, 0x34ff6a], [-8.72, 0xff3030]]) mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }), af, x, 0.26, 0.5);
   root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.castShadow = true; o.receiveShadow = true; } });
   U.belly = 1.0; U.baseY = 1.85;
@@ -444,7 +444,7 @@ function buildHog() {
 // REGISTER VEHICLES & RUNWAYS
 // =====================================================================
 // =====================================================================
-// AC-130J "GHOSTPICKLE" GUNSHIP MODEL (high-wing 4-turboprop + port 25/40/105mm)
+// GP-4 "GHOSTPICKLE" GUNSHIP MODEL (high-wing 4-turboprop + port 25/40/105mm)
 // =====================================================================
 function buildAc130() {
   const root = new THREE.Group();
@@ -531,7 +531,7 @@ function buildAc130() {
     ), MAT.gunship, af);
     const el = new THREE.Group(); el.position.set(s * 3.3, 1.55, -11.25); af.add(el);
     mesh(boxG(4.9, 0.1, 0.65), MAT.gunshipDk, el, 0, 0, -0.32); U.stab.push(el);
-    const dec = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.4), new THREE.MeshStandardMaterial({ map: decalTex("AC-130J", "#d9f99d", "GHOSTPICKLE"), transparent: true, opacity: 0.9, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.4), new THREE.MeshStandardMaterial({ map: decalTex("GP-4", "#d9f99d", "GHOSTPICKLE"), transparent: true, opacity: 0.9, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
     dec.position.set(s * 0.22, 5.4, -9.85); dec.rotation.y = s * Math.PI / 2; af.add(dec);
   }
   // PORT-SIDE (+X) SIDE-FIRING GUNSHIP ARTILLERY BATTERY (25mm GAU-12, 40mm Bofors, 105mm M102 Howitzer!)
@@ -570,7 +570,7 @@ function buildAc130() {
 }
 
 // =====================================================================
-// SR-71 "BLACKPICKLE" (Mach 3.3+ Titanium Recon Jet) & DARKSTAR MACH-10
+// BPX-3 "BLACKPICKLE" (Mach 3.3+ recon jet) & HX-10 BRINE COMET
 // =====================================================================
 function mkBurner(parent, x, y, z, colOut, colCore, colDiam, r = 0.52) {
   const fl = new THREE.Group(); fl.position.set(x, y, z); parent.add(fl);
@@ -638,7 +638,7 @@ function buildSr71() {
     fin.rotation.y = -Math.PI / 2;
     const rud = new THREE.Group(); rud.position.set(0, 1.6, -2.25); finG.add(rud);
     mesh(boxG(0.08, 2.9, 0.55), MAT.blackbirdDk, rud, 0, 0, -0.28); U.rud.push(rud);
-    const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshStandardMaterial({ map: decalTex("SR-71", "#ef4444", "MACH 3.3"), transparent: true, opacity: 0.92, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshStandardMaterial({ map: decalTex("BPX-3", "#ef4444", "MACH 3.3"), transparent: true, opacity: 0.92, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
     dec.position.set(s * 0.14, 1.75, -0.7); dec.rotation.y = s * Math.PI / 2; finG.add(dec);
     // Thermal leading-edge heat glow strips (fade in above Mach 2.2!)
     const hg = new THREE.Mesh(boxG(0.18, 0.12, 8.2), MAT.add(0xff6b20, 0));
@@ -672,73 +672,71 @@ function buildSr71() {
 }
 
 function buildDarkstar() {
+  // HX-10 "BRINE COMET": original generic hypersonic dart. Slim round-topped waverider body, raised teardrop canopy,
+  // small canards, clipped mid-aft delta with anhedral tip fins, single dorsal fin, one belly scramjet duct + one nozzle.
   const root = new THREE.Group();
   const U = root.userData;
   const af = new THREE.Group(); af.position.y = 1.95; root.add(af); U.af = af;
-  // Top Gun: Maverick Darkstar — razor-flat faceted hypersonic dart lifting-body (uniform 8-pt chine8 loft)
   mesh(polyLoft([
-    chine8(12.2, 0.16, 0.08, 0.0, -0.06, 0.0),
-    chine8(9.6, 1.42, 0.32, 0.02, -0.18, 0.0),
-    chine8(6.4, 2.38, 0.62, 0.04, -0.32, 0.02),
-    chine8(2.4, 2.95, 0.88, 0.05, -0.44, 0.03),
-    chine8(-2.2, 3.15, 0.82, 0.04, -0.44, 0.02),
-    chine8(-6.8, 2.75, 0.66, 0.04, -0.36, 0.02),
-    chine8(-9.6, 2.15, 0.42, 0.02, -0.26, 0.02),
-    chine8(-10.8, 1.25, 0.22, 0.02, -0.14, 0.02)
+    chine8(13.8, 0.05, 0.04, 0.0, -0.03, 0.0),
+    chine8(11.8, 0.42, 0.30, 0.0, -0.20, 0.0),
+    chine8(9.0, 0.78, 0.58, 0.02, -0.40, 0.0),
+    chine8(5.5, 1.05, 0.80, 0.02, -0.52, 0.0),
+    chine8(1.0, 1.18, 0.86, 0.02, -0.56, 0.0),
+    chine8(-4.0, 1.15, 0.80, 0.02, -0.56, 0.0),
+    chine8(-8.0, 1.0, 0.66, 0.02, -0.52, 0.0),
+    chine8(-10.6, 0.88, 0.52, 0.02, -0.46, 0.0)
   ]), MAT.darkstar, af);
-  // Signature flush zero-bubble recessed slit-window Mach-10 cockpit!
-  mesh(boxG(1.18, 0.24, 2.45), MAT.blackbirdDk, af, 0, 0.82, 3.85, 0.08);
-  for (const s of [-1, 1]) {
-    mesh(boxG(0.08, 0.14, 1.55), MAT.canopyGold, af, s * 0.58, 0.82, 3.95, 0.08, s * 0.12); // sleek gold slit windows
-  }
-  mesh(boxG(0.88, 0.12, 0.72), MAT.canopyGold, af, 0, 0.85, 5.15, 0.32);
-  // Dorsal stealth airbrake panel
-  const brk = new THREE.Group(); brk.position.set(0, 0.86, -1.8); af.add(brk);
-  mesh(boxG(1.85, 0.08, 2.8), MAT.blackbirdDk, brk, 0, 0.04, -1.4);
+  // raised teardrop canopy + pickle-green spine stripe
+  const can = mesh(new THREE.SphereGeometry(0.5, 16, 10), MAT.canopyGold, af, 0, 0.74, 7.3); can.scale.set(0.95, 0.62, 2.7);
+  mesh(boxG(0.14, 0.03, 8.5), MAT.pickle, af, 0, 0.86, -0.6);
+  // dorsal airbrake panel
+  const brk = new THREE.Group(); brk.position.set(0, 0.84, -3.2); af.add(brk);
+  mesh(boxG(1.2, 0.06, 2.2), MAT.blackbirdDk, brk, 0, 0.03, -1.1);
   U.brake = brk;
-  // Twin under-chine rectangular stealth scramjet inlet boxes + cranked razor-delta wings + OUTWARD-canted V-tails!
+  // single belly scramjet duct with a splitter plate and a dark intake mouth
+  mesh(boxG(1.7, 0.6, 14.1), MAT.blackbirdDk, af, 0, -0.74, -3.35);
+  mesh(boxG(1.56, 0.44, 0.3), MAT.dark, af, 0, -0.74, 3.72);
+  mesh(boxG(1.84, 0.05, 1.3), MAT.blackbirdDk, af, 0, -0.42, 4.1);
   U.ail = []; U.stab = []; U.flap = []; U.rud = []; U.flames = []; U.plasmaFlames = []; U.heatEdge = [];
+  const glowMat = () => MAT.add(0xff8c32, 0);
   for (const s of [-1, 1]) {
-    // Under-chine scramjet intake housing
-    mesh(boxG(1.22, 0.56, 11.4), MAT.blackbirdDk, af, s * 1.48, -0.32, -3.4);
-    mesh(boxG(1.12, 0.42, 0.35), MAT.dark, af, s * 1.48, -0.32, 2.35);
-    // Razor-swept cranked delta wings (14.2m span)
-    mesh(wingPanel(
-      { x: s * 2.15, y: 0.02, zLE: 5.2, zTE: -8.6, t: 0.22 },
-      { x: s * 4.95, y: -0.04, zLE: -1.6, zTE: -8.5, t: 0.14 }
-    ), MAT.darkstar, af);
-    mesh(wingPanel(
-      { x: s * 4.95, y: -0.04, zLE: -1.6, zTE: -8.5, t: 0.14 },
-      { x: s * 7.25, y: -0.1, zLE: -6.2, zTE: -8.6, t: 0.07 }
-    ), MAT.darkstar, af);
-    const el = new THREE.Group(); el.position.set(s * 5.2, -0.06, -8.55); af.add(el);
-    mesh(boxG(3.6, 0.06, 0.62), MAT.blackbirdDk, el, 0, 0, -0.3);
+    // canards
+    mesh(wingPanel({ x: s * 0.95, y: 0.05, zLE: 6.6, zTE: 5.2, t: 0.07 }, { x: s * 2.2, y: 0.08, zLE: 5.6, zTE: 5.0, t: 0.04 }), MAT.darkstar, af);
+    // clipped mid-aft delta + anhedral tip fins
+    mesh(wingPanel({ x: s * 1.05, y: 0.0, zLE: -1.0, zTE: -8.8, t: 0.18 }, { x: s * 4.7, y: -0.05, zLE: -7.0, zTE: -8.9, t: 0.06 }), MAT.darkstar, af);
+    mesh(boxG(0.06, 1.0, 1.6), MAT.blackbirdDk, af, s * 4.78, -0.45, -8.1, 0, 0, -s * 0.25);
+    const el = new THREE.Group(); el.position.set(s * 3.0, -0.03, -8.85); af.add(el);
+    mesh(boxG(3.2, 0.05, 0.55), MAT.blackbirdDk, el, 0, 0, -0.27);
     U.ail.push(el); U.stab.push(el);
-    // Iconic widely-splayed OUTWARD-canted stealth V-tailfins (Top Gun Darkstar signature!)
-    const finG = new THREE.Group(); finG.position.set(s * 2.25, 0.58, -6.6); finG.rotation.z = -s * 0.54; af.add(finG);
-    const fin = mesh(new THREE.ExtrudeGeometry((() => {
-      const sh = new THREE.Shape(); sh.moveTo(2.6, 0); sh.lineTo(-0.5, 3.15); sh.lineTo(-2.3, 3.15); sh.lineTo(-2.7, 0); sh.closePath(); return sh;
-    })(), { depth: 0.11, bevelEnabled: false }), MAT.darkstar, finG, 0.055, 0, 0);
-    fin.rotation.y = -Math.PI / 2;
-    const rud = new THREE.Group(); rud.position.set(0, 1.5, -2.3); finG.add(rud);
-    mesh(boxG(0.07, 2.7, 0.5), MAT.blackbirdDk, rud, 0, 0, -0.25); U.rud.push(rud);
-    const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.9), new THREE.MeshStandardMaterial({ map: decalTex("DARKSTAR", "#38bdf8", "MACH 10"), transparent: true, opacity: 0.95, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
-    dec.position.set(s * 0.14, 1.65, -0.75); dec.rotation.y = s * Math.PI / 2; finG.add(dec);
-    // Dual-cycle twin rear exhausts: Turbojet (amber) + Scramjet Hypersonic Plasma (electric cyan!)
-    mesh(boxG(1.15, 0.52, 1.25), MAT.nozzle, af, s * 1.48, -0.18, -9.6);
-    mesh(boxG(0.95, 0.36, 0.18), MAT.hot, af, s * 1.48, -0.18, -10.22);
-    U.flames.push(mkBurner(af, s * 1.48, -0.18, -10.25, 0xff7b29, 0xffe8a3, 0xfff5d6, 0.52));
-    U.plasmaFlames.push(mkBurner(af, s * 1.48, -0.18, -10.3, 0x06b6d4, 0xe0f2fe, 0x38bdf8, 0.68));
-    // Leading-edge hypersonic plasma glow bars (white-orange plasma bow wave above Mach 4!)
-    const hg = new THREE.Mesh(boxG(0.22, 0.14, 11.4), MAT.add(0xff8c32, 0));
-    hg.position.set(s * 4.45, 0.02, -0.8); hg.rotation.y = -s * 0.42; hg.visible = false; af.add(hg);
-    U.heatEdge.push(hg);
-    mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: s > 0 ? 0xff3030 : 0x38bdf8, toneMapped: false }), af, s * 7.28, -0.08, -7.4);
+    // small outward-down ventral strakes under the tail
+    mesh(boxG(0.07, 0.8, 1.8), MAT.blackbirdDk, af, s * 0.75, -0.95, -9.0, 0, 0, s * 0.5);
+    // leading-edge plasma glow bars (shown above ~Mach 4)
+    const hg = new THREE.Mesh(boxG(0.18, 0.12, 7.0), glowMat());
+    hg.position.set(s * 2.875, -0.02, -4.0); hg.rotation.y = Math.atan2(s * 3.65, -6.0); hg.visible = false; af.add(hg); U.heatEdge.push(hg);
+    mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: s > 0 ? 0xff3030 : 0x38bdf8, toneMapped: false }), af, s * 4.74, -0.05, -7.6);
   }
-  const nhg = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.4, 12, 1, true), MAT.add(0xffaa44, 0));
-  nhg.rotation.x = Math.PI / 2; nhg.position.set(0, 0.04, 10.0); nhg.visible = false; af.add(nhg); U.heatEdge.push(nhg);
-  U.abLight = new THREE.PointLight(0x38bdf8, 0, 56, 2); U.abLight.position.set(0, 0.0, -11.5); af.add(U.abLight);
-  // Retractable Tricycle Stealth Gear
+  // single swept dorsal fin + rudder, fin decals
+  const finG = new THREE.Group(); finG.position.set(0, 0.62, -7.6); af.add(finG);
+  const fin = mesh(new THREE.ExtrudeGeometry((() => {
+    const sh = new THREE.Shape(); sh.moveTo(1.8, 0); sh.lineTo(-1.2, 2.6); sh.lineTo(-2.3, 2.6); sh.lineTo(-2.6, 0); sh.closePath(); return sh;
+  })(), { depth: 0.12, bevelEnabled: false }), MAT.darkstar, finG, 0.06, 0, 0);
+  fin.rotation.y = -Math.PI / 2;
+  const rud = new THREE.Group(); rud.position.set(0, 1.3, -2.45); finG.add(rud);
+  mesh(boxG(0.08, 2.3, 0.45), MAT.blackbirdDk, rud, 0, 0, -0.2); U.rud.push(rud);
+  for (const s of [-1, 1]) {
+    const dec = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshStandardMaterial({ map: decalTex("HX-10", "#38bdf8", "BRINE COMET"), transparent: true, opacity: 0.95, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
+    dec.position.set(s * 0.13, 1.0, -0.7); dec.rotation.y = s * Math.PI / 2; finG.add(dec);
+  }
+  // one wide 2D nozzle: turbojet (amber) + scramjet plasma (cyan) plumes
+  mesh(boxG(1.6, 0.62, 1.0), MAT.nozzle, af, 0, -0.62, -10.9);
+  mesh(boxG(1.36, 0.42, 0.18), MAT.hot, af, 0, -0.62, -11.42);
+  U.flames.push(mkBurner(af, 0, -0.62, -11.45, 0xff7b29, 0xffe8a3, 0xfff5d6, 0.62));
+  U.plasmaFlames.push(mkBurner(af, 0, -0.62, -11.5, 0x06b6d4, 0xe0f2fe, 0x38bdf8, 0.8));
+  const nhg = new THREE.Mesh(new THREE.ConeGeometry(0.6, 3.2, 12, 1, true), MAT.add(0xffaa44, 0));
+  nhg.rotation.x = Math.PI / 2; nhg.position.set(0, 0.0, 12.2); nhg.visible = false; af.add(nhg); U.heatEdge.push(nhg);
+  U.abLight = new THREE.PointLight(0x38bdf8, 0, 56, 2); U.abLight.position.set(0, -0.5, -12.4); af.add(U.abLight);
+  // retractable tricycle gear
   U.gearParts = []; U.doors = [];
   const strut = (x, z, h, r, axis) => {
     const g = new THREE.Group(); g.position.set(x, 1.48, z); root.add(g);
@@ -746,8 +744,8 @@ function buildDarkstar() {
     mesh(cylX(r, 0.34, 16), MAT.rubber, g, 0, -h, 0);
     U.gearParts.push({ g, axis });
   };
-  strut(0, 7.8, 1.08, 0.34, "nose"); strut(-2.6, -2.8, 1.05, 0.42, "L"); strut(2.6, -2.8, 1.05, 0.42, "R");
-  U.cockpit = V3(0, 0.92, 4.3); U.belly = 1.0; U.baseY = 1.95;
+  strut(0, 8.6, 1.08, 0.34, "nose"); strut(-1.7, -3.6, 1.05, 0.42, "L"); strut(1.7, -3.6, 1.05, 0.42, "R");
+  U.cockpit = V3(0, 0.95, 7.2); U.belly = 1.0; U.baseY = 1.95;
   root.traverse((o) => { if (o.isMesh && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.castShadow = true; o.receiveShadow = true; } });
   return root;
 }
@@ -766,16 +764,16 @@ const RUNWAYS = [
   { id: "BRINE 27", x0: BS.strip.x1 - 24, z0: BS.strip.z, x1: BS.strip.x0 + 24, z1: BS.strip.z, y: BS.y, h: -Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 190 }
 ];
 const AIR = {
-  jet: { name: "DF-22 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.25, roll: 1.85, yaw: 0.65, grip: 4.5, auth: 56, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
-  hog: { name: "GA-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.20, roll: 1.45, yaw: 0.80, grip: 5.0, auth: 36, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 },
-  gunship: { name: "AC-130J GHOSTPICKLE", thr: 16, ab: 22, drag: 0.00118, gearDrag: 0.0008, brakeDrag: 0.0062, gBrake: 30, stall: 23, rotate: 29, approach: 33, pitch: 0.88, roll: 0.96, yaw: 0.72, grip: 5.2, auth: 34, gLim: 4.5, hp: 900, mach: 999, cannonRate: 24, cannonDmg: 18 },
-  sr71: { name: "SR-71 BLACKPICKLE", thr: 34, ab: 78, drag: 0.00068, gearDrag: 0.0011, brakeDrag: 0.0072, gBrake: 34, stall: 34, rotate: 44, approach: 48, pitch: 1.05, roll: 1.48, yaw: 0.62, grip: 4.8, auth: 58, gLim: 7.5, hp: 260, mach: 98, cannonRate: 1, cannonDmg: 0 },
-  darkstar: { name: "DARKSTAR MACH-10", thr: 42, ab: 140, drag: 0.00050, gearDrag: 0.0011, brakeDrag: 0.0094, gBrake: 36, stall: 34, rotate: 44, approach: 48, pitch: 1.15, roll: 1.65, yaw: 0.68, grip: 5.0, auth: 64, gLim: 10.5, hp: 320, mach: 52, cannonRate: 22, cannonDmg: 20 }
+  jet: { name: "DW-1 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.25, roll: 1.85, yaw: 0.65, grip: 4.5, auth: 56, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
+  hog: { name: "HOG-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.20, roll: 1.45, yaw: 0.80, grip: 5.0, auth: 36, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 },
+  gunship: { name: "GP-4 GHOSTPICKLE", thr: 16, ab: 22, drag: 0.00118, gearDrag: 0.0008, brakeDrag: 0.0062, gBrake: 30, stall: 23, rotate: 29, approach: 33, pitch: 0.88, roll: 0.96, yaw: 0.72, grip: 5.2, auth: 34, gLim: 4.5, hp: 900, mach: 999, cannonRate: 24, cannonDmg: 18 },
+  sr71: { name: "BPX-3 BLACKPICKLE", thr: 34, ab: 78, drag: 0.00068, gearDrag: 0.0011, brakeDrag: 0.0072, gBrake: 34, stall: 34, rotate: 44, approach: 48, pitch: 1.05, roll: 1.48, yaw: 0.62, grip: 4.8, auth: 58, gLim: 7.5, hp: 260, mach: 98, cannonRate: 1, cannonDmg: 0 },
+  darkstar: { name: "HX-10 BRINE COMET", thr: 42, ab: 140, drag: 0.00050, gearDrag: 0.0011, brakeDrag: 0.0094, gBrake: 36, stall: 34, rotate: 44, approach: 48, pitch: 1.15, roll: 1.65, yaw: 0.68, grip: 5.0, auth: 64, gLim: 10.5, hp: 320, mach: 52, cannonRate: 22, cannonDmg: 20 }
 };
 const AC130_WEPS = [
-  { id: "25mm", name: "25MM GAU-12", rate: 22, key: "ammo25", max: 1800, power: 0.0, desc: "RAPID GATLING" },
-  { id: "40mm", name: "40MM BOFORS", rate: 2.2, key: "ammo40", max: 120, power: 1.05, desc: "AUTOCANNON" },
-  { id: "105mm", name: "105MM HOWITZER", rate: 0.28, key: "ammo105", max: 40, power: 2.6, desc: "HEAVY ARTILLERY" }
+  { id: "25mm", name: "25MM BUZZ-DILL", rate: 22, key: "ammo25", max: 1800, power: 0.0, desc: "RAPID GATLING" },
+  { id: "40mm", name: "40MM THUMP-JAR", rate: 2.2, key: "ammo40", max: 120, power: 1.05, desc: "AUTOCANNON" },
+  { id: "105mm", name: "105MM BIG DILL", rate: 0.28, key: "ammo105", max: 40, power: 2.6, desc: "HEAVY ARTILLERY" }
 ];
 const AC130_ZOOMS = [46, 26, 13];
 function mkVeh(id, o) {
@@ -797,11 +795,11 @@ function airExtra(id, o) {
     flares: id === "gunship" ? 120 : 60, cd: 0, mslCd: 0, bayT: 0, cockpit: false, mach: 0, wasSuper: false, abandoned: false, wreckT: 0, stall: false, lock: null, lockT: 0, groundPitch: 0, ctl: { p: 0, r: 0, y: 0 }, spin: 0
   };
 }
-const jet = mkVeh("jet", { kind: "air", name: "DF-22 DILLWING", icon: "🛩️", x: AP.jetSpawn.x, z: AP.jetSpawn.z, h: AP.jetSpawn.h, mesh: buildJet(), padCol: 0x7dd3fc, padR: 7.2, hp: AIR.jet.hp, extra: airExtra("jet", AP.jetSpawn) });
-const hog = mkVeh("hog", { kind: "air", name: "GA-7 BRINEHOG", icon: "🐗", x: BS.hogSpawn.x, z: BS.hogSpawn.z, h: BS.hogSpawn.h, mesh: buildHog(), padCol: 0xfacc15, padR: 7.2, hp: AIR.hog.hp, extra: airExtra("hog", BS.hogSpawn) });
-const gunship = mkVeh("gunship", { kind: "air", name: "AC-130J GHOSTPICKLE", icon: "🦅", x: AC130_SPAWN.x, z: AC130_SPAWN.z, h: AC130_SPAWN.h, mesh: buildAc130(), padCol: 0xf97316, padR: 11.5, hp: AIR.gunship.hp, extra: airExtra("gunship", AC130_SPAWN) });
-const sr71 = mkVeh("sr71", { kind: "air", name: "SR-71 BLACKPICKLE", icon: "🖤", x: SR71_SPAWN.x, z: SR71_SPAWN.z, h: SR71_SPAWN.h, mesh: buildSr71(), padCol: 0xef4444, padR: 8.6, hp: AIR.sr71.hp, extra: airExtra("sr71", SR71_SPAWN) });
-const darkstar = mkVeh("darkstar", { kind: "air", name: "DARKSTAR MACH-10", icon: "⚡", x: DARKSTAR_SPAWN.x, z: DARKSTAR_SPAWN.z, h: DARKSTAR_SPAWN.h, mesh: buildDarkstar(), padCol: 0x38bdf8, padR: 8.6, hp: AIR.darkstar.hp, extra: airExtra("darkstar", DARKSTAR_SPAWN) });
+const jet = mkVeh("jet", { kind: "air", name: "DW-1 DILLWING", icon: "🛩️", x: AP.jetSpawn.x, z: AP.jetSpawn.z, h: AP.jetSpawn.h, mesh: buildJet(), padCol: 0x7dd3fc, padR: 7.2, hp: AIR.jet.hp, extra: airExtra("jet", AP.jetSpawn) });
+const hog = mkVeh("hog", { kind: "air", name: "HOG-7 BRINEHOG", icon: "🐗", x: BS.hogSpawn.x, z: BS.hogSpawn.z, h: BS.hogSpawn.h, mesh: buildHog(), padCol: 0xfacc15, padR: 7.2, hp: AIR.hog.hp, extra: airExtra("hog", BS.hogSpawn) });
+const gunship = mkVeh("gunship", { kind: "air", name: "GP-4 GHOSTPICKLE", icon: "🦅", x: AC130_SPAWN.x, z: AC130_SPAWN.z, h: AC130_SPAWN.h, mesh: buildAc130(), padCol: 0xf97316, padR: 11.5, hp: AIR.gunship.hp, extra: airExtra("gunship", AC130_SPAWN) });
+const sr71 = mkVeh("sr71", { kind: "air", name: "BPX-3 BLACKPICKLE", icon: "🖤", x: SR71_SPAWN.x, z: SR71_SPAWN.z, h: SR71_SPAWN.h, mesh: buildSr71(), padCol: 0xef4444, padR: 8.6, hp: AIR.sr71.hp, extra: airExtra("sr71", SR71_SPAWN) });
+const darkstar = mkVeh("darkstar", { kind: "air", name: "HX-10 BRINE COMET", icon: "⚡", x: DARKSTAR_SPAWN.x, z: DARKSTAR_SPAWN.z, h: DARKSTAR_SPAWN.h, mesh: buildDarkstar(), padCol: 0x38bdf8, padR: 8.6, hp: AIR.darkstar.hp, extra: airExtra("darkstar", DARKSTAR_SPAWN) });
 const MILV = { tank, jet, hog, gunship, sr71, darkstar };
 for (const v of [jet, hog, gunship, sr71, darkstar]) poseAir(v);
 const flashLight = new THREE.PointLight(0xffb060, 0, 60, 2); scene.add(flashLight);
@@ -1189,7 +1187,7 @@ function toggleGunshipOrbit(forceOn) {
       gunship.vel.set(0, 0, -44);
       gunship.gunAimX = gunship.orbitCx; gunship.gunAimZ = gunship.orbitCz;
       gunship.gunner = true;
-      C.toast("🦅 AC-130 AIRBORNE ON STATION! [1/2/3] WEAPONS · [LMB] FIRE · [Z] ZOOM · [V] FLIR", "gold");
+      C.toast("🦅 GHOSTPICKLE AIRBORNE ON STATION! [1/2/3] WEAPONS · [LMB] FIRE · [Z] ZOOM · [V] FLIR", "gold");
     } else {
       const lt = leftOf(gunship, V3());
       gunship.orbitCx = gunship.x + lt.x * gunship.orbitR;
@@ -1236,12 +1234,12 @@ function fireGunship() {
     if (C.mode === "game" && Math.random() < 0.16) C.addHeat(1);
   } else if (g.wepIdx === 1) {
     // 40mm L/60 Bofors autocannon
-    launchShell(mz, dir, { speed: spd, power: 1.15, scale: 1.35, dmg: 130, why: "AC-130 40MM BOFORS!" });
+    launchShell(mz, dir, { speed: spd, power: 1.15, scale: 1.35, dmg: 130, why: "GHOSTPICKLE 40MM THUMP!" });
     sfxBofors();
     camState.shake = Math.min(camState.shake + 0.18, 0.65);
   } else {
     // 105mm M102 Howitzer — earth-shattering heavy artillery!
-    launchShell(mz, dir, { speed: spd, power: 2.6, scale: 2.4, dmg: 260, col: 0xffe49e, glow: 0xff7b29, why: "AC-130 105MM HOWITZER!" });
+    launchShell(mz, dir, { speed: spd, power: 2.6, scale: 2.4, dmg: 260, col: 0xffe49e, glow: 0xff7b29, why: "GHOSTPICKLE 105MM BIG DILL!" });
     sfxHowitzer();
     camState.shake = Math.min(camState.shake + 0.55, 1.2);
     C.emitSmoke(mz.x, mz.y, mz.z, 0.9, 3.2, 0.5, 0.75);
@@ -1750,7 +1748,7 @@ function updateAir(v, dt, active) {
       }
     }
 
-    // vapor / mach / Darkstar dual-cycle Scramjet Ignition!
+    // vapor / mach / Brine Comet dual-cycle Scramjet Ignition!
     v.mach = sp / P.mach;
     v.maxMach = Math.max(v.maxMach || 0, v.mach);
     if (v === jet || v === sr71 || v === darkstar) {
@@ -1773,7 +1771,7 @@ function updateAir(v, dt, active) {
       }
       if (active && v.mach >= 10.0 && !v.hitMach10) {
         v.hitMach10 = true;
-        C.toast("🏆 MACH 10.0! MAVERICK HYPERSONIC RECORD! +$500", "gold");
+        C.toast("🏆 MACH 10.0! HYPERSONIC PICKLE RECORD! +$500", "gold");
         C.addCash(500, "MACH 10 RECORD");
         popText(v.x, v.y + 4, v.z, "MACH 10.0!", "#38bdf8");
       }
@@ -1797,7 +1795,7 @@ function updateAir(v, dt, active) {
       shockRing(gx, gy, gz, 220, 0x38bdf8, 0.95);
       sfxLock();
       const hostiles = ARMY.tanks.filter((t) => !t.dead).length + ARMY.jets.filter((j) => !j.dead).length + cops.filter((c) => !c.blown).length;
-      if (C.mode === "game") { C.addCash(150, "SR-71 RECON INTEL"); C.toast(`📡 SR-71 RECON SCAN · ${hostiles} TARGETS TAGGED · +$150`, "gold"); }
+      if (C.mode === "game") { C.addCash(150, "BLACKPICKLE RECON INTEL"); C.toast(`📡 BLACKPICKLE RECON SCAN · ${hostiles} TARGETS TAGGED · +$150`, "gold"); }
     }
   } else {
     const firing = active && (MK.lmb || MK.f) && v.ammoGun > 0;
@@ -1870,7 +1868,7 @@ function animAir(v, dt, active) {
     const a = v.ctl.p * 0.28 + (i ? -1 : 1) * v.ctl.r * 0.12;
     n.up.rotation.x = a - v.throttle * 0.1; n.dn.rotation.x = a + v.throttle * 0.1;
   });
-  // engines: hot cores, flames, Darkstar cyan scramjet plasma plumes, thermal heat glow & SR-71 drag chute!
+  // engines: hot cores, flames, Brine Comet cyan scramjet plasma plumes, thermal heat glow & SR-71 drag chute!
   MAT.hot.emissiveIntensity = (active || v.abandoned ? 0.25 : 0.03) + v.throttle * 2.1 + (v.abOn ? 3.4 : 0);
   if (U.abLight) U.abLight.intensity = (active && v.abOn) ? (v.scramjet ? 44 : 28) + Math.random() * 12 : (active && v.throttle > 0.4 ? v.throttle * 5 : 0);
   if (U.flames) for (const F of U.flames) {
@@ -2017,7 +2015,7 @@ function hudUpdate(dt) {
     else drawFlightHud(W, H, gunship);
     const w = AC130_WEPS[gunship.wepIdx];
     const modeTag = gunship.orbit ? (gunship.gunner ? "PYLON ORBIT · FLIR GUNNER" : "PYLON ORBIT · CHASE") : (gunship.autoLand ? `AUTO-LAND · ${gunship.landPhase || "ON"}` : (gunship.onGround ? "GROUND · [O] ORBIT / [W] ROLL" : "PILOT MANUAL"));
-    panelEl.innerHTML = `<div class="t">🦅 AC-130J · GHOSTPICKLE</div>
+    panelEl.innerHTML = `<div class="t">🦅 GP-4 · GHOSTPICKLE</div>
       <div class="row"><span>${w.name}</span><span>${gunship[w.key]} RDS</span></div>
       <div class="row"><span>25MM ${gunship.ammo25}</span><span>40MM ${gunship.ammo40}</span><span>105MM ${gunship.ammo105}</span></div>
       <div class="row"><span>FLR ${gunship.flares}</span><span>HULL ${Math.max(0, Math.round(gunship.hp / gunship.P.hp * 100))}%</span></div>
@@ -2090,7 +2088,7 @@ function drawGunshipHud(W, H, g) {
     const [tx, ty, vis] = proj(rt.x, rt.y + 1.5, rt.z);
     if (!vis || tx < 40 || tx > W - 40 || ty < 40 || ty > H - 40) continue;
     c.strokeStyle = warn; c.fillStyle = warn; c.lineWidth = 1.8;
-    c.strokeRect(tx - 15, ty - 15, 30, 30); c.fillText("T-72", tx, ty - 19);
+    c.strokeRect(tx - 15, ty - 15, 30, 30); c.fillText("RUSTBUCKET", tx, ty - 19);
   }
   for (const rj of ARMY.jets) {
     if (rj.dead || rj.crashing) continue;
@@ -2098,7 +2096,7 @@ function drawGunshipHud(W, H, g) {
     if (!vis || tx < 40 || tx > W - 40 || ty < 40 || ty > H - 40) continue;
     c.strokeStyle = warn; c.fillStyle = warn; c.lineWidth = 1.8;
     c.save(); c.translate(tx, ty); c.rotate(Math.PI / 4); c.strokeRect(-12, -12, 24, 24); c.restore();
-    c.fillText("MIG-21", tx, ty - 20);
+    c.fillText("FLOPBED", tx, ty - 20);
   }
   c.strokeStyle = dim; c.lineWidth = 1.2;
   for (const cp of cops) {
@@ -2233,7 +2231,7 @@ function drawFlightHud(W, H, v) {
     c.fillStyle = col; c.font = "bold 14px monospace";
   } else if (v.abOn) {
     c.fillStyle = v === sr71 ? "rgba(216,180,254,.96)" : "rgba(255,170,60,.95)";
-    c.fillText(v === sr71 ? "▲ J58 AFTERBURNER ▲" : isSuper ? "▲ AFTERBURNER ▲" : "▲ WEP BOOST ▲", cx, cy + H * 0.26);
+    c.fillText(v === sr71 ? "▲ RAMJET BURNER ▲" : isSuper ? "▲ AFTERBURNER ▲" : "▲ WEP BOOST ▲", cx, cy + H * 0.26);
     c.fillStyle = col;
   }
   if (v === sr71 && v.onGround && v.brakeT > 0.25 && sp > 3) {
@@ -2262,8 +2260,8 @@ function drawFlightHud(W, H, v) {
 }
 
 // =====================================================================
-// BUDGET RUSSIAN SURPLUS ARMY PURSUIT (triggered when stealing cop car or tank!)
-// They bought cheap surplus T-72s & MiG-21s so they aren't very good.
+// BUDGET SURPLUS ARMY OF GHERKISTAN PURSUIT (fictional faction) (triggered when stealing cop car or tank!)
+// They bought cheap clearance-bin RUSTBUCKET tanks & FLOPBED jets so they aren't very good.
 // =====================================================================
 const starDecalMat = new THREE.MeshBasicMaterial({ map: redStarTex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
 const rusShellGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.85, 8); rusShellGeo.rotateX(Math.PI / 2);
@@ -2372,13 +2370,13 @@ function buildRussianJet() {
 }
 
 const ARMY_CHATTER = [
-  "📻 ARMY HQ: T-72 #1 THREW A TRACK... AGAIN!",
-  "📻 ARMY HQ: MIG-21 PILOT FORGOT TO REMOVE ENGINE COVERS!",
+  "📻 ARMY HQ: RUSTBUCKET #1 THREW A TRACK... AGAIN!",
+  "📻 ARMY HQ: FLOPBED PILOT FORGOT TO REMOVE ENGINE COVERS!",
   "📻 ARMY HQ: TARGET LOCK FAILED — AIMING BY VIBES!",
-  "📻 ARMY HQ: OUR T-55 TURRET ONLY TURNS LEFT TODAY!",
-  "📻 ARMY HQ: COMRADE PILOT, THAT'S A PALM TREE NOT THE SUSPECT!",
+  "📻 ARMY HQ: OUR SOUP-CAN TURRET ONLY TURNS LEFT TODAY!",
+  "📻 ARMY HQ: CADET PILOT, THAT'S A PALM TREE NOT THE SUSPECT!",
   "📻 ARMY HQ: HALF OUR SHELLS ARE FROM 1963 — WATCH FOR DUDS!",
-  "📻 ARMY HQ: MIG FUEL GAUGE SAYS 'MAYBE'!"
+  "📻 ARMY HQ: FLOPBED FUEL GAUGE SAYS 'MAYBE'!"
 ];
 const ARMY = {
   active: false, reason: "", graceT: 0, spawnT: 0, chatterT: 0, kills: 0,
@@ -2413,7 +2411,7 @@ function spawnRussianTank(nearPos) {
   m.position.set(sx, sy, sz); m.rotation.y = h;
   scene.add(m);
   const rt = {
-    kind: "tank", name: Math.random() < 0.5 ? "T-72B RUSTBUCKET" : "T-55M BORSCHT-BOX",
+    kind: "tank", name: Math.random() < 0.5 ? "RB-7 RUSTBUCKET" : "SC-5 SOUP-CAN",
     mesh: m, x: sx, y: sy, z: sz, h, speed: 0, tYaw: 0,
     hp: 110, dead: false, deadT: 0, fireCd: rnd(2.2, 4.0), stallT: 0, nextStall: rnd(9, 17)
   };
@@ -2429,7 +2427,7 @@ function spawnRussianJet(nearPos) {
   m.position.set(sx, sy, sz);
   scene.add(m);
   const rj = {
-    kind: "jet", name: Math.random() < 0.55 ? "MiG-21 FLOPBED" : "Su-25 SMOKEFROG",
+    kind: "jet", name: Math.random() < 0.55 ? "FB-2 FLOPBED" : "SF-9 SMOKEFROG",
     mesh: m, x: sx, y: sy, z: sz, h, pitch: 0, roll: 0, speed: rnd(50, 58),
     hp: 65, dead: false, crashing: false, deadT: 0, fireCd: rnd(2.5, 4.5),
     phase: rnd(0, 6.28), coughT: rnd(7, 14), pullUpT: 0, vy: 0
@@ -2450,7 +2448,7 @@ function triggerArmy(reason = "cop") {
   while (ARMY.tanks.filter((t) => !t.dead).length < 2) spawnRussianTank(tp);
   while (ARMY.jets.filter((j) => !j.dead && !j.crashing).length < 2) spawnRussianJet(tp);
   if (!wasActive) {
-    C.toast("🚨 ARMY MOBILIZED! WATCH OUT FOR BUDGET RUSSIAN T-72s & MiG-21s!", "red");
+    C.toast("🚨 ARMY MOBILIZED! THE BUDGET SURPLUS ARMY OF GHERKISTAN IS COMING!", "red");
   }
 }
 function clearArmy() {
@@ -2481,7 +2479,7 @@ function damageArmyTank(rt, amt) {
       ARMY.tossedTurrets.push({ m: U.turret, p: wp, v: V3(rnd(-5, 5), rnd(22, 29), rnd(-5, 5)), rx: rnd(-7, 7), rz: rnd(-7, 7), t: 0 });
     }
     boom(rt.x, rt.y + 1.2, rt.z, 1.3, { src: "none", fromArmy: true, quiet: true });
-    popText(rt.x, rt.y + 4.2, rt.z, pick(["TURRET TOSS! +$500", "BLYAT-BOOM! +$500", "RUST-TOAST! +$500"]), "#fde047");
+    popText(rt.x, rt.y + 4.2, rt.z, pick(["TURRET TOSS! +$500", "BLOOP-BOOM! +$500", "RUST-TOAST! +$500"]), "#fde047");
     if (C.mode === "game") C.addCash(500, rt.name + " DESTROYED");
   }
 }
@@ -2491,7 +2489,7 @@ function damageArmyJet(rj, amt) {
   if (rj.hp <= 0) {
     rj.crashing = true; rj.deadT = 0; rj.vy = -8; ARMY.kills++;
     boom(rj.x, rj.y, rj.z, 1.15, { src: "none", fromArmy: true, quiet: true });
-    popText(rj.x, rj.y + 3, rj.z, pick(["SMOKED MIG! +$750", "FLOPBED DOWN! +$750", "EJECTED! +$750"]), "#fde047");
+    popText(rj.x, rj.y + 3, rj.z, pick(["SMOKED FLOPBED! +$750", "FLOPBED DOWN! +$750", "EJECTED! +$750"]), "#fde047");
     if (C.mode === "game") C.addCash(750, rj.name + " SHOT DOWN");
   }
 }
@@ -2756,7 +2754,7 @@ function updateArmy(dt) {
   if (ARMY.hudEl) {
     if (ARMY.active && (liveT > 0 || liveJ > 0)) {
       ARMY.hudEl.style.display = "block";
-      ARMY.hudEl.textContent = `☭ BUDGET ARMY PURSUIT · ${liveT} T-72 · ${liveJ} MiG-21`;
+      ARMY.hudEl.textContent = `⚑ GHERKISTAN SURPLUS ARMY · ${liveT} RUSTBUCKETS · ${liveJ} FLOPBEDS`;
     } else {
       ARMY.hudEl.style.display = "none";
     }
@@ -2770,11 +2768,11 @@ window.addEventListener("dgm-stole-cop", () => triggerArmy("cop"));
 let prevVeh = null;
 function onEnter(v) {
   C.toast(v === tank ? "🪖 BRINEBREAKER ONLINE · LMB/SPACE FIRE · RMB/F COAX · C SIGHT"
-    : v === jet ? "🛩️ DF-22 DILLWING · W/S THR · SHIFT AB · B AIRBRAKE · L AUTO-LAND · G GEAR"
-    : v === gunship ? "🦅 AC-130J GHOSTPICKLE · [O] AIRBORNE ORBIT + FLIR GUNNER · [1/2/3] 25/40/105MM · [L] AUTO-LAND"
-    : v === sr71 ? "🖤 SR-71 BLACKPICKLE · MACH 3.3 RECON · SHIFT J58 AB · B DRAG CHUTE · LMB RECON SCAN · L AUTO-LAND"
-    : v === darkstar ? "⚡ DARKSTAR MACH-10 · HOLD SHIFT PAST MACH 3 FOR SCRAMJET PLASMA · B AIRBRAKE · L AUTO-LAND"
-    : "🐗 GA-7 BRINEHOG · W/S THR · B AIRBRAKE · L AUTO-LAND · LMB BRRRT · Q BOMBS", "gold");
+    : v === jet ? "🛩️ DW-1 DILLWING · W/S THR · SHIFT AB · B AIRBRAKE · L AUTO-LAND · G GEAR"
+    : v === gunship ? "🦅 GP-4 GHOSTPICKLE · [O] AIRBORNE ORBIT + FLIR GUNNER · [1/2/3] 25/40/105MM · [L] AUTO-LAND"
+    : v === sr71 ? "🖤 BPX-3 BLACKPICKLE · MACH 3.3 RECON · SHIFT RAMJET AB · B DRAG CHUTE · LMB RECON SCAN · L AUTO-LAND"
+    : v === darkstar ? "⚡ HX-10 BRINE COMET · HOLD SHIFT PAST MACH 3 FOR SCRAMJET PLASMA · B AIRBRAKE · L AUTO-LAND"
+    : "🐗 HOG-7 BRINEHOG · W/S THR · B AIRBRAKE · L AUTO-LAND · LMB BRRRT · Q BOMBS", "gold");
   if (C.mode === "game") C.addHeat(Math.max(0, 31 - C.W.heat), "STOLEN MILITARY HARDWARE!");
   if (v.mil === "air") { if (v.wreckT > 0) { v.wreckT = 0; resetAir(v); } v.abandoned = false; v.autoLand = false; v.landPhase = ""; v.mesh.visible = true; v.camPos = null; }
   if (v === tank) { tank.aimYaw = tank.h + tank.tYaw; tank.aimPitch = tank.gunEl; if (C.mode === "game") triggerArmy("tank"); }
@@ -2822,12 +2820,12 @@ function milTick(dt) {
     } else if (v.wreckT <= 0) {
       D.x = v.x; D.y = v.y + 1.5; D.z = v.z; D.h = v.h; D.vx = v.vel.x; D.vz = v.vel.z; D.vy = 0;
       cam = airCamera(v, dt);
-      C.showPrompt(v === jet ? `🛩️ DF-22 · [W/S] Thr · [Shift] AB · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] Gun · [R] Msl · [C] Cam · [E] Exit`
-        : v === gunship ? (gunship.gunner ? `🦅 AC-130J FLIR GUNNER · [Mouse/WASD] Aim · [1] 25mm · [2] 40mm · [3] 105mm · [LMB/Space] Fire · [Z/RMB] Zoom · [V] WHOT/BHOT · [X] Angel Flares · [C] Chase · [O] Pilot`
-          : `🦅 AC-130J GHOSTPICKLE · [O] Airborne Orbit + FLIR · [C] Gunner Cam · [W/S] Thr · [A/D] Bank · [L] Auto-Land · [G] Gear · [X] Angel Flares · [E] Exit`)
-        : v === sr71 ? `🖤 SR-71 BLACKPICKLE · [W/S] Thr · [Shift] J58 AB (Mach 3.3+) · [B] Brake/Drag Chute · [A/D] Bank · [↑↓/Space] Pitch · [LMB/F] Recon Scan · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
-        : v === darkstar ? `⚡ DARKSTAR MACH-10 · [W/S] Thr · [Shift] Scramjet Plasma (Mach 10+) · [B] Airbrake · [A/D] Bank · [↑↓/Space] Pitch · [LMB] Pulse Gun · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
-        : `🐗 GA-7 · [W/S] Thr · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
+      C.showPrompt(v === jet ? `🛩️ DW-1 · [W/S] Thr · [Shift] AB · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] Gun · [R] Msl · [C] Cam · [E] Exit`
+        : v === gunship ? (gunship.gunner ? `🦅 GHOSTPICKLE FLIR GUNNER · [Mouse/WASD] Aim · [1] 25mm · [2] 40mm · [3] 105mm · [LMB/Space] Fire · [Z/RMB] Zoom · [V] WHOT/BHOT · [X] Angel Flares · [C] Chase · [O] Pilot`
+          : `🦅 GP-4 GHOSTPICKLE · [O] Airborne Orbit + FLIR · [C] Gunner Cam · [W/S] Thr · [A/D] Bank · [L] Auto-Land · [G] Gear · [X] Angel Flares · [E] Exit`)
+        : v === sr71 ? `🖤 BPX-3 BLACKPICKLE · [W/S] Thr · [Shift] Ramjet AB (Mach 3.3+) · [B] Brake/Drag Chute · [A/D] Bank · [↑↓/Space] Pitch · [LMB/F] Recon Scan · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
+        : v === darkstar ? `⚡ HX-10 BRINE COMET · [W/S] Thr · [Shift] Scramjet Plasma (Mach 10+) · [B] Airbrake · [A/D] Bank · [↑↓/Space] Pitch · [LMB] Pulse Gun · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
+        : `🐗 HOG-7 · [W/S] Thr · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
     }
     if (cam) {
       const sh = Math.min(camState.shake, 1.2) * 0.35; camState.shake *= Math.exp(-dt * 4.5);
@@ -2905,4 +2903,66 @@ window.DGM_MIL = {
     };
   }
 };
-console.info("[dgm-military] Brinebreaker, Dillwing, Brinehog, AC-130J Ghostpickle, SR-71 Blackpickle & Darkstar Mach-10 ready");
+// ---------------------------------------------------------------- in-engine trailer hooks (scripted poses, no physics)
+// The trailer in dilly-gone-mad.html snapshots these vehicles first and restores them afterwards via snap()/restore().
+{
+  const TRK = ["throttle", "abOn", "gear", "gearT", "mach", "gPull", "scramjet", "brakeT", "flapT", "squat", "onGround", "bayT", "spin", "recoil"];
+  const _tE = new THREE.Euler(), PROPS_TR = { tanks: [], jets: [] };
+  const hideProps = () => { for (const m of PROPS_TR.tanks.concat(PROPS_TR.jets)) m.visible = false; };
+  window.DGM_MIL.tr = {
+    snap() {
+      return Object.values(MILV).map((v) => { const s = {}; for (const k of TRK) if (k in v) s[k] = v[k]; return [v, s, v.q ? v.q.clone() : null, v.vel ? v.vel.clone() : null, v.ctl ? Object.assign({}, v.ctl) : null]; });
+    },
+    restore(S, end) {
+      for (const [v, s, q, vel, ctl] of S || []) {
+        Object.assign(v, s); if (q) v.q.copy(q); if (vel) v.vel.copy(vel); if (ctl) Object.assign(v.ctl, ctl);
+        const U = v.mesh.userData;
+        if (v === tank) { U.turret.rotation.y = tank.tYaw; U.gun.rotation.x = -tank.gunEl; }
+        if (U.flash) U.flash.visible = false; if (U.gflash) U.gflash.visible = false; if (U.gat) U.gat.rotation.z = v.spin || 0;
+        if (U.gunFlashes) for (const g of U.gunFlashes) g.visible = false;
+        if (v.mil === "air") animAir(v, 0, false);
+        if (v.pad && v.pad.userData.ring) { v.pad.userData.ring.visible = !!end; v.pad.userData.beam.visible = !!end; }
+      }
+      hideProps(); flashLight.intensity = 0;
+      if (end) { BUL.length = 0; for (const sh of SHELLS) scene.remove(sh.m); SHELLS.length = 0; } // no stray trailer rounds land in gameplay
+    },
+    // pose an aircraft and run its visual animation (gear, flames, scramjet plasma, vapor cone, heat glow) as if piloted
+    air(id, x, y, z, h, pitch = 0, roll = 0, o = {}, dt = 0) {
+      const v = MILV[id]; v.x = x; v.y = y; v.z = z; v.q.setFromEuler(_tE.set(pitch, h, roll, "YXZ")); v.onGround = false; v.ctl.p = 0; v.ctl.r = 0; v.ctl.y = 0;
+      const { firing, ...rest } = o; Object.assign(v, rest); if (v.mesh.userData.gat && firing) v.mesh.userData.gat.rotation.z = (v.spin = (v.spin || 0) + dt * 68);
+      if (v.mesh.userData.gflash) v.mesh.userData.gflash.visible = !!firing && Math.random() < 0.85;
+      animAir(v, dt, true); return v;
+    },
+    tank(x, y, z, h, pitch = 0, roll = 0) { const U = tank.mesh.userData; U.turret.rotation.y = 0; U.gun.rotation.x = -0.02; tank.x = x; tank.y = y; tank.z = z; tank.h = h; tank.mesh.position.set(x, y, z); tank.mesh.rotation.set(pitch, h, roll, "YXZ"); return tank; },
+    tankFire() { // muzzle flash, blast smoke & dust, cannon report; returns the muzzle point
+      const p = gunWorld(V3()), d = V3(); gunWorld(V3(), d); const U = tank.mesh.userData; U.flash.visible = true; U.flash.rotation.z = rnd(0, 6);
+      for (let i = 0; i < 26; i++) C.spawnQ(1, p.x, p.y, p.z, d.x * rnd(6, 30) + rnd(-3, 3), d.y * 20 + rnd(-2, 3), d.z * rnd(6, 30) + rnd(-3, 3), rnd(0.08, 0.22), rnd(0.8, 1.8), 1, rnd(0.6, 0.85), 0.3, 0, 4);
+      for (let i = 0; i < 14; i++) C.spawnQ(0, p.x + d.x * 2, p.y, p.z + d.z * 2, d.x * rnd(4, 12) + rnd(-2, 2), rnd(0, 2), d.z * rnd(4, 12) + rnd(-2, 2), rnd(1.2, 2.4), rnd(1.2, 2.2), 0.6, 0.6, 0.6, -0.4, 1.4);
+      flashLight.position.copy(p); flashLight.intensity = 45; flashLight.distance = 40; sfxTankGun(); return p;
+    },
+    tankFlash(on) { tank.mesh.userData.flash.visible = !!on; },
+    brrt(id = "hog", down = 0.3) { // one 30 mm round from the nose gun (tracers + dirt geysers walk along the ground)
+      const v = MILV[id], U = v.mesh.userData, mz = worldPt(v, U.muzzle.x, U.muzzle.y, U.muzzle.z), d = fwdOf(v, V3()); d.y -= down; d.normalize();
+      spawnBullet(mz.x, mz.y, mz.z, d.x, d.y, d.z, 560, "brrt", 0.012);
+      if (Math.random() < 0.5) C.spawnQ(0, mz.x, mz.y, mz.z, 0, 0, 0, 0.55, 0.85, 0.82, 0.82, 0.82, 0, 2);
+    },
+    gunshipShell(x, z, big) { // side-gun shell from the gunship's port battery at a ground point
+      const g = gunship, i = big ? 2 : 1, m = g.mesh.userData.gunMuzzles[i], mz = worldPt(g, m.x, m.y, m.z), tgt = V3(x, gY(x, z) + 0.6, z), spd = big ? 195 : 245;
+      const ft = mz.distanceTo(tgt) / spd; tgt.y += 0.5 * 9.8 * ft * ft; const dir = tgt.sub(mz).normalize();
+      const fl = g.mesh.userData.gunFlashes && g.mesh.userData.gunFlashes[i]; if (fl) fl.visible = true;
+      launchShell(mz, dir, big ? { speed: spd, power: 2.0, scale: 2.4, col: 0xffe49e, glow: 0xff7b29 } : { speed: spd, power: 1.1, scale: 1.35 });
+      if (big) sfxHowitzer(); else sfxBofors();
+    },
+    gunFlashOff() { const f = gunship.mesh.userData.gunFlashes; if (f) for (const g of f) g.visible = false; },
+    armyTank(i) { // trailer-only surplus-army tank prop (fresh turret each shot)
+      let m = PROPS_TR.tanks[i]; if (!m) { m = PROPS_TR.tanks[i] = buildRussianTank(); scene.add(m); m.userData.t0 = m.userData.turret.position.clone(); }
+      m.visible = true; return m;
+    },
+    armyJet(i) { let m = PROPS_TR.jets[i]; if (!m) { m = PROPS_TR.jets[i] = buildRussianJet(); scene.add(m); } m.visible = true; return m; },
+    boom(x, y, z, p = 1, quiet = false) { boom(x, y, z, p, { src: "none", quiet }); },
+    pop(x, y, z, txt, col) { popText(x, y, z, txt, col); },
+    ring(x, y, z, r, col, life) { shockRing(x, y, z, r, col, life); },
+    sonic() { sfxSonic(); }, whoosh(len, f) { sfxWhoosh(len, f); }, gearSfx() { sfxGear(); }, abSfx() { sfxAbIgnite(); }
+  };
+}
+console.info("[dgm-military] Brinebreaker, Dillwing, Brinehog, Ghostpickle gunship, Blackpickle & Brine Comet ready");
