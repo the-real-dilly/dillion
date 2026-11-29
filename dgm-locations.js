@@ -732,13 +732,13 @@ export function buildLocations(C) {
       pa.needsUpdate = true; BASE.flag.geometry.computeVertexNormals();
       for (const g of BASE.lights) {
         const u = g.userData, a = Math.atan2(u.cx, u.cz) + Math.sin(t * 0.45 + u.ph) * 0.85;
-        g.rotation.set(0, a, 0); u.beam.material.opacity = (ALARM.on ? 0.05 : 0.012) + lamp * 0.06;
+        g.rotation.set(0, a, 0); u.beam.material.opacity = (ALARM.on ? 0.05 : 0.012) + lamp * 0.06 + (BASE.trLit || 0); // trLit: trailer boost
         u.beam.material.color.set(ALARM.on && Math.sin(t * 9) > 0 ? 0xff5040 : 0xfff2c4);
       }
       for (const al of BASE.alarmLights) al.visible = ALARM.on && Math.sin(t * 14) > 0;
       // boom barrier opens for whoever walks/drives up
       const me = C.ME || C.D, ex = C.EXP && C.EXP.veh, px = ex ? ex.x : me.x, pz = ex ? ex.z : me.z;
-      const near = Math.hypot(px - gx, pz - gz) < 26;
+      const near = Math.hypot(px - gx, pz - gz) < 26 || !!BASE.trOpen; // trOpen: the in-engine trailer lifts the barrier
       BASE.boom.rotation.z = lerp(BASE.boom.rotation.z, near ? -1.45 : 0, Math.min(1, dt * 2.5));
     }
     // trespassing alarm
