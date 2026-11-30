@@ -42,101 +42,262 @@ function initSetpieces() {
   }
 
   // ===================================================================
-  // 1. OFFSHORE AIRCRAFT CARRIER (USS GHERKIN · CVN-69)
+  // 1. REALISTIC NIMITZ-CLASS SUPERCARRIER (USS GHERKIN · CVN-69)
   //    Anchored south of Pepino Beach at x = -260, z = 690, deckY = 14.2
   // ===================================================================
-  const CARRIER = { x: -260, z: 690, len: 236, w: 52, deckY: 14.2, radar: null };
+  const CARRIER = { x: -260, z: 690, len: 248, w: 56, deckY: 14.2, radar: null, radar2: null, awacs: null, flag: null };
   {
     const cx = CARRIER.x, cz = CARRIER.z, dy = CARRIER.deckY;
     const parts = [], mParts = [];
     const pb = (x, y, z, w, h, d, col, ry = 0, rx = 0, rz = 0, t = parts) => t.push([G.box, MX(x, y, z, rx, ry, rz, w, h, d), col]);
     const pc = (x, y, z, r, h, col, rx = 0, ry = 0, rz = 0, t = parts) => t.push([G.cyl, MX(x, y, z, rx, ry, rz, r, h, r), col]);
+    const ps = (x, y, z, rx, ry, rz, col, t = parts) => t.push([G.sph, MX(x, y, z, 0, 0, 0, rx, ry, rz), col]);
 
-    // Massive battleship hull + crimson anti-fouling lower boot + bow prow
-    pb(cx, 1.4, cz, 212, 4.8, 36, 0x8f1d1d);
-    pb(cx, 7.6, cz, 224, 9.6, 40, 0x525c68);
-    pb(cx, 12.8, cz, 236, 2.4, 52, 0x3b434d); // overhanging sponson flight deck slab
-    // Tapered bow prow (+X)
-    parts.push([G.cone, MX(cx + 124, 7.2, cz, 0, 0, -Math.PI / 2, 20, 26, 20), 0x525c68]);
-    // Starboard Island Superstructure (z = cz + 22, leaving 42m flight deck clear!)
-    const ix = cx - 32, iz = cz + 21.5;
-    pb(ix, dy + 7.5, iz, 32, 15, 9.2, 0x646f7d); // main island hull
-    pb(ix + 2, dy + 13.8, iz - 4.7, 22, 2.6, 0.25, 0x132b3d); // bridge panoramic windows
-    pb(ix - 2, dy + 17.5, iz, 18, 5.2, 7.6, 0x6f7b8a); // upper Pri-Fly flight control
-    pb(ix - 2, dy + 18.2, iz - 3.9, 14, 1.8, 0.25, 0x163847); // Pri-Fly glass
-    pb(ix - 9, dy + 22.8, iz, 6.5, 6.0, 5.8, 0x454e59); // stack / exhaust uptake
-    // Tall lattice comms & radar mast atop the island
-    pc(ix + 4, dy + 26.5, iz, 0.55, 14, 0x8a95a3, 0, 0, 0, mParts);
-    pb(ix + 4, dy + 29.5, iz, 1.2, 0.5, 8.8, 0x9aa4b2, 0, 0, 0, mParts);
-    pb(ix + 4, dy + 24.5, iz, 1.0, 0.45, 6.4, 0x9aa4b2, 0, 0, 0, mParts);
-    // Jet blast deflectors on bow catapults + 4 steel arresting-wire cables on stern
-    for (const jz of [cz - 10, cz + 4]) {
-      pb(cx + 14, dy + 0.55, jz, 3.2, 1.3, 6.4, 0x4b5563, 0, 0, 0.35, mParts);
+    // --- 1A. SCULPTED FLARED SUPERCARRIER HULL (Waterline crimson boot → flared haze-gray → angled deck sponsons!) ---
+    // Lower waterline crimson anti-fouling hull + black boot-top stripe + bulbous underwater bow
+    pb(cx - 4, 0.2, cz, 198, 3.6, 30, 0x8b1e1e);
+    pb(cx - 4, 2.2, cz, 206, 1.1, 31.6, 0x1e242c); // black waterline boot-top stripe
+    ps(cx + 102, -0.4, cz, 16, 2.6, 8.5, 0x8b1e1e); // bulbous bow at waterline
+    // Multi-tier flared battleship haze-gray hull (widening cleanly toward hangar & flight deck!)
+    pb(cx - 6, 4.8, cz, 214, 4.4, 34, 0x5d6774);
+    pb(cx - 4, 8.8, cz, 224, 4.0, 39, 0x677280);
+    pb(cx, 11.9, cz, 240, 2.5, 48, 0x4f5966);
+    // Tapered flared bow slices (+X) giving authentic sharp destroyer/carrier bow rake!
+    const bowSteps = [
+      [105, 2.2, 18, 26, 3.5, 0x5d6774], [113, 5.2, 17, 30, 3.8, 0x677280],
+      [119, 8.6, 16, 35, 3.8, 0x677280], [122, 11.7, 15, 43, 2.9, 0x4f5966]
+    ];
+    for (const [bx, by, bl, bw, bh, bc] of bowSteps) {
+      parts.push([G.cone, MX(cx + bx, by, cz, 0, 0, -Math.PI / 2, bh, bl * 1.45, bw * 0.52), bc]);
+    }
+    // Bow hawsepipes & heavy dark naval anchors on port & starboard bow flare
+    for (const s of [-1, 1]) {
+      pb(cx + 96, 8.8, cz + s * 19.6, 3.4, 2.2, 0.7, 0x1f2937, 0, 0, 0, mParts);
+      pb(cx + 96, 7.6, cz + s * 20.0, 1.4, 3.2, 0.9, 0x111827, 0, 0, 0, mParts);
+      // Recessed dark hangar bay openings along starboard & port hull sides!
+      for (const hx of [cx - 66, cx - 20, cx + 38]) {
+        pb(hx, 8.2, cz + s * 19.6, 22, 5.2, 0.5, 0x151b23);
+        pb(hx, 10.9, cz + s * 20.1, 23, 0.6, 1.1, 0x3b4452, 0, 0, 0, mParts);
+      }
+    }
+    // Overhanging main flight deck slab + angled port-side (-Z) landing deck sponson!
+    pb(cx, 13.55, cz, CARRIER.len, 1.3, 52, 0x242b35);
+    pb(cx - 26, 13.55, cz - 26.5, 146, 1.3, 12.5, 0x202730, 0.085); // angled port overhang matching dark non-skid deck!
+    pb(cx - 26, 14.22, cz - 32.1, 144, 0.08, 0.45, 0xfacc15, 0.085); // yellow angled deck perimeter curb
+    // Steel diagonal sponson support struts under the overhanging flight deck!
+    for (let sx = cx - 102; sx <= cx + 96; sx += 18) {
+      for (const s of [-1, 1]) {
+        pb(sx, 11.4, cz + s * 22.8, 1.1, 3.4, 4.8, 0x454f5c, 0, s * 0.52, 0, mParts);
+      }
+    }
+
+    // --- 1B. 4 DECK-EDGE AIRCRAFT ELEVATORS, CATWALKS, LIFEBOATS & PHALANX CIWS ---
+    const elevs = [
+      [cx + 68, cz + 27.6], [cx + 20, cz + 27.6], [cx - 82, cz + 27.6], [cx - 86, cz - 29.2]
+    ];
+    for (const [ex, ez] of elevs) {
+      pb(ex, dy - 0.12, ez, 21, 0.9, 6.4, 0x2c343f, 0, 0, 0, mParts);
+      pb(ex, dy + 0.06, ez, 21.4, 0.14, 0.45, 0xfacc15); // elevator safety curb
+      for (const ox of [-9.5, 9.5]) pc(ex + ox, dy - 3.6, ez, 0.45, 7.2, 0x374151, 0, 0, 0, mParts);
+    }
+    // Catwalk galleries, safety nets & white inflatable life-raft canisters around deck edge!
+    for (let lx = cx - 112; lx <= cx + 108; lx += 14) {
+      for (const s of [-1, 1]) {
+        pb(lx, dy - 1.15, cz + s * 26.8, 12, 0.5, 2.2, 0x4b5563, 0, 0, 0, mParts);
+        pc(lx, dy - 0.45, cz + s * 27.4, 0.42, 1.5, 0xf1f5f9, 0, 0, Math.PI / 2); // white life-raft canister
+      }
+    }
+    // 3 Phalanx CIWS Point-Defense Turrets (white R2-D2 dome + dark Vulcan rotary gun) & Sea Sparrow launchers
+    for (const [wx, wz] of [[cx + 114, cz + 23.5], [cx - 114, cz - 27.5], [cx - 114, cz + 24.5]]) {
+      pb(wx, dy - 0.6, wz, 5.2, 1.4, 5.2, 0x475569, 0, 0, 0, mParts);
+      pc(wx, dy + 1.0, wz, 0.95, 2.0, 0xe2e8f0);
+      ps(wx, dy + 2.05, wz, 0.95, 0.95, 0.95, 0xf8fafc); // iconic white CIWS dome!
+      pc(wx + 1.1, dy + 1.1, wz, 0.18, 2.2, 0x1f2937, 0, 0, Math.PI / 2, mParts);
+    }
+    // Stern Swim-Up Boat Dock & Walkable Boarding Ramp (climb right from the ocean onto USS Gherkin!)
+    pb(cx - 129, 0.0, cz + 14, 10.5, 1.1, 7.5, 0x475569, 0, 0, 0, mParts); // waterline floating boat landing
+    pb(cx - 129, 0.6, cz + 14, 10.5, 0.14, 0.35, 0xfacc15);
+    // Sloped steel gangway rising from waterline dock (x = cx - 126, y = 0.5) up to stern flight deck (x = cx - 102, y = 14.2)
+    pb(cx - 115, 7.1, cz + 14, 28, 0.65, 4.6, 0x525d6b, 0, 0, 0.51, mParts);
+    for (const rs of [-2.1, 2.1]) pb(cx - 115, 8.2, cz + 14 + rs, 28, 0.18, 0.18, 0xfacc15, 0, 0, 0.51, mParts);
+
+    // --- 1C. MULTI-TIERED NIMITZ ISLAND SUPERSTRUCTURE (Starboard z = cz + 22.8) ---
+    const ix = cx - 32, iz = cz + 22.8;
+    // Level 01–04 Armored Island Base + Sloped Radar-Stealth Sides
+    pb(ix, dy + 5.2, iz, 34, 10.4, 9.6, 0x677280);
+    pb(ix + 16, dy + 4.4, iz, 4.2, 8.8, 7.8, 0x5c6673);
+    // Level 05 Flag Bridge + Level 06 Navigation Bridge with wrap-around reflective glass & cantilevered bridge wings
+    pb(ix + 2, dy + 12.6, iz, 25, 4.6, 8.8, 0x707b8a);
+    pb(ix + 3, dy + 13.0, iz - 4.48, 22, 1.75, 0.25, 0x1e4d6b); // Navigation bridge glass facing deck
+    pb(ix + 14.58, dy + 13.0, iz, 0.25, 1.75, 7.2, 0x1e4d6b); // Forward bridge glass looking over bow!
+    pb(ix + 2, dy + 11.4, iz - 5.2, 23, 0.55, 1.9, 0x4b5563, 0, 0, 0, mParts); // external bridge catwalk balcony
+    // Level 08 Cantilevered Pri-Fly (Primary Flight Control glass greenhouse overhanging flight deck!)
+    pb(ix - 3, dy + 17.0, iz - 0.8, 17, 4.2, 8.6, 0x768291);
+    pb(ix - 3, dy + 17.4, iz - 5.18, 15.5, 2.0, 0.25, 0x266580); // Pri-Fly panoramic glass!
+    pb(ix - 11.58, dy + 17.4, iz - 0.8, 0.25, 2.0, 7.4, 0x266580); // Aft Pri-Fly glass watching landing jets!
+    // Exhaust funnel & forward mast house
+    pb(ix - 11, dy + 21.8, iz + 0.4, 7.2, 5.8, 6.2, 0x47515e);
+    pb(ix + 5, dy + 20.6, iz + 0.3, 6.8, 3.2, 5.4, 0x5d6775);
+    // Twin Tall Nimitz Lattice Radar Masts + Yardarms + 3 White SATCOM Radome Spheres + Whip Antennas!
+    pc(ix + 5, dy + 29.5, iz + 0.3, 0.52, 17.5, 0x8a95a3, 0, 0, 0, mParts); // primary forward mast
+    pb(ix + 5, dy + 31.5, iz + 0.3, 1.2, 0.48, 11.5, 0x9aa4b2, 0, 0, 0, mParts); // upper yardarm
+    pb(ix + 5, dy + 26.2, iz + 0.3, 1.0, 0.42, 8.2, 0x9aa4b2, 0, 0, 0, mParts); // lower yardarm
+    pc(ix - 11, dy + 28.5, iz + 0.4, 0.48, 11.5, 0x7c8796, 0, 0, 0, mParts); // aft SPS-49 radar mast
+    // White Spherical SATCOM Radomes (iconic Nimitz island detail!)
+    ps(ix + 11.5, dy + 16.4, iz + 0.6, 1.75, 1.75, 1.75, 0xf8fafc);
+    ps(ix - 14.5, dy + 16.2, iz + 1.2, 1.45, 1.45, 1.45, 0xf8fafc);
+    ps(ix + 5, dy + 23.2, iz - 2.6, 1.15, 1.15, 1.15, 0xf8fafc);
+    // Whip comms antennas along starboard island edge
+    for (const ax of [ix - 14, ix - 4, ix + 8, ix + 14]) pc(ax, dy + 20.5, iz + 4.4, 0.08, 11.5, 0xcbd5e1, 0.14, 0, 0, mParts);
+
+    // Dual Rotating Radars (Main SPS-48 phased/bar array + Aft SPS-49 open-lattice search dish!)
+    const radar = new THREE.Group();
+    radar.position.set(ix + 5, dy + 38.4, iz + 0.3);
+    radar.add(new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.95, 0.55), metalMat));
+    radar.add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.5, 1.1), deckMat));
+    scene.add(radar);
+    CARRIER.radar = radar;
+
+    const radar2 = new THREE.Group();
+    radar2.position.set(ix - 11, dy + 34.4, iz + 0.4);
+    const latMat = new THREE.MeshStandardMaterial({ color: 0xb8c4d0, roughness: 0.42, metalness: 0.55 });
+    for (const ry of [-1.25, 0, 1.25]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 0.22), latMat); bar.position.y = ry; radar2.add(bar); }
+    for (const rx of [-3.2, -1.6, 0, 1.6, 3.2]) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 0.24), latMat); rib.position.x = rx; radar2.add(rib); }
+    scene.add(radar2);
+    CARRIER.radar2 = radar2;
+
+    // Fluttering Gherkin Navy Ensign Flag atop the mast gaff!
+    const fcv = document.createElement("canvas"); fcv.width = 128; fcv.height = 80;
+    const fcx = fcv.getContext("2d");
+    fcx.fillStyle = "#1d4ed8"; fcx.fillRect(0, 0, 128, 80);
+    fcx.fillStyle = "#facc15"; fcx.fillRect(0, 32, 128, 16);
+    fcx.fillStyle = "#22c55e"; fcx.beginPath(); fcx.ellipse(64, 40, 26, 12, -0.25, 0, 7); fcx.fill();
+    const flagMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 3.2),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fcv), side: THREE.DoubleSide })
+    );
+    flagMesh.position.set(ix + 1.5, dy + 34.6, iz + 0.3);
+    scene.add(flagMesh);
+    CARRIER.flag = flagMesh;
+
+    // --- 1D. SLEEK HINGED JET BLAST DEFLECTORS, 4 ARRESTING WIRES, OPTICAL MEATBALL & DECK CLUTTER ---
+    for (const [jx, jz] of [[cx + 12, cz - 8], [cx + 22, cz + 6], [cx - 46, cz - 14]]) {
+      pb(jx, dy + 0.62, jz, 2.8, 0.26, 6.8, 0x3b4450, 0, 0, 0.48, mParts);
+      pb(jx + 0.12, dy + 0.72, jz, 0.14, 0.2, 6.4, 0xfacc15, 0, 0, 0.48); // high-vis chevron lip
+      for (const sz of [-2.2, 0, 2.2]) pb(jx + 0.9, dy + 0.42, jz + sz, 1.5, 0.16, 0.22, 0x64748b, 0, 0, -0.58, mParts); // hydraulic struts
     }
     for (let w = 0; w < 4; w++) {
-      pb(cx - 94 + w * 11, dy + 0.08, cz - 2, 0.22, 0.14, 34, 0x9ca3af, 0, 0, 0, mParts);
+      pb(cx - 96 + w * 11, dy + 0.1, cz - 4, 0.24, 0.16, 36, 0xb4bcc8, 0, 0, 0, mParts);
     }
-    // Parked yellow carrier tow tractor & red deck crash truck on starboard apron
-    pb(cx - 72, dy + 1.1, cz + 21, 5.4, 1.8, 2.5, 0xfacc15);
-    pb(cx + 12, dy + 1.5, cz + 21, 7.8, 2.6, 2.8, 0xdc2626);
-    pb(cx + 15, dy + 1.9, cz + 21, 2.4, 1.2, 2.6, 0x1e293b);
-    // Meatball optical landing light stanchion (port side)
-    pb(cx - 58, dy + 2.2, cz - 25.5, 2.2, 3.6, 0.8, 0x1f2937);
-    pb(cx - 58, dy + 2.2, cz - 25.0, 1.8, 0.4, 0.3, 0x22c55e);
+    // Port-side Optical IFLOLS "Meatball" Landing Lens System!
+    pb(cx - 60, dy + 2.3, cz - 27.5, 2.6, 4.0, 1.0, 0x1e293b);
+    pb(cx - 60, dy + 2.4, cz - 26.9, 2.2, 0.45, 0.35, 0x22c55e); // green horizontal datum bars
+    pb(cx - 60, dy + 2.4, cz - 26.8, 0.55, 0.65, 0.4, 0xf97316); // glowing orange "meatball"
 
-    // High-res Flight Deck Canvas Texture ("69", centerline, angled deck, foul lines, catapult tracks)
-    const dcv = document.createElement("canvas");
-    dcv.width = 1024; dcv.height = 256;
-    const dx = dcv.getContext("2d");
-    dx.fillStyle = "#1c222b"; dx.fillRect(0, 0, 1024, 256);
-    for (let i = 0; i < 1800; i++) {
-      dx.fillStyle = i % 2 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.09)";
-      dx.fillRect(Math.random() * 1024, Math.random() * 256, 8, 2);
+    // --- 1E. PARKED NAVAL AIR WING & DECK SUPPORT VEHICLES (Out of launch & landing lanes!) ---
+    // Static E-2C Hawkeye AWACS parked aft-starboard (with rotating dorsal rotodome!)
+    const ex0 = cx - 92, ez0 = cz + 17.2;
+    pb(ex0, dy + 2.0, ez0, 13.5, 2.1, 2.2, 0xb8c1cc, 0.28);
+    pb(ex0 + 0.6, dy + 2.4, ez0, 2.2, 0.26, 15.5, 0xa8b2be, 0.28); // straight AWACS wing
+    pb(ex0 - 6.0, dy + 2.8, ez0, 1.6, 0.22, 6.2, 0x9aa4b2, 0.28); // 4-fin tailplane
+    for (const tz of [-2.4, -0.8, 0.8, 2.4]) pb(ex0 - 6.0, dy + 3.6, ez0 + tz, 1.4, 1.8, 0.16, 0x475569, 0.28);
+    const awacsDome = new THREE.Group();
+    awacsDome.position.set(ex0 - 0.5, dy + 4.35, ez0);
+    awacsDome.add(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.42, 20), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })));
+    awacsDome.add(new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.48, 0.55), new THREE.MeshStandardMaterial({ color: 0x1e293b })));
+    scene.add(awacsDome);
+    CARRIER.awacs = awacsDome;
+    // 2 Static Folded-Wing Naval Strike Jets parked neatly along the starboard forward apron!
+    for (const [px, pz, pyaw] of [[cx + 52, cz + 18.8, -0.55], [cx + 76, cz + 18.5, -0.65]]) {
+      pb(px, dy + 1.65, pz, 12.2, 1.35, 2.4, 0x6b7684, pyaw); // fuselage
+      pb(px + 2.4, dy + 2.4, pz, 3.4, 0.75, 1.2, 0x1e3a5f, pyaw); // tinted cockpit
+      pb(px - 0.8, dy + 1.7, pz, 3.4, 0.22, 8.6, 0x7c8795, pyaw); // inner wing
+      for (const s of [-1, 1]) {
+        pb(px - 0.8, dy + 3.1, pz + s * 4.4, 3.0, 2.8, 0.22, 0x64707e, pyaw, s * 0.18); // folded wingtips!
+        pb(px - 5.2, dy + 2.8, pz + s * 1.15, 2.1, 2.4, 0.16, 0x334155, pyaw); // twin tailfins
+      }
     }
-    // Foul-line yellow/red perimeter stripes
-    dx.strokeStyle = "#facc15"; dx.lineWidth = 4; dx.strokeRect(14, 14, 996, 228);
-    // Main white dashed runway centerline
-    dx.strokeStyle = "#f8fafc"; dx.lineWidth = 5; dx.setLineDash([28, 18]);
-    dx.beginPath(); dx.moveTo(40, 118); dx.lineTo(960, 118); dx.stroke();
-    // Angled recovery strip markings
-    dx.strokeStyle = "rgba(255,255,255,0.85)"; dx.lineWidth = 3; dx.setLineDash([]);
-    dx.beginPath(); dx.moveTo(40, 56); dx.lineTo(780, 56); dx.moveTo(40, 180); dx.lineTo(780, 180); dx.stroke();
-    // Bow catapult launch tracks
-    dx.strokeStyle = "#94a3b8"; dx.lineWidth = 4;
-    dx.beginPath(); dx.moveTo(560, 84); dx.lineTo(980, 84); dx.moveTo(560, 146); dx.lineTo(980, 146); dx.stroke();
-    // Big bold bow hull number "69" + "USS GHERKIN"
-    dx.fillStyle = "#f8fafc"; dx.font = "900 76px 'Barlow Condensed', Impact, sans-serif"; dx.textAlign = "center"; dx.textBaseline = "middle";
-    dx.fillText("69", 915, 118);
-    dx.fillStyle = "rgba(250,204,21,0.92)"; dx.font = "800 22px 'Barlow Condensed', sans-serif";
-    dx.fillText("USS GHERKIN · CVN-69", 470, 32);
+    // 2 Yellow MD-3 Deck Tow Tractors + Red/White P-25 Crash Fire Engine + White Ordnance Carts
+    for (const [tx, tz] of [[cx - 64, cz + 21.5], [cx + 30, cz + 21.2]]) {
+      pb(tx, dy + 0.95, tz, 4.6, 1.4, 2.2, 0xfacc15);
+      pb(tx - 0.8, dy + 1.6, tz, 1.8, 0.7, 1.8, 0x1f2937);
+    }
+    pb(cx + 4, dy + 1.5, cz + 21.4, 8.4, 2.6, 2.9, 0xdc2626); // P-25 Crash Fire Truck
+    pb(cx + 4, dy + 1.65, cz + 21.4, 8.5, 0.55, 2.96, 0xf8fafc); // white rescue stripe
+    pb(cx + 7.2, dy + 2.0, cz + 21.4, 2.4, 1.2, 2.7, 0x0f172a); // cab windshield
+    pb(cx + 2.5, dy + 3.15, cz + 21.4, 1.6, 0.75, 1.2, 0xe2e8f0, 0, 0, 0, mParts); // roof foam cannon
+
+    // --- 1F. ULTRA-CRISP 2048x512 WEATHERED FLIGHT DECK CANVAS TEXTURE ---
+    const dcv = document.createElement("canvas");
+    dcv.width = 2048; dcv.height = 512;
+    const dx = dcv.getContext("2d");
+    dx.fillStyle = "#181e26"; dx.fillRect(0, 0, 2048, 512);
+    // Fine weathered non-skid asphalt grit + oil patches
+    for (let i = 0; i < 6500; i++) {
+      dx.fillStyle = i % 2 ? "rgba(255,255,255,0.032)" : "rgba(0,0,0,0.11)";
+      dx.fillRect(Math.random() * 2048, Math.random() * 512, 12, 3);
+    }
+    // Dark heavy rubber tire touchdown skid marks across arresting-wire zone!
+    for (let i = 0; i < 55; i++) {
+      dx.fillStyle = "rgba(6,8,12,0.28)";
+      dx.fillRect(140 + Math.random() * 620, 145 + Math.random() * 170, 90 + Math.random() * 140, 4 + Math.random() * 5);
+    }
+    // Red-and-white checkered deck-edge foul line & yellow safety perimeter!
+    dx.strokeStyle = "#facc15"; dx.lineWidth = 6; dx.strokeRect(20, 20, 2008, 472);
+    dx.strokeStyle = "#ef4444"; dx.lineWidth = 7; dx.setLineDash([28, 28]);
+    dx.beginPath(); dx.moveTo(40, 430); dx.lineTo(1980, 430); dx.stroke();
+    dx.strokeStyle = "#f8fafc"; dx.lineWidth = 5; dx.setLineDash([28, 28]);
+    dx.beginPath(); dx.moveTo(68, 430); dx.lineTo(1980, 430); dx.stroke();
+    // Main angled recovery landing strip + crisp white dashed centerline + bold edge lines
+    dx.strokeStyle = "#f8fafc"; dx.lineWidth = 9; dx.setLineDash([52, 34]);
+    dx.beginPath(); dx.moveTo(50, 232); dx.lineTo(1860, 210); dx.stroke();
+    dx.strokeStyle = "rgba(248,250,252,0.9)"; dx.lineWidth = 6; dx.setLineDash([]);
+    dx.beginPath(); dx.moveTo(50, 108); dx.lineTo(1560, 92); dx.moveTo(50, 356); dx.lineTo(1560, 336); dx.stroke();
+    // 4 Arresting-wire white painted touchdown index bars
+    dx.fillStyle = "rgba(255,255,255,0.65)";
+    for (let w = 0; w < 4; w++) dx.fillRect(220 + w * 92, 118, 10, 224);
+    // Twin bow + waist steam catapult shuttle tracks (dark recessed steel slot + yellow caution rails)
+    for (const [cx0, cx1, cy0] of [[1120, 1995, 168], [1160, 1995, 294], [620, 1340, 118]]) {
+      dx.strokeStyle = "#facc15"; dx.lineWidth = 10;
+      dx.beginPath(); dx.moveTo(cx0, cy0); dx.lineTo(cx1, cy0); dx.stroke();
+      dx.strokeStyle = "#334155"; dx.lineWidth = 5;
+      dx.beginPath(); dx.moveTo(cx0, cy0); dx.lineTo(cx1, cy0); dx.stroke();
+    }
+    // Giant bold bow hull number "69" with drop shadow + "USS GHERKIN · CVN-69"
+    dx.fillStyle = "#0b0f14"; dx.font = "900 156px 'Barlow Condensed', Impact, sans-serif"; dx.textAlign = "center"; dx.textBaseline = "middle";
+    dx.fillText("69", 1848, 232);
+    dx.fillStyle = "#f8fafc"; dx.fillText("69", 1842, 226);
+    dx.fillStyle = "rgba(250,204,21,0.94)"; dx.font = "800 38px 'Barlow Condensed', sans-serif";
+    dx.fillText("USS GHERKIN · CVN-69", 960, 56);
     const dTex = new THREE.CanvasTexture(dcv);
-    dTex.colorSpace = THREE.SRGBColorSpace;
+    dTex.colorSpace = THREE.SRGBColorSpace; dTex.anisotropy = 8;
     const deckPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(CARRIER.len, CARRIER.w),
-      new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.94, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -1 })
+      new THREE.PlaneGeometry(CARRIER.len, 52),
+      new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.94, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -1 })
     );
     deckPlane.rotation.x = -Math.PI / 2;
     deckPlane.position.set(cx, dy + 0.04, cz);
     deckPlane.receiveShadow = true;
     scene.add(deckPlane);
 
-    // Island "69" billboard facing the flight deck
-    const icv = document.createElement("canvas"); icv.width = 128; icv.height = 128;
-    const icx = icv.getContext("2d"); icx.fillStyle = "#334155"; icx.fillRect(0, 0, 128, 128);
-    icx.fillStyle = "#ffffff"; icx.font = "900 84px Impact, sans-serif"; icx.textAlign = "center"; icx.textBaseline = "middle";
-    icx.fillText("69", 64, 68);
-    const iSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(icv) }));
-    iSign.position.set(ix - 8, dy + 11.5, iz - 4.75);
-    iSign.rotation.y = Math.PI;
-    scene.add(iSign);
-
-    // Rotating carrier radar bar on top of mast
-    const radar = new THREE.Group();
-    radar.position.set(ix + 4, dy + 33.8, iz);
-    const rBar = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.9, 0.6), metalMat);
-    radar.add(rBar);
-    scene.add(radar);
-    CARRIER.radar = radar;
+    // Island illuminated "69" billboards (both flight-deck side & sea side + bow hull numbers!)
+    const icv = document.createElement("canvas"); icv.width = 256; icv.height = 256;
+    const icx = icv.getContext("2d"); icx.fillStyle = "#1e293b"; icx.fillRect(0, 0, 256, 256);
+    icx.strokeStyle = "#facc15"; icx.lineWidth = 10; icx.strokeRect(8, 8, 240, 240);
+    icx.fillStyle = "#ffffff"; icx.font = "900 164px Impact, sans-serif"; icx.textAlign = "center"; icx.textBaseline = "middle";
+    icx.fillText("69", 128, 136);
+    const iTex = new THREE.CanvasTexture(icv); iTex.colorSpace = THREE.SRGBColorSpace;
+    const iMat = new THREE.MeshBasicMaterial({ map: iTex });
+    for (const [sx, sy, sz, ry, sc] of [
+      [ix - 8, dy + 8.6, iz - 4.9, Math.PI, 6.4],
+      [ix - 8, dy + 8.6, iz + 4.9, 0, 6.4],
+      [cx + 82, 8.6, cz - 19.8, Math.PI, 5.4],
+      [cx + 82, 8.6, cz + 19.8, 0, 5.4]
+    ]) {
+      const iSign = new THREE.Mesh(new THREE.PlaneGeometry(sc, sc), iMat);
+      iSign.position.set(sx, sy, sz); iSign.rotation.y = ry;
+      scene.add(iSign);
+    }
 
     const m1 = new THREE.Mesh(merge(parts), deckMat); m1.castShadow = true; m1.receiveShadow = true; m1.matrixAutoUpdate = false; m1.updateMatrix(); scene.add(m1);
     const m2 = new THREE.Mesh(merge(mParts), metalMat); m2.castShadow = true; m2.receiveShadow = true; m2.matrixAutoUpdate = false; m2.updateMatrix(); scene.add(m2);
@@ -443,9 +604,14 @@ function initSetpieces() {
   // 3. DECK HEIGHT HOOK (Carrier Flight Deck + Train Flatbeds + Dill Tower Roof)
   // ===================================================================
   window.__dgmDeckH = function (x, z, y) {
-    // USS Gherkin CVN-69 Flight Deck (y = 14.2)
-    if (x >= CARRIER.x - 120 && x <= CARRIER.x + 120 && Math.abs(z - CARRIER.z) <= 26.5) {
-      if (y == null || y >= 9.0) return CARRIER.deckY;
+    // USS Gherkin CVN-69 Flight Deck (y = 14.2) + port angled deck overhang
+    const inMainDeck = x >= CARRIER.x - 125 && x <= CARRIER.x + 125 && z >= CARRIER.z - 33 && z <= CARRIER.z + 27.5;
+    if (inMainDeck && (y == null || y >= 9.0)) return CARRIER.deckY;
+    // Walkable Stern Swim-Up Boat Dock & Boarding Ramp (x = cx - 134 to cx - 101, z = cz + 10..18)
+    if (x >= CARRIER.x - 134.5 && x <= CARRIER.x - 101 && Math.abs(z - (CARRIER.z + 14)) <= 4.2) {
+      if (x <= CARRIER.x - 125.5) return 0.65;
+      const t = clamp((x - (CARRIER.x - 125.5)) / 24.5, 0, 1);
+      return lerp(0.65, CARRIER.deckY, t);
     }
     // Dill Tower Base Jump Roof Pad
     if (dillTop && Math.abs(x - dillTop[0]) < 11 && Math.abs(z - dillTop[2]) < 11) {
@@ -1044,10 +1210,15 @@ function initSetpieces() {
   window.__dgmUpdateExp = function (dt) {
     if (prevTick) prevTick(dt);
     if (CARRIER.radar) CARRIER.radar.rotation.y += dt * 1.45;
-    // Carrier deck navigation beacons
-    dynGlow.add(CARRIER.x - 116, CARRIER.deckY + 1.2, CARRIER.z - 24, 0.2, 1.0, 0.45, 3.8, 0.85);
-    dynGlow.add(CARRIER.x + 114, CARRIER.deckY + 1.2, CARRIER.z - 24, 1.0, 0.25, 0.2, 3.8, 0.85);
-    dynGlow.add(CARRIER.x - 28, CARRIER.deckY + 34.5, CARRIER.z + 21.5, 1.0, 0.15, 0.12, 4.5, 0.9);
+    if (CARRIER.radar2) CARRIER.radar2.rotation.y -= dt * 0.92;
+    if (CARRIER.awacs) CARRIER.awacs.rotation.y += dt * 2.1;
+    if (CARRIER.flag) CARRIER.flag.rotation.y = Math.sin(C.gameTime * 5.2) * 0.28;
+    // Carrier deck navigation beacons, optical IFLOLS meatball glow & masthead strobes
+    dynGlow.add(CARRIER.x - 122, CARRIER.deckY + 1.2, CARRIER.z - 25, 0.2, 1.0, 0.45, 3.8, 0.85);
+    dynGlow.add(CARRIER.x + 120, CARRIER.deckY + 1.2, CARRIER.z - 25, 1.0, 0.25, 0.2, 3.8, 0.85);
+    dynGlow.add(CARRIER.x - 60, CARRIER.deckY + 2.4, CARRIER.z - 26.5, 1.0, 0.55, 0.12, 4.2, 0.92); // optical meatball glow!
+    dynGlow.add(CARRIER.x - 27, CARRIER.deckY + 39.2, CARRIER.z + 23.1, 1.0, 0.15, 0.12, 4.8, 0.92);
+    dynGlow.add(CARRIER.x - 129, 1.2, CARRIER.z + 14, 0.2, 0.95, 0.55, 4.2, 0.85); // stern swim-up dock beacon!
     for (const bp of BASE_PADS) if (bp.pad && bp.pad.userData.ring) bp.pad.userData.ring.rotation.z += dt * 1.2;
     if (C.mode === "game" || C.mode === "trailer") updateTrain(dt);
     updateSkydive(dt);
