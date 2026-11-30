@@ -147,40 +147,18 @@ function initBattleMode() {
 
   function buildBattleJet(side, variant = "su35") {
     if (side !== "ally") {
-      const j = variant === "su57" ? EK.su57() : EK.su35();
-      const bd = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), glowRed);
-      bd.position.set(0, 4.4, 0); j.add(bd); j.userData.badge = bd;
+      const isBomber = variant === "tu160";
+      const j = isBomber ? EK.tu160() : variant === "su57" ? EK.su57() : EK.su35();
+      const bd = new THREE.Mesh(new THREE.OctahedronGeometry(isBomber ? 1.85 : 1.15, 0), isBomber ? glowGold : glowRed);
+      bd.position.set(0, isBomber ? 8.2 : 4.4, 0);
+      j.add(bd); j.userData.badge = bd;
       return j;
     }
-    const root = new THREE.Group();
-    const p = [
-      // Allied Dilly Navy F-14D / F/A-18 Twin-Tail Wingman!
-      [G.box, MX(0, 0, -0.5, 0, 0, 0, 2.6, 0.92, 12.6), 0x8d99a6],
-      [G.cone, MX(0, 0.02, 8.2, Math.PI / 2, 0, 0, 0.9, 4.6, 0.72), 0x1e293b],
-      [G.sph, MX(0, 0.65, 3.4, 0, 0, 0, 0.6, 0.58, 2.3), 0x1e4d6b],
-      [G.box, MX(-4.8, 0.1, -0.8, 0, -0.35, 0, 8.4, 0.18, 2.5), 0x9aa6b2],
-      [G.box, MX(4.8, 0.1, -0.8, 0, 0.35, 0, 8.4, 0.18, 2.5), 0x9aa6b2],
-      [G.box, MX(-5.4, 0.2, -1.0, 0, -0.35, 0, 2.4, 0.08, 0.8), 0x22c55e],
-      [G.box, MX(5.4, 0.2, -1.0, 0, 0.35, 0, 2.4, 0.08, 0.8), 0x22c55e],
-      [G.box, MX(-1.35, 1.45, -5.2, -0.25, 0, -0.14, 0.16, 2.6, 2.1), 0x1e293b],
-      [G.box, MX(1.35, 1.45, -5.2, -0.25, 0, 0.14, 0.16, 2.6, 2.1), 0x1e293b],
-      [G.box, MX(-1.45, 2.5, -5.4, -0.25, 0, -0.14, 0.18, 0.45, 1.8), 0xfacc15],
-      [G.box, MX(1.45, 2.5, -5.4, -0.25, 0, 0.14, 0.18, 0.45, 1.8), 0xfacc15]
-    ];
-    const m = new THREE.Mesh(merge(p), unitMat);
-    m.castShadow = true;
-    root.add(m);
-    for (const sx of [-1.25, 1.25]) {
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.42, 4.2, 8, 1, true), glowBurn);
-      fl.rotation.x = -Math.PI / 2;
-      fl.position.set(sx, -0.25, -8.8);
-      root.add(fl);
-    }
-    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), glowGreen);
-    badge.position.set(0, 4.4, 0);
-    root.add(badge);
-    root.userData = { badge };
-    return root;
+    const j = variant === "f22" ? EK.allyF22() : EK.allyF14();
+    const bd = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), glowGreen);
+    bd.position.set(0, 4.4, 0);
+    j.add(bd); j.userData.badge = bd;
+    return j;
   }
 
   // -------------------------------------------------------------------
@@ -423,6 +401,9 @@ function initBattleMode() {
   const B = {
     active: false,
     wave: 0,
+    phase: "AIR RAID",
+    introT: 0,
+    introTotal: 6.8,
     kills: 0,
     allyKills: 0,
     waveClearCd: 0,
@@ -432,12 +413,15 @@ function initBattleMode() {
     carrierHp: 100,
     carrierSinking: false,
     carrierSunk: false,
-    carrierHitCd: 2.5,
+    carrierHitCd: 5.5,
     zone: { x: -40, z: 356, name: "PEPINO BEACH" },
     allies: [],
     enemies: [],
     enemyNavy: [],
     landingCraft: [],
+    patriots: [],
+    patriotMissiles: [],
+    bombs: [],
     shots: [],
     missiles: [],
     turrets: []
@@ -448,32 +432,58 @@ function initBattleMode() {
   hud.id = "dgm-battle-hud";
   hud.style.cssText = `
     position:fixed; top:74px; left:50%; transform:translateX(-50%); z-index:42;
-    display:none; align-items:center; gap:9px; padding:6px 13px; border-radius:14px;
-    background:rgba(10,14,22,0.92); border:1.5px solid rgba(250,204,21,0.6); white-space:nowrap;
-    backdrop-filter:blur(8px); color:#f8fafc; font:700 12px 'Barlow Condensed', system-ui, sans-serif;
-    letter-spacing:0.6px; box-shadow:0 8px 28px rgba(0,0,0,0.48); pointer-events:auto;
+    display:none; align-items:center; gap:6px; padding:5px 10px; border-radius:12px; max-width:calc(100vw - 16px);
+    background:rgba(10,14,22,0.92); border:1.5px solid rgba(250,204,21,0.65); white-space:nowrap;
+    backdrop-filter:blur(8px); color:#f8fafc; font:700 11.5px 'Barlow Condensed', system-ui, sans-serif;
+    letter-spacing:0.45px; box-shadow:0 8px 28px rgba(0,0,0,0.48); pointer-events:auto;
   `;
   hud.innerHTML = `
-    <span id="dgm-b-wave" style="color:#facc15;font-size:13.5px;">⚔️ WAVE 1</span>
-    <span style="color:#94a3b8;font-size:11px;">🚫 COPS OFF</span>
-    <div style="display:flex;align-items:center;gap:5px;">
+    <span id="dgm-b-wave" style="color:#facc15;font-size:12px;">⚔️ W1</span>
+    <span id="dgm-b-phase" style="background:rgba(220,38,38,0.88);color:#fef08a;padding:1px 6px;border-radius:6px;font-size:10.5px;letter-spacing:0.6px;">🚨 AIR RAID</span>
+    <span style="color:#94a3b8;font-size:10px;">🚫 NO COPS</span>
+    <div style="display:flex;align-items:center;gap:4px;">
       <span style="color:#4ade80;">🟢 DILLY <b id="dgm-b-ac">0</b></span>
-      <div style="width:66px;height:8px;background:#1e293b;border-radius:5px;overflow:hidden;"><div id="dgm-b-abar" style="height:100%;width:100%;background:linear-gradient(90deg,#16a34a,#4ade80);transition:width .25s;"></div></div>
+      <div style="width:44px;height:7px;background:#1e293b;border-radius:4px;overflow:hidden;"><div id="dgm-b-abar" style="height:100%;width:100%;background:linear-gradient(90deg,#16a34a,#4ade80);transition:width .25s;"></div></div>
     </div>
-    <span style="opacity:.55;">VS</span>
-    <div style="display:flex;align-items:center;gap:5px;">
-      <div style="width:66px;height:8px;background:#1e293b;border-radius:5px;overflow:hidden;"><div id="dgm-b-ebar" style="height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .25s;"></div></div>
+    <span style="opacity:.55;font-size:10px;">VS</span>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <div style="width:44px;height:7px;background:#1e293b;border-radius:4px;overflow:hidden;"><div id="dgm-b-ebar" style="height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .25s;"></div></div>
       <span style="color:#f87171;">🔴 INVADERS <b id="dgm-b-ec">0</b></span>
     </div>
-    <span id="dgm-b-cvn" style="color:#38bdf8;">⚓ CVN-69 100%</span>
+    <span id="dgm-b-cvn" style="color:#38bdf8;">⚓ CVN 100%</span>
     <span id="dgm-b-kills" style="color:#fde047;">KILLS 0</span>
-    <button id="dgm-b-navy" style="cursor:pointer;background:#0369a1;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:3px 9px;font:700 11px inherit;">⚓ Call Dilly Navy</button>
-    <button id="dgm-b-reinf" style="cursor:pointer;background:#15803d;color:#fff;border:1px solid #4ade80;border-radius:8px;padding:3px 9px;font:700 11px inherit;">🪂 Reinforce</button>
-    <button id="dgm-b-stop" style="cursor:pointer;background:#991b1b;color:#fff;border:1px solid #f87171;border-radius:8px;padding:3px 9px;font:700 11px inherit;">✕ End</button>
+    <button id="dgm-b-navy" style="cursor:pointer;background:#0369a1;color:#fff;border:1px solid #38bdf8;border-radius:7px;padding:3px 7px;font:700 10.5px inherit;">⚓ Dilly Navy</button>
+    <button id="dgm-b-reinf" style="cursor:pointer;background:#15803d;color:#fff;border:1px solid #4ade80;border-radius:7px;padding:3px 7px;font:700 10.5px inherit;">🪂 Reinforce</button>
+    <button id="dgm-b-stop" style="cursor:pointer;background:#991b1b;color:#fff;border:1px solid #f87171;border-radius:7px;padding:3px 7px;font:700 10.5px inherit;">✕ End</button>
   `;
   document.body.appendChild(hud);
 
+  const introBar = document.createElement("div");
+  introBar.id = "dgm-b-intro-bar";
+  introBar.style.cssText = `
+    position:fixed; bottom:84px; left:50%; transform:translateX(-50%); z-index:44;
+    display:none; align-items:center; gap:12px; padding:8px 18px; border-radius:999px;
+    background:rgba(127,29,29,0.9); border:1.5px solid #facc15; color:#fef08a;
+    font:800 14px 'Barlow Condensed', Impact, sans-serif; letter-spacing:1.1px;
+    box-shadow:0 8px 28px rgba(0,0,0,0.55); cursor:pointer; pointer-events:auto;
+  `;
+  introBar.innerHTML = `<span id="dgm-b-intro-txt">🚨 AIR RAID ALERT · HEAVY BOMBERS OVERHEAD · INVASION FLEET APPROACHING FROM SEA</span><span style="background:rgba(15,23,42,0.85);color:#fff;padding:2px 8px;border-radius:6px;font-size:11px;">SPACE / CLICK TO SKIP</span>`;
+  document.body.appendChild(introBar);
+
+  function skipIntro() {
+    if (B.introT > 0) {
+      B.introT = 0;
+      C.camOverride = null;
+      introBar.style.display = "none";
+    }
+  }
+  introBar.onclick = (e) => { e.stopPropagation(); skipIntro(); };
+  window.addEventListener("keydown", (e) => {
+    if (B.introT > 0 && /^(Space|Escape|KeyW|KeyA|KeyS|KeyD|Arrow)/.test(e.code)) skipIntro();
+  });
+
   const $wave = hud.querySelector("#dgm-b-wave");
+  const $phase = hud.querySelector("#dgm-b-phase");
   const $ac = hud.querySelector("#dgm-b-ac");
   const $ec = hud.querySelector("#dgm-b-ec");
   const $abar = hud.querySelector("#dgm-b-abar");
@@ -481,6 +491,7 @@ function initBattleMode() {
   const $cvn = hud.querySelector("#dgm-b-cvn");
   const $kills = hud.querySelector("#dgm-b-kills");
   const $navyBtn = hud.querySelector("#dgm-b-navy");
+  const $introTxt = introBar.querySelector("#dgm-b-intro-txt");
 
   $navyBtn.onclick = (e) => { e.stopPropagation(); callDillyNavy(); };
   hud.querySelector("#dgm-b-reinf").onclick = (e) => { e.stopPropagation(); spawnAlliedReinforcements(true); };
@@ -507,7 +518,7 @@ function initBattleMode() {
         b.onclick = (e) => { e.stopPropagation(); toggleMenu(false); fn(); };
         gridMil.appendChild(b);
       };
-      mk("⚔️ Invasion: Land + Sea + Air", () => { if (B.active) stopBattle(); else startBattle(); });
+      mk("⚔️ Invasion: Air Raid + Sea + Land", () => { if (B.active) stopBattle(); else startBattle(); });
       mk("⚓ Call Dilly Navy Strike!", () => callDillyNavy());
       mk("⚓ Fast Travel: Dilly's Naval Base", () => {
         if (EXP.veh) C.exitVehicle(true);
@@ -519,31 +530,158 @@ function initBattleMode() {
     }
   })();
 
+  function playAirRaidSiren() {
+    if (!AU || !AU.ctx || !AU.sfx) return;
+    try {
+      const ctx = AU.ctx, now = ctx.currentTime;
+      for (const [type, detune, peak] of [["sawtooth", 0, 0.08], ["triangle", 6, 0.07]]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.detune.value = detune;
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(620, now + 1.85);
+        osc.frequency.setValueAtTime(620, now + 2.35);
+        osc.frequency.linearRampToValueAtTime(250, now + 4.35);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(peak, now + 0.5);
+        g.gain.setValueAtTime(peak, now + 3.4);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 4.5);
+        osc.connect(g); g.connect(AU.sfx);
+        osc.start(now); osc.stop(now + 4.55);
+      }
+    } catch (_) { /* ignore audio init states */ }
+  }
+
   function updateHudDom() {
     if (!B.active) {
       hud.style.display = "none";
+      introBar.style.display = "none";
       if (pillBtn) { pillBtn.textContent = "⚔️ Invasion Battle"; pillBtn.style.borderColor = ""; }
       return;
     }
     hud.style.display = "flex";
-    const aliveA = B.allies.filter((u) => !u.dead).length + (B.navyCalled ? DILLY_NAVY.length : 0);
-    const aliveE = B.enemies.filter((u) => !u.dead).length + B.enemyNavy.filter((s) => !s.dead).length;
+    const aliveA = B.allies.filter((u) => !u.dead).length + B.patriots.length + (B.navyCalled ? DILLY_NAVY.length : 0);
+    const pendingCargo = B.landingCraft.filter((l) => !l.dead && !l.unloaded).reduce((s, l) => s + (l.cargo ? l.cargo.length : 0), 0);
+    const aliveE = B.enemies.filter((u) => !u.dead).length + B.enemyNavy.filter((s) => !s.dead).length + B.landingCraft.filter((l) => !l.dead).length;
+    const totalE = aliveE + pendingCargo;
     $wave.textContent = `⚔️ W${B.wave} · ${B.zone.name}`;
+    const approaching = B.landingCraft.some((l) => !l.dead && !l.beached);
+    const bombersUp = B.enemies.some((e) => !e.dead && !e.crashing && e.variant === "tu160");
+    if (bombersUp && approaching) {
+      B.phase = "AIR RAID · SEA APPROACH";
+      $phase.textContent = "🚨 AIR RAID + SEA";
+      $phase.style.background = "rgba(220,38,38,0.9)";
+    } else if (approaching) {
+      B.phase = "SEA APPROACH";
+      $phase.textContent = "🚤 SEA APPROACH";
+      $phase.style.background = "rgba(217,119,6,0.9)";
+    } else if (bombersUp) {
+      B.phase = "BOMBER RAID";
+      $phase.textContent = "✈️ BOMBERS OVERHEAD";
+      $phase.style.background = "rgba(220,38,38,0.9)";
+    } else {
+      B.phase = "FULL ASSAULT";
+      $phase.textContent = "⚔️ BEACHHEAD BATTLE";
+      $phase.style.background = "rgba(185,28,28,0.85)";
+    }
     $ac.textContent = String(aliveA);
-    $ec.textContent = String(aliveE);
-    $abar.style.width = `${clamp(aliveA / Math.max(1, B.allies.length + 3) * 100, 0, 100)}%`;
-    $ebar.style.width = `${clamp(aliveE / Math.max(1, B.enemies.length + B.enemyNavy.length) * 100, 0, 100)}%`;
+    $ec.textContent = String(totalE);
+    $abar.style.width = `${clamp(aliveA / Math.max(1, B.allies.length + B.patriots.length + 3) * 100, 0, 100)}%`;
+    $ebar.style.width = `${clamp(totalE / Math.max(1, 36) * 100, 0, 100)}%`;
     $kills.textContent = `KILLS ${B.kills}`;
-    if (B.carrierSunk) { $cvn.textContent = "☠️ CVN-69 SUNK"; $cvn.style.color = "#ef4444"; }
-    else if (B.carrierSinking) { $cvn.textContent = "🌊 CVN-69 SINKING!"; $cvn.style.color = "#f97316"; }
-    else { $cvn.textContent = `⚓ CVN-69 ${Math.max(0, Math.round(B.carrierHp))}%`; $cvn.style.color = B.carrierHp > 50 ? "#38bdf8" : "#facc15"; }
-    $navyBtn.textContent = B.navyCd > 0 ? `⚓ Salvo ${Math.ceil(B.navyCd)}s` : (B.navyCalled ? "🚀 Navy Salvo!" : "⚓ Call Dilly Navy");
-    if (pillBtn) { pillBtn.textContent = `⚔️ Invasion W${B.wave} (${aliveE} Left)`; pillBtn.style.borderColor = "#ef4444"; }
+    if (B.carrierSunk) { $cvn.textContent = "☠️ CVN SUNK"; $cvn.style.color = "#ef4444"; }
+    else if (B.carrierSinking) { $cvn.textContent = "🌊 CVN SINKING"; $cvn.style.color = "#f97316"; }
+    else { $cvn.textContent = `⚓ CVN ${Math.max(0, Math.round(B.carrierHp))}%`; $cvn.style.color = B.carrierHp > 50 ? "#38bdf8" : "#facc15"; }
+    $navyBtn.textContent = B.navyCd > 0 ? `⚓ Salvo ${Math.ceil(B.navyCd)}s` : (B.navyCalled ? "🚀 Salvo!" : "⚓ Dilly Navy");
+    if (pillBtn) { pillBtn.textContent = `⚔️ Invasion W${B.wave} (${totalE} Left)`; pillBtn.style.borderColor = "#ef4444"; }
+  }
+
+  function battleBoom(x, y, z, p = 1) {
+    if (window.DGM_MIL && window.DGM_MIL.tr && window.DGM_MIL.tr.fxBoom) window.DGM_MIL.tr.fxBoom(x, y, z, p);
+    else sfxBoom(Math.min(1.4, p));
   }
 
   // -------------------------------------------------------------------
-  // 5. ENEMY INVASION FLEET, LANDING CRAFT & DILLY NAVY COUNTER-ATTACK
+  // 5. PATRIOT AIR DEFENSE, SLOW-APPROACHING ENEMY FLEET, LANDING CRAFT & BOMBS
   // -------------------------------------------------------------------
+  function spawnPatriotBatteries() {
+    for (const p of B.patriots) scene.remove(p.root);
+    B.patriots.length = 0;
+    const isBeach = B.zone.name === "PEPINO BEACH";
+    const coords = isBeach
+      ? [
+          { x: -182, z: 360, name: "PATRIOT-1 (WEST BEACH)" },
+          { x: -34, z: 358, name: "PATRIOT-2 (PEPINO BEACH)" },
+          { x: 118, z: 360, name: "PATRIOT-3 (EAST BEACH)" }
+        ]
+      : [
+          { x: 1185, z: -925, name: "PATRIOT-1 (AIRBASE WEST)" },
+          { x: 1285, z: -948, name: "PATRIOT-2 (AIRBASE HQ)" },
+          { x: 1380, z: -918, name: "PATRIOT-3 (AIRBASE EAST)" }
+        ];
+    for (let i = 0; i < coords.length; i++) {
+      const c = coords[i];
+      const gy = Math.max(0.2, groundH(c.x, c.z));
+      const { root, launcher, radar } = EK.patriotBattery();
+      root.position.set(c.x, gy, c.z);
+      scene.add(root);
+      B.patriots.push({
+        name: c.name, x: c.x, y: gy, z: c.z,
+        root, launcher, radar,
+        fireCd: 0.35 + i * 0.65 // staggered immediate Patriot opening salvo!
+      });
+    }
+  }
+
+  const patMslGeo = new THREE.CylinderGeometry(0.18, 0.22, 4.4, 8); patMslGeo.rotateX(Math.PI / 2);
+  const patMslMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.25 });
+  const patTipGeo = new THREE.ConeGeometry(0.21, 1.0, 8); patTipGeo.rotateX(Math.PI / 2);
+  const bombBodyGeo = new THREE.CylinderGeometry(0.32, 0.34, 2.8, 8); bombBodyGeo.rotateX(Math.PI / 2);
+  const bombBodyMat = new THREE.MeshStandardMaterial({ color: 0x3f4739, roughness: 0.65, metalness: 0.35 });
+  const bombBandGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.4, 8); bombBandGeo.rotateX(Math.PI / 2);
+
+  function launchPatriotMissile(pat, target, targetKind = "air") {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(patMslGeo, patMslMat));
+    const tip = new THREE.Mesh(patTipGeo, glowGold); tip.position.z = 2.6; g.add(tip);
+    const flare = new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.8, 8, 1, true), glowBurn);
+    flare.rotation.x = -Math.PI / 2; flare.position.z = -3.4; g.add(flare);
+    const sx = pat.x + 1.5, sy = pat.y + 4.8, sz = pat.z + 0.8;
+    g.position.set(sx, sy, sz);
+    scene.add(g);
+    const tx = target.x, ty = target.y || 80, tz = target.z;
+    const dx = tx - sx, dy = ty - sy, dz = tz - sz;
+    const L = Math.hypot(dx, dy, dz) || 1;
+    // Steep Patriot hot-launch climb vector before homing!
+    B.patriotMissiles.push({
+      mesh: g, x: sx, y: sy, z: sz,
+      vx: dx / L * 115, vy: Math.max(95, dy / L * 150 + 55), vz: dz / L * 115,
+      target, targetKind, boostT: 0.45, life: 9.5
+    });
+    dynGlow.add(sx, sy + 0.5, sz, 1.0, 0.88, 0.42, 7.5, 0.9);
+    emitSmoke(sx, sy - 0.6, sz, 1.1, 3.6, 0.85, 0.45);
+    if (AU && AU.ctx && Math.hypot(D.x - sx, D.z - sz) < 520) {
+      noiseHit(AU.ctx.currentTime, 0.28, 0.20, "bandpass", 1450, AU.sfx);
+    }
+  }
+
+  function dropBomberBomb(bomber) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(bombBodyGeo, bombBodyMat));
+    const band = new THREE.Mesh(bombBandGeo, glowRed); band.position.z = 0.7; g.add(band);
+    const bx = bomber.x + rnd(-1.5, 1.5), by = bomber.y - 2.2, bz = bomber.z + rnd(-1.5, 1.5);
+    g.position.set(bx, by, bz);
+    scene.add(g);
+    B.bombs.push({
+      mesh: g, x: bx, y: by, z: bz,
+      vx: Math.sin(bomber.h) * bomber.speed * 0.65 + rnd(-3, 3),
+      vy: -6,
+      vz: Math.cos(bomber.h) * bomber.speed * 0.65 + rnd(-3, 3),
+      life: 10
+    });
+  }
+
   function restoreUSSGherkin() {
     const cv = window.DGM_SETPIECES && window.DGM_SETPIECES.carrier;
     if (cv && cv.root) {
@@ -561,34 +699,39 @@ function initBattleMode() {
     for (const s of B.enemyNavy) scene.remove(s.mesh);
     B.enemyNavy.length = 0;
 
+    // Start far offshore (+260m further out in the Pacific) and slowly steam north toward Pepino Beach!
     const specs = [
       {
         id: "ketchupov", name: "ADMIRAL KETCHUPOV (CV-063)", kind: "carrier",
-        x: 240, z: 865, h: -Math.PI / 2, hp: 420, reward: 4000, radius: 52,
+        x: 245, z: 1055, targetZ: 845, battleH: -Math.PI / 2, h: Math.PI - 0.14,
+        hp: 460, reward: 4000, radius: 52,
         mesh: buildEnemyCarrier(),
         lockLabel: "[ENEMY CV] ADMIRAL KETCHUPOV", lockCol: "#ff3b3b"
       },
       {
         id: "typhoon", name: "TYPHOON SUB (TK-208)", kind: "sub",
-        x: -75, z: 845, h: -Math.PI * 0.42, hp: 280, reward: 2500, radius: 42,
+        x: -75, z: 1020, targetZ: 815, battleH: -Math.PI * 0.42, h: Math.PI + 0.08,
+        hp: 300, reward: 2500, radius: 42,
         mesh: buildTyphoonSub(),
         lockLabel: "[ENEMY SUB] TYPHOON RED OCTOMATO", lockCol: "#f97316"
       },
       {
         id: "ddg610", name: "SOVREMENNY DDG-610", kind: "ship",
-        x: 70, z: 795, h: -Math.PI * 0.55, hp: 240, reward: 2000, radius: 34,
+        x: 72, z: 975, targetZ: 765, battleH: -Math.PI * 0.55, h: Math.PI - 0.06,
+        hp: 260, reward: 2000, radius: 34,
         mesh: buildEnemyDestroyer("610"),
         lockLabel: "[ENEMY DDG] SOVREMENNY-610", lockCol: "#ef4444"
       },
       {
         id: "ddg620", name: "SOVREMENNY DDG-620", kind: "ship",
-        x: 415, z: 815, h: -Math.PI * 0.62, hp: 240, reward: 2000, radius: 34,
+        x: 410, z: 1005, targetZ: 795, battleH: -Math.PI * 0.62, h: Math.PI - 0.16,
+        hp: 260, reward: 2000, radius: 34,
         mesh: buildEnemyDestroyer("620"),
         lockLabel: "[ENEMY DDG] SOVREMENNY-620", lockCol: "#ef4444"
       }
     ];
     for (const sp of specs) {
-      sp.y = 0; sp.dead = false; sp.sinking = false; sp.sinkT = 0; sp.fireCd = rnd(2.2, 4.5);
+      sp.y = 0; sp.dead = false; sp.sinking = false; sp.sinkT = 0; sp.fireCd = rnd(3.2, 6.0);
       sp.mesh.position.set(sp.x, 0, sp.z);
       sp.mesh.rotation.set(0, sp.h, 0, "YXZ");
       scene.add(sp.mesh);
@@ -596,19 +739,34 @@ function initBattleMode() {
     }
   }
 
-  function spawnLandingCraftWave() {
+  function spawnLandingCraftWave(waveNum = 1) {
     for (const lc of B.landingCraft) scene.remove(lc.mesh);
     B.landingCraft.length = 0;
-    for (const [lx, lz] of [[-95, 458], [-20, 468], [55, 452]]) {
+    // 6 staggered Project 11770 Serna Amphibious Landing Craft slowly steaming in from deep water!
+    // Each craft carries heavy armor + infantry cargo that storms down the lowered bow ramp on beaching!
+    const layout = [
+      { x: -168, z: 575, tz: 389, cargo: ["tank", "troop", "troop"] },
+      { x: -92, z: 548, tz: 388, cargo: ["btr", "troop", "troop", "troop"] },
+      { x: -18, z: 562, tz: 388, cargo: ["tank", "troop", "troop"] },
+      { x: 58, z: 552, tz: 388, cargo: ["btr", "troop", "troop", "troop"] },
+      { x: -130, z: 662, tz: 391, cargo: ["tank", "btr", "troop", "troop"] },
+      { x: 128, z: 648, tz: 390, cargo: ["tank", "btr", "troop", "troop"] }
+    ];
+    for (let i = 0; i < layout.length; i++) {
+      const cfg = layout[i];
+      const cargo = cfg.cargo.slice();
+      if (waveNum >= 2 && i % 2 === 0) cargo.push("troop");
       const m = buildLandingCraft();
-      m.position.set(lx, -0.5, lz);
+      m.position.set(cfg.x, -0.5, cfg.z);
       m.rotation.set(0, Math.PI, 0, "YXZ"); // facing north (-Z) toward Pepino Beach!
       scene.add(m);
       B.landingCraft.push({
-        kind: "lcac", side: "enemy", name: "INVASION LANDING CRAFT",
-        x: lx, y: -0.5, z: lz, h: Math.PI, targetZ: 388,
-        hp: 130, dead: false, beached: false, rampT: 0, unloaded: false,
-        mesh: m, reward: 500,
+        kind: "lcac", side: "enemy", name: `INVASION LANDING CRAFT #${i + 1}`,
+        x: cfg.x, y: -0.5, z: cfg.z, h: Math.PI, targetZ: cfg.tz,
+        speed: 10.2 + (i % 3) * 0.7, // slow dramatic approach across the Pacific!
+        cargo,
+        hp: 680, dead: false, beached: false, rampT: 0, unloaded: false,
+        mesh: m, reward: 550,
         lockLabel: "[ENEMY] AMPHIBIOUS LANDING CRAFT", lockCol: "#f97316"
       });
     }
@@ -646,7 +804,9 @@ function initBattleMode() {
     for (const dn of DILLY_NAVY) dn.deployed = true;
 
     // Fire an iconic 8-missile Vertical-Launch Tomahawk Cruise Missile Salvo from USS Dill Burke & Frigates!
-    const tgts = B.enemyNavy.filter((s) => !s.dead && !s.sinking).concat(B.enemies.filter((e) => !e.dead && e.kind !== "troop"));
+    const tgts = B.enemyNavy.filter((s) => !s.dead && !s.sinking)
+      .concat(B.landingCraft.filter((l) => !l.dead))
+      .concat(B.enemies.filter((e) => !e.dead && e.kind !== "troop"));
     for (let i = 0; i < 8; i++) {
       const ship = DILLY_NAVY[i % DILLY_NAVY.length];
       const tgt = tgts.length ? tgts[i % tgts.length] : { x: B.zone.x + rnd(-45, 45), y: 2, z: B.zone.z + 20 };
@@ -655,7 +815,7 @@ function initBattleMode() {
 
     // Also scramble 2 Allied F-14D Tomcat Naval Air Wing Escorts!
     if (B.active) {
-      for (let i = 0; i < 2; i++) spawnUnit("ally", "air", DILLY_NAVY[0].x + i * 80, DILLY_NAVY[0].z - 40, Math.PI / 2, "f14");
+      for (let i = 0; i < 2; i++) spawnUnit("ally", "air", DILLY_NAVY[0].x + i * 80, DILLY_NAVY[0].z - 40, Math.PI / 2, i ? "f22" : "f14");
     }
 
     // Deep warship horn + radio message!
@@ -669,7 +829,7 @@ function initBattleMode() {
       subtitle(
         firstCall
           ? `<b>⚓ USS Dill Burke (DDG-42):</b> Copy, Dilly! <b>Dilly's Navy</b> is steaming out of Naval Station Brine Point — <b>8 Tomahawks away!</b>`
-          : `<b>⚓ USS Dill Burke (DDG-42):</b> VLS Tomahawk barrage inbound on the Enemy Fleet &amp; Beachhead!`,
+          : `<b>⚓ USS Dill Burke (DDG-42):</b> VLS Tomahawk barrage inbound on the Enemy Fleet &amp; Landing Craft!`,
         5.0
       );
     }
@@ -682,18 +842,17 @@ function initBattleMode() {
     if (!cv || !cv.root) return;
     B.carrierHp = Math.max(0, B.carrierHp - amt);
     const hx = cv.x + rnd(-75, 75), hz = cv.z + rnd(-16, 16);
-    if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.boom(hx, cv.deckY + 2, hz, 1.8);
-    else sfxBoom(1.1);
+    battleBoom(hx, cv.deckY + 2, hz, 1.8);
     if (B.carrierHp <= 0) {
       B.carrierSinking = true;
       cv.sunk = true;
+      battleBoom(cv.x - 45, cv.deckY + 3, cv.z, 2.5);
+      battleBoom(cv.x + 50, cv.deckY + 3, cv.z, 2.5);
       if (window.DGM_MIL && window.DGM_MIL.tr) {
-        window.DGM_MIL.tr.boom(cv.x - 45, cv.deckY + 3, cv.z, 2.5);
-        window.DGM_MIL.tr.boom(cv.x + 50, cv.deckY + 3, cv.z, 2.5);
         window.DGM_MIL.tr.ring(cv.x, cv.deckY + 4, cv.z, 130, 0xff7b29, 1.4);
       }
       toast("🌊🚨 MAYDAY! ENEMY NAVY & TYPHOON SUB SANK USS GHERKIN CVN-69! CALL DILLY'S NAVY!", "red");
-      if (subtitle) subtitle(`<b>🚨 USS Gherkin CVN-69:</b> MAYDAY! MAYDAY! Hit by <b>Russian Typhoon</b> &amp; <b>Sovremenny</b> missiles — we're going down!! Click <b>[⚓ Call Dilly Navy]</b> for backup!`, 6.5);
+      if (subtitle) subtitle(`<b>🚨 USS Gherkin CVN-69:</b> MAYDAY! MAYDAY! Hit by <b>Russian Typhoon</b> &amp; <b>Sovremenny</b> missiles — we're going down!! Click <b>[⚓ Dilly Navy]</b> for backup!`, 6.5);
     } else {
       toast(`🔥 USS GHERKIN CVN-69 UNDER ENEMY NAVAL ATTACK! (${Math.round(B.carrierHp)}% HULL)`, "red");
     }
@@ -701,7 +860,7 @@ function initBattleMode() {
   }
 
   // -------------------------------------------------------------------
-  // 6. SPAWNING UNITS & WAVES
+  // 6. SPAWNING LARGE-SCALE COMBINED-ARMS FORCES & AIR RAID WAVES
   // -------------------------------------------------------------------
   function findOpenSpot(cx, cz, rx, rz) {
     for (let k = 0; k < 20; k++) {
@@ -711,26 +870,29 @@ function initBattleMode() {
     return [cx, cz];
   }
 
-  function spawnUnit(side, kind, x, z, h = 0, variant = null) {
+  function spawnUnit(side, kind, x, z, h = 0, variant = null, altY = null) {
     const isAir = kind === "air";
-    const y = isAir ? rnd(54, 78) : Math.max(-0.85, groundH(x, z));
     const vKind = variant || (side === "enemy" && isAir ? (Math.random() < 0.45 ? "su57" : "su35") : "f14");
+    const isBomber = vKind === "tu160";
+    const y = isAir ? (altY != null ? altY : isBomber ? rnd(82, 96) : rnd(64, 92)) : Math.max(-0.85, groundH(x, z));
     const mesh = kind === "tank" ? buildBattleTank(side) : kind === "btr" ? buildBattleAPC() : isAir ? buildBattleJet(side, vKind) : buildTrooper(side);
     mesh.position.set(x, y, z);
     mesh.rotation.set(0, h, 0, "YXZ");
     scene.add(mesh);
-    const maxHp = kind === "tank" ? 140 : kind === "btr" ? 95 : isAir ? (vKind === "su57" ? 115 : 95) : 36;
+    const maxHp = kind === "tank" ? 160 : kind === "btr" ? 115 : isBomber ? 520 : isAir ? (side === "ally" ? 280 : vKind === "su57" ? 210 : 180) : 42;
     const label = side === "enemy"
-      ? (isAir ? (vKind === "su57" ? "[ENEMY] SU-57 FELON STEALTH" : "[ENEMY] SU-35S FLANKER-E") : kind === "tank" ? "[ENEMY] T-90M PRORYV" : kind === "btr" ? "[ENEMY] BTR-82A 8x8 APC" : null)
+      ? (isBomber ? "[HEAVY BOMBER] TU-160 BLACKJACK" : isAir ? (vKind === "su57" ? "[ENEMY] SU-57 FELON STEALTH" : "[ENEMY] SU-35S FLANKER-E") : kind === "tank" ? "[ENEMY] T-90M PRORYV" : kind === "btr" ? "[ENEMY] BTR-82A 8x8 APC" : null)
       : null;
     const u = {
       side, kind, variant: vKind, mesh, x, y, z, h, pitch: 0, roll: 0, vy: 0,
       hp: maxHp, maxHp, dead: false, crashing: false, deadT: 0,
-      speed: isAir ? (vKind === "su57" ? 72 : 62) : kind === "tank" ? 8.8 : kind === "btr" ? 12.2 : 4.6,
-      tYaw: 0, fireCd: rnd(0.8, 2.2), phase: rnd(0, 6.28),
-      orbitAng: rnd(0, 6.28), orbitR: rnd(165, 240),
-      reward: isAir ? (vKind === "su57" ? 900 : 700) : kind === "tank" ? 450 : kind === "btr" ? 350 : 120,
-      lockLabel: label, lockCol: vKind === "su57" ? "#f97316" : "#ef4444"
+      speed: isBomber ? 42 : isAir ? (vKind === "su57" || vKind === "f22" ? 74 : 64) : kind === "tank" ? 8.8 : kind === "btr" ? 12.2 : 4.8,
+      tYaw: 0, fireCd: rnd(0.5, 1.8), bombCd: rnd(1.8, 3.6), bombBurst: 0, bombStep: 0,
+      phase: rnd(0, 6.28),
+      orbitAng: rnd(0, 6.28), orbitR: isBomber ? rnd(340, 410) : rnd(175, 255),
+      cruiseAlt: y, raidRun: isBomber,
+      reward: isBomber ? 1500 : isAir ? (vKind === "su57" ? 900 : 700) : kind === "tank" ? 450 : kind === "btr" ? 350 : 120,
+      lockLabel: label, lockCol: isBomber ? "#facc15" : vKind === "su57" ? "#f97316" : "#ef4444"
     };
     (side === "ally" ? B.allies : B.enemies).push(u);
     return u;
@@ -739,22 +901,24 @@ function initBattleMode() {
   function spawnAlliedReinforcements(manual = false) {
     if (!B.active) return;
     const aliveA = B.allies.filter((u) => !u.dead);
-    if (manual && aliveA.length >= 16) { toast("🟢 DILLY ARMY ALREADY AT FULL STRENGTH!", "gold"); return; }
-    const cx = B.zone.x, cz = B.zone.z - 20;
-    if (aliveA.filter((u) => u.kind === "tank").length < 3) {
-      const [tx, tz] = findOpenSpot(cx, cz, 75, 16);
+    if (manual && aliveA.length >= 26) { toast("🟢 DILLY ARMY ALREADY AT FULL STRENGTH!", "gold"); return; }
+    const cx = B.zone.x, cz = B.zone.z - 22;
+    const needTanks = Math.min(2, Math.max(manual ? 1 : 0, 4 - aliveA.filter((u) => u.kind === "tank").length));
+    for (let i = 0; i < needTanks; i++) {
+      const [tx, tz] = findOpenSpot(cx + (i ? 45 : -45), cz, 65, 14);
       spawnUnit("ally", "tank", tx, tz, 0);
     }
-    const needTroops = Math.max(0, 6 - aliveA.filter((u) => u.kind === "troop").length);
-    for (let i = 0; i < Math.min(4, needTroops || (manual ? 3 : 0)); i++) {
-      const [sx, sz] = findOpenSpot(cx, cz + 10, 70, 16);
+    const needTroops = Math.max(0, 12 - aliveA.filter((u) => u.kind === "troop").length);
+    for (let i = 0; i < Math.min(6, needTroops || (manual ? 4 : 0)); i++) {
+      const [sx, sz] = findOpenSpot(cx, cz + 8, 95, 16);
       spawnUnit("ally", "troop", sx, sz, 0);
     }
-    if (aliveA.filter((u) => u.kind === "air").length < 2) {
-      spawnUnit("ally", "air", cx - 160, cz + 120, Math.PI / 2, "f14");
+    const needAir = Math.min(2, Math.max(0, 5 - aliveA.filter((u) => u.kind === "air").length));
+    for (let i = 0; i < needAir; i++) {
+      spawnUnit("ally", "air", cx - 180 + i * 320, cz + 80, i ? -Math.PI / 2 : Math.PI / 2, i ? "f22" : "f14", 78 + i * 12);
     }
     if (manual) {
-      toast("🪂 DILLY ARMY M1A2 TANKS & TROOPS REINFORCED!", "gold");
+      toast("🪂 DILLY ARMY M1A2 TANKS, TROOPS & AIR CAP REINFORCED!", "gold");
       if (AU && AU.ctx) tone(440, AU.ctx.currentTime, 0.25, 0.14, "triangle", AU.sfx);
     }
   }
@@ -769,65 +933,106 @@ function initBattleMode() {
     }
     const cx = B.zone.x, cz = B.zone.z;
     const isBeach = B.zone.name === "PEPINO BEACH";
-    // Allied M1A2 Brinebreaker Tanks, Troopers & Wingmen
-    const needAllyTanks = Math.max(0, 2 + Math.min(2, Math.floor(waveNum / 2)) - B.allies.filter((u) => !u.dead && u.kind === "tank").length);
+
+    // 1. Deploy 3 Live Allied Coastal MIM-104 Patriot Air Defense Batteries!
+    if (B.patriots.length === 0) spawnPatriotBatteries();
+
+    // 2. Decent-Sized Defending Dilly Army (4x M1A2 Brinebreaker Tanks, 14x Troopers, 5x F-14D/F-22 Interceptors!)
+    const targetAllyTanks = 4 + Math.min(2, waveNum - 1);
+    const needAllyTanks = Math.max(0, targetAllyTanks - B.allies.filter((u) => !u.dead && u.kind === "tank").length);
     for (let i = 0; i < needAllyTanks; i++) {
-      const [tx, tz] = findOpenSpot(cx + (i - 0.5) * 44, cz - (isBeach ? 14 : 52), 20, 6);
+      const ox = (i - (needAllyTanks - 1) / 2) * 62;
+      const [tx, tz] = findOpenSpot(cx + ox, cz - (isBeach ? 16 : 56), 16, 6);
       spawnUnit("ally", "tank", tx, tz, 0);
     }
-    const needAllyTroops = Math.max(0, 6 - B.allies.filter((u) => !u.dead && u.kind === "troop").length);
+    const targetAllyTroops = 14;
+    const needAllyTroops = Math.max(0, targetAllyTroops - B.allies.filter((u) => !u.dead && u.kind === "troop").length);
     for (let i = 0; i < needAllyTroops; i++) {
-      const [sx, sz] = findOpenSpot(cx + (i - 2.5) * 16, cz - (isBeach ? 6 : 36), 14, 6);
+      const ox = (i - (needAllyTroops - 1) / 2) * 19;
+      const [sx, sz] = findOpenSpot(cx + ox, cz - (isBeach ? 4 : 36), 12, 8);
       spawnUnit("ally", "troop", sx, sz, 0);
     }
-    const needAllyAir = Math.max(0, 2 - B.allies.filter((u) => !u.dead && u.kind === "air").length);
+    const targetAllyAir = 5;
+    const needAllyAir = Math.max(0, targetAllyAir - B.allies.filter((u) => !u.dead && u.kind === "air").length);
     for (let i = 0; i < needAllyAir; i++) {
-      spawnUnit("ally", "air", cx - 180 + i * 320, cz + 40, i ? -Math.PI / 2 : Math.PI / 2, "f14");
+      const v = i % 2 === 1 ? "f22" : "f14";
+      const ax = cx + (i - 2) * 85;
+      const az = cz - 75 + (i % 2) * 45;
+      spawnUnit("ally", "air", ax, az, 0, v, 70 + (i % 3) * 11);
     }
 
-    // Enemy Invasion Force: T-90M Tanks, 8x8 BTR-82A APCs, Amphibious Landing Craft, Su-35S & Su-57 Fighters!
-    const nTanks = 2 + Math.min(3, waveNum - 1);
-    const nBtrs = 2 + Math.min(2, Math.floor(waveNum / 2));
-    const nTroops = 6 + Math.min(6, (waveNum - 1) * 2);
-    for (let i = 0; i < nTanks; i++) {
-      const [tx, tz] = findOpenSpot(cx + (i - (nTanks - 1) / 2) * 46, cz + (isBeach ? 22 : 48), 18, 6);
-      spawnUnit("enemy", "tank", tx, tz, Math.PI);
+    // 3. OPENING AIR RAID: 3x Colossal Tu-160 "Blackjack" Heavy Strategic Bombers in V-Formation Overhead!
+    const nBombers = 3 + Math.min(1, waveNum - 1);
+    for (let i = 0; i < nBombers; i++) {
+      const sideSlot = i === 0 ? 0 : (i % 2 === 1 ? -1 : 1) * Math.ceil(i / 2);
+      const bx = cx + sideSlot * 68;
+      const bz = cz + 195 + Math.abs(sideSlot) * 52; // sweeping straight north overhead over Pepino Beach!
+      const by = 82 + Math.abs(sideSlot) * 8;
+      const b = spawnUnit("enemy", "air", bx, bz, Math.PI, "tu160", by);
+      b.orbitAng = Math.PI * 0.5 + sideSlot * 0.36;
+      b.bombCd = 1.4 + i * 0.8;
     }
-    for (let i = 0; i < nBtrs; i++) {
-      const [bx, bz] = findOpenSpot(cx + (i - 0.5) * 58, cz + (isBeach ? 25 : 56), 18, 6);
-      spawnUnit("enemy", "btr", bx, bz, Math.PI);
-    }
-    for (let i = 0; i < nTroops; i++) {
-      const [sx, sz] = findOpenSpot(cx + (i - nTroops / 2) * 14, cz + (isBeach ? 14 : 34), 16, 6);
-      spawnUnit("enemy", "troop", sx, sz, Math.PI);
-    }
-    // Always guarantee BOTH Su-35S Flanker-E AND Su-57 Felon Stealth Fighters in the skies!
-    spawnUnit("enemy", "air", cx - 180, cz + 170, Math.PI, "su35");
-    spawnUnit("enemy", "air", cx + 195, cz + 185, Math.PI, "su57");
-    if (waveNum >= 2) spawnUnit("enemy", "air", cx + 40, cz + 230, Math.PI, "su35");
 
-    if (isBeach) spawnLandingCraftWave();
-    if (B.enemyNavy.filter((s) => !s.dead).length === 0) spawnEnemyNavy();
-
-    toast(`⚔️ INVASION WAVE ${waveNum} — COPS DISABLED · ENEMY FLEET, TYPHOON SUB, SU-35 & SU-57 INBOUND!`, "red");
-    if (splash) splash(`INVASION WAVE ${waveNum}`, `ENEMY FLEET, TYPHOON SUB, SU-35S & SU-57 AT ${B.zone.name}`, "COPS DISABLED · CLICK [⚓ CALL DILLY NAVY] FOR TOMAHAWK STRIKE!", 3.2);
-    if (AU && AU.ctx) {
-      const t = AU.ctx.currentTime;
-      tone(290, t, 0.35, 0.16, "sawtooth", AU.sfx);
-      tone(410, t + 0.35, 0.45, 0.16, "sawtooth", AU.sfx);
+    // 4. Enemy Fighter Escort Wing (3x Su-35S Flanker-E + 2x Su-57 Felon Stealth Fighters!)
+    const escortSpecs = [
+      ["su35", -125, 225, 68], ["su57", 125, 225, 76],
+      ["su35", -185, 285, 64], ["su57", 185, 280, 82],
+      ["su35", 14, 295, 72]
+    ];
+    for (let i = 0; i < escortSpecs.length; i++) {
+      const [v, ox, oz, oy] = escortSpecs[i];
+      spawnUnit("enemy", "air", cx + ox, cz + oz, Math.PI, v, oy);
     }
+
+    // 5. Slow Sea Approach (Pepino Beach) vs Direct Perimeter Assault (Gherkin Field)
+    if (isBeach) {
+      // Enemy tanks, BTRs & troops arrive organically from the 6 slowly-approaching Amphibious Landing Craft!
+      spawnLandingCraftWave(waveNum);
+      if (B.enemyNavy.filter((s) => !s.dead).length === 0) spawnEnemyNavy();
+    } else {
+      const nTanks = 4 + Math.min(2, waveNum - 1);
+      const nBtrs = 4;
+      const nTroops = 14;
+      for (let i = 0; i < nTanks; i++) {
+        const [tx, tz] = findOpenSpot(cx + (i - (nTanks - 1) / 2) * 46, cz + 55, 18, 8);
+        spawnUnit("enemy", "tank", tx, tz, Math.PI);
+      }
+      for (let i = 0; i < nBtrs; i++) {
+        const [bx, bz] = findOpenSpot(cx + (i - (nBtrs - 1) / 2) * 52, cz + 68, 18, 8);
+        spawnUnit("enemy", "btr", bx, bz, Math.PI);
+      }
+      for (let i = 0; i < nTroops; i++) {
+        const [sx, sz] = findOpenSpot(cx + (i - (nTroops - 1) / 2) * 14, cz + 40, 16, 8);
+        spawnUnit("enemy", "troop", sx, sz, Math.PI);
+      }
+      if (B.enemyNavy.filter((s) => !s.dead).length === 0) spawnEnemyNavy();
+    }
+
+    playAirRaidSiren();
+    const runIntro = waveNum === 1 && isBeach;
+    if (runIntro) {
+      B.introT = B.introTotal;
+      introBar.style.display = "flex";
+    }
+    toast(`🚨 AIR RAID WAVE ${waveNum} — HEAVY TU-160 BOMBERS OVERHEAD · PATRIOTS ENGAGED · INVASION FLEET APPROACHING FROM SEA!`, "red");
+    if (splash && !runIntro) splash(`🚨 AIR RAID · WAVE ${waveNum}`, `TU-160 HEAVY BOMBERS OVERHEAD · INVASION ARMADA APPROACHING FROM SEA`, "PATRIOT AIR DEFENSE & F-14D/F-22 SQUADRON ENGAGED · COPS OFF", 3.6);
     updateHudDom();
   }
 
   function clearBattleEntities() {
+    skipIntro();
     for (const u of B.allies.concat(B.enemies)) scene.remove(u.mesh);
     for (const s of B.enemyNavy) scene.remove(s.mesh);
     for (const lc of B.landingCraft) scene.remove(lc.mesh);
+    for (const p of B.patriots) scene.remove(p.root);
+    for (const pm of B.patriotMissiles) scene.remove(pm.mesh);
+    for (const bm of B.bombs) scene.remove(bm.mesh);
     for (const sh of B.shots) scene.remove(sh.mesh);
     for (const ms of B.missiles) scene.remove(ms.mesh);
     for (const t of B.turrets) scene.remove(t.mesh);
     B.allies.length = 0; B.enemies.length = 0; B.enemyNavy.length = 0;
-    B.landingCraft.length = 0; B.shots.length = 0; B.missiles.length = 0; B.turrets.length = 0;
+    B.landingCraft.length = 0; B.patriots.length = 0; B.patriotMissiles.length = 0;
+    B.bombs.length = 0; B.shots.length = 0; B.missiles.length = 0; B.turrets.length = 0;
     window.__dgmBattleBlips = [];
     // Dock Dilly's Navy back at Naval Station Brine Point!
     B.navyCalled = false; B.navyCd = 0;
@@ -853,7 +1058,7 @@ function initBattleMode() {
     B.active = true;
     B.kills = 0;
     B.allyKills = 0;
-    B.carrierHitCd = 3.2;
+    B.carrierHitCd = 6.5;
 
     const px = EXP.veh ? EXP.veh.x : (D.onFoot ? D.x : P.x);
     const pz = EXP.veh ? EXP.veh.z : (D.onFoot ? D.z : P.z);
@@ -895,7 +1100,7 @@ function initBattleMode() {
     scene.add(m);
     B.shots.push({
       side: from.side, isShell, mesh: m, x: sx, y: sy, z: sz, vx, vy, vz,
-      dmg: isShell ? 40 : 10, life: 2.3
+      dmg: isShell ? (from.kind === "air" ? 20 : 40) : 10, life: 2.3
     });
     dynGlow.add(sx, sy, sz, from.side === "ally" ? 0.35 : 1.0, from.side === "ally" ? 1.0 : 0.32, 0.2, isShell ? 5.5 : 2.6, 0.95);
     if (from.mesh && from.mesh.userData && from.mesh.userData.flash) {
@@ -910,10 +1115,10 @@ function initBattleMode() {
     emitSparks(s.x + rnd(-8, 8), 8, s.z + rnd(-8, 8), 14);
     if (s.hp > 0) return;
     s.sinking = true; s.sinkT = 0;
+    battleBoom(s.x, 8, s.z, 2.2);
     if (window.DGM_MIL && window.DGM_MIL.tr) {
-      window.DGM_MIL.tr.boom(s.x, 8, s.z, 2.2);
       window.DGM_MIL.tr.ring(s.x, 5, s.z, 95, 0xff8c32, 1.3);
-    } else sfxBoom(1.2);
+    }
     if (byPlayer) {
       B.kills++;
       addCash(s.reward, s.name + " SUNK");
@@ -931,13 +1136,19 @@ function initBattleMode() {
     emitSparks(u.x, u.y + 1.2, u.z, u.kind === "troop" ? 4 : 10);
     if (u.hp > 0) return;
     if (u.kind === "air" && !u.crashing) {
-      u.crashing = true; u.vy = -10; u.deadT = 0;
+      u.crashing = true; u.vy = u.variant === "tu160" ? -8 : -10; u.deadT = 0;
+      const isBomber = u.variant === "tu160";
       if (u.side === "enemy" && byPlayer) {
         B.kills++; addCash(u.reward, `${u.variant.toUpperCase()} SHOT DOWN`);
-        toast(`✈️ ENEMY ${u.variant.toUpperCase()} SHOT DOWN! +$${u.reward}`, "gold");
+        toast(`✈️💥 ENEMY ${isBomber ? "TU-160 HEAVY BOMBER" : u.variant.toUpperCase()} SHOT DOWN! +$${u.reward}`, "gold");
+      } else if (u.side === "enemy" && isBomber) {
+        B.allyKills++;
+        toast("🛡️💥 AIR DEFENSE SHOT DOWN A TU-160 HEAVY BOMBER!", "gold");
       }
-      if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.boom(u.x, u.y, u.z, 1.15);
-      else sfxBoom(0.85);
+      battleBoom(u.x, u.y, u.z, isBomber ? 2.1 : 1.15);
+      if (isBomber && window.DGM_MIL && window.DGM_MIL.tr) {
+        window.DGM_MIL.tr.ring(u.x, u.y, u.z, 55, 0xff7b29, 0.9);
+      }
       return;
     }
     u.dead = true; u.deadT = 0;
@@ -949,8 +1160,7 @@ function initBattleMode() {
       B.turrets.push({ mesh: tur, x: wp.x, y: wp.y, z: wp.z, vx: rnd(-4, 4), vy: rnd(18, 26), vz: rnd(-4, 4), t: 0 });
     }
     if (u.kind !== "troop") {
-      if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.boom(u.x, u.y + 1.2, u.z, 1.1);
-      else sfxBoom(0.85);
+      battleBoom(u.x, u.y + 1.2, u.z, u.variant === "tu160" ? 2.4 : 1.1);
     } else {
       u.mesh.rotation.x = Math.PI / 2;
       u.mesh.position.y = u.y + 0.25;
@@ -987,7 +1197,8 @@ function initBattleMode() {
     for (const e of B.enemies) {
       if (e.dead) continue;
       if (e.kind === "air") {
-        if (Math.hypot(e.x - x, e.y - y, e.z - z) < rJet + 3) { damageUnit(e, dmg, true); return true; }
+        const hitR = e.variant === "tu160" ? rJet + 11 : rJet + 3;
+        if (Math.hypot(e.x - x, e.y - y, e.z - z) < hitR) { damageUnit(e, dmg, true); return true; }
       } else {
         const r = e.kind === "troop" ? 2.2 : rTank;
         if (Math.hypot(e.x - x, e.z - z) < r && Math.abs((e.y + 1.2) - y) < 3.0) { damageUnit(e, dmg, true); return true; }
@@ -1009,7 +1220,8 @@ function initBattleMode() {
     for (const e of B.enemies) {
       if (e.dead) continue;
       const d = Math.hypot(e.x - x, (e.y + 1) - y, e.z - z);
-      if (d < radius + (e.kind === "air" ? 7 : 2.5)) damageUnit(e, dmg * clamp(1 - d / (radius + 8), 0.25, 1), true);
+      const pad = e.variant === "tu160" ? 14 : e.kind === "air" ? 7 : 2.5;
+      if (d < radius + pad) damageUnit(e, dmg * clamp(1 - d / (radius + pad + 4), 0.25, 1), true);
     }
   };
 
@@ -1019,13 +1231,34 @@ function initBattleMode() {
   function nearestFoe(u) {
     const list = u.side === "ally" ? B.enemies : B.allies;
     let best = null, bd = Infinity;
+    if (u.kind === "air") {
+      // Air-to-air engagement priority: Allied interceptors hunt Tu-160 heavy bombers & Su-35/Su-57 escorts first!
+      let bestScore = Infinity;
+      for (const o of list) {
+        if (o.dead || o.crashing || o.kind !== "air") continue;
+        const d = Math.hypot(o.x - u.x, (o.y - u.y) * 1.2, o.z - u.z);
+        if (d > 860) continue;
+        const score = d - (u.side === "ally" && o.variant === "tu160" ? 210 : 0);
+        if (score < bestScore) { bestScore = score; best = o; }
+      }
+      if (best) return best;
+    }
     for (const o of list) {
-      if (o.dead) continue;
+      if (o.dead || o.crashing) continue;
       if (u.kind !== "air" && o.kind === "air") continue;
       const d = Math.hypot(o.x - u.x, o.z - u.z);
       if (d < bd) { bd = d; best = o; }
     }
-    if (u.side === "enemy" && C.mode === "game") {
+    // Coastal defending tanks, troops & planes also engage approaching Amphibious Landing Craft!
+    if (u.side === "ally") {
+      const lcRange = u.kind === "air" ? 560 : 230;
+      for (const lc of B.landingCraft) {
+        if (lc.dead) continue;
+        const d = Math.hypot(lc.x - u.x, lc.z - u.z);
+        if (d < lcRange && d < bd) { bd = d; best = lc; }
+      }
+    }
+    if (u.side === "enemy" && C.mode === "game" && B.introT <= 0) {
       const px = EXP.veh ? EXP.veh.x : (D.onFoot ? D.x : P.x);
       const py = EXP.veh ? EXP.veh.y : (D.onFoot ? D.y : P.y);
       const pz = EXP.veh ? EXP.veh.z : (D.onFoot ? D.z : P.z);
@@ -1076,10 +1309,128 @@ function initBattleMode() {
     // KEEP COPS 100% DISABLED WHILE INVASION MODE IS ACTIVE!
     disableCopsNow();
 
+    // -----------------------------------------------------------------
+    // A. OPENING AIR-RAID & SLOW SEA-APPROACH CAMERA SWEEP (skippable!)
+    // -----------------------------------------------------------------
+    if (B.introT > 0) {
+      B.introT = Math.max(0, B.introT - dt);
+      const p = clamp(1 - B.introT / B.introTotal, 0, 1);
+      if (p < 0.52) {
+        const u1 = p / 0.52;
+        C.camOverride = [
+          lerp(-18, -52, u1), lerp(10.5, 19, u1), lerp(314, 326, u1),
+          lerp(-34, -18, u1), lerp(44, 54, u1), lerp(465, 430, u1), 64
+        ];
+        if ($introTxt) $introTxt.textContent = "🚨 AIR RAID ALERT · TU-160 HEAVY BOMBERS OVERHEAD · PATRIOT AIR DEFENSE & ALLIED PLANES ENGAGED!";
+      } else {
+        const u2 = (p - 0.52) / 0.48;
+        C.camOverride = [
+          lerp(-56, -118, u2), lerp(22, 48, u2), lerp(332, 412, u2),
+          lerp(-10, 58, u2), lerp(12, 8, u2), lerp(640, 880, u2), 58
+        ];
+        if ($introTxt) $introTxt.textContent = "🚤 ENEMY ARMADA & 6 LANDING CRAFT SLOWLY APPROACHING FROM THE PACIFIC — HOLD PEPINO BEACH!";
+      }
+      if (B.introT <= 0) {
+        C.camOverride = null;
+        introBar.style.display = "none";
+      }
+    }
+
     const blips = [];
     // Add Dilly's Navy blips when deployed!
     if (B.navyCalled) {
       for (const dn of DILLY_NAVY) blips.push({ x: dn.x, z: dn.z, side: "ally", kind: "ship", col: "#38bdf8", r: 6.4, shape: "sq", dead: false });
+    }
+
+    // -----------------------------------------------------------------
+    // B. LIVE ALLIED MIM-104 PATRIOT AIR DEFENSE BATTERIES!
+    // -----------------------------------------------------------------
+    for (const pat of B.patriots) {
+      let threat = null, tKind = "air", bestScore = Infinity;
+      // 1st priority: intercept incoming enemy cruise missiles!
+      for (const ms of B.missiles) {
+        if (ms.side !== "enemy") continue;
+        const d = Math.hypot(ms.x - pat.x, ms.z - pat.z);
+        if (d < 560 && d - 160 < bestScore) { bestScore = d - 160; threat = ms; tKind = "missile"; }
+      }
+      // 2nd priority: shoot down overhead Tu-160 Heavy Bombers & Su-35S/Su-57 fighters!
+      if (!threat) {
+        for (const e of B.enemies) {
+          if (e.dead || e.crashing || e.kind !== "air") continue;
+          const d = Math.hypot(e.x - pat.x, e.z - pat.z);
+          if (d > 760) continue;
+          const score = d - (e.variant === "tu160" ? 180 : 0);
+          if (score < bestScore) { bestScore = score; threat = e; tKind = "air"; }
+        }
+      }
+      if (threat) {
+        const wantY = Math.atan2(threat.x - pat.x, threat.z - pat.z);
+        pat.launcher.rotation.y += wrapA(wantY - pat.launcher.rotation.y) * Math.min(1, dt * 3.8);
+        pat.radar.rotation.y += wrapA(wantY - pat.radar.rotation.y) * Math.min(1, dt * 4.5);
+        pat.fireCd -= dt;
+        if (pat.fireCd <= 0) {
+          launchPatriotMissile(pat, threat, tKind);
+          pat.fireCd = rnd(2.6, 3.8);
+        }
+      } else {
+        pat.radar.rotation.y += dt * 0.9;
+        pat.fireCd = Math.max(0.4, pat.fireCd - dt);
+      }
+      blips.push({ x: pat.x, z: pat.z, side: "ally", kind: "patriot", col: "#4ade80", r: 5.0, shape: "tri", dead: false });
+    }
+
+    // Step Homing MIM-104 Patriot Air Defense SAM Interceptors!
+    for (let i = B.patriotMissiles.length - 1; i >= 0; i--) {
+      const pm = B.patriotMissiles[i];
+      pm.life -= dt;
+      const alive = pm.targetKind === "missile"
+        ? B.missiles.includes(pm.target)
+        : (pm.target && !pm.target.dead && !pm.target.crashing);
+      if (pm.boostT > 0) {
+        pm.boostT -= dt;
+      } else if (alive) {
+        const dx = pm.target.x - pm.x, dy = (pm.target.y || 80) - pm.y, dz = pm.target.z - pm.z;
+        const L = Math.hypot(dx, dy, dz) || 1;
+        pm.vx = lerp(pm.vx, dx / L * 225, Math.min(1, dt * 7.5));
+        pm.vy = lerp(pm.vy, dy / L * 225, Math.min(1, dt * 7.5));
+        pm.vz = lerp(pm.vz, dz / L * 225, Math.min(1, dt * 7.5));
+      } else if (pm.life > 0.45) {
+        pm.life = 0.45; // clean mid-air self-destruct if threat already fell
+      }
+      pm.x += pm.vx * dt; pm.y += pm.vy * dt; pm.z += pm.vz * dt;
+      pm.mesh.position.set(pm.x, pm.y, pm.z);
+      pm.mesh.lookAt(pm.x + pm.vx, pm.y + pm.vy, pm.z + pm.vz);
+      // Iconic thick white Patriot SAM contrail arching into the sky!
+      if (Math.random() < dt * 75) {
+        spawnQ(0, pm.x, pm.y, pm.z, rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 2.4, 2.8, 0.96, 0.98, 1.0, 0, 0.72);
+      }
+      let detonate = pm.life <= 0 || pm.y < 0;
+      if (!detonate && alive) {
+        const d = Math.hypot(pm.target.x - pm.x, (pm.target.y || 80) - pm.y, pm.target.z - pm.z);
+        const prox = pm.targetKind === "missile" ? 16 : (pm.target.variant === "tu160" ? 20 : 12);
+        if (d < prox) {
+          detonate = true;
+          if (pm.targetKind === "missile") {
+            const mi = B.missiles.indexOf(pm.target);
+            if (mi >= 0) {
+              scene.remove(pm.target.mesh);
+              B.missiles.splice(mi, 1);
+              if (Math.random() < 0.45) toast("🛡️ PATRIOT AIR DEFENSE INTERCEPTED ENEMY CRUISE MISSILE!", "gold");
+            }
+          } else {
+            damageUnit(pm.target, pm.target.variant === "tu160" ? 58 : 72, false);
+          }
+        }
+      }
+      if (detonate) {
+        battleBoom(pm.x, Math.max(2, pm.y), pm.z, 1.05);
+        if (window.DGM_MIL && window.DGM_MIL.tr) {
+          window.DGM_MIL.tr.ring(pm.x, Math.max(2, pm.y), pm.z, 26, 0xfef08a, 0.55);
+        }
+        emitSmoke(pm.x, Math.max(2, pm.y), pm.z, 1.0, 3.2, 0.9, 0.35);
+        scene.remove(pm.mesh);
+        B.patriotMissiles.splice(i, 1);
+      }
     }
 
     // Animate USS Gherkin CVN-69 taking Enemy Naval Barrage & Dramatically Sinking!
@@ -1088,7 +1439,7 @@ function initBattleMode() {
       if (!B.carrierSinking && !B.carrierSunk && B.enemyNavy.some((s) => !s.dead && !s.sinking)) {
         B.carrierHitCd -= dt;
         if (B.carrierHitCd <= 0) {
-          B.carrierHitCd = 4.2;
+          B.carrierHitCd = 4.6;
           const shooter = B.enemyNavy.find((s) => !s.dead && !s.sinking && s.kind === "sub") || B.enemyNavy.find((s) => !s.dead && !s.sinking);
           if (shooter) {
             launchCruiseMissile("enemy", shooter.x, 9, shooter.z, cv.x + rnd(-55, 55), cv.deckY + 2, cv.z + rnd(-12, 12), 34, shooter.kind === "sub");
@@ -1110,7 +1461,9 @@ function initBattleMode() {
       }
     }
 
-    // Update Enemy Navy Fleet (Admiral Ketchupov, Typhoon Sub, 2 Sovremenny Destroyers!)
+    // -----------------------------------------------------------------
+    // C. SLOWLY APPROACHING ENEMY INVASION ARMADA (Steaming in from Deep Pacific!)
+    // -----------------------------------------------------------------
     for (const s of B.enemyNavy) {
       if (s.dead) continue;
       if (s.mesh.userData && s.mesh.userData.radar && !s.sinking) s.mesh.userData.radar.rotation.y += dt * 1.9;
@@ -1132,13 +1485,25 @@ function initBattleMode() {
         if (p >= 1) { s.dead = true; scene.remove(s.mesh); }
         continue;
       }
+      // Slowly steam northward from offshore horizon toward coastal bombardment stations!
+      if (s.targetZ != null && s.z > s.targetZ) {
+        s.z = Math.max(s.targetZ, s.z - 11.5 * dt);
+        s.mesh.position.z = s.z;
+        if (Math.random() < dt * 18) {
+          const wakeOff = s.kind === "carrier" ? 72 : s.kind === "sub" ? 54 : 46;
+          spawnQ(0, s.x + rnd(-6, 6), 0.25, s.z + wakeOff, rnd(-2.5, 2.5), 0.7, 3.5, 2.4, 6.2, 0.93, 0.97, 1, 0, 1.5);
+        }
+      } else if (s.battleH != null) {
+        s.h += wrapA(s.battleH - s.h) * Math.min(1, dt * 0.45);
+        s.mesh.rotation.y = s.h;
+      }
       s.mesh.position.y = Math.sin(C.gameTime * 1.1 + s.x * 0.02) * 0.35;
       s.fireCd -= dt;
       if (s.fireCd <= 0) {
         // Fire anti-ship / shore-bombardment missiles (Typhoon Sub launches straight up from its 20 SLBM silos!)
         const allyTarget = B.navyCalled ? DILLY_NAVY[0] : (B.allies.find((a) => !a.dead) || { x: B.zone.x, y: 2, z: B.zone.z });
         launchCruiseMissile("enemy", s.x + rnd(-8, 8), s.kind === "sub" ? 5.5 : 10, s.z + rnd(-8, 8), allyTarget.x, (allyTarget.y || 2) + 2, allyTarget.z, 35, s.kind === "sub");
-        s.fireCd = rnd(5.5, 8.5);
+        s.fireCd = rnd(5.8, 8.8);
       }
       blips.push({
         x: s.x, z: s.z, side: "enemy", kind: s.kind,
@@ -1148,7 +1513,9 @@ function initBattleMode() {
       });
     }
 
-    // Update Amphibious Water Landing Craft storming onto Pepino Beach!
+    // -----------------------------------------------------------------
+    // D. 6 SLOWLY APPROACHING AMPHIBIOUS LANDING CRAFT + FULL CARGO UNLOAD!
+    // -----------------------------------------------------------------
     for (const lc of B.landingCraft) {
       if (lc.dead) {
         lc.deadT = (lc.deadT || 0) + dt;
@@ -1162,24 +1529,58 @@ function initBattleMode() {
       if (lc.mesh.userData.fans && !lc.beached) for (const f of lc.mesh.userData.fans) f.rotation.z += dt * 18;
       if (lc.mesh.userData.radar) lc.mesh.userData.radar.rotation.y += dt * 2.0;
       if (!lc.beached) {
-        lc.z -= 18 * dt;
+        lc.z -= (lc.speed || 10.6) * dt;
         lc.mesh.position.set(lc.x, -0.45 + Math.sin(C.gameTime * 2.4 + lc.x) * 0.25, lc.z);
-        if (Math.random() < dt * 20) spawnQ(0, lc.x + rnd(-3, 3), -0.3, lc.z + 10, rnd(-2, 2), 0.8, 4, 1.4, 3.2, 0.94, 0.97, 1, 0, 1.2);
+        if (Math.random() < dt * 22) spawnQ(0, lc.x + rnd(-3.4, 3.4), -0.25, lc.z + 10.5, rnd(-2.2, 2.2), 0.9, 4.2, 1.6, 3.8, 0.94, 0.97, 1, 0, 1.35);
         if (lc.z <= lc.targetZ) {
           lc.beached = true;
           lc.z = lc.targetZ;
         }
       } else {
-        // Lower hinged hydraulic assault ramp onto the wet sand & unload enemy reinforcements!
-        lc.rampT = Math.min(1, lc.rampT + dt * 1.1);
+        // Lower hinged hydraulic assault ramp onto Pepino Beach & storm out full armor + infantry cargo!
+        lc.rampT = Math.min(1, lc.rampT + dt * 1.05);
         if (lc.mesh.userData.ramp) lc.mesh.userData.ramp.rotation.x = lc.rampT * 1.48;
         if (!lc.unloaded && lc.rampT > 0.85) {
+          const firstBeach = !B.landingCraft.some((o) => o !== lc && o.unloaded);
           lc.unloaded = true;
-          spawnUnit("enemy", "troop", lc.x - 3, lc.z - 12, Math.PI);
-          spawnUnit("enemy", "troop", lc.x + 3, lc.z - 12, Math.PI);
+          const manifest = lc.cargo && lc.cargo.length ? lc.cargo : ["troop", "troop"];
+          for (let ci = 0; ci < manifest.length; ci++) {
+            const ck = manifest[ci];
+            const ox = (ci - (manifest.length - 1) / 2) * (ck === "troop" ? 3.8 : 7.5);
+            const oz = -11.5 - (ck === "troop" ? rnd(0, 6) : ci * 2.2);
+            spawnUnit("enemy", ck, lc.x + ox, lc.z + oz, Math.PI);
+          }
+          if (firstBeach) toast("🚤 LANDING CRAFT BEACHED! T-90Ms, BTR-82As & RATNIK TROOPS STORMING PEPINO BEACH!", "red");
         }
       }
       blips.push({ x: lc.x, z: lc.z, side: "enemy", kind: "lcac", col: "#fb923c", r: 5.2, shape: "sq", dead: false });
+    }
+
+    // -----------------------------------------------------------------
+    // E. FALLING TU-160 HEAVY BOMBER FAB-500 CARPET BOMBS!
+    // -----------------------------------------------------------------
+    for (let i = B.bombs.length - 1; i >= 0; i--) {
+      const b = B.bombs[i];
+      b.life -= dt;
+      b.vy -= 26 * dt;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      b.mesh.position.set(b.x, b.y, b.z);
+      b.mesh.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz);
+      if (Math.random() < dt * 20) spawnQ(0, b.x, b.y, b.z, 0, 0.5, 0, 0.7, 1.1, 0.35, 0.35, 0.38, 0, 0.35);
+      const gy = Math.max(0.05, groundH(b.x, b.z));
+      if (b.y <= gy || b.life <= 0) {
+        battleBoom(b.x, gy + 0.6, b.z, 1.45);
+        if (window.DGM_MIL && window.DGM_MIL.tr) {
+          window.DGM_MIL.tr.ring(b.x, gy + 0.5, b.z, 26, 0xff8c32, 0.7);
+        }
+        emitSmoke(b.x, gy + 1.4, b.z, 1.1, 4.0, 1.0, 0.45);
+        for (const a of B.allies) {
+          if (!a.dead && a.kind !== "air" && Math.hypot(a.x - b.x, a.z - b.z) < 16) damageUnit(a, 32, false);
+        }
+        if (B.introT <= 0 && Math.hypot(D.x - b.x, D.z - b.z) < 130) camState.shake = Math.min(0.65, camState.shake + 0.22);
+        scene.remove(b.mesh);
+        B.bombs.splice(i, 1);
+      }
     }
 
     // Step Cruise Missiles (Tomahawks, Typhoon SLBMs, Moskits!)
@@ -1207,10 +1608,11 @@ function initBattleMode() {
           triggerCarrierDamage(m.dmg);
         } else if (m.side === "ally") {
           for (const s of B.enemyNavy) if (!s.dead && !s.sinking && Math.hypot(s.x - m.x, s.z - m.z) < s.radius + 24) damageShip(s, m.dmg, false);
+          for (const lc of B.landingCraft) if (!lc.dead && Math.hypot(lc.x - m.x, lc.z - m.z) < 22) damageUnit(lc, m.dmg, false);
           for (const e of B.enemies) if (!e.dead && Math.hypot(e.x - m.x, e.z - m.z) < 22) damageUnit(e, m.dmg, false);
-          if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.boom(m.x, Math.max(1, m.y), m.z, 1.35);
+          battleBoom(m.x, Math.max(1, m.y), m.z, 1.35);
         } else {
-          if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.boom(m.x, Math.max(1, m.y), m.z, 0.95);
+          battleBoom(m.x, Math.max(1, m.y), m.z, 0.95);
         }
         scene.remove(m.mesh);
         B.missiles.splice(i, 1);
@@ -1237,7 +1639,9 @@ function initBattleMode() {
       }
     }
 
-    // Step Ground & Air Battle Units (M1A2, T-90M, BTR-82A, Troopers, Su-35S, Su-57, F-14D!)
+    // -----------------------------------------------------------------
+    // F. STEP GROUND & AIR UNITS (Tu-160 Heavy Bombers, F-14D/F-22, Su-35S/Su-57, Armor & Troops!)
+    // -----------------------------------------------------------------
     const allUnits = B.allies.concat(B.enemies);
     for (const u of allUnits) {
       if (u.dead) {
@@ -1245,7 +1649,12 @@ function initBattleMode() {
         if (u.kind !== "troop" && u.deadT < 8 && Math.random() < dt * 8) emitSmoke(u.x, u.y + 1.4, u.z, 0.5, 1.9, 0.5, 0.25);
         continue;
       }
-      blips.push({ x: u.x, z: u.z, side: u.side, kind: u.kind, dead: false });
+      blips.push({
+        x: u.x, z: u.z, side: u.side, kind: u.kind, dead: false,
+        col: u.variant === "tu160" ? "#facc15" : undefined,
+        r: u.variant === "tu160" ? 6.8 : undefined,
+        shape: u.variant === "tu160" ? "star" : undefined
+      });
       if (u.mesh.userData && u.mesh.userData.badge) u.mesh.userData.badge.rotation.y += dt * 2.8;
       if (u.flashT > 0) {
         u.flashT -= dt;
@@ -1258,32 +1667,101 @@ function initBattleMode() {
       u.fireCd -= dt;
 
       if (u.kind === "air") {
+        const isBomber = u.variant === "tu160";
         if (u.crashing) {
-          u.vy -= 18 * dt;
+          u.vy -= (isBomber ? 14 : 18) * dt;
           u.x += Math.sin(u.h) * u.speed * dt; u.z += Math.cos(u.h) * u.speed * dt; u.y += u.vy * dt;
-          u.roll += dt * 4.2;
-          u.mesh.position.set(u.x, u.y, u.z); u.mesh.rotation.set(0.45, u.h, u.roll, "YXZ");
-          if (Math.random() < dt * 28) emitSmoke(u.x, u.y, u.z, 0.8, 2.2, 0.6, 0.3);
-          if (u.y <= groundH(u.x, u.z) + 1.5) damageUnit(u, 999, false);
+          u.roll += dt * (isBomber ? 1.8 : 4.2);
+          u.mesh.position.set(u.x, u.y, u.z); u.mesh.rotation.set(0.42, u.h, u.roll, "YXZ");
+          if (Math.random() < dt * (isBomber ? 44 : 28)) {
+            emitSmoke(u.x + rnd(-3, 3), u.y, u.z + rnd(-3, 3), isBomber ? 1.6 : 0.8, isBomber ? 4.8 : 2.2, isBomber ? 1.2 : 0.6, 0.32);
+            if (isBomber) emitSparks(u.x, u.y, u.z, 6);
+          }
+          if (u.y <= Math.max(0.5, groundH(u.x, u.z)) + 2.0) damageUnit(u, 999, false);
           continue;
         }
-        u.orbitAng += dt * (u.side === "ally" ? 0.36 : -0.34);
-        const tx = B.zone.x + Math.cos(u.orbitAng) * u.orbitR;
-        const tz = B.zone.z + Math.sin(u.orbitAng) * u.orbitR + 65;
-        const ty = 58 + Math.sin(u.orbitAng * 2 + u.phase) * 14;
+
+        if (isBomber) {
+          // Colossal Tu-160 "Blackjack" Heavy Strategic Bomber: straight-in V-formation air raid pass, then wide bombing circuit!
+          if (u.raidRun) {
+            u.h = lerp(u.h, Math.PI, Math.min(1, dt * 2.0));
+            u.roll = lerp(u.roll, 0, Math.min(1, dt * 3.0));
+            u.x += Math.sin(u.h) * u.speed * dt;
+            u.z += Math.cos(u.h) * u.speed * dt;
+            u.y = lerp(u.y, u.cruiseAlt, Math.min(1, dt * 1.2));
+            if (u.z < B.zone.z - 190) {
+              u.raidRun = false;
+              u.orbitAng = Math.atan2(u.z - (B.zone.z + 65), u.x - B.zone.x);
+            }
+          } else {
+            u.orbitAng -= dt * 0.14;
+            const tx = B.zone.x + Math.cos(u.orbitAng) * u.orbitR;
+            const tz = B.zone.z + Math.sin(u.orbitAng) * u.orbitR + 85;
+            const wantH = Math.atan2(tx - u.x, tz - u.z);
+            const dh = wrapA(wantH - u.h);
+            u.h += clamp(dh, -0.55 * dt, 0.55 * dt);
+            u.roll = lerp(u.roll, clamp(-dh * 0.75, -0.28, 0.28), Math.min(1, dt * 3.0));
+            u.x += Math.sin(u.h) * u.speed * dt;
+            u.z += Math.cos(u.h) * u.speed * dt;
+            u.y = lerp(u.y, u.cruiseAlt + Math.sin(u.orbitAng + u.phase) * 6, Math.min(1, dt * 1.1));
+          }
+          u.mesh.position.set(u.x, u.y, u.z); u.mesh.rotation.set(0, u.h, u.roll, "YXZ");
+          // Thick quad high-altitude jet contrails behind the 4 NK-32 afterburners!
+          if (Math.random() < dt * 28) {
+            const rx = Math.cos(u.h), rz = -Math.sin(u.h);
+            const bx = u.x - Math.sin(u.h) * 14, bz = u.z - Math.cos(u.h) * 14;
+            for (const off of [-4.2, 4.2]) {
+              spawnQ(0, bx + rx * off, u.y - 1.5, bz + rz * off, 0, 0, 0, 2.2, 1.35, 0.94, 0.96, 1.0, 0, 0);
+            }
+          }
+          // Carpet-bombing sticks of FAB-500 iron bombs when passing over the coast & boardwalk!
+          const overTarget = u.z < B.zone.z + 220 && u.z > B.zone.z - 220 && Math.abs(u.x - B.zone.x) < 280;
+          if (u.bombBurst > 0) {
+            u.bombStep -= dt;
+            if (u.bombStep <= 0) {
+              dropBomberBomb(u);
+              u.bombBurst--;
+              u.bombStep = 0.36;
+            }
+          } else if (overTarget) {
+            u.bombCd -= dt;
+            if (u.bombCd <= 0) {
+              u.bombBurst = 3;
+              u.bombStep = 0;
+              u.bombCd = rnd(5.2, 6.8);
+            }
+          }
+          continue;
+        }
+
+        // Engaged Air Superiority Fighters (Allied F-14D / F-22 vs Enemy Su-35S / Su-57)!
+        const foe = nearestFoe(u);
+        let tx, ty, tz;
+        if (foe && foe.kind === "air" && Math.hypot(foe.x - u.x, foe.z - u.z) < 560) {
+          // Actively bank & intercept opposing bombers & fighters overhead!
+          tx = foe.x + Math.sin(foe.h || 0) * 32;
+          tz = foe.z + Math.cos(foe.h || 0) * 32;
+          ty = clamp((foe.y || 88) + Math.sin(C.gameTime * 1.4 + u.phase) * 8, 56, 138);
+        } else {
+          u.orbitAng += dt * (u.side === "ally" ? 0.38 : -0.35);
+          tx = B.zone.x + Math.cos(u.orbitAng) * u.orbitR;
+          tz = B.zone.z + Math.sin(u.orbitAng) * u.orbitR + 80;
+          ty = 72 + Math.sin(u.orbitAng * 2 + u.phase) * 16;
+        }
         const wantH = Math.atan2(tx - u.x, tz - u.z);
         const dh = wrapA(wantH - u.h);
-        u.h += clamp(dh, -1.7 * dt, 1.7 * dt);
-        u.roll = lerp(u.roll, clamp(-dh * 1.4, -0.78, 0.78), Math.min(1, dt * 5));
-        u.x += Math.sin(u.h) * u.speed * dt; u.z += Math.cos(u.h) * u.speed * dt; u.y = lerp(u.y, ty, Math.min(1, dt * 1.4));
+        u.h += clamp(dh, -1.9 * dt, 1.9 * dt);
+        u.roll = lerp(u.roll, clamp(-dh * 1.5, -0.86, 0.86), Math.min(1, dt * 5));
+        u.x += Math.sin(u.h) * u.speed * dt; u.z += Math.cos(u.h) * u.speed * dt; u.y = lerp(u.y, ty, Math.min(1, dt * 1.8));
         u.mesh.position.set(u.x, u.y, u.z); u.mesh.rotation.set(0, u.h, u.roll, "YXZ");
-        if (Math.random() < dt * 14) spawnQ(0, u.x - Math.sin(u.h) * 8, u.y, u.z - Math.cos(u.h) * 8, 0, 0, 0, 1.1, 0.55, 0.92, 0.95, 1, 0, 0);
+        if (Math.random() < dt * 18) spawnQ(0, u.x - Math.sin(u.h) * 8, u.y, u.z - Math.cos(u.h) * 8, 0, 0, 0, 1.25, 0.65, 0.92, 0.95, 1, 0, 0);
         if (u.fireCd <= 0) {
-          const foe = nearestFoe(u);
-          if (foe && Math.hypot(foe.x - u.x, foe.z - u.z) < 380) {
-            fireShot(u, foe.x, (foe.y || 0) + 1.2, foe.z, true);
-            u.fireCd = rnd(1.4, 2.5);
-          } else u.fireCd = 0.8;
+          if (foe && Math.hypot(foe.x - u.x, foe.z - u.z) < 420) {
+            const aimY = foe.kind === "air" ? foe.y : (foe.y || 0) + 1.5;
+            fireShot(u, foe.x, aimY, foe.z, true);
+            if (foe.kind === "air") fireShot(u, foe.x + rnd(-2, 2), aimY + rnd(-1, 1), foe.z + rnd(-2, 2), false);
+            u.fireCd = foe.kind === "air" ? rnd(0.85, 1.55) : rnd(1.5, 2.5);
+          } else u.fireCd = 0.65;
         }
         continue;
       }
@@ -1293,10 +1771,12 @@ function initBattleMode() {
       if (foe) {
         const dx = foe.x - u.x, dz = foe.z - u.z, d = Math.hypot(dx, dz) || 1;
         const wantH = Math.atan2(dx, dz);
-        if (d > standOff) {
+        // Keep defending coastal forces on Pepino Beach sand rather than wading out into deep ocean!
+        const blockedBySea = u.side === "ally" && foe.kind === "lcac" && u.z > 374;
+        if (d > standOff && !blockedBySea) {
           u.h += wrapA(wantH - u.h) * Math.min(1, dt * (u.kind === "troop" ? 6 : 2.5));
           const nx = u.x + Math.sin(u.h) * u.speed * dt, nz = u.z + Math.cos(u.h) * u.speed * dt;
-          if (!solidAt(nx, nz)) { u.x = nx; u.z = nz; }
+          if (!solidAt(nx, nz) && !(u.side === "ally" && nz > 382)) { u.x = nx; u.z = nz; }
           if (u.kind === "troop" && u.mesh.userData.legL) {
             u.phase += dt * 11;
             u.mesh.userData.legL.rotation.x = Math.sin(u.phase) * 0.55;
@@ -1310,8 +1790,9 @@ function initBattleMode() {
           u.tYaw += wrapA((wantH - u.h) - u.tYaw) * Math.min(1, dt * 3.8);
           u.mesh.userData.turret.rotation.y = u.tYaw;
         }
-        if (u.fireCd <= 0 && d < 175) {
-          fireShot(u, foe.x, (foe.y || 0) + 1.1, foe.z, u.kind === "tank");
+        const fireRange = foe.kind === "lcac" ? 220 : 175;
+        if (u.fireCd <= 0 && d < fireRange) {
+          fireShot(u, foe.x, (foe.y || 0) + (foe.kind === "lcac" ? 1.8 : 1.1), foe.z, u.kind === "tank");
           u.fireCd = u.kind === "tank" ? rnd(2.1, 3.4) : rnd(0.55, 1.35);
           if (u.kind === "tank" && Math.hypot(D.x - u.x, D.z - u.z) < 160 && Math.random() < 0.45) sfxGun();
         }
@@ -1331,9 +1812,17 @@ function initBattleMode() {
         const tgts = s.side === "ally" ? B.enemies : B.allies;
         for (const t of tgts) {
           if (t.dead) continue;
-          const r = t.kind === "air" ? 6.5 : t.kind === "troop" ? 1.8 : 3.6;
+          const r = t.variant === "tu160" ? 13.0 : t.kind === "air" ? 7.2 : t.kind === "troop" ? 1.8 : 3.6;
           if (Math.hypot(t.x - s.x, (t.y + (t.kind === "air" ? 0 : 1.1)) - s.y, t.z - s.z) < r) {
             damageUnit(t, s.dmg, false); hit = true; break;
+          }
+        }
+      }
+      if (!hit && s.side === "ally") {
+        for (const lc of B.landingCraft) {
+          if (lc.dead) continue;
+          if (Math.hypot(lc.x - s.x, lc.z - s.z) < 9.5 && Math.abs((lc.y + 1.8) - s.y) < 5.0) {
+            damageUnit(lc, s.dmg * 0.22, false); hit = true; break;
           }
         }
       }
@@ -1357,10 +1846,12 @@ function initBattleMode() {
 
     window.__dgmBattleBlips = blips;
 
-    // Auto-reinforce Dilly Army if allies drop low, and escalate waves when all enemies fall!
+    // Auto-reinforce Dilly Army & CAP fighters if allies drop low, and escalate waves when all enemies + approaching craft fall!
     const aliveA = B.allies.filter((u) => !u.dead).length;
-    const aliveE = B.enemies.filter((u) => !u.dead).length + B.enemyNavy.filter((s) => !s.dead).length;
-    if (aliveA <= 2 && aliveE > 0) spawnAlliedReinforcements(false);
+    const aliveAAir = B.allies.filter((u) => !u.dead && u.kind === "air").length;
+    const aliveEAir = B.enemies.filter((u) => !u.dead && u.kind === "air").length;
+    const aliveE = B.enemies.filter((u) => !u.dead).length + B.enemyNavy.filter((s) => !s.dead).length + B.landingCraft.filter((l) => !l.dead && !l.unloaded).length;
+    if ((aliveA <= 6 && aliveE > 0) || (aliveAAir <= 1 && aliveEAir >= 2)) spawnAlliedReinforcements(false);
     if (aliveE === 0) {
       if (B.waveClearCd <= 0) {
         B.waveClearCd = 4.2;
@@ -1383,6 +1874,8 @@ function initBattleMode() {
   window.DGM_BATTLE = {
     start: (zone) => startBattle(zone),
     stop: () => stopBattle(),
+    skipIntro: () => skipIntro(),
+    setIntroT: (t) => { B.introT = t; introBar.style.display = t > 0 ? "flex" : "none"; },
     reinforce: () => spawnAlliedReinforcements(true),
     callNavy: () => callDillyNavy(),
     sinkCarrierNow: () => triggerCarrierDamage(120),
@@ -1391,20 +1884,36 @@ function initBattleMode() {
     dillyNavy: DILLY_NAVY,
     get enemyNavy() { return B.enemyNavy; },
     get landingCraft() { return B.landingCraft; },
+    get patriots() { return B.patriots; },
+    get allies() { return B.allies; },
+    get enemies() { return B.enemies; },
     get state() {
+      const pendingCargo = B.landingCraft.filter((l) => !l.dead && !l.unloaded).reduce((s, l) => s + (l.cargo ? l.cargo.length : 0), 0);
       return {
         active: B.active,
         wave: B.wave,
+        phase: B.phase,
+        introActive: B.introT > 0,
+        introT: +B.introT.toFixed(2),
         zone: B.zone,
         copsDisabled: B.active && !!W.noHeat && cops.length === 0,
         kills: B.kills,
         allyKills: B.allyKills,
         alliesAlive: B.allies.filter((u) => !u.dead).length,
+        alliesTotal: B.allies.filter((u) => !u.dead).length + B.patriots.length + (B.navyCalled ? DILLY_NAVY.length : 0),
+        allyAirAlive: B.allies.filter((u) => !u.dead && u.kind === "air").length,
+        patriotsCount: B.patriots.length,
+        patriotMissiles: B.patriotMissiles.length,
         enemiesAlive: B.enemies.filter((u) => !u.dead).length,
+        enemiesTotal: B.enemies.filter((u) => !u.dead).length + B.enemyNavy.filter((s) => !s.dead).length + B.landingCraft.filter((l) => !l.dead).length + pendingCargo,
+        bombersAlive: B.enemies.filter((e) => !e.dead && !e.crashing && e.variant === "tu160").length,
+        su35Alive: B.enemies.filter((e) => !e.dead && !e.crashing && e.variant === "su35").length,
+        su57Alive: B.enemies.filter((e) => !e.dead && !e.crashing && e.variant === "su57").length,
         enemyShipsAlive: B.enemyNavy.filter((s) => !s.dead).length,
         landingCraft: B.landingCraft.filter((l) => !l.dead).length,
-        su35Alive: B.enemies.filter((e) => !e.dead && e.variant === "su35").length,
-        su57Alive: B.enemies.filter((e) => !e.dead && e.variant === "su57").length,
+        beachedCraft: B.landingCraft.filter((l) => !l.dead && l.beached).length,
+        unloadedCraft: B.landingCraft.filter((l) => l.unloaded).length,
+        bombs: B.bombs.length,
         carrierHp: Math.round(B.carrierHp),
         carrierSinking: B.carrierSinking,
         carrierSunk: B.carrierSunk,
@@ -1415,7 +1924,7 @@ function initBattleMode() {
       };
     }
   };
-  console.info("[dgm-battle] Enhanced Invasion Mode (No Cops, T-90M, BTR-82A, Landing Craft, Su-35/Su-57, Enemy Navy + Typhoon Sub, Sinking CVN-69 & Dilly's Naval Base) ready!");
+  console.info("[dgm-battle] Air Raid + Slow Sea Approach Invasion Mode (Tu-160 Heavy Bombers, MIM-104 Patriot Air Defense, F-14D/F-22 CAP, 6 Landing Craft & Full-Scale Combined Arms) ready!");
 }
 
 if (window.DGM_CORE) initBattleMode();
