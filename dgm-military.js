@@ -761,7 +761,8 @@ const RUNWAYS = [
   { id: "GKF 09", x0: AP.runway.x0 + 60, z0: AP.runway.z, x1: AP.runway.x1 - 50, z1: AP.runway.z, y: AP.y, h: Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 0 },
   { id: "GKF 27", x0: AP.runway.x1 - 60, z0: AP.runway.z, x1: AP.runway.x0 + 50, z1: AP.runway.z, y: AP.y, h: -Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 160 },
   { id: "BRINE 09", x0: BS.strip.x0 + 24, z0: BS.strip.z, x1: BS.strip.x1 - 24, z1: BS.strip.z, y: BS.y, h: Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 90 },
-  { id: "BRINE 27", x0: BS.strip.x1 - 24, z0: BS.strip.z, x1: BS.strip.x0 + 24, z1: BS.strip.z, y: BS.y, h: -Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 190 }
+  { id: "BRINE 27", x0: BS.strip.x1 - 24, z0: BS.strip.z, x1: BS.strip.x0 + 24, z1: BS.strip.z, y: BS.y, h: -Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 190 },
+  { id: "CVN-69", x0: -355, z0: 690, x1: -165, z1: 690, y: 14.2, h: Math.PI / 2, w: 42, len: 190, pref: 75, carrier: true }
 ];
 const AIR = {
   jet: { name: "DW-1 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.25, roll: 1.85, yaw: 0.65, grip: 4.5, auth: 56, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
@@ -1611,7 +1612,16 @@ function updateAir(v, dt, active) {
       // Smooth reverse pushback so you can back out of hangars or reposition easily
       s = Math.max(-7.5, s - 6.5 * dt);
     } else {
-      s += thrust * dt;
+      const onDeck = v.y > 12.5 && v.x > -380 && v.x < -140 && Math.abs(v.z - 690) < 28;
+      const catBoost = onDeck && active && (v.throttle > 0.72 || v.abOn) && !groundBraking && s < P.rotate * 1.35;
+      if (catBoost) {
+        s += (thrust + 66) * dt;
+        if (Math.random() < 0.85) C.emitSmoke(v.x, v.y + 0.4, v.z, 0.55, 2.2, 0.4, 0.95);
+        if (!v.catShot) { v.catShot = true; sfxAbIgnite(); camState.shake += 0.35; C.toast("💨 USS GHERKIN STEAM CATAPULT SHOT!", "gold"); }
+      } else {
+        if (s < 5) v.catShot = false;
+        s += thrust * dt;
+      }
       const decel = 0.45 + (groundBraking ? P.gBrake : 0);
       s -= Math.sign(s) * Math.min(Math.abs(s), decel * dt);
       s -= (P.drag + P.brakeDrag * v.brakeT) * s * Math.abs(s) * dt;
@@ -1630,7 +1640,18 @@ function updateAir(v, dt, active) {
     v.q.setFromEuler(_e.set(-v.groundPitch, h1, 0, "YXZ"));
     fwdOf(v, f);
     v.vel.set(Math.sin(h1) * s, 0, Math.cos(h1) * s);
-    v.x += v.vel.x * dt; v.z += v.vel.z * dt; v.y = gY(v.x, v.z);
+    v.x += v.vel.x * dt; v.z += v.vel.z * dt;
+    const prevY = v.y, nextG = gY(v.x, v.z);
+    if (prevY > 10 && nextG < prevY - 4 && s > 22) {
+      // Clean launch off the USS Gherkin carrier bow!
+      v.onGround = false; v.catShot = false;
+      v.q.setFromEuler(_e.set(-0.14, h1, 0, "YXZ"));
+      fwdOf(v, f);
+      v.vel.copy(f).multiplyScalar(Math.max(s, P.rotate * 1.15)); v.vel.y = Math.max(v.vel.y, 8.2);
+      C.toast("🛫 LAUNCHED OFF USS GHERKIN CVN-69!", "gold");
+    } else {
+      v.y = nextG;
+    }
     if (C.solidAt(v.x, v.z) && Math.abs(s) > 2.5) {
       if (Math.abs(s) > 34) { crashAir(v, "TAXIED INTO A BUILDING"); return; }
       v.x -= v.vel.x * dt * 2.2; v.z -= v.vel.z * dt * 2.2; v.vel.multiplyScalar(-0.25); C.sfxCrash(6); C.emitSparks(v.x, v.y + 1, v.z, 8);
@@ -1725,11 +1746,18 @@ function updateAir(v, dt, active) {
         emitTireSmoke(v, sink > 8 ? 14 : 8);
         sfxTouchdown(sink);
         camState.shake += clamp(sink / 16, 0.06, 0.42);
+        const onCarrier = g > 12.5 && v.x > -380 && v.x < -140 && Math.abs(v.z - 690) < 28;
+        if (onCarrier) {
+          v.vel.multiplyScalar(0.24);
+          C.emitSparks(v.x, g + 0.3, v.z, 18);
+          camState.shake += 0.35;
+        }
         if (active) {
           v.ammoMsl = v === jet ? 8 : 0; v.ammoRkt = v === hog ? 38 : 0; v.ammoBomb = v === hog ? 6 : 0;
           v.ammoGun = v === jet ? 480 : v === hog ? 1350 : v === darkstar ? 600 : v === sr71 ? 0 : 1800; v.flares = v === gunship ? 120 : 60; v.hp = P.hp;
           if (v === gunship) { v.ammo25 = 1800; v.ammo40 = 120; v.ammo105 = 40; }
-          if (sink < 3.5) { C.toast("🧈 BUTTER LANDING! +$250 · REARMED & REPAIRED", "gold"); C.addCash(250, "GREASED IT"); }
+          if (onCarrier) { C.toast("🪝 WIRE #3 CAUGHT! USS GHERKIN CARRIER LANDING! +$400", "gold"); C.addCash(400, "CARRIER TRAP"); }
+          else if (sink < 3.5) { C.toast("🧈 BUTTER LANDING! +$250 · REARMED & REPAIRED", "gold"); C.addCash(250, "GREASED IT"); }
           else if (sink < 9.5) { C.toast("🛬 CLEAN TOUCHDOWN! +$100 · REARMED & REPAIRED", "gold"); C.addCash(100, "SOLID LANDING"); }
           else { C.toast("💥 HARD LANDING — GEAR HELD! · REARMED & REPAIRED", "gold"); C.emitSparks(v.x, g + 0.3, v.z, 12); }
         }
