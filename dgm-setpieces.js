@@ -45,9 +45,16 @@ function initSetpieces() {
   // 1. REALISTIC NIMITZ-CLASS SUPERCARRIER (USS GHERKIN · CVN-69)
   //    Anchored south of Pepino Beach at x = -260, z = 690, deckY = 14.2
   // ===================================================================
-  const CARRIER = { x: -260, z: 690, len: 248, w: 56, deckY: 14.2, radar: null, radar2: null, awacs: null, flag: null };
+  const CARRIER = { x: -260, z: 690, len: 248, w: 56, deckY: 14.2, radar: null, radar2: null, awacs: null, flag: null, root: null, sunk: false, sinkT: 0 };
   {
     const cx = CARRIER.x, cz = CARRIER.z, dy = CARRIER.deckY;
+    const carrierRoot = new THREE.Group();
+    carrierRoot.position.set(cx, 0, cz);
+    const carrierPivot = new THREE.Group();
+    carrierPivot.position.set(-cx, 0, -cz);
+    carrierRoot.add(carrierPivot);
+    scene.add(carrierRoot);
+    CARRIER.root = carrierRoot;
     const parts = [], mParts = [];
     const pb = (x, y, z, w, h, d, col, ry = 0, rx = 0, rz = 0, t = parts) => t.push([G.box, MX(x, y, z, rx, ry, rz, w, h, d), col]);
     const pc = (x, y, z, r, h, col, rx = 0, ry = 0, rz = 0, t = parts) => t.push([G.cyl, MX(x, y, z, rx, ry, rz, r, h, r), col]);
@@ -155,7 +162,7 @@ function initSetpieces() {
     radar.position.set(ix + 5, dy + 38.4, iz + 0.3);
     radar.add(new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.95, 0.55), metalMat));
     radar.add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.5, 1.1), deckMat));
-    scene.add(radar);
+    carrierPivot.add(radar);
     CARRIER.radar = radar;
 
     const radar2 = new THREE.Group();
@@ -163,7 +170,7 @@ function initSetpieces() {
     const latMat = new THREE.MeshStandardMaterial({ color: 0xb8c4d0, roughness: 0.42, metalness: 0.55 });
     for (const ry of [-1.25, 0, 1.25]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 0.22), latMat); bar.position.y = ry; radar2.add(bar); }
     for (const rx of [-3.2, -1.6, 0, 1.6, 3.2]) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 0.24), latMat); rib.position.x = rx; radar2.add(rib); }
-    scene.add(radar2);
+    carrierPivot.add(radar2);
     CARRIER.radar2 = radar2;
 
     // Fluttering Gherkin Navy Ensign Flag atop the mast gaff!
@@ -177,7 +184,7 @@ function initSetpieces() {
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fcv), side: THREE.DoubleSide })
     );
     flagMesh.position.set(ix + 1.5, dy + 34.6, iz + 0.3);
-    scene.add(flagMesh);
+    carrierPivot.add(flagMesh);
     CARRIER.flag = flagMesh;
 
     // --- 1D. SLEEK HINGED JET BLAST DEFLECTORS, 4 ARRESTING WIRES, OPTICAL MEATBALL & DECK CLUTTER ---
@@ -205,7 +212,7 @@ function initSetpieces() {
     awacsDome.position.set(ex0 - 0.5, dy + 4.35, ez0);
     awacsDome.add(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.42, 20), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })));
     awacsDome.add(new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.48, 0.55), new THREE.MeshStandardMaterial({ color: 0x1e293b })));
-    scene.add(awacsDome);
+    carrierPivot.add(awacsDome);
     CARRIER.awacs = awacsDome;
     // 2 Static Folded-Wing Naval Strike Jets parked neatly along the starboard forward apron!
     for (const [px, pz, pyaw] of [[cx + 52, cz + 18.8, -0.55], [cx + 76, cz + 18.5, -0.65]]) {
@@ -278,7 +285,7 @@ function initSetpieces() {
     deckPlane.rotation.x = -Math.PI / 2;
     deckPlane.position.set(cx, dy + 0.04, cz);
     deckPlane.receiveShadow = true;
-    scene.add(deckPlane);
+    carrierPivot.add(deckPlane);
 
     // Island illuminated "69" billboards (both flight-deck side & sea side + bow hull numbers!)
     const icv = document.createElement("canvas"); icv.width = 256; icv.height = 256;
@@ -296,11 +303,11 @@ function initSetpieces() {
     ]) {
       const iSign = new THREE.Mesh(new THREE.PlaneGeometry(sc, sc), iMat);
       iSign.position.set(sx, sy, sz); iSign.rotation.y = ry;
-      scene.add(iSign);
+      carrierPivot.add(iSign);
     }
 
-    const m1 = new THREE.Mesh(merge(parts), deckMat); m1.castShadow = true; m1.receiveShadow = true; m1.matrixAutoUpdate = false; m1.updateMatrix(); scene.add(m1);
-    const m2 = new THREE.Mesh(merge(mParts), metalMat); m2.castShadow = true; m2.receiveShadow = true; m2.matrixAutoUpdate = false; m2.updateMatrix(); scene.add(m2);
+    const m1 = new THREE.Mesh(merge(parts), deckMat); m1.castShadow = true; m1.receiveShadow = true; m1.matrixAutoUpdate = false; m1.updateMatrix(); carrierPivot.add(m1);
+    const m2 = new THREE.Mesh(merge(mParts), metalMat); m2.castShadow = true; m2.receiveShadow = true; m2.matrixAutoUpdate = false; m2.updateMatrix(); carrierPivot.add(m2);
   }
 
   // ===================================================================
@@ -604,14 +611,17 @@ function initSetpieces() {
   // 3. DECK HEIGHT HOOK (Carrier Flight Deck + Train Flatbeds + Dill Tower Roof)
   // ===================================================================
   window.__dgmDeckH = function (x, z, y) {
-    // USS Gherkin CVN-69 Flight Deck (y = 14.2) + port angled deck overhang
-    const inMainDeck = x >= CARRIER.x - 125 && x <= CARRIER.x + 125 && z >= CARRIER.z - 33 && z <= CARRIER.z + 27.5;
-    if (inMainDeck && (y == null || y >= 9.0)) return CARRIER.deckY;
-    // Walkable Stern Swim-Up Boat Dock & Boarding Ramp (x = cx - 134 to cx - 101, z = cz + 10..18)
-    if (x >= CARRIER.x - 134.5 && x <= CARRIER.x - 101 && Math.abs(z - (CARRIER.z + 14)) <= 4.2) {
-      if (x <= CARRIER.x - 125.5) return 0.65;
-      const t = clamp((x - (CARRIER.x - 125.5)) / 24.5, 0, 1);
-      return lerp(0.65, CARRIER.deckY, t);
+    // USS Gherkin CVN-69 Flight Deck (y = 14.2) + port angled deck overhang (disabled if sunk!)
+    const afloat = !CARRIER.sunk && (!CARRIER.root || CARRIER.root.position.y > -2.5);
+    if (afloat) {
+      const inMainDeck = x >= CARRIER.x - 125 && x <= CARRIER.x + 125 && z >= CARRIER.z - 33 && z <= CARRIER.z + 27.5;
+      if (inMainDeck && (y == null || y >= 9.0)) return CARRIER.deckY + (CARRIER.root ? CARRIER.root.position.y : 0);
+      // Walkable Stern Swim-Up Boat Dock & Boarding Ramp (x = cx - 134 to cx - 101, z = cz + 10..18)
+      if (x >= CARRIER.x - 134.5 && x <= CARRIER.x - 101 && Math.abs(z - (CARRIER.z + 14)) <= 4.2) {
+        if (x <= CARRIER.x - 125.5) return 0.65;
+        const t = clamp((x - (CARRIER.x - 125.5)) / 24.5, 0, 1);
+        return lerp(0.65, CARRIER.deckY, t);
+      }
     }
     // Dill Tower Base Jump Roof Pad
     if (dillTop && Math.abs(x - dillTop[0]) < 11 && Math.abs(z - dillTop[2]) < 11) {
@@ -1209,16 +1219,18 @@ function initSetpieces() {
   const prevTick = window.__dgmUpdateExp;
   window.__dgmUpdateExp = function (dt) {
     if (prevTick) prevTick(dt);
-    if (CARRIER.radar) CARRIER.radar.rotation.y += dt * 1.45;
-    if (CARRIER.radar2) CARRIER.radar2.rotation.y -= dt * 0.92;
-    if (CARRIER.awacs) CARRIER.awacs.rotation.y += dt * 2.1;
-    if (CARRIER.flag) CARRIER.flag.rotation.y = Math.sin(C.gameTime * 5.2) * 0.28;
-    // Carrier deck navigation beacons, optical IFLOLS meatball glow & masthead strobes
-    dynGlow.add(CARRIER.x - 122, CARRIER.deckY + 1.2, CARRIER.z - 25, 0.2, 1.0, 0.45, 3.8, 0.85);
-    dynGlow.add(CARRIER.x + 120, CARRIER.deckY + 1.2, CARRIER.z - 25, 1.0, 0.25, 0.2, 3.8, 0.85);
-    dynGlow.add(CARRIER.x - 60, CARRIER.deckY + 2.4, CARRIER.z - 26.5, 1.0, 0.55, 0.12, 4.2, 0.92); // optical meatball glow!
-    dynGlow.add(CARRIER.x - 27, CARRIER.deckY + 39.2, CARRIER.z + 23.1, 1.0, 0.15, 0.12, 4.8, 0.92);
-    dynGlow.add(CARRIER.x - 129, 1.2, CARRIER.z + 14, 0.2, 0.95, 0.55, 4.2, 0.85); // stern swim-up dock beacon!
+    if (!CARRIER.sunk) {
+      if (CARRIER.radar) CARRIER.radar.rotation.y += dt * 1.45;
+      if (CARRIER.radar2) CARRIER.radar2.rotation.y -= dt * 0.92;
+      if (CARRIER.awacs) CARRIER.awacs.rotation.y += dt * 2.1;
+      if (CARRIER.flag) CARRIER.flag.rotation.y = Math.sin(C.gameTime * 5.2) * 0.28;
+      // Carrier deck navigation beacons, optical IFLOLS meatball glow & masthead strobes
+      dynGlow.add(CARRIER.x - 122, CARRIER.deckY + 1.2, CARRIER.z - 25, 0.2, 1.0, 0.45, 3.8, 0.85);
+      dynGlow.add(CARRIER.x + 120, CARRIER.deckY + 1.2, CARRIER.z - 25, 1.0, 0.25, 0.2, 3.8, 0.85);
+      dynGlow.add(CARRIER.x - 60, CARRIER.deckY + 2.4, CARRIER.z - 26.5, 1.0, 0.55, 0.12, 4.2, 0.92); // optical meatball glow!
+      dynGlow.add(CARRIER.x - 27, CARRIER.deckY + 39.2, CARRIER.z + 23.1, 1.0, 0.15, 0.12, 4.8, 0.92);
+      dynGlow.add(CARRIER.x - 129, 1.2, CARRIER.z + 14, 0.2, 0.95, 0.55, 4.2, 0.85); // stern swim-up dock beacon!
+    }
     for (const bp of BASE_PADS) if (bp.pad && bp.pad.userData.ring) bp.pad.userData.ring.rotation.z += dt * 1.2;
     if (C.mode === "game" || C.mode === "trailer") updateTrain(dt);
     updateSkydive(dt);
