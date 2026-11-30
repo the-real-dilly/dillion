@@ -2411,102 +2411,165 @@ const rusRktGeo = new THREE.CylinderGeometry(0.09, 0.09, 1.35, 8); rusRktGeo.rot
 
 function buildRussianTank() {
   const root = new THREE.Group();
-  // Low-profile Soviet olive hull + rusty armor patches
+  const matOlive = MAT.rusOlive, matRust = MAT.rusRust, matDark = MAT.dark, matSteel = MAT.steel;
+  // Sculpted low-profile T-72 Soviet hull with glacis plate & sponsons
   mesh(polyLoft([
-    hex6(-3.4, 1.62, 1.38, 1.05, 1.48, 0.45, 1.42),
-    hex6(-1.8, 1.72, 1.44, 1.08, 1.56, 0.45, 1.5),
-    hex6(2.1, 1.72, 1.44, 1.08, 1.56, 0.45, 1.5),
-    hex6(3.55, 1.58, 0.96, 0.82, 1.46, 0.56, 1.4)
-  ]), MAT.rusOlive, root);
-  mesh(boxG(1.15, 0.08, 1.25), MAT.rusRust, root, 0.42, 1.44, -1.6); // rusty engine deck patch
-  mesh(boxG(0.75, 0.42, 1.6), MAT.rusRust, root, -1.7, 0.95, 0.5); // rusty skirt patch
-  // Track runs + 5 iconic large Soviet road wheels per side
-  for (const s of [-1, 1]) {
-    mesh(boxG(0.62, 0.95, 6.75), MAT.rubber, root, s * 1.44, 0.5, 0.05);
-    mesh(boxG(0.68, 0.34, 6.95), MAT.rusOlive, root, s * 1.48, 1.08, 0.05);
-    for (let i = 0; i < 5; i++) {
-      mesh(cylX(0.42, 0.58, 14), MAT.dark, root, s * 1.45, 0.44, -2.2 + i * 1.12);
-      mesh(cylX(0.24, 0.62, 12), MAT.rusOlive, root, s * 1.45, 0.44, -2.2 + i * 1.12);
-    }
+    hex6(-3.55, 1.66, 1.42, 1.06, 1.48, 0.44, 1.48),
+    hex6(-1.85, 1.76, 1.48, 1.10, 1.56, 0.42, 1.56),
+    hex6(2.15, 1.76, 1.48, 1.10, 1.56, 0.42, 1.56),
+    hex6(3.62, 1.62, 0.98, 0.80, 1.44, 0.56, 1.44)
+  ]), matOlive, root);
+  // Kontakt-1 ERA reactive armor bricks on glacis (a couple slightly rusty/crooked!)
+  for (let i = -3; i <= 3; i++) {
+    mesh(boxG(0.38, 0.12, 0.34), i === 1 ? matRust : matOlive, root, i * 0.42, 1.32, 2.86, 0.36, 0, i === -2 ? 0.08 : 0);
+    mesh(boxG(0.38, 0.12, 0.34), i === -1 ? matRust : matOlive, root, i * 0.42, 1.14, 3.24, 0.36);
   }
-  // Classic twin rear external diesel fuel drums + smoky exhaust + snorkel log
-  for (const s of [-0.72, 0.72]) mesh(cylX(0.32, 1.18, 12), MAT.rusRust, root, s, 1.32, -3.55);
-  mesh(cylZ(0.11, 0.11, 1.2, 8), MAT.dark, root, -1.35, 1.28, -3.25); // exhaust stub
-  mesh(cylX(0.16, 2.7, 8), MAT.rusRust, root, 0, 0.95, -3.62); // unditching log
-  // Detachable cast hemisphere "frying-pan" dome turret (pops off on Turret Toss!)
-  const turret = new THREE.Group(); turret.position.set(0, 1.46, 0.15); root.add(turret);
-  const dome = mesh(new THREE.SphereGeometry(1.42, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), MAT.rusOlive, turret);
-  dome.scale.set(1.06, 0.72, 1.18);
-  mesh(boxG(0.75, 0.58, 0.65), MAT.dark, turret, 0, 0.42, 1.48); // mantlet
-  // Long 125mm barrel + bore evacuator
+  // Rear engine grille louvers, driver hatch + periscopes, headlights + brush guards, tow hooks
+  for (let i = 0; i < 7; i++) mesh(boxG(2.4, 0.05, 0.09), matDark, root, 0, 1.50, -1.85 - i * 0.21);
+  mesh(boxG(1.05, 0.06, 1.15), matRust, root, 0.46, 1.51, -1.45); // rusty weld patch
+  mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.08, 14), matOlive, root, 0, 1.50, 2.38);
+  mesh(boxG(0.46, 0.09, 0.09), MAT.glassDk, root, 0, 1.54, 2.75);
+  // Full ground-contact track loops + 6 ribbed Soviet road wheels + rear sprocket + front idler + ERA side skirts
+  for (const s of [-1, 1]) {
+    // Track runs (ground contact bottom, sloped front/rear climbs, upper return run, grouser tread links)
+    mesh(boxG(0.60, 0.10, 5.45), MAT.rubber, root, s * 1.45, 0.06, -0.02);
+    mesh(boxG(0.60, 0.08, 6.45), MAT.rubber, root, s * 1.45, 1.02, 0.02);
+    mesh(boxG(0.60, 0.10, 1.05), MAT.rubber, root, s * 1.45, 0.42, 3.04, -0.76);
+    mesh(boxG(0.60, 0.10, 1.08), MAT.rubber, root, s * 1.45, 0.44, -3.02, 0.76);
+    for (let k = 0; k < 20; k++) mesh(boxG(0.64, 0.06, 0.10), matDark, root, s * 1.45, 0.03, -2.55 + k * 0.27);
+    // Segmented armored side skirts + rusty ERA skirt patch + rubber mudflap
+    for (let i = 0; i < 6; i++) mesh(boxG(0.14, 0.46, 0.96), (s < 0 && i === 2) ? matRust : matOlive, root, s * 1.80, 0.96, 2.55 - i * 1.02, 0, 0, -s * 0.05);
+    mesh(boxG(0.06, 0.18, 6.4), matDark, root, s * 1.79, 0.64, 0.05);
+    // 6 large road wheels w/ steel hubcaps + rear toothed drive sprocket + front idler
+    for (let i = 0; i < 6; i++) {
+      const wz = -2.4 + i * 0.96;
+      mesh(cylX(0.39, 0.54, 16), matDark, root, s * 1.45, 0.48, wz);
+      mesh(cylX(0.24, 0.58, 12), matOlive, root, s * 1.45, 0.48, wz);
+      mesh(cylX(0.09, 0.62, 8), matSteel, root, s * 1.45, 0.48, wz);
+    }
+    mesh(cylX(0.37, 0.56, 14), matSteel, root, s * 1.45, 0.80, -3.32);
+    mesh(cylX(0.33, 0.52, 14), matDark, root, s * 1.45, 0.78, 3.30);
+    // Headlights w/ armored guards + rear red taillights
+    mesh(boxG(0.24, 0.16, 0.14), matDark, root, s * 1.24, 1.38, 3.45);
+    mesh(new THREE.CircleGeometry(0.06, 10), new THREE.MeshBasicMaterial({ color: 0xfef3c7, toneMapped: false }), root, s * 1.24, 1.38, 3.53);
+    mesh(boxG(0.30, 0.03, 0.22), matSteel, root, s * 1.24, 1.48, 3.48);
+    mesh(boxG(0.16, 0.10, 0.05), new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false }), root, s * 1.36, 1.34, -3.56);
+    // Twin external diesel fuel drums + straps
+    mesh(cylX(0.30, 1.15, 14), matRust, root, s * 0.72, 1.42, -3.65);
+    mesh(boxG(0.04, 0.64, 0.64), matDark, root, s * 0.48, 1.42, -3.65);
+    mesh(boxG(0.04, 0.64, 0.64), matDark, root, s * 0.96, 1.42, -3.65);
+  }
+  mesh(cylZ(0.11, 0.11, 1.2, 8), matDark, root, -1.35, 1.28, -3.25); // exhaust stub
+  mesh(cylX(0.15, 2.75, 10), new THREE.MeshStandardMaterial({ color: 0x5c3d22, roughness: 0.95 }), root, 0, 1.02, -3.68); // unditching log
+  // Detachable cast hemisphere "frying-pan" T-72 dome turret (pops off on Turret Toss!)
+  const turret = new THREE.Group(); turret.position.set(0, 1.48, 0.15); root.add(turret);
+  mesh(new THREE.CylinderGeometry(1.36, 1.42, 0.14, 20), matDark, turret, 0, 0.05, 0);
+  const dome = mesh(new THREE.SphereGeometry(1.44, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), matOlive, turret);
+  dome.scale.set(1.08, 0.72, 1.20);
+  // Cheek Kontakt-1 ERA wedges + Tucha smoke grenade tubes + Luna IR spotlight!
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) mesh(boxG(0.42, 0.34, 0.24), k === 1 && s > 0 ? matRust : matOlive, turret, s * (0.62 + k * 0.34), 0.42, 1.46 - k * 0.32, 0, s * 0.56);
+    for (let k = 0; k < 4; k++) mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 8), matDark, turret, s * (1.28 + k * 0.06), 0.64, 0.72 - k * 0.22, 0.85, 0, -s * 0.45);
+  }
+  mesh(boxG(0.32, 0.28, 0.28), matDark, turret, 0.66, 0.54, 1.56); // Luna IR searchlight
+  mesh(new THREE.CircleGeometry(0.11, 10), new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false }), turret, 0.66, 0.54, 1.71);
+  mesh(boxG(0.76, 0.56, 0.64), matDark, turret, 0, 0.42, 1.48); // mantlet
+  // Long 125mm barrel + thermal sleeve rings + bore evacuator + muzzle reference sensor
   const barrel = new THREE.Group(); barrel.position.set(0, 0.46, 1.6); turret.add(barrel);
-  mesh(cylZ(0.11, 0.09, 4.6, 12), MAT.rusOlive, barrel, 0, 0, 2.3);
-  mesh(cylZ(0.16, 0.16, 0.85, 12), MAT.rusRust, barrel, 0, 0, 2.05); // bore evacuator
-  mesh(cylZ(0.08, 0.08, 0.16, 10), MAT.dark, barrel, 0, 0, 4.62);
-  // Commander cupola + red star emblems on turret cheeks
-  mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.34, 12), MAT.rusOlive, turret, -0.45, 0.96, -0.2);
+  mesh(cylZ(0.11, 0.09, 4.7, 14), matOlive, barrel, 0, 0, 2.35);
+  for (const bz of [1.1, 2.8, 3.7, 4.3]) mesh(cylZ(0.115, 0.115, 0.08, 12), matDark, barrel, 0, 0, bz);
+  mesh(cylZ(0.165, 0.165, 0.85, 14), matRust, barrel, 0, 0, 2.08); // rusty bore evacuator
+  mesh(cylZ(0.085, 0.085, 0.18, 10), matDark, barrel, 0, 0, 4.72);
+  // Commander cupola + roof DShK heavy MG + radio antenna + red star emblems on turret cheeks
+  mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.34, 14), matOlive, turret, -0.45, 0.96, -0.2);
+  mesh(boxG(0.16, 0.18, 0.45), matDark, turret, -0.45, 1.24, 0.05);
+  mesh(cylZ(0.028, 0.028, 1.15, 8), matDark, turret, -0.45, 1.26, 0.75);
+  mesh(new THREE.CylinderGeometry(0.014, 0.02, 2.2, 6), matDark, turret, 0.72, 1.72, -0.85);
   for (const s of [-1, 1]) {
     const st = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), starDecalMat);
-    st.position.set(s * 1.42, 0.48, 0.25); st.rotation.y = s * Math.PI / 2; turret.add(st);
+    st.position.set(s * 1.46, 0.48, -0.15); st.rotation.y = s * Math.PI / 2; turret.add(st);
   }
-  // Comical welded "cope cage" slatted metal roof rack
+  // Comical welded "cope cage" slatted metal roof rack (Budget Surplus signature!)
   for (const [cx, cz] of [[-0.92, -0.75], [0.92, -0.75], [-0.92, 0.75], [0.92, 0.75]]) {
-    mesh(boxG(0.06, 0.85, 0.06), MAT.rusRust, turret, cx, 1.32, cz);
+    mesh(boxG(0.06, 0.88, 0.06), matRust, turret, cx, 1.34, cz);
   }
-  for (let i = -2; i <= 2; i++) mesh(boxG(2.05, 0.05, 0.09), MAT.rusRust, turret, 0, 1.74, i * 0.36);
-  for (const sx of [-0.95, 0.95]) mesh(boxG(0.06, 0.06, 1.62), MAT.rusRust, turret, sx, 1.74, 0);
+  for (let i = -2; i <= 2; i++) mesh(boxG(2.05, 0.05, 0.09), matRust, turret, 0, 1.76, i * 0.36);
+  for (const sx of [-0.95, 0.95]) mesh(boxG(0.06, 0.06, 1.62), matRust, turret, sx, 1.76, 0);
   const flash = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6), MAT.add(0xffaa30, 0.95));
-  flash.position.set(0, 0, 4.75); flash.visible = false; barrel.add(flash);
+  flash.position.set(0, 0, 4.85); flash.visible = false; barrel.add(flash);
   root.userData = { turret, barrel, flash };
   return root;
 }
 
 function buildRussianJet() {
   const root = new THREE.Group();
-  // Iconic MiG-21 pencil-tube bare-metal fuselage
-  mesh(cylZ(0.58, 0.72, 11.4, 14), MAT.rusSilver, root, 0, 0, 0.2);
-  mesh(cylZ(0.72, 0.62, 1.8, 14), MAT.rusSilver, root, 0, 0, 6.4); // forward nose ring
-  mesh(cylZ(0.54, 0.54, 0.4, 14), MAT.dark, root, 0, 0, 7.22); // open intake mouth
-  // Iconic MiG-21 green radar shock cone protruding from nose intake!
-  const cone = mesh(new THREE.ConeGeometry(0.36, 1.65, 14), MAT.rusCone, root, 0, 0, 7.65, Math.PI / 2);
-  void cone;
-  // Dorsal avionics spine + framed bubble canopy
-  mesh(boxG(0.46, 0.42, 7.4), MAT.rusOlive, root, 0, 0.68, -0.8);
-  const can = mesh(new THREE.SphereGeometry(0.56, 14, 10), MAT.canopyClr, root, 0, 0.64, 3.25);
-  can.scale.set(0.82, 0.72, 2.35);
-  // Sharp cropped delta wings + red stars + underwing rocket pods
+  const matMig = new THREE.MeshPhysicalMaterial({ color: 0xbac4ce, map: panelTex, roughness: 0.40, metalness: 0.34, clearcoat: 0.22, envMapIntensity: 1.35 });
+  // Smooth tapered lofted MiG-21bis "Fishbed/Flopbed" fuselage (nose intake lip -> waist -> exhaust tail)
+  mesh(polyLoft([
+    round(7.35, 0.56, 0.56, 0, 16),
+    round(6.6, 0.68, 0.68, 0, 16),
+    round(4.4, 0.76, 0.76, 0, 16),
+    round(1.0, 0.80, 0.78, 0, 16),
+    round(-2.6, 0.74, 0.74, 0, 16),
+    round(-5.5, 0.58, 0.58, 0, 16)
+  ], false, true), matMig, root);
+  // Metallic intake lip ring + recessed black intake throat + iconic green MiG-21 radar shock cone + nose pitot probe!
+  mesh(new THREE.TorusGeometry(0.55, 0.07, 10, 20), MAT.steel, root, 0, 0, 7.34);
+  mesh(cylZ(0.52, 0.52, 0.35, 16), MAT.dark, root, 0, 0, 7.18);
+  mesh(new THREE.ConeGeometry(0.38, 1.75, 16), MAT.rusCone, root, 0, 0, 7.68, Math.PI / 2);
+  mesh(cylZ(0.022, 0.012, 1.7, 6), MAT.steel, root, 0, -0.42, 8.05); // under-nose pitot boom
+  // Blended dorsal avionics spine + framed bubble canopy with pilot helmet inside!
+  mesh(polyLoft([
+    hex6(2.5, 0.28, 1.02, 0.78, 0.34, 0.62, 0.20),
+    hex6(-1.5, 0.30, 1.04, 0.76, 0.36, 0.60, 0.22),
+    hex6(-4.8, 0.20, 0.92, 0.68, 0.26, 0.52, 0.14)
+  ]), MAT.rusOlive, root);
+  const can = mesh(new THREE.SphereGeometry(0.58, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), MAT.canopyClr, root, 0, 0.58, 3.35);
+  can.scale.set(0.84, 0.92, 2.55);
+  mesh(new THREE.SphereGeometry(0.19, 10, 8), MAT.white, root, 0, 0.88, 3.35); // pilot helmet
+  mesh(boxG(0.36, 0.28, 0.42), MAT.dark, root, 0, 0.66, 3.15); // ejection seat headrest
+  // Sharp cropped delta wings + boundary-layer wing fences + red stars + UB-16 rocket pods + R-3S Atoll missiles!
   for (const s of [-1, 1]) {
-    const w = mesh(wingPanel(
-      { x: s * 0.65, y: -0.05, zLE: 2.3, zTE: -2.6, t: 0.22 },
-      { x: s * 4.75, y: -0.18, zLE: -1.65, zTE: -2.65, t: 0.08 }
-    ), MAT.rusSilver, root);
-    void w;
-    // Red star wing roundels (top & bottom)
-    for (const wy of [0.12, -0.22]) {
-      const st = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), starDecalMat);
-      st.position.set(s * 2.75, wy, -1.35); st.rotation.x = -Math.PI / 2; root.add(st);
-    }
-    // Swept horizontal tailplane
     mesh(wingPanel(
-      { x: s * 0.55, y: -0.05, zLE: -4.1, zTE: -5.4, t: 0.12 },
-      { x: s * 2.25, y: -0.1, zLE: -5.1, zTE: -5.65, t: 0.06 }
-    ), MAT.rusSilver, root);
-    // Rusty underwing rocket pod
-    mesh(cylZ(0.2, 0.2, 1.75, 10), MAT.rusRust, root, s * 2.4, -0.38, -0.65);
+      { x: s * 0.72, y: -0.05, zLE: 2.45, zTE: -2.65, t: 0.24 },
+      { x: s * 4.85, y: -0.16, zLE: -1.65, zTE: -2.68, t: 0.09 }
+    ), matMig, root);
+    mesh(boxG(0.05, 0.24, 1.85), MAT.steel, root, s * 2.95, 0.06, -1.45); // iconic MiG-21 wing fence!
+    for (const wy of [0.10, -0.22]) {
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.18), starDecalMat);
+      st.position.set(s * 2.85, wy, -1.35); st.rotation.x = -Math.PI / 2; root.add(st);
+    }
+    // Swept horizontal stabilators
+    mesh(wingPanel(
+      { x: s * 0.55, y: -0.04, zLE: -3.95, zTE: -5.35, t: 0.12 },
+      { x: s * 2.35, y: -0.10, zLE: -5.05, zTE: -5.65, t: 0.06 }
+    ), matMig, root);
+    // Inboard rusty UB-16 rocket pod + outboard R-3S Atoll IR air-to-air missile
+    mesh(boxG(0.08, 0.34, 0.9), MAT.dark, root, s * 2.15, -0.24, -0.65);
+    mesh(cylZ(0.21, 0.21, 1.85, 12), MAT.rusRust, root, s * 2.15, -0.44, -0.65);
+    mesh(cylZ(0.08, 0.08, 2.35, 10), MAT.white, root, s * 3.55, -0.36, -1.45);
+    mesh(new THREE.ConeGeometry(0.08, 0.34, 10), MAT.dark, root, s * 3.55, -0.36, -0.12, Math.PI / 2);
   }
-  // Tall swept vertical tailfin + red star insignia on both sides
+  // Tall swept vertical tailfin + ventral stabilizer fin + red star insignia on both sides
   const fin = mesh(new THREE.ExtrudeGeometry((() => {
-    const sh = new THREE.Shape(); sh.moveTo(-2.6, 0.55); sh.lineTo(-4.7, 3.15); sh.lineTo(-5.65, 3.15); sh.lineTo(-5.35, 0.55); sh.closePath(); return sh;
-  })(), { depth: 0.14, bevelEnabled: false }), MAT.rusSilver, root, 0.07, 0, 0);
+    const sh = new THREE.Shape(); sh.moveTo(-2.5, 0.55); sh.lineTo(-4.7, 3.25); sh.lineTo(-5.68, 3.25); sh.lineTo(-5.38, 0.55); sh.closePath(); return sh;
+  })(), { depth: 0.14, bevelEnabled: false }), matMig, root, 0.07, 0, 0);
   fin.rotation.y = -Math.PI / 2;
+  const vfin = mesh(new THREE.ExtrudeGeometry((() => {
+    const sh = new THREE.Shape(); sh.moveTo(-3.2, -0.60); sh.lineTo(-5.1, -1.42); sh.lineTo(-5.45, -1.42); sh.lineTo(-5.35, -0.60); sh.closePath(); return sh;
+  })(), { depth: 0.10, bevelEnabled: false }), matMig, root, 0.05, 0, 0);
+  vfin.rotation.y = -Math.PI / 2;
   for (const s of [-1, 1]) {
-    const fst = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), starDecalMat);
-    fst.position.set(s * 0.1, 2.05, -4.65); fst.rotation.y = s * Math.PI / 2; root.add(fst);
+    const fst = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), starDecalMat);
+    fst.position.set(s * 0.11, 2.08, -4.65); fst.rotation.y = s * Math.PI / 2; root.add(fst);
   }
-  // Exhaust nozzle + sputtering orange flame
-  mesh(cylZ(0.48, 0.56, 0.9, 14), MAT.nozzle, root, 0, 0, -5.75);
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.4, 10, 1, true), MAT.add(0xff7a1a, 0.78));
-  flame.rotation.x = -Math.PI / 2; flame.position.set(0, 0, -7.8); root.add(flame);
+  // Metallic exhaust nozzle + dual-core sputtering orange/blue Mach-diamond flame
+  mesh(cylZ(0.46, 0.56, 0.95, 16), MAT.nozzle, root, 0, 0, -5.85);
+  const flame = new THREE.Group(); flame.position.set(0, 0, -6.3); root.add(flame);
+  const outer = new THREE.Mesh(new THREE.ConeGeometry(0.44, 3.8, 12, 1, true), MAT.add(0xff7a1a, 0.80));
+  outer.rotation.x = -Math.PI / 2; outer.position.z = -1.9; flame.add(outer);
+  const core = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.0, 10, 1, true), MAT.add(0xbae6fd, 0.88));
+  core.rotation.x = -Math.PI / 2; core.position.z = -1.0; flame.add(core);
   root.userData = { flame };
   return root;
 }

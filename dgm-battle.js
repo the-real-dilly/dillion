@@ -16,6 +16,8 @@
 //    (cleanly refloated when Invasion Mode ends)!
 // =====================================================================
 
+const EK_MOD = await import("./dgm-enemy-models.js" + new URL(import.meta.url).search);
+
 function initBattleMode() {
   const C = window.DGM_CORE;
   if (!C || window.__dgmBattleReady) return;
@@ -29,6 +31,7 @@ function initBattleMode() {
   } = C;
 
   const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+  const EK = EK_MOD.makeEnemyKit(C); // high-detail enemy force models (dgm-enemy-models.js)
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   const unitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.30 });
@@ -63,35 +66,22 @@ function initBattleMode() {
   // 1. HIGH-DETAIL GROUND, AMPHIBIOUS & AIR INVASION UNIT BUILDERS
   // -------------------------------------------------------------------
   function buildBattleTank(side) {
-    const ally = side === "ally";
+    if (side !== "ally") return EK.tankT90();
     const root = new THREE.Group();
-    const cHull = ally ? 0x2d5e31 : 0x3d4734;
-    const cTrim = ally ? 0xfacc15 : 0xdc2626;
-    const cSkirt = ally ? 0x234727 : 0x323a2b;
-    const cDark = 0x16191e;
+    const cHull = 0x2d5e31, cTrim = 0xfacc15, cSkirt = 0x234727, cDark = 0x16191e;
     const hp = [
-      // Lower & upper sloped armored hull + glacis plate
       [G.box, MX(0, 0.92, 0, 0, 0, 0, 3.65, 0.98, 7.2), cHull],
       [G.box, MX(0, 1.05, 3.35, 0.42, 0, 0, 3.45, 0.56, 1.45), cHull],
-      [G.box, MX(0, 1.38, -2.6, 0, 0, 0, 3.1, 0.28, 1.6), 0x1f252c], // rear engine louvers
-      [G.box, MX(0, 1.54, -2.55, 0, 0, 0, 2.8, 0.14, 0.7), cTrim],   // faction recognition panel
-      // Armored side skirts & continuous tracks
+      [G.box, MX(0, 1.38, -2.6, 0, 0, 0, 3.1, 0.28, 1.6), 0x1f252c],
+      [G.box, MX(0, 1.54, -2.55, 0, 0, 0, 2.8, 0.14, 0.7), cTrim],
       [G.box, MX(-1.86, 0.62, 0, 0, 0, 0, 0.54, 0.88, 7.0), cDark],
       [G.box, MX(1.86, 0.62, 0, 0, 0, 0, 0.54, 0.88, 7.0), cDark],
       [G.box, MX(-1.95, 0.92, 0, 0, 0, 0, 0.18, 0.52, 6.9), cSkirt],
       [G.box, MX(1.95, 0.92, 0, 0, 0, 0, 0.18, 0.52, 6.9), cSkirt]
     ];
-    // Detailed road wheels (7 on M1A2 Abrams, 5 large Soviet road wheels on T-90M!)
-    const nW = ally ? 7 : 5;
-    for (let i = 0; i < nW; i++) {
-      const wz = -2.6 + i * (5.2 / (nW - 1));
+    for (let i = 0; i < 7; i++) {
+      const wz = -2.6 + i * (5.2 / 6);
       for (const s of [-1, 1]) hp.push([G.cyl, MX(s * 1.88, 0.48, wz, 0, 0, Math.PI / 2, 0.42, 0.42, 0.42), 0x262c34]);
-    }
-    if (!ally) {
-      // T-90M Contact-5/Relikt ERA explosive reactive armor bricks on glacis & skirts + twin rear fuel drums + snorkel!
-      for (let bx = -1.2; bx <= 1.2; bx += 0.6) hp.push([G.box, MX(bx, 1.22, 3.45, 0.42, 0, 0, 0.48, 0.22, 0.42), 0x4d5940]);
-      for (const s of [-0.95, 0.95]) hp.push([G.cyl, MX(s, 1.24, -3.85, 0, 0, Math.PI / 2, 0.34, 1.15, 0.34), 0x4a3f32]);
-      hp.push([G.cyl, MX(0, 0.92, -3.9, 0, 0, Math.PI / 2, 0.15, 2.8, 0.15), 0x5c422c]); // unditching log
     }
     const hullM = new THREE.Mesh(merge(hp), unitMat);
     hullM.castShadow = true; hullM.receiveShadow = true;
@@ -100,42 +90,23 @@ function initBattleMode() {
     const turret = new THREE.Group();
     turret.position.set(0, 1.52, 0.1);
     root.add(turret);
-    const tp = ally
-      ? [
-          // M1A2 Abrams angular composite wedge turret + bustle rack + CITV + .50 cal!
-          [G.box, MX(0, 0.46, -0.2, 0, 0, 0, 2.95, 0.84, 3.9), 0x346f38],
-          [G.box, MX(-0.82, 0.48, 1.75, 0, -0.32, 0, 1.25, 0.78, 1.15), 0x3b7d40], // left cheek wedge
-          [G.box, MX(0.82, 0.48, 1.75, 0, 0.32, 0, 1.25, 0.78, 1.15), 0x3b7d40],   // right cheek wedge
-          [G.box, MX(0, 0.56, -2.55, 0, 0, 0, 2.5, 0.56, 0.95), 0x1e293b],         // turret bustle rack
-          [G.box, MX(0, 0.92, -0.4, 0, 0, 0, 1.7, 0.16, 1.4), 0xfacc15],           // golden Dilly deck marking
-          [G.cyl, MX(0.7, 1.08, -0.2, 0, 0, 0, 0.38, 0.38, 0.38), 0x264d29],       // commander CITV cupola
-          [G.cyl, MX(0.7, 1.25, 0.55, Math.PI / 2, 0, 0, 0.05, 1.3, 0.05), 0x111827], // .50 cal MG
-          [G.cyl, MX(0, 0.46, 3.55, Math.PI / 2, 0, 0, 0.13, 5.2, 0.13), 0x2f3742],   // 120mm smoothbore
-          [G.cyl, MX(0, 0.46, 2.75, Math.PI / 2, 0, 0, 0.21, 0.95, 0.21), 0x3b7d40]   // bore evacuator
-        ]
-      : [
-          // T-90M "Proryv" cast dome turret with Relikt ERA arrowhead wedges & glowing red Shtora IR eyes!
-          [G.sph, MX(0, 0.42, 0, 0, 0, 0, 1.56, 0.74, 1.75), 0x434d35],
-          [G.box, MX(-1.05, 0.46, 1.15, 0, -0.45, 0, 1.25, 0.52, 0.48), 0x4f5a3e], // ERA wedge L
-          [G.box, MX(1.05, 0.46, 1.15, 0, 0.45, 0, 1.25, 0.52, 0.48), 0x4f5a3e],   // ERA wedge R
-          [G.box, MX(0, 0.84, -0.15, 0, 0, 0, 1.0, 0.22, 1.0), 0xdc2626],          // red invasion emblem
-          [G.box, MX(0, 0.48, -1.75, 0, 0, 0, 1.7, 0.46, 0.8), 0x2e3526],          // rear ammo bustle
-          [G.cyl, MX(0, 0.46, 3.45, Math.PI / 2, 0, 0, 0.13, 5.0, 0.13), 0x2b3139],// 125mm barrel
-          [G.cyl, MX(0, 0.46, 2.75, Math.PI / 2, 0, 0, 0.19, 0.85, 0.19), 0x4a543c]
-        ];
+    const tp = [
+      // M1A2 Abrams angular composite wedge turret + bustle rack + CITV + .50 cal!
+      [G.box, MX(0, 0.46, -0.2, 0, 0, 0, 2.95, 0.84, 3.9), 0x346f38],
+      [G.box, MX(-0.82, 0.48, 1.75, 0, -0.32, 0, 1.25, 0.78, 1.15), 0x3b7d40],
+      [G.box, MX(0.82, 0.48, 1.75, 0, 0.32, 0, 1.25, 0.78, 1.15), 0x3b7d40],
+      [G.box, MX(0, 0.56, -2.55, 0, 0, 0, 2.5, 0.56, 0.95), 0x1e293b],
+      [G.box, MX(0, 0.92, -0.4, 0, 0, 0, 1.7, 0.16, 1.4), 0xfacc15],
+      [G.cyl, MX(0.7, 1.08, -0.2, 0, 0, 0, 0.38, 0.38, 0.38), 0x264d29],
+      [G.cyl, MX(0.7, 1.25, 0.55, Math.PI / 2, 0, 0, 0.05, 1.3, 0.05), 0x111827],
+      [G.cyl, MX(0, 0.46, 3.55, Math.PI / 2, 0, 0, 0.13, 5.2, 0.13), 0x2f3742],
+      [G.cyl, MX(0, 0.46, 2.75, Math.PI / 2, 0, 0, 0.21, 0.95, 0.21), 0x3b7d40]
+    ];
     const turM = new THREE.Mesh(merge(tp), unitMat);
     turM.castShadow = true;
     turret.add(turM);
-    if (!ally) {
-      // Iconic glowing crimson T-90 "Shtora" IR dazzler eyes flanking the main gun!
-      for (const sx of [-0.58, 0.58]) {
-        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.25), glowRed);
-        eye.position.set(sx, 0.52, 1.52);
-        turret.add(eye);
-      }
-    }
 
-    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), ally ? glowGreen : glowRed);
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), glowGreen);
     badge.position.set(0, 4.3, 0);
     root.add(badge);
     root.userData = { turret, badge };
@@ -143,101 +114,31 @@ function initBattleMode() {
   }
 
   function buildBattleAPC() {
-    // Detailed Russian BTR-82A 8x8 Amphibious Armored Personnel Carrier!
-    const root = new THREE.Group();
-    const p = [
-      // Boat-shaped sloped amphibious hull
-      [G.box, MX(0, 1.15, 0, 0, 0, 0, 2.85, 1.25, 7.4), 0x464f39],
-      [G.box, MX(0, 1.48, 3.4, -0.45, 0, 0, 2.65, 0.82, 1.55), 0x464f39],   // sloped boat bow
-      [G.box, MX(0, 0.96, 3.85, 0.38, 0, 0, 2.55, 0.65, 0.85), 0x373f2d],   // lower bow keel
-      [G.box, MX(0, 1.62, 3.82, -0.65, 0, 0, 2.45, 0.14, 0.72), 0xdc2626],  // amphibious water-trim vane!
-      [G.box, MX(0, 1.82, 0.1, 0, 0, 0, 2.9, 0.22, 5.8), 0xdc2626],         // red invasion stripe
-      // Armored driver visors & side firing ports
-      [G.box, MX(0, 1.56, 2.85, -0.35, 0, 0, 1.9, 0.34, 0.16), 0x0f172a],
-      // Roof BPPU 30mm autocannon turret + coax spotlight + whip antenna
-      [G.cyl, MX(0, 2.18, 0.65, 0, 0, 0, 0.85, 0.68, 0.85), 0x363d2d],
-      [G.cyl, MX(0, 2.28, 2.45, Math.PI / 2, 0, 0, 0.08, 3.1, 0.08), 0x1f2937],
-      [G.cyl, MX(-0.95, 2.95, -1.8, 0, 0, 0, 0.03, 2.4, 0.03), 0x18181b]
-    ];
-    // 8 chunky off-road rubber wheels (4 per side!) with olive steel hubs
-    for (const wz of [-2.55, -0.85, 0.85, 2.55]) {
-      for (const wx of [-1.52, 1.52]) {
-        p.push([G.cyl, MX(wx, 0.56, wz, 0, 0, Math.PI / 2, 0.56, 0.38, 0.56), 0x15181c]);
-        p.push([G.cyl, MX(wx * 1.04, 0.56, wz, 0, 0, Math.PI / 2, 0.28, 0.40, 0.28), 0x464f39]);
-      }
-    }
-    const m = new THREE.Mesh(merge(p), unitMat);
-    m.castShadow = true; m.receiveShadow = true;
-    root.add(m);
-    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), glowRed);
-    badge.position.set(0, 3.9, 0);
-    root.add(badge);
-    root.userData = { badge };
-    return root;
+    // High-Detail Russian BTR-82A 8x8 Amphibious Armored Personnel Carrier
+    return EK.apcBTR82();
   }
 
   function buildLandingCraft() {
-    // Project 11770 "Serna" / LCAC Amphibious Water Landing Craft with lowering hydraulic assault ramp!
-    const root = new THREE.Group();
-    const p = [
-      // Wide pontoon assault hull + dark crimson waterline skirt
-      [G.box, MX(0, 0.65, 0, 0, 0, 0, 7.6, 1.35, 19.5), 0x3b424d],
-      [G.box, MX(0, 0.1, 0, 0, 0, 0, 7.9, 0.65, 20.0), 0x7f1d1d],
-      // Left & right armored cargo bay bulwarks + red invasion stripes
-      [G.box, MX(-3.45, 2.0, -0.5, 0, 0, 0, 0.72, 1.7, 17.5), 0x47515e],
-      [G.box, MX(3.45, 2.0, -0.5, 0, 0, 0, 0.72, 1.7, 17.5), 0x47515e],
-      [G.box, MX(-3.84, 2.0, 1.2, 0, 0, 0, 0.08, 0.45, 12.0), 0xdc2626],
-      [G.box, MX(3.84, 2.0, 1.2, 0, 0, 0, 0.08, 0.45, 12.0), 0xdc2626],
-      // Cargo well deck non-skid floor
-      [G.box, MX(0, 1.36, 0.5, 0, 0, 0, 6.2, 0.16, 16.5), 0x1e242c],
-      // Starboard armored bridge wheelhouse + dark windows + twin stern propulsion shrouds
-      [G.box, MX(2.1, 3.45, -6.2, 0, 0, 0, 3.1, 2.6, 5.2), 0x4b5563],
-      [G.box, MX(2.1, 3.85, -3.55, 0, 0, 0, 2.6, 0.85, 0.18), 0x0f2537],
-      [G.cyl, MX(2.1, 5.8, -6.5, 0, 0, 0, 0.14, 2.5, 0.14), 0x94a3b8],
-      [G.cyl, MX(-2.2, 2.5, -9.2, Math.PI / 2, 0, 0, 1.35, 1.8, 1.35), 0x262d36],
-      [G.cyl, MX(2.2, 2.5, -9.2, Math.PI / 2, 0, 0, 1.35, 1.8, 1.35), 0x262d36]
-    ];
-    const hull = new THREE.Mesh(merge(p), unitMat);
-    hull.castShadow = true; hull.receiveShadow = true;
-    root.add(hull);
-
-    // Animated Hinged Hydraulic Bow Assault Ramp (rotates forward onto Pepino Beach sand!)
-    const ramp = new THREE.Group();
-    ramp.position.set(0, 1.35, 9.75);
-    const rm = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.2, 0.35), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 }));
-    rm.position.set(0, 1.55, 0);
-    ramp.add(rm);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.4, 0.42), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    stripe.position.set(0, 2.75, 0);
-    ramp.add(stripe);
-    root.add(ramp);
-
-    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), glowRed);
-    badge.position.set(0, 7.6, 0);
-    root.add(badge);
-    root.userData = { ramp, badge };
-    return root;
+    // High-Detail Project 11770 "Serna" Amphibious Water Landing Craft with hydraulic bow ramp
+    return EK.landingCraft();
   }
 
   function buildTrooper(side) {
-    const ally = side === "ally";
+    if (side !== "ally") return EK.trooperRu();
     const root = new THREE.Group();
-    const torsoCol = ally ? 0x16a34a : 0x991b1b;
-    const helmCol = ally ? 0x84cc16 : 0x27272a;
-    const legCol = ally ? 0x1e3a28 : 0x2b2424;
     const body = new THREE.Mesh(merge([
-      [G.box, MX(0, 1.12, 0, 0, 0, 0, 0.56, 0.72, 0.34), torsoCol],
-      [G.box, MX(0, 1.15, -0.22, 0, 0, 0, 0.42, 0.48, 0.16), ally ? 0x14532d : 0x3f3f46], // tactical pack
+      [G.box, MX(0, 1.12, 0, 0, 0, 0, 0.56, 0.72, 0.34), 0x16a34a],
+      [G.box, MX(0, 1.15, -0.22, 0, 0, 0, 0.42, 0.48, 0.16), 0x14532d],
       [G.sph, MX(0, 1.66, 0, 0, 0, 0, 0.24, 0.25, 0.24), 0xe6b89c],
-      [G.sph, MX(0, 1.74, 0, 0, 0, 0, 0.28, 0.2, 0.29), helmCol],
+      [G.sph, MX(0, 1.74, 0, 0, 0, 0, 0.28, 0.2, 0.29), 0x84cc16],
       [G.box, MX(0.28, 1.12, 0.42, 0, 0, 0, 0.1, 0.12, 0.98), 0x18181b]
     ]), unitMat);
     body.castShadow = true;
     root.add(body);
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.72, 0.2), new THREE.MeshStandardMaterial({ color: legCol }));
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.72, 0.2), new THREE.MeshStandardMaterial({ color: 0x1e3a28 }));
     legL.position.set(-0.15, 0.38, 0); root.add(legL);
     const legR = legL.clone(); legR.position.x = 0.15; root.add(legR);
-    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), ally ? glowGreen : glowRed);
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), glowGreen);
     badge.position.set(0, 2.55, 0);
     root.add(badge);
     root.userData = { legL, legR, badge };
@@ -245,77 +146,37 @@ function initBattleMode() {
   }
 
   function buildBattleJet(side, variant = "su35") {
-    const ally = side === "ally";
-    const root = new THREE.Group();
-    let p;
-    if (ally) {
-      // Allied Dilly Navy F-14D / F/A-18 Twin-Tail Wingman!
-      p = [
-        [G.box, MX(0, 0, -0.5, 0, 0, 0, 2.6, 0.92, 12.6), 0x8d99a6],
-        [G.cone, MX(0, 0.02, 8.2, Math.PI / 2, 0, 0, 0.9, 4.6, 0.72), 0x1e293b],
-        [G.sph, MX(0, 0.65, 3.4, 0, 0, 0, 0.6, 0.58, 2.3), 0x1e4d6b],
-        [G.box, MX(-4.8, 0.1, -0.8, 0, -0.35, 0, 8.4, 0.18, 2.5), 0x9aa6b2],
-        [G.box, MX(4.8, 0.1, -0.8, 0, 0.35, 0, 8.4, 0.18, 2.5), 0x9aa6b2],
-        [G.box, MX(-5.4, 0.2, -1.0, 0, -0.35, 0, 2.4, 0.08, 0.8), 0x22c55e],
-        [G.box, MX(5.4, 0.2, -1.0, 0, 0.35, 0, 2.4, 0.08, 0.8), 0x22c55e],
-        [G.box, MX(-1.35, 1.45, -5.2, -0.25, 0, -0.14, 0.16, 2.6, 2.1), 0x1e293b],
-        [G.box, MX(1.35, 1.45, -5.2, -0.25, 0, 0.14, 0.16, 2.6, 2.1), 0x1e293b],
-        [G.box, MX(-1.45, 2.5, -5.4, -0.25, 0, -0.14, 0.18, 0.45, 1.8), 0xfacc15],
-        [G.box, MX(1.45, 2.5, -5.4, -0.25, 0, 0.14, 0.18, 0.45, 1.8), 0xfacc15]
-      ];
-    } else if (variant === "su57") {
-      // ENEMY Su-57 "FELON" 5th-Gen Stealth Fighter (Wide diamond fuselage, dark charcoal/crimson splinter, canted V-tails!)
-      p = [
-        [G.box, MX(0, 0, -0.5, 0, 0, 0, 3.6, 0.85, 14.2), 0x262c36],
-        [G.cone, MX(0, -0.02, 9.2, Math.PI / 2, 0, 0, 1.35, 5.4, 0.78), 0x3b4452],
-        [G.sph, MX(0, 0.52, 4.4, 0, 0, 0, 0.76, 0.62, 2.8), 0xd97706], // gold stealth canopy!
-        // Wide stealth diamond main wings + crimson splinter accents
-        [G.box, MX(-4.8, 0.0, -0.6, 0, -0.38, 0, 7.6, 0.2, 4.8), 0x333c48],
-        [G.box, MX(4.8, 0.0, -0.6, 0, 0.38, 0, 7.6, 0.2, 4.8), 0x333c48],
-        [G.box, MX(-5.4, 0.14, -0.4, 0, -0.38, 0, 2.8, 0.08, 2.2), 0xdc2626],
-        [G.box, MX(5.4, 0.14, -0.4, 0, 0.38, 0, 2.8, 0.08, 2.2), 0xdc2626],
-        // Wide-spaced twin thrust-vectoring nacelles + outward canted V-tails!
-        [G.box, MX(-1.55, -0.35, -2.5, 0, 0, 0, 1.15, 0.9, 9.2), 0x1c2129],
-        [G.box, MX(1.55, -0.35, -2.5, 0, 0, 0, 1.15, 0.9, 9.2), 0x1c2129],
-        [G.box, MX(-2.3, 1.45, -6.1, -0.28, 0, 0.38, 0.18, 2.8, 2.4), 0x262c36],
-        [G.box, MX(2.3, 1.45, -6.1, -0.28, 0, -0.38, 0.18, 2.8, 2.4), 0x262c36],
-        [G.box, MX(-2.65, 2.35, -6.3, -0.28, 0, 0.38, 0.22, 0.55, 1.1), 0xdc2626],
-        [G.box, MX(2.65, 2.35, -6.3, -0.28, 0, -0.38, 0.22, 0.55, 1.1), 0xdc2626]
-      ];
-    } else {
-      // ENEMY Su-35S "FLANKER-E" (Iconic long drooping Flanker nose, Russian blue-gray camo, twin splayed fins, R-77 pylons!)
-      p = [
-        [G.cyl, MX(0, 0.05, 0.4, Math.PI / 2, 0, 0, 0.96, 13.8, 0.96), 0x5d768e],
-        [G.cone, MX(0, -0.08, 9.6, Math.PI / 2 + 0.06, 0, 0, 0.94, 5.2, 0.94), 0x7b93aa], // drooping Flanker radome!
-        [G.sph, MX(0, 0.82, 4.6, 0, 0, 0, 0.66, 0.62, 2.4), 0x163246],
-        // Wide LERX strakes + swept Flanker wings + red star markings + R-77 underwing missiles!
-        [G.box, MX(-4.8, 0.05, -0.8, 0, -0.42, 0, 8.6, 0.2, 3.2), 0x6b859e],
-        [G.box, MX(4.8, 0.05, -0.8, 0, 0.42, 0, 8.6, 0.2, 3.2), 0x6b859e],
-        [G.box, MX(-5.8, 0.18, -1.4, 0, -0.42, 0, 2.0, 0.08, 1.4), 0xdc2626],
-        [G.box, MX(5.8, 0.18, -1.4, 0, 0.42, 0, 2.0, 0.08, 1.4), 0xdc2626],
-        [G.cyl, MX(-4.6, -0.35, -0.6, Math.PI / 2, 0, 0, 0.12, 3.4, 0.12), 0xf8fafc], // R-77 missile L
-        [G.cyl, MX(4.6, -0.35, -0.6, Math.PI / 2, 0, 0, 0.12, 3.4, 0.12), 0xf8fafc],  // R-77 missile R
-        // Twin under-belly intakes & twin long tailbooms + twin tall Flanker fins!
-        [G.box, MX(-1.35, -0.45, -2.2, 0, 0, 0, 1.05, 0.88, 9.6), 0x455a6e],
-        [G.box, MX(1.35, -0.45, -2.2, 0, 0, 0, 1.05, 0.88, 9.6), 0x455a6e],
-        [G.box, MX(-1.55, 1.75, -5.6, -0.22, 0, 0.08, 0.18, 3.2, 2.4), 0x5d768e],
-        [G.box, MX(1.55, 1.75, -5.6, -0.22, 0, -0.08, 0.18, 3.2, 2.4), 0x5d768e],
-        [G.box, MX(-1.58, 2.2, -5.8, -0.22, 0, 0.08, 0.22, 0.75, 0.85), 0xdc2626],
-        [G.box, MX(1.58, 2.2, -5.8, -0.22, 0, -0.08, 0.22, 0.75, 0.85), 0xdc2626],
-        [G.cyl, MX(0, 0.05, -7.8, Math.PI / 2, 0, 0, 0.35, 3.6, 0.35), 0x455a6e] // signature Flanker tail stinger!
-      ];
+    if (side !== "ally") {
+      const j = variant === "su57" ? EK.su57() : EK.su35();
+      const bd = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), glowRed);
+      bd.position.set(0, 4.4, 0); j.add(bd); j.userData.badge = bd;
+      return j;
     }
+    const root = new THREE.Group();
+    const p = [
+      // Allied Dilly Navy F-14D / F/A-18 Twin-Tail Wingman!
+      [G.box, MX(0, 0, -0.5, 0, 0, 0, 2.6, 0.92, 12.6), 0x8d99a6],
+      [G.cone, MX(0, 0.02, 8.2, Math.PI / 2, 0, 0, 0.9, 4.6, 0.72), 0x1e293b],
+      [G.sph, MX(0, 0.65, 3.4, 0, 0, 0, 0.6, 0.58, 2.3), 0x1e4d6b],
+      [G.box, MX(-4.8, 0.1, -0.8, 0, -0.35, 0, 8.4, 0.18, 2.5), 0x9aa6b2],
+      [G.box, MX(4.8, 0.1, -0.8, 0, 0.35, 0, 8.4, 0.18, 2.5), 0x9aa6b2],
+      [G.box, MX(-5.4, 0.2, -1.0, 0, -0.35, 0, 2.4, 0.08, 0.8), 0x22c55e],
+      [G.box, MX(5.4, 0.2, -1.0, 0, 0.35, 0, 2.4, 0.08, 0.8), 0x22c55e],
+      [G.box, MX(-1.35, 1.45, -5.2, -0.25, 0, -0.14, 0.16, 2.6, 2.1), 0x1e293b],
+      [G.box, MX(1.35, 1.45, -5.2, -0.25, 0, 0.14, 0.16, 2.6, 2.1), 0x1e293b],
+      [G.box, MX(-1.45, 2.5, -5.4, -0.25, 0, -0.14, 0.18, 0.45, 1.8), 0xfacc15],
+      [G.box, MX(1.45, 2.5, -5.4, -0.25, 0, 0.14, 0.18, 0.45, 1.8), 0xfacc15]
+    ];
     const m = new THREE.Mesh(merge(p), unitMat);
     m.castShadow = true;
     root.add(m);
-    // Twin glowing afterburner cones!
     for (const sx of [-1.25, 1.25]) {
       const fl = new THREE.Mesh(new THREE.ConeGeometry(0.42, 4.2, 8, 1, true), glowBurn);
       fl.rotation.x = -Math.PI / 2;
       fl.position.set(sx, -0.25, -8.8);
       root.add(fl);
     }
-    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), ally ? glowGreen : glowRed);
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), glowGreen);
     badge.position.set(0, 4.4, 0);
     root.add(badge);
     root.userData = { badge };
@@ -398,170 +259,18 @@ function initBattleMode() {
   }
 
   function buildEnemyDestroyer(hullNum = "610") {
-    // Russian Sovremenny-Class Guided-Missile Destroyer (quad Moskit launchers, twin 130mm turrets, red hull boards!)
-    const root = new THREE.Group();
-    const parts = [];
-    const pb = (x, y, z, w, h, d, col, ry = 0, rx = 0, rz = 0) => parts.push([G.box, MX(x, y, z, rx, ry, rz, w, h, d), col]);
-    const pc = (x, y, z, r, h, col, rx = 0, ry = 0, rz = 0) => parts.push([G.cyl, MX(x, y, z, rx, ry, rz, r, h, r), col]);
-
-    pb(0, 0.2, -2, 15.2, 3.0, 92, 0x7f1d1d);
-    pb(0, 3.1, -2, 16.8, 4.2, 96, 0x454e59);
-    // Sharp faceted Russian destroyer bow prow (replaces round cone!)
-    const bowSegs = [[48, 13.6, 12.2, 10], [56, 10.0, 8.8, 9], [63, 6.2, 5.4, 8], [69, 2.8, 2.2, 7], [73.5, 1.1, 0.9, 4.5]];
-    for (const [bzp, bw, rbw, bd] of bowSegs) {
-      pb(0, 3.25 + (bzp - 48) * 0.035, bzp, bw, 4.3 + (bzp - 48) * 0.05, bd, 0x454e59);
-      pb(0, 0.2, bzp - 1.5, rbw, 3.0, bd, 0x7f1d1d);
-      pb(0, 5.55 + (bzp - 48) * 0.04, bzp, bw * 0.88, 0.35, bd, 0x5c2424);
-    }
-    pb(0, 5.4, -2, 15.6, 0.45, 96, 0x5c2424); // classic Soviet rust-red weather deck!
-
-    // Twin 130mm turrets (bow & stern) + Iconic Quad Angled P-270 "Moskit" Anti-Ship Missile Canisters!
-    for (const tz of [36, -38]) {
-      pb(0, 6.7, tz, 3.8, 2.1, 4.4, 0x525c69);
-      for (const sx of [-0.45, 0.45]) pc(sx, 7.1, tz + (tz > 0 ? 4.8 : -4.8), 0.16, 6.2, 0x262d36, Math.PI / 2);
-    }
-    for (const s of [-1, 1]) {
-      for (let t = 0; t < 4; t++) {
-        pc(s * (6.2 + (t % 2) * 1.1), 8.2 + Math.floor(t / 2) * 1.2, 19, 0.58, 9.4, 0x991b1b, Math.PI / 2 - 0.34);
-      }
-    }
-    // Stepped Soviet bridge superstructure + massive funnel + pyramid radar tower
-    pb(0, 10.6, 6, 12.6, 9.2, 26, 0x4b5563);
-    pb(0, 14.0, 19.1, 10.6, 1.8, 0.35, 0x0f172a);
-    pb(0, 13.8, -12, 8.4, 9.2, 12, 0x3b4450);
-    pb(0, 18.8, -12, 8.6, 1.8, 12.2, 0x18181b); // soot-black funnel cap
-    pb(0, 21.5, 4, 3.6, 14.5, 3.6, 0x525c69);
-
-    const mesh = new THREE.Mesh(merge(parts), unitMat);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    root.add(mesh);
-
-    const radar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.6, 0.55), radarMat);
-    radar.position.set(0, 29.5, 4);
-    root.add(radar);
-
-    const numMat = new THREE.MeshBasicMaterial({ map: makeBoardTex(hullNum, "", "#1e293b", "#ef4444", "#ffffff", 256, 160), side: THREE.DoubleSide });
-    for (const s of [-1, 1]) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 3.8), numMat);
-      b.position.set(s * 8.6, 3.6, 36);
-      b.rotation.y = s * Math.PI / 2;
-      root.add(b);
-    }
-    root.userData = { radar };
-    return root;
+    // High-Detail Sovremenny-Class Guided-Missile Destroyer (smooth flared hull, twin AK-130, quad Moskit, Ka-27)
+    return EK.sovremenny(hullNum);
   }
 
   function buildTyphoonSub() {
-    // COLOSSAL RUSSIAN TYPHOON-CLASS BALLISTIC MISSILE SUBMARINE ("RED OCTOMATO" — Project 941 Akula!)
-    // Iconic 136m x 24m broad-beam twin-hull profile, 20 vertical SLBM missile hatches forward of aft conning tower!
-    const root = new THREE.Group();
-    const parts = [];
-    const pb = (x, y, z, w, h, d, col, ry = 0, rx = 0, rz = 0) => parts.push([G.box, MX(x, y, z, rx, ry, rz, w, h, d), col]);
-    const pc = (x, y, z, r, h, col, rx = 0, ry = 0, rz = 0) => parts.push([G.cyl, MX(x, y, z, rx, ry, rz, r, h, r), col]);
-    const ps = (x, y, z, rx, ry, rz, col) => parts.push([G.sph, MX(x, y, z, 0, 0, 0, rx, ry, rz), col]);
-
-    // Massive broad twin-pressure-hull casing (dark anechoic charcoal + crimson underwater waterline!)
-    pb(0, 1.6, 0, 23.5, 4.8, 108, 0x1d2229);
-    pb(0, -1.1, 0, 24.4, 2.2, 114, 0x7f1d1d);
-    ps(0, 0.8, 55, 11.8, 4.6, 22, 0x1d2229);  // massive rounded Typhoon bow!
-    ps(0, -1.0, 56, 12.1, 2.4, 21, 0x7f1d1d);
-    ps(0, 0.6, -54, 11.2, 4.2, 20, 0x1d2229); // tapered stern
-    // Retractable bow hydroplanes & towering aft vertical rudder fin
-    for (const s of [-1, 1]) pb(s * 14.5, 0.6, 48, 7.5, 0.55, 3.8, 0x262d36);
-    pb(0, 4.8, -68, 1.1, 11.5, 8.2, 0x1f252d);
-    pb(0, 4.8, -71, 1.2, 2.2, 2.2, 0xdc2626);
-
-    // 20 ICONIC VERTICAL SLBM BALLISTIC MISSILE SILO HATCHES (2 rows of 10 forward of the sail — 2 open & armed!!)
-    for (const sx of [-4.6, 4.6]) {
-      for (let i = 0; i < 10; i++) {
-        const hz = 42 - i * 6.4;
-        pc(sx, 4.25, hz, 2.35, 0.72, 0x2c343f);
-        if ((i === 2 && sx < 0) || (i === 4 && sx > 0)) {
-          // Open vertical ballistic missile launch silo with red hatch flipped up & SLBM warhead peeking out!
-          pc(sx, 4.55, hz, 1.65, 0.35, 0x0f172a);
-          pb(sx + (sx < 0 ? -2.2 : 2.2), 6.2, hz, 0.45, 3.6, 3.6, 0xdc2626);
-          pc(sx, 6.2, hz, 0.95, 3.4, 0xf8fafc);
-          parts.push([G.cone, MX(sx, 8.8, hz, 0, 0, 0, 0.95, 2.2, 0.95), 0xf97316]);
-        } else {
-          pc(sx, 4.68, hz, 1.85, 0.25, i % 3 === 0 ? 0xdc2626 : 0x3b4452); // red hazard silo lids!
-        }
-      }
-    }
-    // Iconic AFT-MOUNTED Typhoon Conning Tower / Sail with periscopes & white/red Russian markings!
-    pb(0, 8.8, -28, 6.4, 10.5, 24.5, 0x242a33);
-    ps(0, 8.8, -16, 3.2, 5.2, 4.2, 0x242a33);
-    pb(0, 12.6, -15.6, 5.2, 1.3, 0.3, 0x0f172a); // bridge lookout glass
-    pb(0, 11.8, -28, 6.65, 0.75, 22, 0xdc2626);  // crimson stripe on sail!
-    for (const mz of [-22, -25, -29]) pc(0, 16.5, mz, 0.22, 5.8, 0x94a3b8); // periscopes & comms masts
-
-    const mesh = new THREE.Mesh(merge(parts), unitMat);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    root.add(mesh);
-
-    const signMat = new THREE.MeshBasicMaterial({ map: makeBoardTex("TYPHOON · TK-208", "RED OCTOMATO", "#18181b", "#ef4444", "#fde047", 512, 160), side: THREE.DoubleSide });
-    for (const s of [-1, 1]) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 4.2), signMat);
-      b.position.set(s * 3.35, 8.8, -28);
-      b.rotation.y = s * Math.PI / 2;
-      root.add(b);
-    }
-    return root;
+    // High-Detail Project 941 Typhoon Ballistic Missile Submarine ("RED OCTOMATO" TK-208)
+    return EK.typhoon();
   }
 
   function buildEnemyCarrier() {
-    // Russian Kuznetsov-Class Ski-Jump Aircraft Carrier ("ADMIRAL KETCHUPOV · CV-063")!
-    const root = new THREE.Group();
-    const parts = [];
-    const pb = (x, y, z, w, h, d, col, ry = 0, rx = 0, rz = 0) => parts.push([G.box, MX(x, y, z, rx, ry, rz, w, h, d), col]);
-    const pc = (x, y, z, r, h, col, rx = 0, ry = 0, rz = 0) => parts.push([G.cyl, MX(x, y, z, rx, ry, rz, r, h, r), col]);
-
-    // Dark Soviet-navy charcoal hull + crimson waterline boot + flared flight deck
-    pb(0, 0.2, 0, 28, 3.6, 186, 0x7f1d1d);
-    pb(0, 5.4, 0, 34, 7.2, 198, 0x3b4450);
-    pb(0, 11.2, 0, 44, 4.4, 214, 0x2f3742);
-    pb(0, 13.8, -8, 48, 1.3, 188, 0x1c222a); // main dark flight deck
-    pb(-12, 13.8, -24, 14, 1.3, 128, 0x1c222a, 0.08); // angled port landing deck
-    // Crisp white & yellow Kuznetsov launch-lane deck markings!
-    for (const sx of [-19, 12]) pb(sx, 14.52, -10, 0.75, 0.1, 172, 0xf8fafc);
-    for (let dz = -75; dz <= 65; dz += 18) pb(-4, 14.52, dz, 0.85, 0.1, 9.5, 0xfacc15);
-
-    // ICONIC 14° UPSWEPT RUSSIAN BOW SKI-JUMP RAMP (+Z bow)!!
-    pb(0, 15.9, 98, 34, 1.5, 36, 0x262d36, 0, -0.22);
-    for (const sx of [-10, 6]) pb(sx, 16.85, 98, 1.1, 0.14, 34, 0xfacc15, 0, -0.22); // dual launch tracks on ski jump!
-    for (const sx of [-16.6, 16.6]) pb(sx, 16.9, 98, 0.65, 0.2, 35, 0xdc2626, 0, -0.22); // red ski-jump edge rails
-    pb(0, 12.2, 98, 30, 6.2, 30, 0x3b4450);
-
-    // Tall Heavy Kuznetsov Starboard Island Superstructure (x = +19) with Phased-Array Radars & Diesel Funnel!
-    pb(18.5, 22.8, -6, 9.5, 17.5, 36, 0x454e5c);
-    pb(18.5, 32.8, -14, 7.8, 7.5, 11, 0x27272a); // smoky diesel funnel!
-    pb(13.6, 26.5, -2, 0.35, 2.4, 20, 0x0f172a); // bridge glass
-    pb(18.5, 34.5, 5, 4.8, 12, 4.8, 0x525c69);   // phased-array radar tower
-    pc(18.5, 44, 5, 0.45, 9, 0x94a3b8);
-
-    // 3 Crisp Russian Su-35 / Su-57 Silhouettes parked on Admiral Ketchupov's flight deck!
-    for (const [jx, jz] of [[-12, 22], [-14, -12], [-10, -48]]) {
-      pb(jx, 15.3, jz, 2.8, 1.15, 14, 0x7a96b2, 0.25);
-      pb(jx, 15.3, jz, 12.5, 0.24, 3.8, 0x5d7894, 0.25);
-      pb(jx - 1.3, 16.6, jz - 4.8, 0.22, 2.6, 2.4, 0xdc2626, 0.25);
-      pb(jx + 1.3, 16.6, jz - 4.8, 0.22, 2.6, 2.4, 0xdc2626, 0.25);
-    }
-
-    const mesh = new THREE.Mesh(merge(parts), unitMat);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    root.add(mesh);
-
-    const radar = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.2, 0.6), radarMat);
-    radar.position.set(18.5, 48.5, 5);
-    root.add(radar);
-
-    const boardMat = new THREE.MeshBasicMaterial({ map: makeBoardTex("063", "ADMIRAL KETCHUPOV", "#18181b", "#ef4444", "#ffffff", 512, 192), side: THREE.DoubleSide });
-    for (const [bx, by, bz, ry] of [[13.5, 21, -6, -Math.PI / 2], [23.6, 21, -6, Math.PI / 2]]) {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(16, 6.2), boardMat);
-      s.position.set(bx, by, bz); s.rotation.y = ry;
-      root.add(s);
-    }
-    root.userData = { radar, funnel: V3(18.5, 36.8, -14) };
-    return root;
+    // High-Detail Admiral Ketchupov (CV-063) Kuznetsov-Class Ski-Jump Carrier with weathered deck texture
+    return EK.ketchupov();
   }
 
   // -------------------------------------------------------------------
@@ -1189,6 +898,10 @@ function initBattleMode() {
       dmg: isShell ? 40 : 10, life: 2.3
     });
     dynGlow.add(sx, sy, sz, from.side === "ally" ? 0.35 : 1.0, from.side === "ally" ? 1.0 : 0.32, 0.2, isShell ? 5.5 : 2.6, 0.95);
+    if (from.mesh && from.mesh.userData && from.mesh.userData.flash) {
+      from.mesh.userData.flash.visible = true;
+      from.flashT = 0.08;
+    }
   }
 
   function damageShip(s, dmg, byPlayer = false) {
@@ -1401,6 +1114,7 @@ function initBattleMode() {
     for (const s of B.enemyNavy) {
       if (s.dead) continue;
       if (s.mesh.userData && s.mesh.userData.radar && !s.sinking) s.mesh.userData.radar.rotation.y += dt * 1.9;
+      if (s.mesh.userData && s.mesh.userData.flag && !s.sinking) s.mesh.userData.flag.rotation.y = Math.sin(C.gameTime * 5.2 + s.x) * 0.28;
       if (s.kind === "carrier" && !s.sinking && Math.random() < dt * 12) {
         // Classic Kuznetsov thick black diesel funnel smoke!
         const f = s.mesh.userData.funnel;
@@ -1445,6 +1159,8 @@ function initBattleMode() {
         continue;
       }
       if (lc.mesh.userData.badge) lc.mesh.userData.badge.rotation.y += dt * 2.5;
+      if (lc.mesh.userData.fans && !lc.beached) for (const f of lc.mesh.userData.fans) f.rotation.z += dt * 18;
+      if (lc.mesh.userData.radar) lc.mesh.userData.radar.rotation.y += dt * 2.0;
       if (!lc.beached) {
         lc.z -= 18 * dt;
         lc.mesh.position.set(lc.x, -0.45 + Math.sin(C.gameTime * 2.4 + lc.x) * 0.25, lc.z);
@@ -1531,6 +1247,14 @@ function initBattleMode() {
       }
       blips.push({ x: u.x, z: u.z, side: u.side, kind: u.kind, dead: false });
       if (u.mesh.userData && u.mesh.userData.badge) u.mesh.userData.badge.rotation.y += dt * 2.8;
+      if (u.flashT > 0) {
+        u.flashT -= dt;
+        if (u.flashT <= 0 && u.mesh.userData && u.mesh.userData.flash) u.mesh.userData.flash.visible = false;
+      }
+      if (u.mesh.userData && u.mesh.userData.burners) {
+        const bp = 0.88 + Math.sin(C.gameTime * 34 + u.phase) * 0.16;
+        for (const b of u.mesh.userData.burners) b.scale.set(1, 1, bp);
+      }
       u.fireCd -= dt;
 
       if (u.kind === "air") {
