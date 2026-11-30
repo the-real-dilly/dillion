@@ -13,6 +13,8 @@
 //  - Dedicated Standalone 34-Second In-Engine 3D Storyline Trailer!
 // =====================================================================
 
+const EK_MOD = await import("./dgm-enemy-models.js" + new URL(import.meta.url).search);
+
 function initPissNukeStory() {
   const C = window.DGM_CORE;
   if (!C || window.__dgmStoryReady) return;
@@ -27,6 +29,7 @@ function initPissNukeStory() {
   } = C;
 
   const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+  const EK = EK_MOD.makeEnemyKit(C);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -268,40 +271,9 @@ function initPissNukeStory() {
   // -------------------------------------------------------------------
   const SAMS = [];
   function buildSamBattery(info) {
-    const root = new THREE.Group();
     const gy = terrainRaw(info.x, info.z);
+    const { root, launcher, radar, beacon } = EK.samSite();
     root.position.set(info.x, gy, info.z);
-    // Concrete pad + crimson armored turret pedestal
-    const base = new THREE.Mesh(merge([
-      [G.cyl, MX(0, 0.7, 0, 0, 0, 0, 7.2, 1.4, 7.2), 0x3f3f46],
-      [G.box, MX(0, 2.3, 0, 0, 0, 0, 5.2, 2.2, 5.2), 0x991b1b],
-      [G.box, MX(0, 3.6, 0, 0, 0, 0, 5.4, 0.35, 5.4), 0xfacc15]
-    ]), unitMat);
-    base.castShadow = true; base.receiveShadow = true;
-    root.add(base);
-
-    // Rotating quad-tube SA-3 launcher rack!
-    const launcher = new THREE.Group();
-    launcher.position.set(0, 4.1, 0);
-    const lp = [];
-    for (const sx of [-1.2, 1.2]) for (const sy of [0.3, 1.35]) {
-      lp.push([G.cyl, MX(sx, sy + 0.6, 0, 0.68, 0, 0, 0.42, 6.2, 0.42), 0xf1f5f9]);
-      lp.push([G.cone, MX(sx, sy + 3.0, 2.05, 0.68, 0, 0, 0.45, 1.4, 0.45), 0xdc2626]);
-    }
-    launcher.add(new THREE.Mesh(merge(lp), unitMat));
-    root.add(launcher);
-
-    // Spinning crimson radar dish beside launcher
-    const radar = new THREE.Group();
-    radar.position.set(4.5, 4.2, 0);
-    radar.add(new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.6, 0.35), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4, metalness: 0.5 })));
-    root.add(radar);
-
-    // Glowing red radar lock beacon
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 6), samRedGlow);
-    beacon.position.set(0, 7.8, 0);
-    root.add(beacon);
-
     scene.add(root);
     return {
       x: info.x, y: gy + 3.0, z: info.z, name: info.name,
@@ -314,68 +286,13 @@ function initPissNukeStory() {
 
   // -------------------------------------------------------------------
   // 3. "5TH-GENERATION FIGHTERS" (Su-57 "FELON" STEALTH BOSSES!)
-  //    Sleek dark-graphite & crimson splinter Su-57 stealth airframe,
-  //    gold radar-reflective canopy, outward-canted V-tails, twin
-  //    thrust-vectoring burners & impossible mid-air "5th-Gen Cobra Flips"!
+  //    Lofted wide lifting-body Su-57 stealth airframe with splinter camo,
+  //    gold radar-reflective canopy, moving LEVCON strakes, outward-canted
+  //    V-tails, twin Mach-diamond burners & mid-air "5th-Gen Cobra Flips"!
   // -------------------------------------------------------------------
   function buildFifthGenFighter(callsign, tagline) {
-    const root = new THREE.Group();
-    const af = new THREE.Group();
-    root.add(af);
-
-    const p = [
-      // Wide blended Su-57 stealth lifting fuselage (obsidian stealth graphite + slate splinter)
-      [G.box, MX(0, 0, 0, 0, 0, 0, 3.6, 0.90, 14.2), 0x1b2029],
-      [G.cone, MX(0, 0.0, 9.4, Math.PI / 2, 0, 0, 1.4, 5.6, 0.80), 0x333c4a], // chined stealth radome
-      [G.box, MX(0, 0.46, 0.4, 0, 0, 0, 2.4, 0.14, 7.8), 0x2c3440], // dorsal stealth spine
-      // Twin wide-spaced thrust-vectoring engine nacelles + stealth exhaust nozzles
-      [G.box, MX(-1.5, -0.35, -2.2, 0, 0, 0, 1.2, 0.95, 9.4), 0x141820],
-      [G.box, MX(1.5, -0.35, -2.2, 0, 0, 0, 1.2, 0.95, 9.4), 0x141820],
-      [G.cyl, MX(-1.5, -0.35, -7.2, Math.PI / 2, 0, 0, 0.56, 1.5, 0.56), 0x374151],
-      [G.cyl, MX(1.5, -0.35, -7.2, Math.PI / 2, 0, 0, 0.56, 1.5, 0.56), 0x374151],
-      // Broad trapezoidal Su-57 stealth diamond wings + crimson enemy splinter camo!
-      [G.box, MX(-4.9, 0.0, -0.7, 0, -0.38, 0, 7.8, 0.22, 4.9), 0x29313d],
-      [G.box, MX(4.9, 0.0, -0.7, 0, 0.38, 0, 7.8, 0.22, 4.9), 0x29313d],
-      [G.box, MX(-5.4, 0.14, -0.5, 0, -0.38, 0, 3.6, 0.08, 2.2), 0xb91c1c], // crimson splinter accent L
-      [G.box, MX(5.4, 0.14, -0.5, 0, 0.38, 0, 3.6, 0.08, 2.2), 0xb91c1c],  // crimson splinter accent R
-      [G.box, MX(-6.2, 0.16, -0.2, 0, -0.38, 0, 5.4, 0.06, 0.45), 0xfacc15], // sharp gold leading edge trim
-      [G.box, MX(6.2, 0.16, -0.2, 0, 0.38, 0, 5.4, 0.06, 0.45), 0xfacc15],
-      // Moving LEVCON strakes + horizontal stealth stabilators
-      [G.box, MX(-2.4, 0.06, 3.4, 0, -0.25, 0, 1.6, 0.16, 3.6), 0x333c4a],
-      [G.box, MX(2.4, 0.06, 3.4, 0, 0.25, 0, 1.6, 0.16, 3.6), 0x333c4a],
-      [G.box, MX(-3.3, -0.05, -6.3, 0, -0.42, 0, 3.5, 0.16, 2.3), 0x1b2029],
-      [G.box, MX(3.3, -0.05, -6.3, 0, 0.42, 0, 3.5, 0.16, 2.3), 0x1b2029],
-      // Twin outward-canted Su-57 V-tails with bold crimson enemy markings!
-      [G.box, MX(-2.35, 1.55, -5.9, -0.28, 0, 0.38, 0.18, 2.95, 2.6), 0x262d38],
-      [G.box, MX(2.35, 1.55, -5.9, -0.28, 0, -0.38, 0.18, 2.95, 2.6), 0x262d38],
-      [G.box, MX(-2.72, 2.45, -6.2, -0.28, 0, 0.38, 0.22, 0.72, 1.8), 0xdc2626],
-      [G.box, MX(2.72, 2.45, -6.2, -0.28, 0, -0.38, 0.22, 0.72, 1.8), 0xdc2626]
-    ];
-    const body = new THREE.Mesh(merge(p), unitMat);
-    body.castShadow = true;
-    af.add(body);
-
-    // Gold-tinted Radar-Reflective 5th-Gen Stealth Canopy!
-    const canopy = new THREE.Mesh(
-      new THREE.SphereGeometry(0.82, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x78350f, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.85 })
-    );
-    canopy.scale.set(0.95, 0.88, 3.4);
-    canopy.position.set(0, 0.42, 4.3);
-    af.add(canopy);
-
-    // Twin High-Thrust 3D Thrust-Vectoring Afterburner Plumes!
-    const burners = [];
-    for (const sx of [-1.5, 1.5]) {
-      const b = new THREE.Mesh(
-        new THREE.ConeGeometry(0.55, 5.6, 10, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      b.rotation.x = -Math.PI / 2;
-      b.position.set(sx, -0.35, -10.5);
-      af.add(b);
-      burners.push(b);
-    }
+    const root = EK.su57();
+    const { af, burners } = root.userData;
 
     // Crisp tactical 3D sky-tag sprite above the stealth fighter!
     const tagTex = makeSignTex([
