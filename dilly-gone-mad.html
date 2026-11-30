@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261129023632";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261130161043";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -1257,10 +1257,11 @@ function near(x, z, r = 4) {
   if (Math.abs(x) + r > HALF - 30 || Math.abs(z) + r > HALF - 30) nearOuter(x, z, r, _near);
   return _near;
 }
-function solidAt(x, z) { const L = near(x, z, 0.5); for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.ya != null) continue; if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) return true; } return false; }
+function solidAt(x, z) { const L = near(x, z, 0.5); const onDeck = window.__dgmDeckH && window.__dgmDeckH(x, z, 20) != null; for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.ya != null && !s.sea) continue; if (s.sea && onDeck) continue; if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) return true; } return false; }
 function los(x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 5); for (let i = 1; i < n; i++) { const t = i / n; if (solidAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)) return false; } return true; }
 let lastNX = 0, lastNZ = 0;
 function collideCircle(c, px, pz, r, rest) {
+  if (window.__dgmDeckH) { const dh = window.__dgmDeckH(px, pz, c.y); if (dh != null && (c.y || 0) >= dh - 0.8) return 0; }
   let imp = 0; const L = near(px, pz, r + 1);
   for (let i = 0; i < L.length; i++) {
     const b = L[i]; if (b.ya != null && ((c.y || 0) > b.yb || (c.y || 0) + 1.6 < b.ya)) continue; const cx = clamp(px, b.x0, b.x1), cz = clamp(pz, b.z0, b.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz;
@@ -1469,10 +1470,14 @@ function isRoad(x, z) {
   return u < HR || u > CELL - HR || v < HR || v > CELL - HR;
 }
 function groundH(x, z, y) {
-  const r = rampAt(x, z); if (r >= 0) return r;
-  if (!inCore(x, z) || ((Math.abs(x) > EDGE || z < -EDGE) && !isRoad(x, z) && false)) return outerGround(x, z, y);
-  if (Math.abs(x) > EDGE || z < -EDGE) { roadQuery(x, z, y); if (RQ.on) return RQ.y; }
-  return isRoad(x, z) ? 0 : CURB;
+  let h;
+  const r = rampAt(x, z);
+  if (r >= 0) h = r;
+  else if (!inCore(x, z)) h = outerGround(x, z, y);
+  else if (Math.abs(x) > EDGE || z < -EDGE) { roadQuery(x, z, y); h = RQ.on ? RQ.y : (isRoad(x, z) ? 0 : CURB); }
+  else h = isRoad(x, z) ? 0 : CURB;
+  if (window.__dgmDeckH) { const dh = window.__dgmDeckH(x, z, y); if (dh != null && dh > h) return dh; }
+  return h;
 }
 
 /* =====================================================================
@@ -1739,7 +1744,7 @@ for (let bi = 0; bi < N; bi++) for (let bj = 0; bj < N; bj++) {
 slab(-WALLD, WALLD, -WALLD, -EDGE); slab(-WALLD, -EDGE, -EDGE, EDGE); slab(EDGE, WALLD, -EDGE, EDGE);
 slab(-WALLD - 40, WALLD + 40, EDGE, SEA, woodAcc, CURB);
 woodAcc.sides(0, SEA + 0.5, 2 * WALLD + 80, 1, -2, 2 + CURB, "world");
-addSolid(-CORE - 40, 143.6, SEA - 0.6, 900); addSolid(156.4, CORE + 40, SEA - 0.6, 900); addSolid(143.6, 156.4, 548, 900);
+for (const s of [addSolid(-CORE - 40, 143.6, SEA - 0.6, 900), addSolid(156.4, CORE + 40, SEA - 0.6, 900), addSolid(143.6, 156.4, 548, 900)]) { s.sea = true; s.ya = -20; s.yb = 8; }
 for (let side = 0; side < 3; side++) {
   let t = -WALLD - 30;
   while (t < WALLD + 30) {
@@ -4799,6 +4804,7 @@ function robNearestPed() {
   if (window.__voxReady) pedBark(p, "bumped");
 }
 function updateOnFoot(dt) {
+  if (window.__dgmSkydiveActive && window.__dgmSkydiveActive()) return;
   const k = keys, f = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0), st = (k.a || k.arrowleft ? 1 : 0) - (k.d || k.arrowright ? 1 : 0);
   const cy = camState.yaw, fx = Math.sin(cy), fz = Math.cos(cy);
   let mx = fx * f + fz * st, mz = fz * f - fx * st; const m = Math.hypot(mx, mz), spd = k.shift ? 8.5 : 4.2;
@@ -6209,7 +6215,7 @@ function treeParts(parts, x, y, z, s, r, kind) {
 }
 const PASTEL = [0xf4d6c6, 0xcfe6e2, 0xf6e9b8, 0xe4d2f0, 0xd8eccd, 0xf3c9b0, 0xf7f5ef, 0xc9dbf2];
 const CONT = [0xc0392b, 0x2e86c1, 0x27ae60, 0xf39c12, 0x8e44ad, 0xd35400, 0x16a085, 0x7f8c8d];
-function freeSpot(x, z, clear) { if (inCore(x, z) || tmodW(x, z, -12)[0] > 0 || Math.hypot(x + 260, z + 1460) < 58) return false; roadQuery(x, z); if (RQ.nd < clear || RQ.on) return false; const h = terrainRaw(x, z); return h > -0.3 && z < SEA - 36; }
+function freeSpot(x, z, clear) { if (inCore(x, z) || tmodW(x, z, -12)[0] > 0 || Math.hypot(x + 260, z + 1460) < 58 || (window.__dgmNearRail && window.__dgmNearRail(x, z))) return false; roadQuery(x, z); if (RQ.nd < clear || RQ.on) return false; const h = terrainRaw(x, z); return h > -0.3 && z < SEA - 36; }
 function buildDistrict(ch, parts, accs, solids, near) {
   const r = mkRng(ch.cx * 7919 + ch.cz * 104729 + 99), S = WORLD.CH;
   const solid = (x0, x1, z0, z1) => addOuterSolid(x0, x1, z0, z1, solids);
@@ -9276,16 +9282,23 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     if (AVA && AVA.root) AVA.root.visible = true;
     let ex = v.x + Math.cos(v.h) * 3.5;
     let ez = v.z - Math.sin(v.h) * 3.5;
-    if (v.id === "boat" || v.id === "jetski") {
+    const eyGround = groundH(ex, ez, v.y);
+    const bailAir = !silent && v.y > eyGround + 10;
+    if (v.id === "boat" || v.id === "jetski" || v.id === "sub") {
       // Disembark cleanly onto the beach
       ex = clamp(v.x, -120, 120);
       ez = SEA - 6;
     }
-    const ey = groundH(ex, ez);
+    const ey = groundH(ex, ez, v.y);
     avatarOnFoot(ex, ez, v.h);
-    D.y = ey; D.vy = 0;
+    if (bailAir && window.__dgmStartSkydive) {
+      D.y = v.y; D.vy = -2; D.air = true;
+      window.__dgmStartSkydive(v.y, v.h);
+    } else {
+      D.y = ey; D.vy = 0;
+    }
     camState.init = false;
-    if (!silent) toast(`EXITED ${v.name}`, "gold");
+    if (!silent && !bailAir) toast(`EXITED ${v.name}`, "gold");
   }
 
   function enterInterior(id) {
@@ -9552,13 +9565,16 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   const expMenu = document.createElement("div");
   expMenu.id = "dgm-exp-menu";
   expMenu.innerHTML = `
-    <h4>Air &amp; Sea Vehicles</h4>
+    <h4>Air, Sea &amp; Off-Road Vehicles</h4>
     <div class="dgm-grid">
       <button class="dgm-btn" data-veh="heli">🚁 Brinebird Deluxe Heli</button>
       <button class="dgm-btn" data-veh="plane">✈️ Sourwing Stunt Plane</button>
       <button class="dgm-btn" data-veh="boat">🚤 Brinati Cetriolo</button>
       <button class="dgm-btn" data-veh="jetski">🌊 Sea Cuke Jet Ski</button>
-      <button class="dgm-btn" id="dgm-btn-exit-any" style="grid-column:1 / -1;text-align:center;">🚶 Exit Vehicle / On Foot</button>
+      <button class="dgm-btn" data-veh="monster">🚛 Brine Crusher Monster</button>
+      <button class="dgm-btn" data-veh="dirtbike">🏍️ Pepino Cross Bike</button>
+      <button class="dgm-btn" data-veh="sub">🤿 Pickle-Sub Mini-Sub</button>
+      <button class="dgm-btn" id="dgm-btn-exit-any">🚶 Exit Vehicle</button>
     </div>
     <h4>Military · Fort Brinewater &amp; Gherkin Field</h4>
     <div class="dgm-grid">
@@ -10319,10 +10335,10 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   };
   // Live bridge to engine internals for add-on modules (dgm-military.js)
   window.DGM_CORE = {
-    THREE, scene, camera, renderer, canvas, EXP, keys, D, P, traffic, cops, peds, PROPS, camState, W, AU, WEP, SEA,
+    THREE, scene, camera, renderer, canvas, EXP, keys, D, P, AVA, traffic, cops, peds, PROPS, camState, W, AU, WEP, SEA, dillTop,
     groundH, isRoad, solidAt, collideCircle, near, toast, splash, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
-    knockPed, knockTraffic, explodeCar, dizzyCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, avatarOnFoot, boardVehicle, exitVehicle, toggleMenu,
-    MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar,
+    knockPed, knockTraffic, explodeCar, dizzyCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, avatarOnFoot, avatarPose, syncAvatar, boardVehicle, exitVehicle, toggleMenu,
+    MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar, clamp, lerp, wrapA,
     hidePrompt() { promptEl.style.display = "none"; },
     step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) tick(dt, false); }, // headless test helper: advance the sim without rendering
     get mode() { return mode; }, get gameTime() { return gameTime; }, get ME() { return ME; },
@@ -10389,7 +10405,8 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261129023632"></script>
-<script type="module" src="dgm-world-detail.js?v=20261129023632"></script>
+<script type="module" src="dgm-military.js?v=20261130161043"></script>
+<script type="module" src="dgm-world-detail.js?v=20261130161043"></script>
+<script type="module" src="dgm-setpieces.js?v=20261130161043"></script>
 </body>
 </html>
