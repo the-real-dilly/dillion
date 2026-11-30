@@ -7,9 +7,9 @@
 //    exhaust vent, sculpted canyon walls & 6 crimson Tomato-SAM sites!)
 //  - Air Defense: Live homing SA-3 "Tomato-SAM" batteries (stay under
 //    55m AGL in Coffin Canyon or pop [X] Flares to spoof incoming SAMs!)
-//  - Comedy Bosses: "FAITH-GENERATION FIGHTERS" (Su-57 "Amen-Felon" with
-//    giant glowing golden halos, stained-glass canopies, "FAITH-GEN ·
-//    100% PRAYERS" banners & impossible mid-air "Prayer Cobra Flips"!)
+//  - Boss Squadron: "5TH-GENERATION FIGHTERS" (Su-57 Stealth Felons with
+//    dark graphite/crimson splinter camo, gold radar canopy, canted
+//    V-tails & impossible mid-air "5th-Gen Cobra Flips"!)
 //  - Dedicated Standalone 34-Second In-Engine 3D Storyline Trailer!
 // =====================================================================
 
@@ -65,7 +65,6 @@ function initPissNukeStory() {
     color: 0xeab308, emissive: 0xca8a04, emissiveIntensity: 0.85, roughness: 0.16, metalness: 0.12
   });
   const samRedGlow = new THREE.MeshBasicMaterial({ color: 0xff2b2b, toneMapped: false });
-  const haloGoldMat = new THREE.MeshBasicMaterial({ color: 0xfde047, toneMapped: false });
 
   function makeSignTex(lines, bg = "#1c0a0a", border = "#facc15", w = 768, h = 256) {
     const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
@@ -200,7 +199,7 @@ function initPissNukeStory() {
       new THREE.MeshBasicMaterial({
         map: makeSignTex([
           ["🍅 TOMATO PEOPLE ONLY", "#fca5a5", 50],
-          ["PROTECTED BY FAITH-GEN FIGHTERS", "#fde047", 34]
+          ["PROTECTED BY 5TH-GEN FIGHTERS", "#fde047", 34]
         ], "#260808", "#ef4444"),
         side: THREE.DoubleSide
       })
@@ -314,90 +313,81 @@ function initPissNukeStory() {
   for (const sp of SAM_POS) SAMS.push(buildSamBattery(sp));
 
   // -------------------------------------------------------------------
-  // 3. "FAITH-GENERATION FIGHTERS" (Su-57 "AMEN-FELON" — COMEDY BOSSES!)
-  //    Sleek crimson stealth Su-57 + GIANT GLOWING GOLDEN HALO RING +
-  //    stained-glass cathedral canopy + floating "FAITH-GEN · 100% PRAYERS"
-  //    banner + impossible mid-air "PRAYER COBRA FLIP" maneuver!!
+  // 3. "5TH-GENERATION FIGHTERS" (Su-57 "FELON" STEALTH BOSSES!)
+  //    Sleek dark-graphite & crimson splinter Su-57 stealth airframe,
+  //    gold radar-reflective canopy, outward-canted V-tails, twin
+  //    thrust-vectoring burners & impossible mid-air "5th-Gen Cobra Flips"!
   // -------------------------------------------------------------------
-  function buildFaithGenFighter(callsign, tagline) {
+  function buildFifthGenFighter(callsign, tagline) {
     const root = new THREE.Group();
     const af = new THREE.Group();
     root.add(af);
 
     const p = [
-      // Wide blended Su-57 stealth lifting fuselage (dark crimson-charcoal)
-      [G.box, MX(0, 0, 0, 0, 0, 0, 3.4, 0.92, 13.8), 0x450a0a],
-      [G.cone, MX(0, 0.02, 9.2, Math.PI / 2, 0, 0, 1.35, 5.2, 0.85), 0x7f1d1d], // chined stealth nose
-      // Twin under-fuselage stealth engine nacelles + gold trim
-      [G.box, MX(-1.35, -0.35, -2.0, 0, 0, 0, 1.15, 0.95, 9.2), 0x2b0a0a],
-      [G.box, MX(1.35, -0.35, -2.0, 0, 0, 0, 1.15, 0.95, 9.2), 0x2b0a0a],
-      [G.cyl, MX(-1.35, -0.35, -7.0, Math.PI / 2, 0, 0, 0.56, 1.4, 0.56), 0x1f2937],
-      [G.cyl, MX(1.35, -0.35, -7.0, Math.PI / 2, 0, 0, 0.56, 1.4, 0.56), 0x1f2937],
-      // Broad trapezoidal Su-57 stealth main wings + gold leading edges!
-      [G.box, MX(-4.8, 0.0, -0.8, 0, -0.38, 0, 7.6, 0.22, 4.6), 0x7f1d1d],
-      [G.box, MX(4.8, 0.0, -0.8, 0, 0.38, 0, 7.6, 0.22, 4.6), 0x7f1d1d],
-      [G.box, MX(-5.4, 0.14, -0.3, 0, -0.38, 0, 6.2, 0.08, 0.75), 0xfacc15], // gold faith stripe
-      [G.box, MX(5.4, 0.14, -0.3, 0, 0.38, 0, 6.2, 0.08, 0.75), 0xfacc15],
-      // Horizontal stealth stabilators
-      [G.box, MX(-3.2, -0.05, -6.2, 0, -0.42, 0, 3.4, 0.16, 2.2), 0x450a0a],
-      [G.box, MX(3.2, -0.05, -6.2, 0, 0.42, 0, 3.4, 0.16, 2.2), 0x450a0a],
-      // Twin outward-canted Su-57 V-tails in Tomato Crimson & Gold!
-      [G.box, MX(-2.2, 1.55, -5.8, -0.28, 0, 0.34, 0.18, 2.9, 2.6), 0x991b1b],
-      [G.box, MX(2.2, 1.55, -5.8, -0.28, 0, -0.34, 0.18, 2.9, 2.6), 0x991b1b],
-      [G.box, MX(-2.55, 2.65, -6.2, -0.28, 0, 0.34, 0.22, 0.55, 2.1), 0xfacc15],
-      [G.box, MX(2.55, 2.65, -6.2, -0.28, 0, -0.34, 0.22, 0.55, 2.1), 0xfacc15]
+      // Wide blended Su-57 stealth lifting fuselage (obsidian stealth graphite + slate splinter)
+      [G.box, MX(0, 0, 0, 0, 0, 0, 3.6, 0.90, 14.2), 0x1b2029],
+      [G.cone, MX(0, 0.0, 9.4, Math.PI / 2, 0, 0, 1.4, 5.6, 0.80), 0x333c4a], // chined stealth radome
+      [G.box, MX(0, 0.46, 0.4, 0, 0, 0, 2.4, 0.14, 7.8), 0x2c3440], // dorsal stealth spine
+      // Twin wide-spaced thrust-vectoring engine nacelles + stealth exhaust nozzles
+      [G.box, MX(-1.5, -0.35, -2.2, 0, 0, 0, 1.2, 0.95, 9.4), 0x141820],
+      [G.box, MX(1.5, -0.35, -2.2, 0, 0, 0, 1.2, 0.95, 9.4), 0x141820],
+      [G.cyl, MX(-1.5, -0.35, -7.2, Math.PI / 2, 0, 0, 0.56, 1.5, 0.56), 0x374151],
+      [G.cyl, MX(1.5, -0.35, -7.2, Math.PI / 2, 0, 0, 0.56, 1.5, 0.56), 0x374151],
+      // Broad trapezoidal Su-57 stealth diamond wings + crimson enemy splinter camo!
+      [G.box, MX(-4.9, 0.0, -0.7, 0, -0.38, 0, 7.8, 0.22, 4.9), 0x29313d],
+      [G.box, MX(4.9, 0.0, -0.7, 0, 0.38, 0, 7.8, 0.22, 4.9), 0x29313d],
+      [G.box, MX(-5.4, 0.14, -0.5, 0, -0.38, 0, 3.6, 0.08, 2.2), 0xb91c1c], // crimson splinter accent L
+      [G.box, MX(5.4, 0.14, -0.5, 0, 0.38, 0, 3.6, 0.08, 2.2), 0xb91c1c],  // crimson splinter accent R
+      [G.box, MX(-6.2, 0.16, -0.2, 0, -0.38, 0, 5.4, 0.06, 0.45), 0xfacc15], // sharp gold leading edge trim
+      [G.box, MX(6.2, 0.16, -0.2, 0, 0.38, 0, 5.4, 0.06, 0.45), 0xfacc15],
+      // Moving LEVCON strakes + horizontal stealth stabilators
+      [G.box, MX(-2.4, 0.06, 3.4, 0, -0.25, 0, 1.6, 0.16, 3.6), 0x333c4a],
+      [G.box, MX(2.4, 0.06, 3.4, 0, 0.25, 0, 1.6, 0.16, 3.6), 0x333c4a],
+      [G.box, MX(-3.3, -0.05, -6.3, 0, -0.42, 0, 3.5, 0.16, 2.3), 0x1b2029],
+      [G.box, MX(3.3, -0.05, -6.3, 0, 0.42, 0, 3.5, 0.16, 2.3), 0x1b2029],
+      // Twin outward-canted Su-57 V-tails with bold crimson enemy markings!
+      [G.box, MX(-2.35, 1.55, -5.9, -0.28, 0, 0.38, 0.18, 2.95, 2.6), 0x262d38],
+      [G.box, MX(2.35, 1.55, -5.9, -0.28, 0, -0.38, 0.18, 2.95, 2.6), 0x262d38],
+      [G.box, MX(-2.72, 2.45, -6.2, -0.28, 0, 0.38, 0.22, 0.72, 1.8), 0xdc2626],
+      [G.box, MX(2.72, 2.45, -6.2, -0.28, 0, -0.38, 0.22, 0.72, 1.8), 0xdc2626]
     ];
     const body = new THREE.Mesh(merge(p), unitMat);
     body.castShadow = true;
     af.add(body);
 
-    // Luminous Stained-Glass Cathedral Canopy!
+    // Gold-tinted Radar-Reflective 5th-Gen Stealth Canopy!
     const canopy = new THREE.Mesh(
       new THREE.SphereGeometry(0.82, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 })
+      new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x78350f, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.85 })
     );
-    canopy.scale.set(0.95, 0.92, 3.4);
-    canopy.position.set(0, 0.42, 4.2);
+    canopy.scale.set(0.95, 0.88, 3.4);
+    canopy.position.set(0, 0.42, 4.3);
     af.add(canopy);
 
-    // Twin Divine Golden Thrust-Vectoring Afterburner Plumes!
+    // Twin High-Thrust 3D Thrust-Vectoring Afterburner Plumes!
     const burners = [];
-    for (const sx of [-1.35, 1.35]) {
+    for (const sx of [-1.5, 1.5]) {
       const b = new THREE.Mesh(
-        new THREE.ConeGeometry(0.55, 5.2, 10, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.ConeGeometry(0.55, 5.6, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       b.rotation.x = -Math.PI / 2;
-      b.position.set(sx, -0.35, -10.2);
+      b.position.set(sx, -0.35, -10.5);
       af.add(b);
       burners.push(b);
     }
 
-    // GIANT FLOATING GLOWING GOLDEN HALO RING ABOVE THE STEALTH FUSELAGE!! (Unmistakably FAITH-GEN!)
-    const halo = new THREE.Group();
-    halo.position.set(0, 4.6, 0.6);
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.28, 10, 28), haloGoldMat);
-    haloRing.rotation.x = Math.PI / 2;
-    halo.add(haloRing);
-    const haloGlow = new THREE.Mesh(
-      new THREE.RingGeometry(2.2, 3.6, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
-    );
-    haloGlow.rotation.x = -Math.PI / 2;
-    halo.add(haloGlow);
-    af.add(halo);
-
-    // Giant hilarious floating 3D sky-tag sprite right above the halo so nobody misses the joke!
+    // Crisp tactical 3D sky-tag sprite above the stealth fighter!
     const tagTex = makeSignTex([
-      [`✝️ FAITH-GEN FIGHTER · ${callsign}`, "#fde047", 48],
+      [`⚡ 5TH-GEN FIGHTER · ${callsign}`, "#fde047", 48],
       [tagline, "#ffffff", 34]
-    ], "rgba(69,10,10,0.9)", "#facc15", 768, 168);
+    ], "rgba(15,23,42,0.92)", "#ef4444", 768, 168);
     const tagSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthTest: false }));
     tagSprite.scale.set(17.5, 3.85, 1);
-    tagSprite.position.set(0, 8.2, 0);
+    tagSprite.position.set(0, 6.8, 0);
     root.add(tagSprite);
 
-    root.userData = { af, halo, burners, tagSprite };
+    root.userData = { af, burners, tagSprite };
     return root;
   }
 
@@ -420,18 +410,18 @@ function initPissNukeStory() {
   // -------------------------------------------------------------------
   const S = {
     active: false,
-    act: 0, // 1=Launch, 2=Canyon Run, 3=Destroy Plant, 4=Faith-Gen Ambush, 5=Return to Carrier
+    act: 0, // 1=Launch, 2=Canyon Run, 3=Destroy Plant, 4=5th-Gen Ambush, 5=Return to Carrier
     timer: 135,
     wpIdx: 0,
     reactorHp: 2, // 2 "Miracle" hits (Hit 1 = Crack Hatch, Hit 2 = Vaporize Piss Nuke Core!)
     reactorHitCd: 0,
     plantDestroyed: false,
     samsDestroyed: 0,
-    faithKilled: 0,
+    fifthGenKilled: 0,
     aboveRadarT: 0,
     samWarnCd: 0,
     radioT: 0,
-    faithJets: [],
+    fifthGenJets: [],
     samsFired: [],
     mushrooms: []
   };
@@ -452,13 +442,13 @@ function initPissNukeStory() {
       </div>
       <h2 style="margin:4px 0 6px;font-size:32px;letter-spacing:1px;color:#fde047;">☢️ OPERATION: PISS NUKE</h2>
       <p style="margin:0 0 12px;font-size:16px;line-height:1.4;color:#e2e8f0;font-family:system-ui,sans-serif;">
-        The <b>Tomato People</b> built an underground <b>Piss Nuke Plant</b> inside Coffin Canyon. Their ridge is bristling with <b>Tomato-SAM Air Defense</b> — and intel confirms they deployed <b>"FAITH-GENERATION" FIGHTERS</b> (powered 100% by thoughts, prayers &amp; blessed ketchup).
+        The <b>Tomato People</b> built an underground <b>Piss Nuke Plant</b> inside Coffin Canyon. Their ridge is bristling with <b>Tomato-SAM Air Defense</b> — and intel confirms they deployed <b>5TH-GENERATION FIGHTERS</b> (Su-57 Stealth Felons with thrust-vectoring).
       </p>
       <div style="background:#060a12;border:1px solid #334155;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14.5px;line-height:1.55;color:#cbd5e1;">
         <div><b style="color:#38bdf8;">ACT 1 · CATAPULT LAUNCH:</b> Launch your <b>F-14D Tomcat</b> off <b>USS Gherkin CVN-69</b> (<kbd>W</kbd>+<kbd>Shift</kbd>).</div>
         <div><b style="color:#4ade80;">ACT 2 · COFFIN CANYON RUN:</b> Thread 5 canyon rings <b>below 55m AGL</b> so <b>Tomato-SAMs</b> can't lock on! Use <kbd>X</kbd> Flares if a SAM fires.</div>
         <div><b style="color:#facc15;">ACT 3 · TWO MIRACLES:</b> Dive into the crater and put <b>2 hits</b> (<kbd>R</kbd> AIM-54 / <kbd>LMB</kbd> Vulcan) straight into the glowing <b>Piss Reactor Vent</b>!</div>
-        <div><b style="color:#f87171;">ACT 4 · FAITH-GEN AMBUSH:</b> Shoot down the two halo'd <b>Su-57 "AMEN-FELON" Faith-Generation Fighters</b> &amp; fly home to USS Gherkin for <b>+$10,000</b>!</div>
+        <div><b style="color:#f87171;">ACT 4 · 5TH-GEN AMBUSH:</b> Outfly two <b>Su-57 5th-Generation Stealth Fighters</b> pulling impossible Cobra flips &amp; fly home to USS Gherkin for <b>+$10,000</b>!</div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button id="dgm-sb-play" style="flex:1;min-width:190px;cursor:pointer;background:linear-gradient(90deg,#eab308,#f59e0b);color:#090d16;border:none;border-radius:10px;padding:11px 16px;font:900 17px inherit;letter-spacing:0.8px;">🚀 LAUNCH MISSION (F-14D)</button>
@@ -472,9 +462,9 @@ function initPissNukeStory() {
   const storyHud = document.createElement("div");
   storyHud.id = "dgm-story-hud";
   storyHud.style.cssText = `
-    position:fixed; top:56px; left:50%; transform:translateX(-50%); z-index:43;
+    position:fixed; top:74px; left:50%; transform:translateX(-50%); z-index:43;
     display:none; align-items:center; gap:12px; padding:7px 14px; border-radius:14px; white-space:nowrap;
-    background:rgba(10,14,22,0.9); border:1.5px solid #facc15; backdrop-filter:blur(8px);
+    background:rgba(10,14,22,0.92); border:1.5px solid #facc15; backdrop-filter:blur(8px);
     color:#f8fafc; font:700 12.5px 'Barlow Condensed', system-ui, sans-serif; letter-spacing:0.6px;
     box-shadow:0 8px 28px rgba(0,0,0,0.5); pointer-events:auto;
   `;
@@ -517,7 +507,7 @@ function initPissNukeStory() {
     <div id="dgm-st-endcard" style="position:absolute;inset:10.5% 0;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(15,23,42,0.45),rgba(0,0,0,0.78));pointer-events:auto;">
       <div style="color:#f87171;font-size:17px;letter-spacing:5px;font-weight:800;">IN LOS PEPINOS NOW</div>
       <div style="color:#fde047;font-size:clamp(34px,4.8vw,58px);letter-spacing:2.5px;font-weight:900;white-space:nowrap;text-shadow:0 6px 32px rgba(234,179,8,0.55);">TOP DILL: OPERATION PISS NUKE</div>
-      <div style="color:#e2e8f0;font-size:19px;letter-spacing:1.4px;margin:6px 0 22px;">CAN YOU SURVIVE THE TOMATO SAMs &amp; FAITH-GENERATION FIGHTERS?</div>
+      <div style="color:#e2e8f0;font-size:19px;letter-spacing:1.4px;margin:6px 0 22px;">CAN YOU SURVIVE THE TOMATO SAMs &amp; 5TH-GEN FIGHTERS?</div>
       <div style="display:flex;gap:14px;">
         <button id="dgm-st-end-play" style="cursor:pointer;background:linear-gradient(90deg,#eab308,#f97316);color:#090d16;border:none;border-radius:10px;padding:12px 26px;font:900 19px inherit;letter-spacing:1px;">🚀 PLAY STORYLINE NOW</button>
         <button id="dgm-st-end-replay" style="cursor:pointer;background:#1e293b;color:#fde047;border:1.5px solid #facc15;border-radius:10px;padding:12px 22px;font:800 18px inherit;">↻ REPLAY TRAILER</button>
@@ -578,13 +568,13 @@ function initPissNukeStory() {
   }
 
   // -------------------------------------------------------------------
-  // 6. STORYLINE GAMEPLAY LOGIC (5 ACTS + SAMs + FAITH-GEN FIGHTERS)
+  // 6. STORYLINE GAMEPLAY LOGIC (5 ACTS + SAMs + 5TH-GEN FIGHTERS)
   // -------------------------------------------------------------------
   function clearDynamicStoryEntities() {
-    for (const f of S.faithJets) scene.remove(f.mesh);
+    for (const f of S.fifthGenJets) scene.remove(f.mesh);
     for (const m of S.samsFired) scene.remove(m.mesh);
     for (const mu of S.mushrooms) scene.remove(mu.g);
-    S.faithJets.length = 0; S.samsFired.length = 0; S.mushrooms.length = 0;
+    S.fifthGenJets.length = 0; S.samsFired.length = 0; S.mushrooms.length = 0;
     for (const r of wpRings) r.visible = false;
     ventBeacon.visible = false;
     window.__dgmStoryBlips = [];
@@ -603,39 +593,39 @@ function initPissNukeStory() {
     }
   }
 
-  function spawnFaithGenSquad() {
-    for (const f of S.faithJets) scene.remove(f.mesh);
-    S.faithJets.length = 0;
+  function spawnFifthGenSquad() {
+    for (const f of S.fifthGenJets) scene.remove(f.mesh);
+    S.fifthGenJets.length = 0;
     const specs = [
-      { callsign: "AMEN-1", tagline: "100% THOUGHTS & PRAYERS", x: PLANT.x - 190, y: 185, z: PLANT.z - 220, h: 0.4 },
-      { callsign: "BLESSED-2", tagline: "POWERED BY BLESSED KETCHUP", x: PLANT.x + 210, y: 205, z: PLANT.z - 190, h: -0.4 }
+      { callsign: "FELON-1", tagline: "SU-57 STEALTH · THRUST-VECTORING", x: PLANT.x - 190, y: 185, z: PLANT.z - 220, h: 0.4 },
+      { callsign: "FELON-2", tagline: "5TH-GEN · TOMATO AIR SUPERIORITY", x: PLANT.x + 210, y: 205, z: PLANT.z - 190, h: -0.4 }
     ];
     for (const sp of specs) {
-      const m = buildFaithGenFighter(sp.callsign, sp.tagline);
+      const m = buildFifthGenFighter(sp.callsign, sp.tagline);
       m.position.set(sp.x, sp.y, sp.z);
       scene.add(m);
-      S.faithJets.push({
+      S.fifthGenJets.push({
         callsign: sp.callsign, tagline: sp.tagline,
         mesh: m, x: sp.x, y: sp.y, z: sp.z, h: sp.h, pitch: 0, roll: 0, vy: 0,
         speed: 82, hp: 110, dead: false, crashing: false, deadT: 0,
-        cobraT: 0, cobraCd: sp.callsign === "AMEN-1" ? 3.5 : 8.5,
+        cobraT: 0, cobraCd: sp.callsign === "FELON-1" ? 3.5 : 8.5,
         fireCd: rnd(3.2, 5.2),
-        lockLabel: `[FAITH-GEN] ${sp.callsign} · 100% PRAYERS`,
-        lockCol: "#facc15"
+        lockLabel: `[5TH-GEN] SU-57 ${sp.callsign}`,
+        lockCol: "#f97316"
       });
     }
-    subtitle(`<b>Rooster-Brine:</b> WAIT — intel said they had <b>FIFTH-generation</b> fighters?!`, 4.2);
+    subtitle(`<b>Rooster-Brine:</b> BANDITS AT 12 O'CLOCK! Those are <b>5TH-GENERATION FIGHTERS</b> — we're in an F-14 from 1986!!`, 4.4);
     setTimeout(() => {
       if (S.active && S.act === 4) {
-        subtitle(`<b>Admiral Dill:</b> Negative! Those are <b>FAITH-GENERATION FIGHTERS</b> — powered 100% by <b>Tomato Thoughts, Prayers &amp; Delusion!</b>`, 5.4);
+        subtitle(`<b>Dilly:</b> Relax, Rooster-Brine — it's not the plane, <b>it's the PICKLE!</b> Fox Two!!`, 4.8);
       }
-    }, 3600);
-    toast(`✝️ AMBUSHED BY 2 FAITH-GENERATION FIGHTERS!`, "red");
-    if (splash) splash("FAITH-GENERATION FIGHTERS!", "SU-57 'AMEN-1' & 'BLESSED-2' · POWERED BY PRAYERS", "SHOOT BOTH FAITH-GEN JETS DOWN WITH [R] AIM-54 & [LMB] VULCAN!", 3.2);
+    }, 3800);
+    toast(`⚡ AMBUSHED BY 2 5TH-GENERATION FIGHTERS (SU-57 FELONS)!`, "red");
+    if (splash) splash("5TH-GENERATION FIGHTERS!", "SU-57 'FELON-1' & 'FELON-2' · STEALTH INTERCEPTORS", "SHOOT BOTH 5TH-GEN JETS DOWN WITH [R] AIM-54 & [LMB] VULCAN!", 3.2);
     if (AU && AU.ctx) {
-      // Hilarious angelic choir triad chord!
+      // Menacing low synth-brass Top Gun bandit stinger!
       const t = AU.ctx.currentTime;
-      for (const freq of [392, 493.88, 587.33, 783.99]) tone(freq, t, 1.4, 0.08, "triangle", AU.sfx);
+      for (const freq of [110, 164.81, 220, 329.63]) tone(freq, t, 1.3, 0.09, "sawtooth", AU.sfx);
     }
   }
 
@@ -684,7 +674,7 @@ function initPissNukeStory() {
       if (S.active && S.act <= 3) {
         S.act = 4;
         for (const r of wpRings) r.visible = false;
-        spawnFaithGenSquad();
+        spawnFifthGenSquad();
       }
       updateStoryHud();
     }
@@ -703,20 +693,20 @@ function initPissNukeStory() {
     toast(`💥 ${sm.name} DESTROYED! +$350`, "gold");
   }
 
-  function damageFaithJet(fj, dmg) {
+  function damageFifthGenJet(fj, dmg) {
     if (fj.dead || fj.crashing) return;
     fj.hp -= dmg;
     emitSparks(fj.x, fj.y, fj.z, 14);
     if (fj.hp > 0) return;
     fj.crashing = true; fj.vy = -12; fj.deadT = 0;
-    S.faithKilled++;
+    S.fifthGenKilled++;
     if (window.DGM_MIL && window.DGM_MIL.tr) {
       window.DGM_MIL.tr.boom(fj.x, fj.y, fj.z, 1.3);
-      window.DGM_MIL.tr.pop(fj.x, fj.y + 6, fj.z, `FAITH-GEN DOWN! PRAYERS EXPIRED! +$1,500`, "#fde047");
+      window.DGM_MIL.tr.pop(fj.x, fj.y + 6, fj.z, `5TH-GEN DOWN! +$1,500`, "#fde047");
     }
-    addCash(1500, `FAITH-GEN ${fj.callsign} SPLASHED`);
-    toast(`✝️💥 ${fj.callsign} SPLASHED! THOUGHTS & PRAYERS EXPIRED! +$1,500`, "gold");
-    subtitle(`<b>Dilly:</b> <b>${fj.callsign}</b> SPLASHED! Guess his <b>Thoughts and Prayers</b> just expired!!`, 4.0);
+    addCash(1500, `5TH-GEN ${fj.callsign} SPLASHED`);
+    toast(`✈️💥 ${fj.callsign} SPLASHED! 5TH-GEN DOWN! +$1,500`, "gold");
+    subtitle(`<b>Dilly:</b> <b>${fj.callsign}</b> SPLASHED! Turns out <b>5th-Gen stealth</b> can't dodge a vintage Tomcat!!`, 4.0);
   }
 
   // Expose live combat & radar hooks to dgm-military.js!
@@ -729,7 +719,7 @@ function initPissNukeStory() {
         lockCol: "#facc15"
       });
     }
-    for (const f of S.faithJets) if (!f.dead && !f.crashing) out.push(f);
+    for (const f of S.fifthGenJets) if (!f.dead && !f.crashing) out.push(f);
     if (S.active && S.act >= 2 && S.act <= 4) {
       for (const sm of SAMS) if (!sm.dead) out.push(sm);
     }
@@ -737,9 +727,9 @@ function initPissNukeStory() {
   };
 
   window.__dgmStoryHitPoint = (x, y, z, rTank, rJet, dmg) => {
-    for (const f of S.faithJets) {
+    for (const f of S.fifthGenJets) {
       if (f.dead || f.crashing) continue;
-      if (Math.hypot(f.x - x, f.y - y, f.z - z) < rJet + 7) { damageFaithJet(f, dmg); return true; }
+      if (Math.hypot(f.x - x, f.y - y, f.z - z) < rJet + 7) { damageFifthGenJet(f, dmg); return true; }
     }
     if (!S.plantDestroyed && Math.hypot(VENT.x - x, VENT.z - z) < 22 && Math.abs(VENT.y - y) < 20) {
       damageReactor(dmg);
@@ -753,9 +743,9 @@ function initPissNukeStory() {
   };
 
   window.__dgmStoryHitArea = (x, y, z, radius, dmg) => {
-    for (const f of S.faithJets) {
+    for (const f of S.fifthGenJets) {
       if (f.dead || f.crashing) continue;
-      if (Math.hypot(f.x - x, f.y - y, f.z - z) < radius + 12) damageFaithJet(f, dmg);
+      if (Math.hypot(f.x - x, f.y - y, f.z - z) < radius + 12) damageFifthGenJet(f, dmg);
     }
     if (!S.plantDestroyed && Math.hypot(VENT.x - x, VENT.z - z) < radius + 24 && Math.abs(VENT.y - y) < radius + 22) {
       damageReactor(dmg);
@@ -789,7 +779,7 @@ function initPissNukeStory() {
     S.act = 1;
     S.timer = 150;
     S.wpIdx = 0;
-    S.faithKilled = 0;
+    S.fifthGenKilled = 0;
     S.aboveRadarT = 0;
     S.samWarnCd = 0;
 
@@ -836,9 +826,9 @@ function initPissNukeStory() {
       $sAct.textContent = "☢️ ACT 3/5 · MIRACLE DIVE!";
       $sObj.textContent = S.reactorHp === 2 ? "DESTROY PISS REACTOR VENT [R] AIM-54 (2 HITS LEFT)" : "CORE EXPOSED! 1 FINAL HIT TO VAPORIZE PLANT!";
     } else if (S.act === 4) {
-      const aliveF = S.faithJets.filter((f) => !f.dead && !f.crashing).length;
-      $sAct.textContent = `✝️ ACT 4/5 · FAITH-GEN AMBUSH`;
-      $sObj.textContent = `SHOOT DOWN FAITH-GENERATION FIGHTERS (${aliveF} LEFT)`;
+      const aliveF = S.fifthGenJets.filter((f) => !f.dead && !f.crashing).length;
+      $sAct.textContent = `⚡ ACT 4/5 · 5TH-GEN AMBUSH`;
+      $sObj.textContent = `SHOOT DOWN 5TH-GEN FIGHTERS (${aliveF} LEFT)`;
     } else if (S.act === 5) {
       $sAct.textContent = "⚓ ACT 5/5 · RTB USS GHERKIN";
       $sObj.textContent = "FLY BACK TO USS GHERKIN CVN-69 FOR VICTORY!";
@@ -992,12 +982,11 @@ function initPissNukeStory() {
       }
     }
 
-    // Update FAITH-GENERATION FIGHTERS (Act 4 Dogfight + Signature "PRAYER COBRA FLIP"!)
+    // Update 5TH-GENERATION FIGHTERS (Act 4 Dogfight + Signature "5TH-GEN COBRA FLIP"!)
     if (S.act === 4) {
       let aliveF = 0;
-      for (const f of S.faithJets) {
+      for (const f of S.fifthGenJets) {
         if (f.dead) continue;
-        if (f.mesh.userData.halo) f.mesh.userData.halo.rotation.y += dt * 3.8;
         if (f.crashing) {
           f.deadT += dt; f.vy -= 18 * dt;
           f.x += Math.sin(f.h) * f.speed * 0.7 * dt; f.z += Math.cos(f.h) * f.speed * 0.7 * dt; f.y += f.vy * dt;
@@ -1013,26 +1002,26 @@ function initPissNukeStory() {
         aliveF++;
         f.cobraCd -= dt;
         if (f.cobraCd <= 0 && f.cobraT <= 0) {
-          // INITIATE HILARIOUS MID-AIR "PRAYER COBRA FLIP"!!
+          // INITIATE IMPOSSIBLE MID-AIR "5TH-GEN COBRA FLIP"!!
           f.cobraT = 2.4;
           f.cobraCd = rnd(10, 15);
-          const quip = f.callsign === "AMEN-1"
-            ? `<b>✝️ ${f.callsign}:</b> <i>"JESUS TAKE THE STICK!! INITIATING HOLY PRAYER COBRA FLIP!!"</i>`
-            : `<b>✝️ ${f.callsign}:</b> <i>"OUR STEALTH IS 40 LAYERS OF THOUGHTS &amp; PRAYERS! WATCH THIS MIRACLE BACKFLIP!!"</i>`;
+          const quip = f.callsign === "FELON-1"
+            ? `<b>Rooster-Brine:</b> <i>"WHAT THE HELL WAS THAT?! <b>${f.callsign}</b> JUST PULLED A 5TH-GEN COBRA FLIP IN MID-AIR!!"</i>`
+            : `<b>⚡ ${f.callsign}:</b> <i>"5TH-GEN THRUST VECTORING, PICKLE!! WATCH THIS IMPOSSIBLE COBRA BACKFLIP!!"</i>`;
           subtitle(quip, 4.0);
-          toast(`✝️ ${f.callsign} PULLED A PRAYER COBRA FLIP!!`, "gold");
-          if (AU && AU.ctx) tone(587.33, AU.ctx.currentTime, 0.55, 0.1, "triangle", AU.sfx);
+          toast(`⚡ ${f.callsign} PULLED A 5TH-GEN COBRA FLIP!!`, "gold");
+          if (AU && AU.ctx) tone(220, AU.ctx.currentTime, 0.45, 0.12, "sawtooth", AU.sfx);
         }
         if (f.cobraT > 0) {
           f.cobraT -= dt;
           const p = 1 - f.cobraT / 2.4;
           f.pitch = p * Math.PI * 2; // full vertical 360° Cobra backflip in mid-air!
           f.x += Math.sin(f.h) * 22 * dt; f.z += Math.cos(f.h) * 22 * dt;
-          if (Math.random() < dt * 24) spawnQ(1, f.x + rnd(-2, 2), f.y + 4, f.z + rnd(-2, 2), rnd(-4, 4), rnd(2, 6), rnd(-4, 4), 1.4, 0.9, 1, 0.92, 0.35, 0, 0);
+          if (Math.random() < dt * 24) spawnQ(0, f.x + rnd(-2, 2), f.y + 1, f.z + rnd(-2, 2), rnd(-4, 4), rnd(2, 5), rnd(-4, 4), 1.4, 1.1, 0.94, 0.96, 1.0, 0, 0);
         } else {
           f.pitch = lerp(f.pitch, 0, Math.min(1, dt * 4));
-          const tx = px + Math.cos(C.gameTime * 0.55 + (f.callsign === "AMEN-1" ? 0 : Math.PI)) * 185;
-          const tz = pz + Math.sin(C.gameTime * 0.55 + (f.callsign === "AMEN-1" ? 0 : Math.PI)) * 185;
+          const tx = px + Math.cos(C.gameTime * 0.55 + (f.callsign === "FELON-1" ? 0 : Math.PI)) * 185;
+          const tz = pz + Math.sin(C.gameTime * 0.55 + (f.callsign === "FELON-1" ? 0 : Math.PI)) * 185;
           const ty = clamp(py + 22 + Math.sin(C.gameTime * 1.1) * 25, terrainRaw(f.x, f.z) + 65, 290);
           const wantH = Math.atan2(tx - f.x, tz - f.z);
           const dh = wrapA(wantH - f.h);
@@ -1044,14 +1033,14 @@ function initPissNukeStory() {
         }
         f.mesh.position.set(f.x, f.y, f.z);
         f.mesh.rotation.set(f.pitch, f.h, f.roll, "YXZ");
-        // Golden choir contrails!
-        if (Math.random() < dt * 16) spawnQ(0, f.x - Math.sin(f.h) * 8, f.y, f.z - Math.cos(f.h) * 8, 0, 0, 0, 1.3, 0.7, 1, 0.92, 0.45, 0, 0);
+        // Crisp supersonic white-orange wingtip contrails!
+        if (Math.random() < dt * 16) spawnQ(0, f.x - Math.sin(f.h) * 8, f.y, f.z - Math.cos(f.h) * 8, 0, 0, 0, 1.3, 0.7, 0.95, 0.92, 0.90, 0, 0);
       }
       if (aliveF === 0) {
         S.act = 5;
         setWaypoint(-260, 690); // USS Gherkin CVN-69!
-        toast("🏆 BOTH FAITH-GENERATION FIGHTERS DOWN! RETURN TO USS GHERKIN!", "gold");
-        subtitle(`<b>Admiral Dill:</b> BOTH <b>FAITH-GENERATION FIGHTERS</b> ARE SPLASHED!! Bring that Tomcat home to <b>USS Gherkin CVN-69!</b>`, 5.2);
+        toast("🏆 BOTH 5TH-GEN FIGHTERS DOWN! RETURN TO USS GHERKIN!", "gold");
+        subtitle(`<b>Admiral Dill:</b> BOTH <b>5TH-GENERATION FIGHTERS</b> ARE SPLASHED!! Bring that Tomcat home to <b>USS Gherkin CVN-69!</b>`, 5.2);
       }
     }
 
@@ -1061,7 +1050,7 @@ function initPissNukeStory() {
         S.active = false; S.act = 0;
         clearDynamicStoryEntities();
         addCash(10000, "OPERATION PISS NUKE COMPLETE");
-        if (splash) splash("MISSION ACCOMPLISHED!", "TOP DILL: PISS NUKE PLANT & FAITH-GEN SQUADRON DESTROYED!", "+$10,000 HERO BONUS · WELCOME HOME TO USS GHERKIN CVN-69!", 4.5);
+        if (splash) splash("MISSION ACCOMPLISHED!", "TOP DILL: PISS NUKE PLANT & 5TH-GEN SQUADRON DESTROYED!", "+$10,000 HERO BONUS · WELCOME HOME TO USS GHERKIN CVN-69!", 4.5);
         toast("🏆 TOP DILL HERO BONUS: +$10,000!", "gold");
         subtitle(`<b>Rooster-Brine:</b> Talk to me, Dilly! Not a drop of tomato piss left in Coffin Canyon!`, 5.0);
         updateStoryHud();
@@ -1074,7 +1063,7 @@ function initPissNukeStory() {
     if (!S.plantDestroyed) blips.push({ x: PLANT.x, z: PLANT.z, col: "#facc15", r: 7.2, pulse: true, shape: "star" });
     if (S.act === 2 && CANYON_WPS[S.wpIdx]) blips.push({ x: CANYON_WPS[S.wpIdx].x, z: CANYON_WPS[S.wpIdx].z, col: "#38bdf8", r: 6.2, pulse: true, shape: "sq" });
     for (const sm of SAMS) if (!sm.dead) blips.push({ x: sm.x, z: sm.z, col: "#ef4444", r: 4.4, pulse: false, shape: "sq" });
-    for (const f of S.faithJets) if (!f.dead) blips.push({ x: f.x, z: f.z, col: "#fde047", r: 6.8, pulse: true, shape: "star" });
+    for (const f of S.fifthGenJets) if (!f.dead) blips.push({ x: f.x, z: f.z, col: "#f97316", r: 6.8, pulse: true, shape: "star" });
     if (S.act === 5) blips.push({ x: -260, z: 690, col: "#4ade80", r: 7.5, pulse: true, shape: "star" });
     window.__dgmStoryBlips = blips;
     updateStoryHud();
@@ -1090,16 +1079,16 @@ function initPissNukeStory() {
     sceneIdx: -1,
     wasTitle: false,
     milSnap: null,
-    props: { faith1: null, faith2: null, samMissile: null, msl1: null, msl2: null },
+    props: { fifth1: null, fifth2: null, samMissile: null, msl1: null, msl2: null },
     boomDone: false,
     audioStep: -1
   };
 
   function ensureTrailerProps() {
-    if (!TRL.props.faith1) {
-      TRL.props.faith1 = buildFaithGenFighter("AMEN-1", "100% THOUGHTS & PRAYERS");
-      TRL.props.faith2 = buildFaithGenFighter("BLESSED-2", "POWERED BY BLESSED KETCHUP");
-      scene.add(TRL.props.faith1); scene.add(TRL.props.faith2);
+    if (!TRL.props.fifth1) {
+      TRL.props.fifth1 = buildFifthGenFighter("FELON-1", "SU-57 STEALTH · THRUST-VECTORING");
+      TRL.props.fifth2 = buildFifthGenFighter("FELON-2", "5TH-GEN · TOMATO AIR SUPERIORITY");
+      scene.add(TRL.props.fifth1); scene.add(TRL.props.fifth2);
       const mkMsl = (col) => {
         const g = new THREE.Group();
         const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 4.4, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
@@ -1117,7 +1106,7 @@ function initPissNukeStory() {
     for (const k of Object.keys(TRL.props)) if (TRL.props[k]) TRL.props[k].visible = false;
   }
 
-  // Synthesized Top Gun-style "Danger-Brine" synth anthem + choir stinger!
+  // Synthesized Top Gun-style "Danger-Brine" synth anthem + 5th-Gen power stinger!
   function triggerTrailerAudioBeat(t) {
     if (!AU || !AU.ctx || AU.ctx.state !== "running") return;
     const step = Math.floor(t * 2);
@@ -1131,9 +1120,9 @@ function initPissNukeStory() {
     const lead = [440, 0, 523.25, 493.88, 392, 0, 440, 0, 659.25, 587.33, 523.25, 493.88];
     const n = lead[step % lead.length];
     if (n && t < 22.0) tone(n, now, 0.36, 0.06, "triangle", AU.sfx);
-    // Angelic cathedral choir chord right when FAITH-GENERATION FIGHTERS appear (22.5s)!
+    // Menacing 5th-Gen low synth-brass power chord right when the Su-57 Felons appear (22.5s)!
     if (step === 45 || step === 51) {
-      for (const f of [392, 493.88, 587.33, 783.99]) tone(f, now, 1.8, 0.075, "triangle", AU.sfx);
+      for (const f of [110, 164.81, 220, 329.63]) tone(f, now, 1.6, 0.08, "sawtooth", AU.sfx);
     }
   }
 
@@ -1215,7 +1204,7 @@ function initPissNukeStory() {
     triggerTrailerAudioBeat(t);
 
     const mil = window.DGM_MIL && window.DGM_MIL.tr;
-    const f1 = TRL.props.faith1, f2 = TRL.props.faith2;
+    const f1 = TRL.props.fifth1, f2 = TRL.props.fifth2;
     const smMsl = TRL.props.samMissile, m1 = TRL.props.msl1, m2 = TRL.props.msl2;
 
     if (t < 5.5) {
@@ -1312,7 +1301,7 @@ function initPissNukeStory() {
         ? `<span style="color:#fde047;">DILLY:</span> "Fox Two! Sending TWO AIM-54s straight down the Tomato Piss Shaft!"`
         : `<span style="color:#fde047;">ROOSTER-BRINE:</span> "BULLSEYE!! THE PISS NUKE PLANT IS GONE — PULL UP, PULL UP!!"`;
     } else if (t < 30.0) {
-      // SCENE 5: THE COMEDY CLIMAX — "FAITH-GENERATION FIGHTERS" PULLING A PRAYER COBRA FLIP!!
+      // SCENE 5: THE DOGFIGHT CLIMAX — "5TH-GENERATION FIGHTERS" PULLING AN IMPOSSIBLE COBRA FLIP!!
       const u = (t - 22.5) / 7.5;
       if (TRL.sceneIdx !== 4) {
         TRL.sceneIdx = 4; hideTrailerProps();
@@ -1321,32 +1310,30 @@ function initPissNukeStory() {
       }
       const bx = PLANT.x + 20, by = PLANT.y + 165, bz = PLANT.z - 80;
       if (mil) mil.air("f14", bx - 28, by - 12, bz + lerp(48, -14, u), Math.PI, -0.08, 0.22, { throttle: 1, abOn: true, gear: 0, gearT: 0, sweepT: 0.95 }, dt);
-      // Faith-Gen Fighter #1 ("AMEN-1") pulls a dramatic slow-mo PRAYER COBRA FLIP with gleaming golden halo!
+      // 5th-Gen Fighter #1 ("FELON-1") pulls a dramatic slow-mo 5TH-GEN COBRA FLIP with supersonic vapor!
       const cobraAng = u > 0.28 ? clamp((u - 0.28) / 0.52, 0, 1) * Math.PI * 1.45 : 0;
       if (f1) {
         f1.position.set(bx - 4, by - 4 + Math.sin(u * Math.PI) * 3, bz - 4);
         f1.rotation.set(cobraAng, Math.PI * 0.26, -0.2, "YXZ");
-        if (f1.userData.halo) f1.userData.halo.rotation.y += dt * 5.0;
-        spawnQ(1, f1.position.x + rnd(-2, 2), f1.position.y + 4.8, f1.position.z + rnd(-2, 2), rnd(-3, 3), 2, rnd(-3, 3), 1.4, 0.85, 1, 0.92, 0.3, 0, 0);
+        spawnQ(0, f1.position.x + rnd(-2, 2), f1.position.y + 1.2, f1.position.z + rnd(-2, 2), rnd(-3, 3), 1.5, rnd(-3, 3), 1.4, 1.0, 0.95, 0.96, 1.0, 0, 0);
       }
       if (f2) {
         f2.position.set(bx + 21, by - 1, bz - 16);
         f2.rotation.set(-0.08, Math.PI * 0.16, 0.28, "YXZ");
-        if (f2.userData.halo) f2.userData.halo.rotation.y += dt * 4.5;
       }
-      // Look slightly upward so BOTH halo'd Faith-Gen jets & tags sit cleanly in the lower 60% below the title!
+      // Look slightly upward so BOTH 5th-Gen Su-57 Felons & tags sit cleanly in the lower 60% below the title!
       const oAng = lerp(-0.35, 0.32, u);
       C.camOverride = [bx + 8 + Math.sin(oAng) * 44, by + 6, bz - 6 + Math.cos(oAng) * 44, bx + 8, by + 6, bz - 10, 48];
       if (u < 0.36) {
-        $stEye.textContent = "NEW THREAT DETECTED";
-        $stTitle.textContent = `"WAIT... FIFTH-GENERATION FIGHTERS?!"`;
-        $stSub.textContent = "";
-        $stRadio.innerHTML = `<span style="color:#38bdf8;">ROOSTER-BRINE:</span> "Wait — did Intel say the Tomato People have <b>FIFTH-Generation</b> stealth fighters?!"`;
+        $stEye.textContent = "BANDITS AT 12 O'CLOCK · MACH 2.0";
+        $stTitle.textContent = `"5TH-GENERATION FIGHTERS."`;
+        $stSub.textContent = "TOMATO SU-57 STEALTH FELONS · IMPOSSIBLE THRUST-VECTORING";
+        $stRadio.innerHTML = `<span style="color:#38bdf8;">ROOSTER-BRINE:</span> "Wait — TWO <b>5th-Generation</b> stealth fighters?! We're flying an F-14 from 1986!!"`;
       } else {
-        $stEye.textContent = "✝️ SU-57 'AMEN-FELON' · HOLY COBRA FLIP";
-        $stTitle.textContent = `"NO. FAITH-GENERATION FIGHTERS."`;
-        $stSub.textContent = "POWERED 100% BY TOMATO THOUGHTS, PRAYERS & BLESSED KETCHUP";
-        $stRadio.innerHTML = `<span style="color:#fde047;">ADMIRAL DILL:</span> "Negative! <b>FAITH-GENERATION FIGHTERS!</b> He just did a <b>PRAYER COBRA FLIP</b> — he's literally running on pure vibes!"`;
+        $stEye.textContent = "⚡ SU-57 FELON · 5TH-GEN COBRA FLIP";
+        $stTitle.textContent = `"WHAT THE HELL WAS THAT?!"`;
+        $stSub.textContent = "IT'S NOT THE PLANE. IT'S THE PICKLE.";
+        $stRadio.innerHTML = `<span style="color:#fde047;">DILLY:</span> "He just pulled a <b>5th-Gen Cobra flip</b> in mid-air!! Relax — it's not the plane, <b>it's the PICKLE!</b>"`;
       }
     } else {
       // SCENE 6: Finale Poster End Card over USS Gherkin CVN-69!
@@ -1434,12 +1421,14 @@ function initPissNukeStory() {
     stopTrailer: () => stopStoryTrailer(true),
     seekTrailer: (sec) => { if (!TRL.active) startStoryTrailer(); TRL.t = clamp(sec, 0, TRL.dur); stepStoryTrailer(0.001); },
     hitReactor: (dmg = 80) => damageReactor(dmg),
-    spawnFaithGen: () => { S.act = 4; spawnFaithGenSquad(); updateStoryHud(); },
+    spawnFifthGen: () => { S.act = 4; spawnFifthGenSquad(); updateStoryHud(); },
+    spawnFaithGen: () => { S.act = 4; spawnFifthGenSquad(); updateStoryHud(); },
     fireTestSam: () => { const pv = EXP.veh || D; fireSamFrom(SAMS[1], pv.x, (pv.y || 20) + 10, pv.z); },
     plant: PLANT,
     vent: VENT,
     canyonWps: CANYON_WPS,
     get state() {
+      const alive = S.fifthGenJets.filter((f) => !f.dead && !f.crashing).length;
       return {
         active: S.active,
         act: S.act,
@@ -1447,15 +1436,17 @@ function initPissNukeStory() {
         plantDestroyed: S.plantDestroyed,
         samsAlive: SAMS.filter((s) => !s.dead).length,
         samsFired: S.samsFired.length,
-        faithAlive: S.faithJets.filter((f) => !f.dead && !f.crashing).length,
-        faithKilled: S.faithKilled,
+        fifthGenAlive: alive,
+        fifthGenKilled: S.fifthGenKilled,
+        faithAlive: alive,
+        faithKilled: S.fifthGenKilled,
         trailerActive: TRL.active,
         trailerT: +TRL.t.toFixed(2),
         blips: window.__dgmStoryBlips.length
       };
     }
   };
-  console.info("[dgm-piss-nuke] TOP DILL: Operation Piss Nuke Storyline, Tomato-SAMs, Faith-Generation Fighters & Dedicated Trailer ready!");
+  console.info("[dgm-piss-nuke] TOP DILL: Operation Piss Nuke Storyline, Tomato-SAMs, 5th-Generation Fighters & Dedicated Trailer ready!");
 }
 
 if (window.DGM_CORE) initPissNukeStory();
