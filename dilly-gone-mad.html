@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261130181546";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261130185010";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -4670,7 +4670,7 @@ function drawMinimap() {
   for (const c of cops) if (!c.blown) blip(c.x, c.z, Math.floor(gameTime * 6) % 2 ? blipCol("copA") : blipCol("copB"), 4.8, true, S.cbBlips ? "sq" : null);
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, Math.floor(gameTime * 5) % 2 ? "#ef4444" : "#facc15", a.kind === "jet" ? 6.2 : 5.4, true, "star");
   if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 5.6 : 3.2, i === 0, "sq"); } }
-  if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.side === "ally" ? "#22c55e" : "#ef4444", b.kind === "air" ? 5.6 : b.kind === "tank" ? 5.0 : 3.4, b.side === "enemy" && b.kind !== "troop", b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null); }
+  if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), b.r || (b.kind === "air" ? 5.6 : b.kind === "tank" ? 5.0 : 3.4), b.side === "enemy" && b.kind !== "troop", b.shape || (b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null)); }
   if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", s.r || 5.8, !!s.pulse, s.shape || "star"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 4, false);
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 5.5, true);
@@ -7724,7 +7724,7 @@ function drawBigMap() {
   const cbl = Math.floor(performance.now() / 300) % 2; for (const c of cops) if (!c.blown) blip(c.x, c.z, cbl ? blipCol("copA") : blipCol("copB"), 6, S.cbBlips ? "sq" : null);
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, cbl ? "#ef4444" : "#facc15", a.kind === "jet" ? 8 : 7, "star");
   if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 7.5 : 4.2, "sq"); } }
-  if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.side === "ally" ? "#22c55e" : "#ef4444", b.kind === "air" ? 7.5 : b.kind === "tank" ? 6.5 : 4.2, b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null); }
+  if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), b.r ? b.r * 1.35 : (b.kind === "air" ? 7.5 : b.kind === "tank" ? 6.5 : 4.2), b.shape || (b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null)); }
   if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", (s.r || 5.8) * 1.35, s.shape || "star"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 5);
   if (mission) blip(mission.x, mission.z, mission.stage === "pickup" ? blipCol("pickup") : blipCol("drop"), 11, "star");
@@ -10497,7 +10497,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   window.DGM_CORE = {
     THREE, scene, camera, renderer, canvas, EXP, keys, D, P, AVA, traffic, cops, peds, PROPS, PROJ, camState, W, AU, WEP, SEA, dillTop,
     groundH, oceanSurfaceY, beachSandY, isRoad, solidAt, collideCircle, near, toast, splash, subtitle, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
-    knockPed, knockTraffic, explodeCar, dizzyCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, audioInit, avatarOnFoot, avatarPose, syncAvatar, boardVehicle, exitVehicle, toggleMenu, startGame, showTitle,
+    knockPed, knockTraffic, explodeCar, dizzyCop, removeCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, audioInit, avatarOnFoot, avatarPose, syncAvatar, boardVehicle, exitVehicle, toggleMenu, startGame, showTitle,
     MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar, clamp, lerp, wrapA,
     worldLoad() { updateWorld(true); },
     hidePrompt() { promptEl.style.display = "none"; },
@@ -10566,10 +10566,10 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261130181546"></script>
-<script type="module" src="dgm-world-detail.js?v=20261130181546"></script>
-<script type="module" src="dgm-setpieces.js?v=20261130181546"></script>
-<script type="module" src="dgm-battle.js?v=20261130181546"></script>
-<script type="module" src="dgm-piss-nuke.js?v=20261130181546"></script>
+<script type="module" src="dgm-military.js?v=20261130185010"></script>
+<script type="module" src="dgm-world-detail.js?v=20261130185010"></script>
+<script type="module" src="dgm-setpieces.js?v=20261130185010"></script>
+<script type="module" src="dgm-battle.js?v=20261130185010"></script>
+<script type="module" src="dgm-piss-nuke.js?v=20261130185010"></script>
 </body>
 </html>
