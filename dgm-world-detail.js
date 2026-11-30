@@ -406,12 +406,12 @@ function initWorldDetail() {
     ctx.restore();
   }
   if (Array.isArray(MAP_POIS)) {
-    const addPoi = (name, x, z, col) => { if (!MAP_POIS.some((p) => p.name === name)) MAP_POIS.push({ name, x, z, col }); };
-    addPoi("Pepino Observatory", OBS.x, OBS.z, "#5eead4");
-    addPoi("Wind Turbine Farm", 920, -1415, "#f8fafc");
-    addPoi("Cargo Terminal", 1140, 360, "#f59e0b");
-    addPoi("Brine Bay Marina", -825, 185, "#38bdf8");
-    addPoi("Brine Lighthouse", -792, 342, "#ef4444");
+    const addPoi = (ic, label, x, z, col) => { if (!MAP_POIS.some((p) => p[1] === label)) MAP_POIS.push([ic, label, x, z, col]); };
+    addPoi("🔭", "Pepino Observatory", OBS.x, OBS.z, "#5eead4");
+    addPoi("⚡", "Wind Turbine Farm", 920, -1415, "#f8fafc");
+    addPoi("🚢", "Cargo Terminal", 1140, 360, "#f59e0b");
+    addPoi("⛵", "Brine Bay Marina", -825, 185, "#38bdf8");
+    addPoi("🗼", "Brine Lighthouse", -792, 342, "#ef4444");
   }
 
   // ===================================================================
