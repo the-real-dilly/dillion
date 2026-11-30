@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261130161043";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261130162018";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -4549,6 +4549,7 @@ function drawMinimap() {
   }
   for (const c of cops) if (!c.blown) blip(c.x, c.z, Math.floor(gameTime * 6) % 2 ? blipCol("copA") : blipCol("copB"), 4.8, true, S.cbBlips ? "sq" : null);
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, Math.floor(gameTime * 5) % 2 ? "#ef4444" : "#facc15", a.kind === "jet" ? 6.2 : 5.4, true, "star");
+  if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 5.6 : 3.2, i === 0, "sq"); } }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 4, false);
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 5.5, true);
   if (window.__ambReady && EVT.cur && EVT.cur.x != null) blip(EVT.cur.x, EVT.cur.z, "#3888d8", 5.5, true, "sq");
@@ -7570,6 +7571,7 @@ function drawBigMap() {
   for (const p of PICKUPS) if (p.cd <= 0) blip(p.x, p.z, blipCol(p.kind), p.kind === "nuke" ? 7 : 4.5, p.kind === "party" ? "sq" : null);
   const cbl = Math.floor(performance.now() / 300) % 2; for (const c of cops) if (!c.blown) blip(c.x, c.z, cbl ? blipCol("copA") : blipCol("copB"), 6, S.cbBlips ? "sq" : null);
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, cbl ? "#ef4444" : "#facc15", a.kind === "jet" ? 8 : 7, "star");
+  if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 7.5 : 4.2, "sq"); } }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 5);
   if (mission) blip(mission.x, mission.z, mission.stage === "pickup" ? blipCol("pickup") : blipCol("drop"), 11, "star");
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 7, "pin");
@@ -9574,6 +9576,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
       <button class="dgm-btn" data-veh="monster">🚛 Brine Crusher Monster</button>
       <button class="dgm-btn" data-veh="dirtbike">🏍️ Pepino Cross Bike</button>
       <button class="dgm-btn" data-veh="sub">🤿 Pickle-Sub Mini-Sub</button>
+      <button class="dgm-btn" data-veh="train">🚂 Brine Rail Train</button>
       <button class="dgm-btn" id="dgm-btn-exit-any">🚶 Exit Vehicle</button>
     </div>
     <h4>Military · Fort Brinewater &amp; Gherkin Field</h4>
@@ -10405,8 +10408,8 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261130161043"></script>
-<script type="module" src="dgm-world-detail.js?v=20261130161043"></script>
-<script type="module" src="dgm-setpieces.js?v=20261130161043"></script>
+<script type="module" src="dgm-military.js?v=20261130162018"></script>
+<script type="module" src="dgm-world-detail.js?v=20261130162018"></script>
+<script type="module" src="dgm-setpieces.js?v=20261130162018"></script>
 </body>
 </html>

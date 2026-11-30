@@ -247,17 +247,123 @@ function initSetpieces() {
       pb(0, 2.45, 0, 2.95, 2.55, 14.2, cols[idx % cols.length]);
       pb(0, 5.05, 0, 2.95, 2.55, 14.2, cols[(idx + 2) % cols.length]); // double-stack container!
     }
+    // Steel front/rear knuckle couplers linking the 8-car consist
+    pb(0, 0.92, 8.75, 0.48, 0.36, 1.3, 0x1f2937);
+    pb(0, 0.92, -8.75, 0.48, 0.36, 1.3, 0x1f2937);
     const m = new THREE.Mesh(merge(p), deckMat);
     m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
     return { kind, mesh: m, x: 0, y: 0, z: 0, h: 0 };
   }
   const TRAIN = {
-    s: 120, speed: 25,
+    s: 120, speed: 25, hornCd: 0,
     cars: ["loco", "flat", "cont", "tank", "flat", "cont", "tank", "cont"].map((k, i) => buildTrainCar(k, i))
   };
+  window.__dgmTrainBlips = TRAIN.cars;
+
+  // Build Port of Brine Rail Depot (x = 920, z = 304) + 2 Flashing Railroad Level Crossings!
+  const CROSSINGS = [
+    { x: 1000, z: 312 },
+    { x: 1300, z: 312 }
+  ];
+  {
+    const dp = [], mp2 = [];
+    const pb = (x, y, z, w, h, d, col, t = dp) => t.push([G.box, MX(x, y, z, 0, 0, 0, w, h, d), col]);
+    const pc = (x, y, z, r, h, col, rx = 0, rz = 0, t = mp2) => t.push([G.cyl, MX(x, y, z, rx, 0, rz, r, h, r), col]);
+    const dx = 850, dz = 319.5;
+    // Raised concrete depot boarding platform + yellow tactile safety edge facing track + canopy + benches
+    pb(dx, 0.65, dz, 42, 1.3, 6.4, 0x9ca3af);
+    pb(dx, 1.32, dz - 2.95, 42, 0.08, 0.55, 0xfacc15); // safety strip facing track at z=312
+    pb(dx, 5.2, dz + 0.3, 38, 0.35, 6.2, 0x334155); // gabled steel shelter canopy
+    pb(dx, 5.45, dz + 0.3, 38.4, 0.22, 6.6, 0xd97706); // amber depot roof trim
+    for (let px = dx - 16; px <= dx + 16; px += 8) pc(px, 3.2, dz + 0.3, 0.22, 4.0, 0x475569);
+    for (const bx of [dx - 11, dx, dx + 11]) {
+      pb(bx, 1.75, dz + 1.5, 3.2, 0.16, 0.75, 0x7c4a1d);
+      pb(bx, 2.25, dz + 1.85, 3.2, 0.5, 0.12, 0x7c4a1d);
+    }
+    // Brick ticket booth
+    pb(dx - 16, 2.65, dz + 1.4, 5.4, 2.7, 3.0, 0x8f3d2e);
+    pb(dx - 16, 2.8, dz - 0.14, 3.2, 1.2, 0.12, 0x1e3a5f);
+    // Crisp "BRINE RAIL DEPOT" illuminated station fascia sign
+    const scv = document.createElement("canvas"); scv.width = 512; scv.height = 96;
+    const scx = scv.getContext("2d");
+    scx.fillStyle = "#111827"; scx.fillRect(0, 0, 512, 96);
+    scx.strokeStyle = "#facc15"; scx.lineWidth = 6; scx.strokeRect(4, 4, 504, 88);
+    scx.fillStyle = "#facc15"; scx.font = "900 44px 'Barlow Condensed', Impact, sans-serif";
+    scx.textAlign = "center"; scx.textBaseline = "middle";
+    scx.fillText("BRINE RAIL DEPOT", 256, 50);
+    const sTex = new THREE.CanvasTexture(scv); sTex.colorSpace = THREE.SRGBColorSpace;
+    const sMat = new THREE.MeshBasicMaterial({ map: sTex });
+    for (const side of [-1, 1]) {
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), sMat);
+      sm.position.set(dx, 5.3, dz + 0.3 + side * 3.35);
+      if (side < 0) sm.rotation.y = Math.PI;
+      scene.add(sm);
+    }
+    // Railroad level crossings with white X crossbucks & twin red signal housings!
+    for (const cr of CROSSINGS) {
+      for (const [ox, oz] of [[-7.2, -4.6], [7.2, 4.6]]) {
+        const px = cr.x + ox, pz = cr.z + oz;
+        pc(px, 2.5, pz, 0.12, 5.0, 0xd1d5db);
+        dp.push([G.box, MX(px, 4.1, pz, 0, 0, 0.65, 1.9, 0.26, 0.12), 0xf8fafc]);
+        dp.push([G.box, MX(px, 4.1, pz, 0, 0, -0.65, 1.9, 0.26, 0.12), 0xf8fafc]);
+        pb(px, 3.1, pz, 1.45, 0.42, 0.24, 0x111827);
+      }
+    }
+    const dm = new THREE.Mesh(merge(dp), deckMat); dm.castShadow = true; dm.receiveShadow = true; dm.matrixAutoUpdate = false; dm.updateMatrix(); scene.add(dm);
+    const mm2 = new THREE.Mesh(merge(mp2), metalMat); mm2.castShadow = true; mm2.receiveShadow = true; mm2.matrixAutoUpdate = false; mm2.updateMatrix(); scene.add(mm2);
+  }
+
+  // Loud 3-chime Nathan K3LA Diesel Locomotive Air Horn!
+  function playTrainHorn() {
+    if (TRAIN.hornCd > 0) return;
+    TRAIN.hornCd = 1.15;
+    if (C.AU && C.AU.ctx) {
+      const t = C.AU.ctx.currentTime;
+      for (const f of [185, 233.1, 277.2, 370]) tone(f, t, 1.05, 0.16, "sawtooth", C.AU.sfx);
+    }
+    camState.shake += 0.18;
+    const loco = TRAIN.cars[0];
+    toast("🚂 HONK HONK!! BRINE RAIL EXPRESS COMING THROUGH!", "gold");
+    for (const car of traffic) {
+      if (!car.off && Math.hypot(car.x - loco.x, car.z - loco.z) < 55) car.v = Math.max(car.v || 0, 12);
+    }
+  }
+  window.addEventListener("keydown", (e) => {
+    if (C.mode !== "game" || EXP.veh !== trainVeh) return;
+    const k = e.key.toLowerCase();
+    if (k === "h" || k === " ") { e.preventDefault(); playTrainHorn(); }
+  });
+
+  // Register the GP40 Freight Train as a drivable vehicle in EXP.vehs ("train")!
+  const initLocoPt = sampleRail(TRAIN.s);
+  const trainVeh = {
+    id: "train", setpiece: true, name: "BRINE RAIL FREIGHT TRAIN", icon: "🚂",
+    x: initLocoPt.x, y: initLocoPt.y, z: initLocoPt.z, h: initLocoPt.h,
+    vx: 0, vy: 0, vz: 0, speed: TRAIN.speed, mesh: TRAIN.cars[0].mesh, pad: null,
+    home: { x: initLocoPt.x, y: initLocoPt.y, z: initLocoPt.z, h: initLocoPt.h }
+  };
+  EXP.vehs.train = trainVeh;
+
   function updateTrain(dt) {
-    TRAIN.s = (TRAIN.s + TRAIN.speed * dt) % RAIL_LEN;
+    if (TRAIN.hornCd > 0) TRAIN.hornCd = Math.max(0, TRAIN.hornCd - dt);
+    const driving = C.mode === "game" && EXP.veh === trainVeh;
+    if (driving) {
+      const thr = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
+      if (thr > 0) TRAIN.speed = clamp(TRAIN.speed + (keys.shift ? 22 : 14) * dt, -22, 49);
+      else if (thr < 0) {
+        if (TRAIN.speed > 4 && Math.random() < dt * 24) emitSparks(TRAIN.cars[0].x, TRAIN.cars[0].y + 0.5, TRAIN.cars[0].z, 4);
+        TRAIN.speed = clamp(TRAIN.speed - 24 * dt, -22, 49);
+      } else {
+        TRAIN.speed = lerp(TRAIN.speed, TRAIN.speed * 0.995, Math.min(1, dt * 2));
+      }
+      if (keys.h || keys[" "]) playTrainHorn();
+    } else {
+      // Smoothly resume 55 MPH GTA V autopilot cruise whenever not driving the locomotive
+      TRAIN.speed = lerp(TRAIN.speed, 25, Math.min(1, dt * 0.85));
+    }
+
+    TRAIN.s = (TRAIN.s + TRAIN.speed * dt + RAIL_LEN) % RAIL_LEN;
     for (let i = 0; i < TRAIN.cars.length; i++) {
       const c = TRAIN.cars[i];
       const pt = sampleRail(TRAIN.s - i * 18.2);
@@ -265,21 +371,60 @@ function initSetpieces() {
       c.mesh.position.set(pt.x, pt.y, pt.z);
       c.mesh.rotation.set(0, pt.h, 0, "YXZ");
     }
-    const loco = TRAIN.cars[0];
-    // Glowing twin locomotive headlights + diesel exhaust plume
+    const loco = TRAIN.cars[0], tail = TRAIN.cars[TRAIN.cars.length - 1];
+    trainVeh.x = loco.x; trainVeh.y = loco.y; trainVeh.z = loco.z; trainVeh.h = loco.h; trainVeh.speed = TRAIN.speed;
+
+    // Glowing twin locomotive headlights, diesel exhaust plume & red end-of-train caboose beacon!
     const fx = Math.sin(loco.h), fz = Math.cos(loco.h);
-    dynGlow.add(loco.x + fx * 8.4, loco.y + 2.4, loco.z + fz * 8.4, 1.0, 0.94, 0.72, 6.5, 0.95);
-    if (Math.random() < dt * 16) emitSmoke(loco.x + fx * 1.5, loco.y + 5.2, loco.z + fz * 1.5, 0.45, 1.8, 0.4, 0.25);
-    // Unstoppable GTA V train knocks any traffic/cop car out of its path!
-    for (const car of traffic.concat(cops)) {
-      if (car.off) continue;
-      if (Math.hypot(car.x - loco.x, car.z - loco.z) < 7.5 && Math.abs((car.y || 0) - loco.y) < 3.5) {
-        if (car.cop) dizzyCop(car, 3.0, 2.0); else knockTraffic(car, 14);
-        car.vx = (car.vx || 0) + fx * 22 + rnd(-8, 8);
-        car.vz = (car.vz || 0) + fz * 22 + rnd(-8, 8);
-        emitSparks(car.x, (car.y || 0) + 1.2, car.z, 12);
+    const tfx = Math.sin(tail.h), tfz = Math.cos(tail.h);
+    dynGlow.add(loco.x + fx * 8.4, loco.y + 2.8, loco.z + fz * 8.4, 1.0, 0.95, 0.75, 7.2, 0.95);
+    if (Math.floor(C.gameTime * 3) % 2) dynGlow.add(tail.x - tfx * 8.4, tail.y + 2.4, tail.z - tfz * 8.4, 1.0, 0.14, 0.12, 4.2, 0.92);
+    if (Math.random() < dt * (8 + Math.abs(TRAIN.speed) * 0.65)) {
+      emitSmoke(loco.x + fx * 1.5, loco.y + 5.2, loco.z + fz * 1.5, 0.48, 2.0, 0.45, 0.28);
+    }
+
+    // Alternating flashing red railroad crossing lights when train approaches!
+    const flash = Math.floor(C.gameTime * 5) % 2;
+    for (const cr of CROSSINGS) {
+      if (Math.hypot(loco.x - cr.x, loco.z - cr.z) < 165 || Math.hypot(tail.x - cr.x, tail.z - cr.z) < 120) {
+        const lx = flash ? -0.45 : 0.45;
+        dynGlow.add(cr.x - 7.2 + lx, 3.1, cr.z - 4.6, 1.0, 0.12, 0.1, 3.8, 0.95);
+        dynGlow.add(cr.x + 7.2 - lx, 3.1, cr.z + 4.6, 1.0, 0.12, 0.1, 3.8, 0.95);
       }
     }
+
+    // Unstoppable GTA V train smashes any traffic/cop car out of its path!
+    if (Math.abs(TRAIN.speed) > 3) {
+      const dir = TRAIN.speed >= 0 ? 1 : -1;
+      for (const car of traffic.concat(cops)) {
+        if (car.off) continue;
+        if (Math.hypot(car.x - loco.x, car.z - loco.z) < 7.8 && Math.abs((car.y || 0) - loco.y) < 3.5) {
+          if (car.cop) dizzyCop(car, 3.0, 2.0); else knockTraffic(car, 16);
+          car.vx = (car.vx || 0) + fx * dir * 26 + rnd(-8, 8);
+          car.vz = (car.vz || 0) + fz * dir * 26 + rnd(-8, 8);
+          emitSparks(car.x, (car.y || 0) + 1.2, car.z, 16);
+          if (driving) {
+            sfxCrash(14); camState.shake += 0.35;
+            addCash(75, "TRAIN SMASH");
+            addHeat(3);
+          }
+        }
+      }
+    }
+
+    // Drive camera & HUD prompt when piloting the GP40 locomotive!
+    if (driving) {
+      D.x = loco.x; D.y = loco.y + 3.2; D.z = loco.z; D.h = loco.h;
+      const rx = fz, rz = -fx;
+      C.camOverride = [
+        loco.x - fx * 16.5 + rx * 5.6, loco.y + 7.6, loco.z - fz * 16.5 + rz * 5.6,
+        loco.x + fx * 18, loco.y + 2.8, loco.z + fz * 18, 58
+      ];
+      const mph = Math.round(Math.abs(TRAIN.speed) * 2.237);
+      const gearTag = TRAIN.speed < -0.5 ? "REV" : TRAIN.speed > 42 ? "RUNAWAY!" : "FWD";
+      showPrompt(`🚂 BRINE RAIL GP40 · ${mph} MPH (${gearTag}) · [W] Throttle · [S] Brake/Rev · [H/Space] Air Horn · [E] Exit`);
+    }
+
     // Carry Dilly smoothly when standing on a moving flatbed car!
     if (D.onFoot && !EXP.veh && !SKY.active) {
       for (const c of TRAIN.cars) {
@@ -859,6 +1004,10 @@ function initSetpieces() {
       toast("📍 " + label, "gold");
     };
     mk("⚓ Carrier: USS Gherkin", () => goFoot(CARRIER.x - 45, CARRIER.deckY, CARRIER.z, Math.PI / 2, "USS GHERKIN · CVN-69"));
+    mk("🚂 Ride Train Flatbed", () => {
+      const flat = TRAIN.cars[1];
+      if (flat) goFoot(flat.x, flat.y + 1.65, flat.z, flat.h, "RIDING BRINE RAIL FLATBED CAR!");
+    });
     mk("🪂 Base Jump: Dill Tower", () => {
       const p = BASE_PADS[0];
       if (p) goFoot(p.x, p.y + 0.2, p.z, 0, "DILL TOWER ROOF — LEAP OFF & PRESS [SPACE]!");
@@ -882,10 +1031,10 @@ function initSetpieces() {
     ctx.restore();
   }
   if (Array.isArray(MAP_POIS)) {
-    const addPoi = (name, x, z, col) => { if (!MAP_POIS.some((p) => p.name === name)) MAP_POIS.push({ name, x, z, col }); };
-    addPoi("USS Gherkin CVN-69", CARRIER.x, CARRIER.z, "#38bdf8");
-    addPoi("Brine Rail Loop", 1625, -200, "#facc15");
-    addPoi("Sunken Shipwreck", 65, SEA + 135, "#22d3ee");
+    const addPoi = (ic, label, x, z, col) => { if (!MAP_POIS.some((p) => p[1] === label)) MAP_POIS.push([ic, label, x, z, col]); };
+    addPoi("⚓", "USS Gherkin CVN-69", CARRIER.x, CARRIER.z, "#38bdf8");
+    addPoi("🚂", "Brine Rail Depot", 920, 304, "#facc15");
+    addPoi("🤿", "Sunken Shipwreck", 65, SEA + 135, "#22d3ee");
   }
 
   // ===================================================================
@@ -908,12 +1057,13 @@ function initSetpieces() {
   window.DGM_SETPIECES = {
     carrier: CARRIER,
     train: TRAIN,
+    horn: () => playTrainHorn(),
     skydive: {
       start: (y, h) => startSkydive(y, h),
       deploy: () => deployChute(),
       get state() { return { active: SKY.active, chute: SKY.chute, y: +D.y.toFixed(1) }; }
     },
-    vehs: { monster, dirtbike, sub },
+    vehs: { monster, dirtbike, sub, train: trainVeh },
     get state() {
       return {
         carrier: { x: CARRIER.x, z: CARRIER.z, deckY: CARRIER.deckY },
