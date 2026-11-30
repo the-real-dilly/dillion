@@ -1266,6 +1266,7 @@ function dropFlares(v) {
   }
   v.flares -= 6; let k = 0;
   const iv = setInterval(() => { if (k++ >= 6) return clearInterval(iv); const p = worldPt(v, rnd(-1, 1), 1.8, -6); for (const s of [-1, 1]) { const l = leftOf(v).multiplyScalar(s * rnd(10, 18)); C.spawnQ(1, p.x, p.y, p.z, v.vel.x * 0.4 + l.x, v.vel.y * 0.4 - 3 + l.y, v.vel.z * 0.4 + l.z, 2.4, 1.3, 1, 0.85, 0.55, 6, 0.9); C.spawnQ(3, p.x, p.y, p.z, v.vel.x * 0.4 + l.x, v.vel.y * 0.4 - 3, v.vel.z * 0.4 + l.z, 2.0, 0.8, 1, 0.9, 0.7, 6, 0.9); } C.noiseHit(C.AU.ctx ? C.AU.ctx.currentTime : 0, 0.08, 0.3, "highpass", 3000, C.AU.sfx); }, 90);
+  if (window.__dgmOnFlares) window.__dgmOnFlares(v);
   C.toast("✨ FLARES", "gold");
 }
 function selectGunshipWep(idx) {
@@ -1964,9 +1965,10 @@ function sonicBoom(v) {
   if (agl < 160 && C.mode === "game") C.addHeat(8, "WINDOWS RATTLED ACROSS TOWN!");
 }
 function findLock(v) {
-  const f = fwdOf(v, V3()), maxR = v === f14 ? 2400 : 1800; let best = null, ba = 0.58;
+  const f = fwdOf(v, V3()), maxR = v === f14 ? 2600 : 1800; let best = null, ba = 0.62;
+  const storyTgts = window.__dgmStoryTargets ? window.__dgmStoryTargets() : [];
   const battleTgts = window.__dgmBattleTargets ? window.__dgmBattleTargets() : [];
-  for (const a of battleTgts.concat(ARMY.jets, ARMY.tanks)) { if (a.dead || a.crashing) continue; _v1.set(a.x - v.x, (a.y || 0) - v.y, a.z - v.z); const d = _v1.length(); if (d > maxR || d < 25) continue; const ang = _v1.divideScalar(d).angleTo(f); if (ang < ba) { ba = ang; best = a; } }
+  for (const a of storyTgts.concat(battleTgts, ARMY.jets, ARMY.tanks)) { if (a.dead || a.crashing) continue; _v1.set(a.x - v.x, (a.y || 0) - v.y, a.z - v.z); const d = _v1.length(); if (d > maxR || d < 25) continue; const ang = _v1.divideScalar(d).angleTo(f); if (ang < ba) { ba = ang; best = a; } }
   if (best) return best;
   for (const c of traffic.concat(cops)) { if (c.off) continue; _v1.set(c.x - v.x, (c.y || 0) - v.y, c.z - v.z); const d = _v1.length(); if (d > 1500 || d < 30) continue; const a = _v1.divideScalar(d).angleTo(f); if (a < ba) { ba = a; best = c; } }
   return best;
@@ -2396,7 +2398,7 @@ function drawFlightHud(W, H, v) {
   c.fillText(armText, cx + W * 0.25 - 4, cy + H * 0.2);
   if (v.stall && Math.sin(hudT * 12) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 24px monospace"; c.fillText("LOW SPEED · ADD THRUST", cx, cy - H * 0.21); }
   if (!v.onGround && v.gearT < 0.45 && alt < 100 && v.vel.y < -4 && Math.sin(hudT * 10) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 22px monospace"; c.fillText("PULL UP · [G] GEAR / [L] AUTO-LAND", cx, cy - H * 0.17); }
-  if (v.lock) { const [lx, ly, vis] = proj(v.lock.x, (v.lock.y || 0) + 1, v.lock.z); if (vis) { c.strokeStyle = "rgba(255,90,70,.95)"; c.lineWidth = 2; c.save(); c.translate(lx, ly); c.rotate(Math.PI / 4); c.strokeRect(-14, -14, 28, 28); c.restore(); c.fillStyle = "rgba(255,90,70,.95)"; c.textAlign = "center"; c.fillText("LOCK", lx, ly - 24); } }
+  if (v.lock) { const [lx, ly, vis] = proj(v.lock.x, (v.lock.y || 0) + 1, v.lock.z); if (vis) { const lc = v.lock.lockCol || "rgba(255,90,70,.95)"; c.strokeStyle = lc; c.lineWidth = 2.2; c.save(); c.translate(lx, ly); c.rotate(Math.PI / 4); c.strokeRect(-15, -15, 30, 30); c.restore(); c.fillStyle = lc; c.textAlign = "center"; c.font = "bold 13px monospace"; c.fillText(v.lock.lockLabel || "LOCK", lx, ly - 26); } }
 }
 
 // =====================================================================
@@ -2634,6 +2636,7 @@ function damageArmyJet(rj, amt) {
   }
 }
 function hitArmyPoint(x, y, z, rTank, rJet, dmg) {
+  if (window.__dgmStoryHitPoint && window.__dgmStoryHitPoint(x, y, z, rTank, rJet, dmg)) return true;
   if (window.__dgmBattleHitPoint && window.__dgmBattleHitPoint(x, y, z, rTank, rJet, dmg)) return true;
   for (const rt of ARMY.tanks) {
     if (rt.dead) continue;
@@ -2646,6 +2649,7 @@ function hitArmyPoint(x, y, z, rTank, rJet, dmg) {
   return false;
 }
 function hitArmyArea(x, y, z, radius, dmg) {
+  if (window.__dgmStoryHitArea) window.__dgmStoryHitArea(x, y, z, radius, dmg);
   if (window.__dgmBattleHitArea) window.__dgmBattleHitArea(x, y, z, radius, dmg);
   for (const rt of ARMY.tanks) {
     if (rt.dead) continue;
@@ -2982,7 +2986,7 @@ function milTick(dt) {
         : v === darkstar ? `⚡ HX-10 BRINE COMET · [W/S] Thr · [Shift] Scramjet Plasma (Mach 10+) · [B] Airbrake · [A/D] Bank · [↑↓/Space] Pitch · [LMB] Pulse Gun · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
         : `🐗 HOG-7 · [W/S] Thr · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
     }
-    if (cam) {
+    if (cam && !window.__dgmStoryTrailerActive) {
       const sh = Math.min(camState.shake, 1.2) * 0.35; camState.shake *= Math.exp(-dt * 4.5);
       cam[0] += rnd(-sh, sh); cam[1] += rnd(-sh, sh); cam[2] += rnd(-sh, sh);
       if (v === tank || (v === gunship && gunship.gunner)) camera.up.set(0, 1, 0);
@@ -2991,7 +2995,8 @@ function milTick(dt) {
     }
     MK.mx = 0; MK.my = 0;
   } else { MK.mx = 0; MK.my = 0; }
-  hudUpdate(dt);
+  if (window.__dgmStoryTrailerActive) { hudEl.style.display = "none"; hudCv.style.display = "none"; }
+  else hudUpdate(dt);
 }
 
 // ---------------------------------------------------------------- menu extras: fast travel
