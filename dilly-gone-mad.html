@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261130174941";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261130181546";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -398,7 +398,7 @@
     <img class="dglogo" src="assets/brand/dg-logo.png" alt="DG" onerror="this.remove()"><div class="logo">Dilly<span class="l2">Gone Mad</span></div>
     <div class="badge">Story Mode · Free Roam</div>
     <p>Dilly just got the keys to a cherry-red convertible. Now the coastal metropolis of <b>Los Pepinos</b> is one big playground: deliver crates, hit stunt ramps, hunt golden pickles and shake off the cops. Cartoon chaos only: pies, banana peels, bubble guns and a confetti bazooka knock people over, but everyone gets back up seeing stars.</p>
-    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button></div>
+    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button><button class="btn ghost" id="storyTrailerBtn" style="border-color:#facc15;color:#fde047;">☢️ Piss Nuke Trailer</button></div>
     <div class="stats" id="stats" hidden></div>
     <p class="keys" id="titleKeys" hidden><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> drift · <kbd>Shift</kbd> boost · <kbd>E</kbd> get out / in · <kbd>P</kbd> phone · <kbd>M</kbd> map · <kbd>Tab</kbd> weapons · <kbd>F</kbd> / click fire · <kbd>Esc</kbd> pause</p>
     <p id="msg"></p>
@@ -1314,7 +1314,15 @@ const INLET = { x: -862, w: 52, zTop: -1250 };
 const RIDGE = { x: 700, z: -900, r: 105, h: 44 };
 const HSIGN = { x: 0, z: -1655 };
 // flattened building pads for add-on locations (dgm-locations.js: airport + military base)
-const TMODS = [{ x0: 900, x1: 1760, z0: -1050, z1: -640, h: 3.4, m: 40 }, { x0: 1135, x1: 1490, z0: -1480, z1: -1135, h: 4.6, m: 28 }];
+const TMODS = [
+  { x0: 900, x1: 1760, z0: -1050, z1: -640, h: 3.4, m: 40 },
+  { x0: 1135, x1: 1490, z0: -1480, z1: -1135, h: 4.6, m: 28 },
+  // Coffin Canyon Corridor & Tomato Piss Nuke Plant Crater Bowl (Top Dill Storyline!)
+  { x0: -1360, x1: -1120, z0: -1610, z1: -1365, h: 24.0, m: 78 },
+  { x0: -1290, x1: -1190, z0: -1385, z1: -1180, h: 26.0, m: 55 },
+  { x0: -1185, x1: -1085, z0: -1220, z1: -980, h: 22.0, m: 55 },
+  { x0: -1120, x1: -1010, z0: -1020, z1: -760, h: 14.0, m: 55 }
+];
 function tmodW(x, z, pad = 0) { let w = 0; for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz) - pad; if (d <= 0) return [1, t]; if (d < t.m) w = Math.max(w, 1 - d / t.m); } return [w, null]; }
 function terrainMod(h, x, z) { for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz); if (d < t.m) { const u = 1 - d / t.m; h = lerp(h, t.h, u * u * (3 - 2 * u)); } } return h; }
 function terrainRaw(x, z) { return terrainMod(terrainRaw0(x, z), x, z); }
@@ -4663,6 +4671,7 @@ function drawMinimap() {
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, Math.floor(gameTime * 5) % 2 ? "#ef4444" : "#facc15", a.kind === "jet" ? 6.2 : 5.4, true, "star");
   if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 5.6 : 3.2, i === 0, "sq"); } }
   if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.side === "ally" ? "#22c55e" : "#ef4444", b.kind === "air" ? 5.6 : b.kind === "tank" ? 5.0 : 3.4, b.side === "enemy" && b.kind !== "troop", b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null); }
+  if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", s.r || 5.8, !!s.pulse, s.shape || "star"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 4, false);
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 5.5, true);
   if (window.__ambReady && EVT.cur && EVT.cur.x != null) blip(EVT.cur.x, EVT.cur.z, "#3888d8", 5.5, true, "sq");
@@ -7716,6 +7725,7 @@ function drawBigMap() {
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, cbl ? "#ef4444" : "#facc15", a.kind === "jet" ? 8 : 7, "star");
   if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 7.5 : 4.2, "sq"); } }
   if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.side === "ally" ? "#22c55e" : "#ef4444", b.kind === "air" ? 7.5 : b.kind === "tank" ? 6.5 : 4.2, b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null); }
+  if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", (s.r || 5.8) * 1.35, s.shape || "star"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 5);
   if (mission) blip(mission.x, mission.z, mission.stage === "pickup" ? blipCol("pickup") : blipCol("drop"), 11, "star");
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 7, "pin");
@@ -8233,7 +8243,7 @@ function tick(dt, doRender) {
     const expOn = window.__dgmExpActive && window.__dgmExpActive();
     if (!expOn) {
       if (D.onFoot) updateOnFoot(dt); else updatePlayer(dt);
-      { const o = D.onFoot ? D : P; if ((o.y || 0) < -1.4 && !inCore(o.x, o.z)) { for (let i = 0; i < 30; i++) WATER.push({ x: o.x + rnd(-2, 2), y: 0, z: o.z + rnd(-2, 2), vx: rnd(-4, 4), vy: rnd(4, 10), vz: rnd(-4, 4), life: 0, max: 1.2 }); sfxSplat(); if (D.onFoot) avatarInCar(); resetToRoad("SPLASH! TOWED BACK TO THE ROAD"); camState.init = false; } }
+      { const o = D.onFoot ? D : P; if (!(D.onFoot && D.swim > 0) && (o.y || 0) < -1.4 && !inCore(o.x, o.z)) { for (let i = 0; i < 30; i++) WATER.push({ x: o.x + rnd(-2, 2), y: 0, z: o.z + rnd(-2, 2), vx: rnd(-4, 4), vy: rnd(4, 10), vz: rnd(-4, 4), life: 0, max: 1.2 }); sfxSplat(); if (D.onFoot) avatarInCar(); resetToRoad("SPLASH! TOWED BACK TO THE ROAD"); camState.init = false; } }
     }
     for (const c of traffic) updateTraffic(c, dt);
     for (const c of [...cops]) updateCop(c, dt);
@@ -9705,6 +9715,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   hudBar.innerHTML = `
     <button class="dgm-pill" id="dgm-btn-extras">✨ Vehicles &amp; Interiors</button>
     <button class="dgm-pill" id="dgm-btn-wardrobe">👕 Wardrobe (B)</button>
+    <button class="dgm-pill" id="dgm-btn-story" style="border-color:rgba(250,204,21,0.7);color:#fde047;">☢️ Piss Nuke Story</button>
     <button class="dgm-pill" id="dgm-btn-battle">⚔️ Invasion Battle</button>
   `;
   document.body.appendChild(hudBar);
@@ -10485,9 +10496,10 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   // Live bridge to engine internals for add-on modules (dgm-military.js)
   window.DGM_CORE = {
     THREE, scene, camera, renderer, canvas, EXP, keys, D, P, AVA, traffic, cops, peds, PROPS, PROJ, camState, W, AU, WEP, SEA, dillTop,
-    groundH, oceanSurfaceY, beachSandY, isRoad, solidAt, collideCircle, near, toast, splash, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
-    knockPed, knockTraffic, explodeCar, dizzyCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, avatarOnFoot, avatarPose, syncAvatar, boardVehicle, exitVehicle, toggleMenu,
+    groundH, oceanSurfaceY, beachSandY, isRoad, solidAt, collideCircle, near, toast, splash, subtitle, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
+    knockPed, knockTraffic, explodeCar, dizzyCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, audioInit, avatarOnFoot, avatarPose, syncAvatar, boardVehicle, exitVehicle, toggleMenu, startGame, showTitle,
     MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar, clamp, lerp, wrapA,
+    worldLoad() { updateWorld(true); },
     hidePrompt() { promptEl.style.display = "none"; },
     step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) tick(dt, false); }, // headless test helper: advance the sim without rendering
     get mode() { return mode; }, get gameTime() { return gameTime; }, get ME() { return ME; },
@@ -10554,9 +10566,10 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261130174941"></script>
-<script type="module" src="dgm-world-detail.js?v=20261130174941"></script>
-<script type="module" src="dgm-setpieces.js?v=20261130174941"></script>
-<script type="module" src="dgm-battle.js?v=20261130174941"></script>
+<script type="module" src="dgm-military.js?v=20261130181546"></script>
+<script type="module" src="dgm-world-detail.js?v=20261130181546"></script>
+<script type="module" src="dgm-setpieces.js?v=20261130181546"></script>
+<script type="module" src="dgm-battle.js?v=20261130181546"></script>
+<script type="module" src="dgm-piss-nuke.js?v=20261130181546"></script>
 </body>
 </html>
