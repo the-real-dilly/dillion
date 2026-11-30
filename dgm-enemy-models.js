@@ -644,7 +644,164 @@ export function makeEnemyKit(C) {
     return { root, launcher, radar, beacon };
   }
 
-  const kit = { tankT90, apcBTR82, trooperRu, landingCraft, su35, su57, sovremenny, typhoon, ketchupov, samSite, M };
+  // =================================================================== HEAVY STRATEGIC BOMBER (Tu-160 "Blackjack")
+  function tu160() {
+    const root = new THREE.Group(); const af = new THREE.Group(); root.add(af);
+    const W1 = 0xedf2f7, W2 = 0xd3dce6, DK = 0x2b313a, RED = 0xdc2626;
+    // Sleek 35m needle-nosed supersonic blended lifting fuselage (anti-flash white!)
+    const S = [
+      [19.2, 0.06, 0.06, 0, -0.06], [17.4, 0.52, 0.50, 0, -0.45], [14.5, 1.05, 0.96, 0, -0.82],
+      [11.2, 1.38, 1.25, 0.05, -0.96], [7.5, 2.85, 1.18, 0.08, -1.04], [2.5, 4.9, 1.06, 0.06, -1.08],
+      [-3.5, 4.8, 0.98, 0.02, -1.04], [-8.5, 3.1, 0.86, 0, -0.90], [-12.5, 1.5, 0.72, 0, -0.70], [-15.2, 0.42, 0.35, 0, -0.35]
+    ];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, W1)];
+    p.push(cylZ(0, 0, 20.6, 0.03, 2.8, 0x94a3b8)); // long supersonic nose pitot boom
+    p.push(box(0, 1.12, 1.5, 1.15, 0.34, 14.5, W2)); // dorsal spine ridge
+    // Dark multi-pane strategic bomber flight-deck greenhouse windows
+    p.push(box(0, 1.16, 13.3, 1.48, 0.56, 1.9, 0x0b1620, 0.24), box(0, 1.24, 13.8, 0.10, 0.58, 1.7, W1, 0.24));
+    // Ventral tandem weapons bay doors (where carpet-bombing sticks drop!)
+    p.push(box(0, -1.09, 0.8, 1.85, 0.06, 10.6, 0x1e242c));
+    for (const s of [-1, 1]) {
+      // Broad sweeping variable-geometry heavy bomber wings (36m wingspan!)
+      p.push(P(wing({ x: s * 3.8, y: -0.05, zLE: 5.6, zTE: -5.4, t: 0.52 }, { x: s * 18.2, y: -0.25, zLE: -4.8, zTE: -7.8, t: 0.14 }), null, W1));
+      // Crimson strategic aviation wingtip trim
+      p.push(P(wing({ x: s * 15.6, y: -0.22, zLE: -3.0, zTE: -7.2, t: 0.18 }, { x: s * 18.2, y: -0.25, zLE: -4.8, zTE: -7.8, t: 0.14 }), null, RED));
+      // Massive paired underslung twin-engine rectangular nacelles (2 huge NK-32 turbofans per side = 4 engines!)
+      p.push(P(loft([
+        ringZ(3.2, [[s * 2.0, -0.95], [s * 5.6, -0.95], [s * 5.6, -2.55], [s * 2.0, -2.55]]),
+        ringZ(-2.5, [[s * 2.0, -0.90], [s * 5.7, -0.90], [s * 5.7, -2.60], [s * 2.0, -2.60]]),
+        ringZ(-8.8, [[s * 2.2, -0.95], [s * 5.5, -0.95], [s * 5.5, -2.45], [s * 2.2, -2.45]])
+      ]), null, W2));
+      // Dark split intake faces + central splitter wedge
+      p.push(box(s * 3.8, -1.75, 3.24, 3.35, 1.4, 0.06, 0x0a0c10), box(s * 3.8, -1.75, 3.45, 0.22, 1.45, 0.55, W1));
+      // Paired titanium NK-32 exhaust nozzles (inner & outer per pod!)
+      for (const nx of [2.95, 4.68]) {
+        p.push(P(loft([ell(-8.7, 0.72, 0.72, -1.72, 12, s * nx), ell(-10.1, 0.64, 0.64, -1.72, 12, s * nx)], false, false), null, 0x6b6054));
+        p.push(cylZ(s * nx, -1.72, -10.14, 0.50, 0.05, 0x1a120c));
+      }
+      // Mid-mounted swept cruciform tailplanes (mounted high on the vertical tailfin!)
+      p.push(P(wing({ x: s * 0.25, y: 2.55, zLE: -10.4, zTE: -14.2, t: 0.22 }, { x: s * 6.4, y: 2.45, zLE: -13.6, zTE: -15.4, t: 0.08 }), null, W1));
+    }
+    // Towering swept cruciform vertical tailfin + crimson crown cap
+    p.push(P(fin(0.6, 6.4, -7.2, -14.2, -12.6, -15.4, 0.42, 0.14), null, W1));
+    p.push(P(fin(5.4, 6.4, -11.7, -15.2, -12.6, -15.4, 0.20, 0.14), null, RED));
+    mesh(p, M.air, af);
+
+    // Crisp Russian Red Stars on huge white wings & tall vertical tailfin + "01" nose markings
+    for (const s of [-1, 1]) {
+      decal(starMat, af, s * 11.8, 0.22, -4.0, 2.8, 2.8, -HP, 0, 0);
+      decal(starMat, af, s * 11.8, -0.45, -4.0, 2.8, 2.8, HP, 0, 0);
+      decal(starMat, af, s * 0.24, 4.3, -12.6, 2.0, 2.0, 0, s * HP, 0);
+      decal(textMat("01", "#dc2626", 128, 96, 84, "#111"), af, s * 1.32, 0.25, 11.5, 1.6, 1.0, 0, s * HP, 0);
+    }
+    // Quad blazing NK-32 Mach-diamond afterburners!
+    const burners = [];
+    for (const s of [-1, 1]) for (const nx of [2.95, 4.68]) burners.push(afterburner(af, s * nx, -1.72, -10.2, 0.62, 6.8));
+    root.userData = { af, burners };
+    return root;
+  }
+
+  // =================================================================== ALLIED MIM-104 PATRIOT AIR DEFENSE BATTERY
+  function patriotBattery() {
+    const root = new THREE.Group();
+    const TAN = 0x9c8b68, OLV = 0x5c6848, GRN = 0x22c55e, DK = 0x1c2026;
+    const p = [cyl(0, -0.8, 0, 8.2, 4.0, 0x4b5058), cyl(0, 1.25, 0, 7.9, 0.14, 0x383d45)];
+    // Sandbagged coastal defense berm around back/sides
+    for (let k = 0; k < 10; k++) {
+      const a = PI * 0.42 + k / 9 * PI * 1.16, x = Math.sin(a) * 7.2, z = Math.cos(a) * 7.2;
+      p.push(box(x, 2.0, z, 3.4, 1.4, 1.1, 0x8d7b54, 0, a), box(x * 0.96, 2.8, z * 0.96, 2.8, 0.55, 0.95, 0x7c6b47, 0, a));
+    }
+    // M903 Patriot Semi-Trailer Chassis + 4 Rear Tires + Deployed Outrigger Stabilizer Jacks + Rear Generator
+    p.push(box(1.5, 2.05, 0.2, 2.6, 0.48, 6.4, TAN), box(1.5, 2.85, -2.1, 2.1, 1.2, 1.6, OLV));
+    for (const s of [-1, 1]) {
+      for (const wz of [-2.2, -0.8]) p.push(cylX(1.5 + s * 1.38, 1.72, wz, 0.48, 0.42, 0x161718), cylX(1.5 + s * 1.60, 1.72, wz, 0.22, 0.06, TAN));
+      for (const jz of [-2.6, 2.6]) p.push(box(1.5 + s * 2.0, 1.85, jz, 1.6, 0.18, 0.22, TAN), cyl(1.5 + s * 2.7, 1.55, jz, 0.16, 0.65, DK));
+    }
+    // Separate AN/MPQ-53 Phased-Array Radar Trailer beside launcher!
+    const rx = -3.8, rz = 0.6;
+    p.push(box(rx, 2.05, rz, 2.5, 0.48, 4.8, TAN), box(rx, 3.0, rz - 0.8, 2.3, 1.5, 2.2, OLV));
+    for (const s of [-1, 1]) for (const wz of [rz - 1.4, rz + 1.4]) p.push(cylX(rx + s * 1.35, 1.72, wz, 0.48, 0.40, 0x161718));
+    mesh(p, M.camo, root);
+
+    // Rotating Patriot M903 4-Canister Quad-Pack Turret (tracks overhead bombers & enemy jets!)
+    const launcher = new THREE.Group(); launcher.position.set(1.5, 2.35, 0.8); root.add(launcher);
+    const lp = [cyl(0, 0.24, 0, 1.25, 0.48, OLV), box(0, 1.2, -0.6, 1.4, 1.8, 1.2, TAN)];
+    const el = 0.66; // iconic 38° Patriot launch elevation!
+    for (const sx of [-0.72, 0.72]) for (const sy of [1.45, 2.55]) {
+      // Rectangular ribbed MIM-104 missile canister + hazard band + dark muzzle cap
+      lp.push(box(sx, sy, 0.6, 1.05, 0.92, 5.4, TAN, -el));
+      lp.push(box(sx, sy + Math.sin(el) * 2.1, 0.6 + Math.cos(el) * 2.1, 1.10, 0.96, 0.35, 0xfacc15, -el));
+      lp.push(box(sx, sy + Math.sin(el) * 2.72, 0.6 + Math.cos(el) * 2.72, 0.96, 0.84, 0.08, 0x1a1e24, -el));
+      lp.push(box(sx, sy - Math.sin(el) * 2.72, 0.6 - Math.cos(el) * 2.72, 0.96, 0.84, 0.08, 0x333840, -el));
+    }
+    mesh(lp, M.plain, launcher);
+
+    // Rotating AN/MPQ-53 Tilted Octagonal Phased-Array Radar Dish + Glowing Green Sky Scan Cone
+    const radar = new THREE.Group(); radar.position.set(rx, 3.9, rz + 0.6); root.add(radar);
+    const rp = [box(0, 0.7, 0, 2.8, 2.5, 0.55, TAN, -0.52), box(0, 0.72, 0.28, 2.3, 2.0, 0.08, 0x2c3642, -0.52), box(0, 1.5, 0.32, 0.9, 0.5, 0.08, 0x1e293b, -0.52)];
+    mesh(rp, M.metal, radar);
+    const scanBeam = new THREE.Mesh(
+      new THREE.ConeGeometry(4.2, 38, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    scanBeam.rotation.x = -HP - 0.52; scanBeam.position.set(0, 11.0, 16.5); radar.add(scanBeam);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), new THREE.MeshBasicMaterial({ color: GRN, toneMapped: false }));
+    led.position.set(rx, 5.7, rz + 0.4); root.add(led);
+    decal(textMat("PATRIOT AD", "#fde047", 256, 80, 44, "#14532d"), root, 1.5, 2.95, -2.93, 1.92, 0.62, 0, PI, 0);
+    return { root, launcher, radar };
+  }
+
+  // =================================================================== ALLIED DEFENDING INTERCEPTORS (F-14D & F-22)
+  function allyF14() {
+    const root = new THREE.Group(); const af = new THREE.Group(); root.add(af);
+    const G1 = 0x9aa6b4, G2 = 0x768290, BLK = 0x1a1f28, GLD = 0xfacc15;
+    const S = [[9.8, 0.04, 0.04, 0, -0.04], [8.4, 0.46, 0.44, 0, -0.40], [6.4, 0.78, 0.72, 0, -0.62], [4.0, 1.25, 0.78, 0.04, -0.68], [1.4, 2.55, 0.68, 0.02, -0.68], [-2.6, 2.58, 0.60, 0, -0.64], [-5.8, 2.15, 0.52, 0, -0.54], [-7.4, 1.85, 0.36, 0, -0.40]];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, G1), cylZ(0, 0, 10.6, 0.02, 1.6, 0x475569)];
+    for (const s of [-1, 1]) {
+      p.push(P(loft([ringZ(3.2, [[s * 0.9, -0.55], [s * 2.0, -0.55], [s * 1.9, -1.42], [s * 0.95, -1.42]]), ringZ(-6.8, [[s * 1.0, -0.35], [s * 2.05, -0.35], [s * 2.05, -1.25], [s * 1.0, -1.25]])]), null, G2));
+      p.push(box(s * 1.45, -0.98, 3.22, 0.95, 0.78, 0.04, 0x080a0d));
+      p.push(P(loft([ell(-6.8, 0.50, 0.50, -0.78, 12, s * 1.52), ell(-7.8, 0.44, 0.44, -0.78, 12, s * 1.52)], false, false), null, 0x4a4440));
+      // Swept Grumman variable-geometry wings + horizontal stabilators + AIM-54 Phoenix missiles
+      p.push(P(wing({ x: s * 2.2, y: 0.05, zLE: 2.2, zTE: -2.2, t: 0.28 }, { x: s * 7.8, y: -0.05, zLE: -2.8, zTE: -4.4, t: 0.07 }), null, G1));
+      p.push(P(wing({ x: s * 1.9, y: -0.25, zLE: -4.8, zTE: -7.2, t: 0.14 }, { x: s * 4.8, y: -0.28, zLE: -6.8, zTE: -7.8, t: 0.05 }), null, G1));
+      p.push(...missile(s * 0.75, -0.82, -0.4, 3.6, 0.13, 0xf8fafc, 0xfacc15), ...missile(s * 3.0, -0.42, 0.2, 2.7, 0.09, 0xf8fafc, 0x38bdf8));
+    }
+    mesh(p, M.air, af);
+    // Iconic VF-84 Jolly Rogers black & gold outward-canted twin F-14D tailfins!
+    for (const s of [-1, 1]) {
+      const tg = new THREE.Group(); tg.position.set(s * 1.75, 0.35, -4.6); tg.rotation.z = -s * 0.10; af.add(tg);
+      mesh([P(fin(0, 3.2, 0.6, -2.5, -1.6, -3.1, 0.18, 0.06), null, BLK), P(fin(2.65, 3.2, -1.25, -3.0, -1.6, -3.1, 0.12, 0.06), null, GLD)], M.plain, tg);
+    }
+    const can = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, PI * 2, 0, HP), M.canopy); can.scale.set(0.58, 0.64, 2.4); can.position.set(0, 0.65, 4.8); af.add(can);
+    mesh([sph(0, 0.96, 5.4, 0.18, 0.20, 0.18, 0x4e9a2c), sph(0, 0.96, 4.2, 0.18, 0.20, 0.18, 0xfacc15)], M.plain, af); // Pilot + RIO helmets!
+    const burners = [afterburner(af, -1.52, -0.78, -7.9, 0.44, 4.6), afterburner(af, 1.52, -0.78, -7.9, 0.44, 4.6)];
+    root.userData = { af, burners };
+    return root;
+  }
+
+  function allyF22() {
+    const root = new THREE.Group(); const af = new THREE.Group(); root.add(af);
+    const S1 = 0x838c96, S2 = 0x626b76, GRN = 0x22c55e;
+    const S = [[9.6, 0.04, 0.05, 0, -0.05], [8.2, 0.46, 0.38, 0, -0.30], [6.2, 0.86, 0.64, 0.04, -0.48], [3.6, 1.85, 0.60, 0.02, -0.58], [0.2, 2.35, 0.54, -0.02, -0.60], [-3.6, 2.20, 0.46, -0.04, -0.56], [-6.8, 1.65, 0.34, -0.04, -0.44]];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, S1)];
+    for (const s of [-1, 1]) {
+      p.push(P(wing({ x: s * 1.9, y: -0.05, zLE: 2.6, zTE: -4.4, t: 0.26 }, { x: s * 6.9, y: -0.14, zLE: -1.6, zTE: -3.2, t: 0.06 }), null, S1));
+      p.push(P(wing({ x: s * 4.4, y: -0.10, zLE: -0.5, zTE: -1.6, t: 0.10 }, { x: s * 6.4, y: -0.14, zLE: -1.6, zTE: -2.4, t: 0.05 }), null, GRN)); // green Dilly wing flash
+      p.push(P(wing({ x: s * 1.8, y: -0.12, zLE: -5.2, zTE: -7.4, t: 0.12 }, { x: s * 4.5, y: -0.12, zLE: -6.8, zTE: -7.8, t: 0.04 }), null, S2));
+      p.push(box(s * 0.85, -0.12, -7.2, 0.88, 0.52, 1.2, 0x45413e)); // 2D rectangular TVC nozzles
+    }
+    mesh(p, M.air, af);
+    for (const s of [-1, 1]) {
+      const tg = new THREE.Group(); tg.position.set(s * 1.65, 0.36, -4.6); tg.rotation.z = -s * 0.46; af.add(tg);
+      mesh([P(fin(0, 2.85, 0.5, -2.6, -1.5, -3.1, 0.16, 0.05), null, S1), P(fin(2.2, 2.85, -1.1, -2.95, -1.5, -3.1, 0.10, 0.05), null, 0xfacc15)], M.plain, tg);
+    }
+    const can = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, PI * 2, 0, HP), M.gold); can.scale.set(0.58, 0.64, 2.15); can.position.set(0, 0.56, 5.2); af.add(can);
+    const burners = [afterburner(af, -0.85, -0.12, -7.9, 0.42, 4.6), afterburner(af, 0.85, -0.12, -7.9, 0.42, 4.6)];
+    root.userData = { af, burners };
+    return root;
+  }
+
+  const kit = { tankT90, apcBTR82, trooperRu, landingCraft, su35, su57, tu160, sovremenny, typhoon, ketchupov, samSite, patriotBattery, allyF14, allyF22, M };
   C.__enemyKit = kit;
   return kit;
 }

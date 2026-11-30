@@ -3249,6 +3249,7 @@ window.DGM_MIL = {
     },
     armyJet(i) { let m = PROPS_TR.jets[i]; if (!m) { m = PROPS_TR.jets[i] = buildRussianJet(); scene.add(m); } m.visible = true; return m; },
     boom(x, y, z, p = 1, quiet = false) { boom(x, y, z, p, { src: "none", quiet }); },
+    fxBoom(x, y, z, p = 1) { boom(x, y, z, p, { src: "none", fromArmy: true, quiet: true }); },
     pop(x, y, z, txt, col) { popText(x, y, z, txt, col); },
     ring(x, y, z, r, col, life) { shockRing(x, y, z, r, col, life); },
     sonic() { sfxSonic(); }, whoosh(len, f) { sfxWhoosh(len, f); }, gearSfx() { sfxGear(); }, abSfx() { sfxAbIgnite(); }
