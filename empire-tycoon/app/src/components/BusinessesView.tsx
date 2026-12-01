@@ -24,6 +24,7 @@ interface BusinessCardProps {
   def: BusinessDef;
   rt: BusinessRuntime;
   met: BusinessMetrics;
+  gilded: boolean;
   onRun: (id: string) => void;
   onBuy: (id: string) => boolean;
   onUnlockScope: () => void;
@@ -33,6 +34,7 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
   def,
   rt,
   met,
+  gilded,
   onRun,
   onBuy,
   onUnlockScope,
@@ -131,7 +133,9 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
       transition={{ duration: 0.22 }}
       className={`relative panel-card rounded-2xl p-3.5 flex flex-col gap-3 transition overflow-visible ${
         !met.unlocked ? 'opacity-65' : ''
-      } ${milestoneBanner ? 'anim-milestone border-amber-400/60' : ''}`}
+      } ${gilded ? 'border-amber-400/75 shadow-[0_0_24px_rgba(250,204,21,0.2)] bg-gradient-to-br from-amber-500/12 via-slate-900/90 to-slate-950' : ''} ${
+        milestoneBanner ? 'anim-milestone border-amber-400/60' : ''
+      }`}
     >
       {/* Subtle payout highlight border pulse */}
       {payoutGlowKey > 0 && (
@@ -209,8 +213,13 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display font-bold text-base text-white truncate">
-              {def.name}
+            <h3 className="font-display font-bold text-base text-white truncate flex items-center gap-1.5">
+              <span className="truncate">{def.name}</span>
+              {gilded && (
+                <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-400 to-yellow-300 text-[#1a1002] font-mono-num text-[9px] font-black shrink-0">
+                  ★ ×7.77
+                </span>
+              )}
             </h3>
             <span className="font-mono-num text-xs font-semibold text-emerald-400 shrink-0">
               {met.owned > 0 ? formatRate(met.revenuePerSec) : formatMoney(met.revenuePerCycle)}
@@ -394,6 +403,7 @@ export const BusinessesView: React.FC = () => {
                 def={def}
                 rt={rt}
                 met={met}
+                gilded={game.gildedBusinesses.includes(def.id)}
                 onRun={runBusiness}
                 onBuy={buyBusiness}
                 onUnlockScope={() => setActiveTab(def.scope === 'regional' ? 'global' : 'space')}

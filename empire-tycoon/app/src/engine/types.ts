@@ -67,7 +67,8 @@ export type TabId =
   | 'space'
   | 'research'
   | 'achievements'
-  | 'prestige';
+  | 'prestige'
+  | 'multiplayer';
 
 export interface BusinessMilestone {
   count: number;
@@ -156,7 +157,16 @@ export type UpgradeEffect =
   | { kind: 'starting_cash'; amount: string }
   | { kind: 'unlock_district'; districtId: DistrictId }
   | { kind: 'unlock_space' }
-  | { kind: 'research_slots'; extra: number };
+  | { kind: 'research_slots'; extra: number }
+  | { kind: 'ep_rate_bonus'; extraPerEp: number }
+  | { kind: 'ep_gain_mult'; mult: number }
+  | { kind: 'research_speed'; mult: number }
+  | { kind: 'city_rev'; mult: number }
+  | { kind: 'space_rev'; mult: number }
+  | { kind: 'auto_starter_board' }
+  | { kind: 'keep_corp_formed' }
+  | { kind: 'unlock_regions_starter' }
+  | { kind: 'click_surge'; mult: number };
 
 export interface UpgradeDef {
   id: string;
@@ -165,9 +175,66 @@ export interface UpgradeDef {
   cost: string;
   currency: 'cash' | 'ep';
   category: 'business' | 'global' | 'speed' | 'prestige';
+  tier?: 'foundation' | 'expansion' | 'sovereign' | 'intergalactic';
   requiresBusiness?: { id: string; count: number };
   requiresPrestigeCount?: number;
   effect: UpgradeEffect;
+}
+
+export interface EpInvestmentDef {
+  id: string;
+  name: string;
+  tagline: string;
+  baseCost: number;
+  costGrowth: number;
+  maxLevel?: number;
+  bonusPerLevelLabel: string;
+  kind: 'global_rev' | 'global_speed' | 'cost_discount' | 'research_speed' | 'ep_gain' | 'passive_income';
+}
+
+export interface EpPowerupDef {
+  id: string;
+  name: string;
+  description: string;
+  costEp: number;
+  icon: string;
+  kind: 'time_warp' | 'surge_boost';
+  hours?: number;
+  minCash?: string;
+  mult?: number;
+  speedMult?: number;
+  durationSec?: number;
+}
+
+export interface ExecutiveSuitDef {
+  id: string;
+  name: string;
+  badge: string;
+  tier: 'executive' | 'mogul' | 'sovereign' | 'galactic';
+  costEp: number;
+  accent: string;
+  description: string;
+  revMult: number;
+  speedMult: number;
+  epGainPct: number;
+  regionalMult: number;
+  spaceMult: number;
+  passiveMult: number;
+  offlineHours: number;
+}
+
+export interface ActiveBoost {
+  id: string;
+  label: string;
+  mult: number;
+  speedMult: number;
+  remainingSec: number;
+  source: 'ep' | 'syndicate' | 'project';
+}
+
+export interface StockHolding {
+  shares: number;
+  avgCost: number;
 }
 
 export interface CompetitorDef {
@@ -403,6 +470,14 @@ export interface SaveFile {
   managers: Record<string, ManagerRuntime>;
   upgrades: string[];
   prestigeUpgrades: string[];
+  epInvestments: Record<string, number>;
+  gildedBusinesses: string[];
+  ownedSuits: string[];
+  equippedSuitId: string | null;
+  activeBoosts: ActiveBoost[];
+  stockPortfolio: Record<string, StockHolding>;
+  multiplayerName: string;
+  multiplayerServerUrl: string;
   unlockedDistricts: DistrictId[];
   landmarks: string[];
   corporate: CorporateState;

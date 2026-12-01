@@ -71,7 +71,7 @@ export function simulateElapsed(
     } else if (rt.running) {
       const totalElapsed = rt.progress + clampedDt;
       if (totalElapsed >= met.cycleDuration) {
-        const payout = met.revenuePerCycle.mul(efficiency);
+        const payout = met.revenuePerCycle.mul(efficiency).mul(mods.clickSurgeMult);
         totalEarned = totalEarned.plus(payout);
         rt.totalEarned = D(rt.totalEarned).plus(payout).toString();
         rt.cyclesCompleted += 1;
@@ -101,11 +101,18 @@ export function simulateElapsed(
   }
   state.totalCycles += completedCyclesDelta;
 
-  // 3. Active Technology Research timers
+  // 2b. Decay Active Timed Surge / Syndicate Bull Boosts
+  if (state.activeBoosts && state.activeBoosts.length > 0) {
+    state.activeBoosts = state.activeBoosts
+      .map((b) => ({ ...b, remainingSec: b.remainingSec - clampedDt }))
+      .filter((b) => b.remainingSec > 0.05);
+  }
+
+  // 3. Active Technology Research timers (accelerated by EP Research Speed multipliers!)
   if (state.activeResearch.length > 0) {
     const remaining: typeof state.activeResearch = [];
     for (const active of state.activeResearch) {
-      active.elapsed += clampedDt;
+      active.elapsed += clampedDt * mods.researchSpeedMult;
       if (active.elapsed >= active.duration) {
         if (!state.researchCompleted.includes(active.id)) {
           state.researchCompleted.push(active.id);

@@ -105,9 +105,9 @@ views.home = () => {
           <span class="dg-badge gold">3D IDLE BUSINESS SIM</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">3D Evolving City · M&amp;A · Global Markets · Space Economy</div>
+          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Shared Stock Exchange · EP Vault</div>
           <h3>EMPIRE TYCOON</h3>
-          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch an interactive Three.js 3D metropolis rise across 8 districts, acquire rivals, expand to 7 global regions, and launch an interplanetary solar system economy.</p>
+          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a Three.js 3D metropolis rise across 8 districts, gild franchises ×7.77 &amp; collect luxury suits in the Empire Points Vault, and team up or race live in Rust Multiplayer Syndicates.</p>
           <div class="dg-actions">
             <a class="btn" href="empire-tycoon/index.html">▶ Play Now</a>
           </div>
