@@ -3,42 +3,73 @@
 import { clamp, lerp, wrapA, mulberry32 } from "./util.js";
 import { WEAPONS, AMMO, DIFFICULTY, CALLSIGNS, ITEMS, PLATE_HP } from "./data.js";
 import { POIS, losClear, terrainH, boxesNear, buildingAt, SEA, groundAt } from "./world.js";
-import { addPlayer, curWeapon, eyeY, itemsNear, armor, smokeBlocks, plateMax } from "./sim.js";
+import { addPlayer, curWeapon, eyeY, itemsNear, armor, smokeBlocks, plateMax, isAlly } from "./sim.js";
 
-const CLS_VAL = { "Assault rifle": 50, SMG: 46, Shotgun: 40, Sniper: 34, Revolver: 24, Sidearm: 14 };
-const IDEAL = { "Assault rifle": [12, 55], SMG: [4, 20], Shotgun: [2, 9], Sniper: [35, 160], Revolver: [6, 28], Sidearm: [5, 22] };
-export const wScore = (w) => (w ? CLS_VAL[WEAPONS[w.id].cls] + w.r * 7 : -1);
+const CLS_VAL = { LMG: 54, "Assault rifle": 50, SMG: 46, DMR: 44, Shotgun: 40, Sniper: 34, Revolver: 24, Sidearm: 14 };
+const IDEAL = { LMG: [14, 65], "Assault rifle": [12, 55], SMG: [4, 20], DMR: [28, 120], Shotgun: [2, 9], Sniper: [35, 160], Revolver: [6, 28], Sidearm: [5, 22] };
+export const wScore = (w) => (w ? (CLS_VAL[WEAPONS[w.id].cls] || 20) + w.r * 7 : -1);
 
 export function initBots(M, n, diffName) {
   const r = mulberry32(M.seed ^ 0xb075), names = CALLSIGNS.slice();
   for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
   const P = M.plane;
   const weights = POIS.map((p) => [p, p.w]);
+  const human = M.players.find((q) => q.human);
+  const squadPois = new Map();
   for (let i = 0; i < n; i++) {
-    const p = addPlayer(M, names[i % names.length] + (i >= names.length ? "-" + (i + 1) : ""), { bot: true, col: i });
-    const poi = r.weighted(weights);
-    // land near one of the POI's loot points when possible
+    const isHumanSquad = M.squads && human && i < 2;
+    const team = isHumanSquad ? human.team : (M.squads ? 10 + Math.floor((i - 2) / 3) : null);
+    const nm = isHumanSquad ? (i === 0 ? "Brine-2" : "Gherkin-3") : (names[i % names.length] + (i >= names.length ? "-" + (i + 1) : ""));
+    const p = addPlayer(M, nm, { bot: true, col: i, team });
+    let poi = squadPois.get(team);
+    if (!poi) { poi = r.weighted(weights); if (team != null) squadPois.set(team, poi); }
     const spots = M.W.loot.filter((s) => Math.hypot(s.x - poi.x, s.z - poi.z) < poi.r);
     const sp = spots.length && r() < 0.8 ? r.pick(spots) : { x: poi.x + (r() - 0.5) * poi.r, z: poi.z + (r() - 0.5) * poi.r };
     const tx = sp.x + (r() - 0.5) * 6, tz = sp.z + (r() - 0.5) * 6;
     const sStar = (tx - P.ax) * P.dx + (tz - P.az) * P.dz;
     p.ai = { poi, tx, tz, jumpS: clamp(sStar - 120 - r() * 160, 160, P.eject - 10), mode: "drop", think: r() * 0.3, goal: null, enemy: null, seenT: -99, react: 0, aimY: 0, aimP: 0, errY: 0, errP: 0, trackT: 0,
-      burst: 0, burstCd: 0, strafe: r() < 0.5 ? 1 : -1, strafeT: 0, crouchT: 0, stuckT: 0, lastX: 0, lastZ: 0, detT: 0, detA: 0, wanderT: 0, inv: null, itemId: 0, crate: null, coverT: 0, grenT: 5 + r() * 10, rng: mulberry32(M.seed + i * 977), stuckN: 0, diff: DIFFICULTY[diffName] || DIFFICULTY.normal, heardT: -99, semi: false, lookY: 0 };
+      burst: 0, burstCd: 0, strafe: r() < 0.5 ? 1 : -1, strafeT: 0, crouchT: 0, stuckT: 0, lastX: 0, lastZ: 0, detT: 0, detA: 0, wanderT: 0, inv: null, itemId: 0, crate: null, coverT: 0, grenT: 5 + r() * 10, rng: mulberry32(M.seed + i * 977), stuckN: 0, diff: DIFFICULTY[diffName] || DIFFICULTY.normal, heardT: -99, semi: false, lookY: 0, squadAlly: isHumanSquad };
   }
 }
 
 const _it = [], _bx = [];
 export function updateBots(M, dt) {
   const claims = M.claims || (M.claims = new Map());
+  const human = M.players.find((q) => q.human);
   for (const p of M.players) {
     if (!p.bot || p.st === "dead") continue;
     const b = p.ai, inp = p.inp;
-    if (p.st === "plane") {
-      inp.yaw = Math.atan2(-M.plane.dx, -M.plane.dz);
-      if (M.plane.s >= b.jumpS) inp.jump = true;
+    if (!b) continue;
+    if (p.st === "down") {
+      inp.fire = false; inp.mx = 0; inp.mz = 0;
+      if (human && isAlly(p, human) && human.st === "ground") {
+        inp.yaw = Math.atan2(-(human.x - p.x), -(human.z - p.z)); inp.mz = 1;
+      }
       continue;
     }
-    if (p.st === "fall" || p.st === "chute") { dropSteer(M, p, b, inp); continue; }
+    if (p.st === "pit") {
+      if (M.pit && M.pit.countdown <= 0) {
+        const tgt = M.players.find((q) => q.id === M.pit.humanId);
+        if (tgt && tgt.st === "pit") {
+          const vis = losClear(M.W, p.x, eyeY(p), p.z, tgt.x, tgt.y + 1.25, tgt.z);
+          b.enemy = tgt; if (vis) { b.seenT = M.t; b.lastSeen = { x: tgt.x, y: tgt.y, z: tgt.z }; }
+          b.mode = "fight";
+          act(M, p, b, inp, dt);
+        }
+      }
+      continue;
+    }
+    if (p.st === "plane") {
+      inp.yaw = Math.atan2(-M.plane.dx, -M.plane.dz);
+      if (b.squadAlly && human) {
+        if (human.st !== "plane") { inp.jump = true; b.tx = human.x + (b.rng() - 0.5) * 18; b.tz = human.z + (b.rng() - 0.5) * 18; }
+      } else if (M.plane.s >= b.jumpS) inp.jump = true;
+      continue;
+    }
+    if (p.st === "fall" || p.st === "chute") {
+      if (b.squadAlly && human && human.st !== "dead" && human.st !== "plane") { b.tx = human.x + (p.id % 2 ? 12 : -12); b.tz = human.z + 10; }
+      dropSteer(M, p, b, inp); continue;
+    }
     b.think -= dt;
     if (b.think <= 0) { b.think = 0.18 + b.rng() * 0.14; think(M, p, b, claims); }
     act(M, p, b, inp, dt);
@@ -56,10 +87,10 @@ function dropSteer(M, p, b, inp) {
 // --------------------------------------------------------------------------------------------- perception + decisions
 function think(M, p, b, claims) {
   const D = b.diff, W = M.W, ex = p.x, ey = eyeY(p), ez = p.z;
-  // perception
+  // perception (skip teammates & Pit combatants)
   let best = null, bs = 1e9;
   for (const q of M.players) {
-    if (q === p || q.st === "dead" || q.st === "plane" || q.target) continue;
+    if (q === p || isAlly(p, q) || q.st === "dead" || q.st === "plane" || q.st === "pit" || q.target || q.pitBot) continue;
     const dx = q.x - ex, dz = q.z - ez, d = Math.hypot(dx, dz);
     let range = D.spot * (M.t - q.lastShotT < 1.2 ? 1.6 : 1) * (q.crouch ? 0.75 : 1) * (q.st !== "ground" ? 0.6 : 1);
     if (q.id === p.lastAtk && M.t - p.lastAtkT < 4) range = Math.max(range, 160);
@@ -74,12 +105,17 @@ function think(M, p, b, claims) {
   if (best) {
     if (b.enemy !== best || M.t - b.seenT > 2.5) { b.react = D.react * (0.7 + b.rng() * 0.7); b.trackT = 0; newError(b, p, best); }
     b.enemy = best; b.seenT = M.t; b.lastSeen = { x: best.x, y: best.y, z: best.z };
-  } else if (b.enemy && (b.enemy.st === "dead" || M.t - b.seenT > 6)) b.enemy = null;
+  } else if (b.enemy && (b.enemy.st === "dead" || b.enemy.st === "pit" || M.t - b.seenT > 6)) b.enemy = null;
   // hearing
   if (!b.enemy) for (const s of M.sounds) { if (s.pid === p.id || M.t - s.t > 1) continue; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 130 * s.loud && d > 8) { b.heard = { x: s.x, z: s.z }; b.heardT = M.t; } }
   // weapon management
   const inv = p.inv, w0 = inv.w[0], w1 = inv.w[1];
   if (inv.slot === 2 && (w0 || w1)) p.inp.slot = w0 ? 0 : 1;
+  // revive downed teammate priority!
+  if (M.squads) {
+    const downedMate = M.players.find((q) => isAlly(p, q) && q.st === "down" && Math.hypot(q.x - p.x, q.z - p.z) < 75);
+    if (downedMate && (!b.enemy || M.t - b.seenT > 2.0)) { b.mode = "revive"; b.goal = { x: downedMate.x, z: downedMate.z }; return; }
+  }
   // gas
   const g = M.gas;
   let gasUrgent = false;
@@ -100,7 +136,15 @@ function think(M, p, b, claims) {
   if (gasUrgent) { b.mode = "rotate"; if (!b.rotGoal || b.rotSt !== g.st) { b.rotGoal = rotateGoal(M, p, b); b.rotSt = g.st; } b.goal = b.rotGoal; return; }
   // loot
   const lt = lootTarget(M, p, b, claims);
-  if (lt) { b.mode = "loot"; b.goal = lt; return; }
+  if (lt && (!b.squadAlly || (!w0 && !w1) || Math.hypot(lt.x - p.x, lt.z - p.z) < 18)) { b.mode = "loot"; b.goal = lt; return; }
+  // squadmate follow human leader in Trios
+  if (b.squadAlly) {
+    const leader = M.players.find((q) => q.human && (q.st === "ground" || q.st === "veh"));
+    if (leader && Math.hypot(leader.x - p.x, leader.z - p.z) > 16) {
+      const side = (p.id % 2 ? 1 : -1) * 6;
+      b.mode = "follow"; b.goal = { x: leader.x + side, z: leader.z - 6 }; return;
+    }
+  }
   if (!w0 && !w1) { b.mode = "rotate"; if (!b.goal || b.wanderT < M.t) { b.goal = wanderGoal(M, p, b); b.wanderT = M.t + 20; } return; }
   if (b.heard && M.t - b.heardT < 6) { b.mode = "investigate"; b.goal = { x: b.heard.x, z: b.heard.z }; return; }
   b.mode = "rotate";

@@ -141,6 +141,7 @@ export function buildWorld() {
   for (const rd of W.roads) for (const p of rd.pts) { const i = Math.round((p[0] + HALF) / CELL), j = Math.round((p[2] + HALF) / CELL); for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < N && jj < N && W.S[jj * N + ii] !== SURF.WATER && W.S[jj * N + ii] !== SURF.CONCRETE) W.S[jj * N + ii] = SURF.ROAD; } }
   scatterNature(W, r, nz);
   decorate(W);
+  buildWarzoneFeatures(W);
   W.special.spawnRange = { x: -520, z: 440, yaw: 0 };
   return W;
 }
@@ -673,6 +674,97 @@ function decorate(W) {
     const a = rd.city ? [lerp(rd.pts[0][0], rd.pts[1][0], r()), 0, lerp(rd.pts[0][2], rd.pts[1][2], r())] : rd.pts[i];
     W.decals.push({ x: a[0] + (r() - 0.5) * rd.w * 0.6, z: a[2] + (r() - 0.5) * rd.w * 0.6, s: 1 + r() * 2.5, rot: r() * 6.28, t: Math.floor(r() * 4) });
   }
+}
+
+function buildWarzoneFeatures(W) {
+  const clearSpot = (x, z, pad = 2.6) => {
+    for (let ring = 0; ring < 5; ring++) {
+      const n = ring === 0 ? 1 : 8;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2, r = ring * 4.5, tx = x + Math.cos(a) * r, tz = z + Math.sin(a) * r;
+        if (terrainH(W, tx, tz) < 0.8) continue;
+        if (!W.buildings.some((b) => tx > b.x0 - pad && tx < b.x1 + pad && tz > b.z0 - pad && tz < b.z1 + pad)) return [tx, tz];
+      }
+    }
+    return [x, z];
+  };
+  // 7 illuminated Buy Stations across major POIs
+  const rawBuys = [
+    [422, 412, "Los Pepinos"],
+    [-40, 12, "The Compound"],
+    [-448, 120, "Brinewater Airfield"],
+    [595, -240, "Port Caper"],
+    [-330, -405, "Dillfield Farms"],
+    [112, -550, "Vinegar Quarry"],
+    [-190, 355, "Mill Hollow"]
+  ];
+  W.buyStations = rawBuys.map(([rx, rz, poi], id) => {
+    const [x, z] = clearSpot(rx, rz, 1.8), y = groundAt(W, x, z, 999);
+    addBox(W, x - 0.7, x + 0.7, y, y + 1.5, z - 0.5, z + 0.5, SURF.METAL, -1, { prop: true, buy: true });
+    return { id, x, y, z, poi };
+  });
+
+  // 10 drivable ground vehicles along highways & POIs (including Dilly's iconic red convertible on Relish Ave!)
+  const rawVehs = [
+    ["dilly", 431, 424, 0],
+    ["suv", 482, 548, Math.PI / 2],
+    ["suv", -462, 165, 0],
+    ["atv", -468, 385, 0.3],
+    ["suv", -40, 108, Math.PI],
+    ["suv", 560, -215, -0.5],
+    ["atv", -312, -390, 1.1],
+    ["suv", 96, -515, 2.2],
+    ["atv", 240, -172, 0.2],
+    ["atv", -415, 515, -0.8]
+  ];
+  W.vehSpawns = rawVehs.map(([kind, rx, rz, yaw], id) => {
+    const [x, z] = clearSpot(rx, rz, 3.0), y = groundAt(W, x, z, 999);
+    return { id, kind, x, y, z, yaw };
+  });
+
+  // 9 Contract Tablets (Bounty, Scavenger, Recon) distributed around POIs
+  const rawContracts = [
+    ["bounty", 437, 396],
+    ["scavenger", 485, 455],
+    ["recon", -52, 26],
+    ["bounty", -470, 95],
+    ["scavenger", 605, -268],
+    ["recon", -348, -420],
+    ["bounty", 136, -542],
+    ["scavenger", 252, -192],
+    ["recon", -422, 534]
+  ];
+  W.contractSpawns = rawContracts.map(([kind, rx, rz], id) => {
+    const [x, z] = clearSpot(rx, rz, 1.8), y = groundAt(W, x, z, 999);
+    return { id, kind, x, y, z };
+  });
+
+  // THE PIT — 1v1 Second-Chance Gulag Arena (isolated fortified concrete courtyard)
+  const px = -860, pz = -840, py = 24, hw = 17, hd = 12;
+  W.pit = {
+    x: px, y: py, z: pz, hw, hd,
+    spawnA: { x: px, y: py, z: pz + hd - 2.6, yaw: 0 },
+    spawnB: { x: px, y: py, z: pz - hd + 2.6, yaw: Math.PI },
+    walls: []
+  };
+  // solid floor + 4 tall perimeter walls
+  addBox(W, px - hw - 1, px + hw + 1, py - 2, py, pz - hd - 1, pz + hd + 1, SURF.CONCRETE, -1, { floor: true, pit: true });
+  const pw = (x0, x1, y0, y1, z0, z1, kind = "wall") => {
+    addBox(W, x0, x1, y0, y1, z0, z1, SURF.CONCRETE, -1, { pit: true });
+    W.pit.walls.push({ x0, x1, y0, y1, z0, z1, kind });
+  };
+  pw(px - hw - 0.8, px + hw + 0.8, py, py + 7.5, pz - hd - 0.8, pz - hd, "perim");
+  pw(px - hw - 0.8, px + hw + 0.8, py, py + 7.5, pz + hd, pz + hd + 0.8, "perim");
+  pw(px - hw - 0.8, px - hw, py, py + 7.5, pz - hd, pz + hd, "perim");
+  pw(px + hw, px + hw + 0.8, py, py + 7.5, pz - hd, pz + hd, "perim");
+  // symmetrical 3-lane tactical cover walls + central low cover blocks
+  for (const sx of [-1, 1]) {
+    pw(px + sx * 6.5 - 2.6, px + sx * 6.5 + 2.6, py, py + 2.6, pz - 4.2, pz - 3.4, "tall");
+    pw(px + sx * 6.5 - 2.6, px + sx * 6.5 + 2.6, py, py + 2.6, pz + 3.4, pz + 4.2, "tall");
+    pw(px + sx * 12.2 - 1.4, px + sx * 12.2 + 1.4, py, py + 1.4, pz - 1.8, pz + 1.8, "low");
+  }
+  pw(px - 2.2, px + 2.2, py, py + 1.25, pz - 6.8, pz - 6.0, "low");
+  pw(px - 2.2, px + 2.2, py, py + 1.25, pz + 6.0, pz + 6.8, "low");
 }
 
 export function poiAt(x, z) {
