@@ -415,12 +415,16 @@ function initBattleMode() {
     carrierSunk: false,
     carrierHitCd: 5.5,
     zone: { x: -40, z: 356, name: "PEPINO BEACH" },
+    nightMode: false,
     allies: [],
     enemies: [],
     enemyNavy: [],
     landingCraft: [],
     patriots: [],
     patriotMissiles: [],
+    helis: [],
+    searchlights: [],
+    warTrain: null,
     bombs: [],
     shots: [],
     missiles: [],
@@ -432,26 +436,28 @@ function initBattleMode() {
   hud.id = "dgm-battle-hud";
   hud.style.cssText = `
     position:fixed; top:74px; left:50%; transform:translateX(-50%); z-index:42;
-    display:none; align-items:center; gap:6px; padding:5px 10px; border-radius:12px; max-width:calc(100vw - 16px);
+    display:none; align-items:center; gap:5px; padding:5px 9px; border-radius:12px; max-width:calc(100vw - 16px);
     background:rgba(10,14,22,0.92); border:1.5px solid rgba(250,204,21,0.65); white-space:nowrap;
     backdrop-filter:blur(8px); color:#f8fafc; font:700 11.5px 'Barlow Condensed', system-ui, sans-serif;
-    letter-spacing:0.45px; box-shadow:0 8px 28px rgba(0,0,0,0.48); pointer-events:auto;
+    letter-spacing:0.4px; box-shadow:0 8px 28px rgba(0,0,0,0.48); pointer-events:auto;
   `;
   hud.innerHTML = `
     <span id="dgm-b-wave" style="color:#facc15;font-size:12px;">⚔️ W1</span>
-    <span id="dgm-b-phase" style="background:rgba(220,38,38,0.88);color:#fef08a;padding:1px 6px;border-radius:6px;font-size:10.5px;letter-spacing:0.6px;">🚨 AIR RAID</span>
+    <span id="dgm-b-phase" style="background:rgba(220,38,38,0.88);color:#fef08a;padding:1px 6px;border-radius:6px;font-size:10.5px;letter-spacing:0.55px;">🚨 AIR RAID</span>
     <span style="color:#94a3b8;font-size:10px;">🚫 NO COPS</span>
     <div style="display:flex;align-items:center;gap:4px;">
       <span style="color:#4ade80;">🟢 DILLY <b id="dgm-b-ac">0</b></span>
-      <div style="width:44px;height:7px;background:#1e293b;border-radius:4px;overflow:hidden;"><div id="dgm-b-abar" style="height:100%;width:100%;background:linear-gradient(90deg,#16a34a,#4ade80);transition:width .25s;"></div></div>
+      <div style="width:40px;height:7px;background:#1e293b;border-radius:4px;overflow:hidden;"><div id="dgm-b-abar" style="height:100%;width:100%;background:linear-gradient(90deg,#16a34a,#4ade80);transition:width .25s;"></div></div>
     </div>
     <span style="opacity:.55;font-size:10px;">VS</span>
     <div style="display:flex;align-items:center;gap:4px;">
-      <div style="width:44px;height:7px;background:#1e293b;border-radius:4px;overflow:hidden;"><div id="dgm-b-ebar" style="height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .25s;"></div></div>
+      <div style="width:40px;height:7px;background:#1e293b;border-radius:4px;overflow:hidden;"><div id="dgm-b-ebar" style="height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .25s;"></div></div>
       <span style="color:#f87171;">🔴 INVADERS <b id="dgm-b-ec">0</b></span>
     </div>
     <span id="dgm-b-cvn" style="color:#38bdf8;">⚓ CVN 100%</span>
     <span id="dgm-b-kills" style="color:#fde047;">KILLS 0</span>
+    <button id="dgm-b-night" title="Toggle Night Air Raid + Searchlights" style="cursor:pointer;background:#1e293b;color:#fde047;border:1px solid #64748b;border-radius:7px;padding:3px 6px;font:700 10.5px inherit;">🌙</button>
+    <button id="dgm-b-storm" title="Toggle Thunderstorm Invasion" style="cursor:pointer;background:#1e293b;color:#7dd3fc;border:1px solid #64748b;border-radius:7px;padding:3px 6px;font:700 10.5px inherit;">⛈️</button>
     <button id="dgm-b-navy" style="cursor:pointer;background:#0369a1;color:#fff;border:1px solid #38bdf8;border-radius:7px;padding:3px 7px;font:700 10.5px inherit;">⚓ Dilly Navy</button>
     <button id="dgm-b-reinf" style="cursor:pointer;background:#15803d;color:#fff;border:1px solid #4ade80;border-radius:7px;padding:3px 7px;font:700 10.5px inherit;">🪂 Reinforce</button>
     <button id="dgm-b-stop" style="cursor:pointer;background:#991b1b;color:#fff;border:1px solid #f87171;border-radius:7px;padding:3px 7px;font:700 10.5px inherit;">✕ End</button>
@@ -491,9 +497,16 @@ function initBattleMode() {
   const $cvn = hud.querySelector("#dgm-b-cvn");
   const $kills = hud.querySelector("#dgm-b-kills");
   const $navyBtn = hud.querySelector("#dgm-b-navy");
+  const $nightBtn = hud.querySelector("#dgm-b-night");
+  const $stormBtn = hud.querySelector("#dgm-b-storm");
   const $introTxt = introBar.querySelector("#dgm-b-intro-txt");
 
   $navyBtn.onclick = (e) => { e.stopPropagation(); callDillyNavy(); };
+  $nightBtn.onclick = (e) => { e.stopPropagation(); setNightMode(!B.nightMode); };
+  $stormBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (window.DGM_COMMS) window.DGM_COMMS.setStorm(!window.DGM_COMMS.state.stormActive);
+  };
   hud.querySelector("#dgm-b-reinf").onclick = (e) => { e.stopPropagation(); spawnAlliedReinforcements(true); };
   hud.querySelector("#dgm-b-stop").onclick = (e) => { e.stopPropagation(); stopBattle(); };
 
@@ -505,7 +518,7 @@ function initBattleMode() {
     };
   }
 
-  // Add Menu Buttons (Military & Fast Travel -> Dilly's Naval Base + Call Dilly Navy!)
+  // Add Menu Buttons (Military & Fast Travel -> Dilly's Naval Base + Night/Storm/Urban War Train!)
   (() => {
     const menu = document.getElementById("dgm-exp-menu");
     if (!menu) return;
@@ -519,6 +532,8 @@ function initBattleMode() {
         gridMil.appendChild(b);
       };
       mk("⚔️ Invasion: Air Raid + Sea + Land", () => { if (B.active) stopBattle(); else startBattle(); });
+      mk("🌙 Invasion: Night Air Raid!", () => { if (!B.active) startBattle("beach"); setNightMode(true); });
+      mk("🚂 Wave 2: Urban Push + War Train!", () => startUrbanBoss());
       mk("⚓ Call Dilly Navy Strike!", () => callDillyNavy());
       mk("⚓ Fast Travel: Dilly's Naval Base", () => {
         if (EXP.veh) C.exitVehicle(true);
@@ -632,6 +647,181 @@ function initBattleMode() {
         fireCd: 0.35 + i * 0.65 // staggered immediate Patriot opening salvo!
       });
     }
+  }
+
+  // --- NIGHT AIR RAID COASTAL AA SEARCHLIGHTS (Smooth Volumetric Alpha-Faded Cones!) ---
+  const slGradCv = document.createElement("canvas"); slGradCv.width = 16; slGradCv.height = 256;
+  const slCtx = slGradCv.getContext("2d");
+  const slG = slCtx.createLinearGradient(0, 0, 0, 256);
+  slG.addColorStop(0.0, "rgba(254,243,199,0.0)");
+  slG.addColorStop(0.35, "rgba(254,243,199,0.08)");
+  slG.addColorStop(0.75, "rgba(254,243,199,0.22)");
+  slG.addColorStop(1.0, "rgba(255,251,235,0.42)");
+  slCtx.fillStyle = slG; slCtx.fillRect(0, 0, 16, 256);
+  const slBeamTex = new THREE.CanvasTexture(slGradCv);
+  const slBeamGeo = new THREE.CylinderGeometry(11.0, 0.7, 290, 18, 1, true);
+  const slBeamMat = new THREE.MeshBasicMaterial({ map: slBeamTex, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const slBaseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.4 });
+
+  function spawnSearchlights() {
+    for (const sl of B.searchlights) scene.remove(sl.root);
+    B.searchlights.length = 0;
+    const spots = [[-215, 354], [-90, 352], [45, 352], [168, 354]];
+    for (let i = 0; i < spots.length; i++) {
+      const [sx, sz] = spots[i], sy = Math.max(0.2, groundH(sx, sz));
+      const root = new THREE.Group(); root.position.set(sx, sy, sz);
+      root.add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.4, 10), slBaseMat));
+      const piv = new THREE.Group(); piv.position.y = 1.1; root.add(piv);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.7, 1.1, 12), new THREE.MeshBasicMaterial({ color: 0xfef9c3, toneMapped: false }));
+      piv.add(lamp);
+      const beam = new THREE.Mesh(slBeamGeo, slBeamMat);
+      beam.position.y = 145;
+      piv.add(beam);
+      root.visible = B.nightMode;
+      scene.add(root);
+      B.searchlights.push({ root, piv, x: sx, y: sy, z: sz, phase: i * 1.55 });
+    }
+  }
+
+  function setNightMode(on) {
+    B.nightMode = !!on;
+    if (B.searchlights.length === 0 && B.active) spawnSearchlights();
+    for (const sl of B.searchlights) sl.root.visible = B.nightMode;
+    if (window.DGM && window.DGM.living_set) {
+      window.DGM.living_set({ clock: B.nightMode ? 22.8 : 14.5, weather: "clear" });
+    }
+    if ($nightBtn) $nightBtn.style.background = B.nightMode ? "#4338ca" : "#1e293b";
+    if (B.nightMode) {
+      toast("🌙🔦 NIGHT AIR RAID ENGAGED! COASTAL AA SEARCHLIGHTS SWEEPING THE SKY!", "gold");
+      if (window.DGM_COMMS) window.DGM_COMMS.say("BRINE ACTUAL", "Night raid alert! Light up the coastal searchlights — Patriots weapons free!", "gold", 4.5);
+    } else {
+      toast("☀️ DAYLIGHT BATTLE CONDITIONS RESTORED", "gold");
+    }
+  }
+
+  // --- ENEMY KA-52 ALLIGATOR ATTACK HELIS & MI-26 HALO TROOP DROP CHOPPER ---
+  function spawnEnemyHelis(waveNum = 1) {
+    for (const h of B.helis) scene.remove(h.mesh);
+    B.helis.length = 0;
+    const cx = B.zone.x, cz = B.zone.z;
+    // 2x Ka-52 "Alligator" Coaxial Attack Helicopters strafing the beachhead!
+    for (let i = 0; i < 2; i++) {
+      const m = EK.ka52();
+      const hx = cx + (i ? 155 : -155), hy = 30 + i * 5, hz = cz + 215 + i * 35;
+      m.position.set(hx, hy, hz); scene.add(m);
+      B.helis.push({
+        kind: "heli", variant: "ka52", side: "enemy", name: `KA-52 ALLIGATOR #${i + 1}`,
+        mesh: m, x: hx, y: hy, z: hz, h: Math.PI, hp: 190, maxHp: 190, dead: false, crashing: false,
+        vy: 0, roll: 0, phase: i * 3.1, orbitAng: i * Math.PI, orbitR: 135, fireCd: 1.8 + i,
+        reward: 950, lockLabel: "[ENEMY HELI] KA-52 ALLIGATOR", lockCol: "#ef4444"
+      });
+    }
+    // 1x Mi-26 "Halo" Colossal Heavy Troop-Drop Helicopter air-dropping a Ratnik squad!
+    const mi = EK.mi26();
+    const mx = cx + 24, my = 38, mz = cz + 290;
+    mi.position.set(mx, my, mz); scene.add(mi);
+    B.helis.push({
+      kind: "heli", variant: "mi26", side: "enemy", name: "MI-26 HALO HEAVY TRANSPORT",
+      mesh: mi, x: mx, y: my, z: mz, h: Math.PI, hp: 260, maxHp: 260, dead: false, crashing: false,
+      vy: 0, roll: 0, phase: 1.2, dropX: cx + rnd(-55, 55), dropZ: cz - 14,
+      dropped: false, rampT: 0, hoverT: 0, fireCd: 99,
+      reward: 1200, lockLabel: "[ENEMY TRANSPORT] MI-26 HALO", lockCol: "#f97316"
+    });
+  }
+
+  function damageHeli(h, dmg, byPlayer = false) {
+    if (h.dead) return;
+    h.hp -= dmg;
+    emitSparks(h.x, h.y, h.z, 12);
+    if (h.hp > 0) return;
+    if (!h.crashing) {
+      h.crashing = true; h.vy = -7;
+      battleBoom(h.x, h.y, h.z, 1.35);
+      if (byPlayer) {
+        B.kills++; addCash(h.reward, `${h.name} DOWNED`);
+        toast(`🚁💥 ${h.name} SHOT DOWN! +$${h.reward}`, "gold");
+      } else B.allyKills++;
+      updateHudDom();
+      return;
+    }
+    h.dead = true;
+    battleBoom(h.x, Math.max(0.5, h.y), h.z, 1.7);
+    scene.remove(h.mesh);
+    updateHudDom();
+  }
+
+  // --- WAVE 2+ URBAN PUSH & ARMORED TOMATO WAR TRAIN BOSS ("KETCHUP EXPRESS") ---
+  function clearWarTrain() {
+    if (B.warTrain && B.warTrain.cars) {
+      for (const c of B.warTrain.cars) scene.remove(c.mesh);
+    }
+    B.warTrain = null;
+  }
+
+  function spawnWarTrain() {
+    clearWarTrain();
+    const sp = window.DGM_SETPIECES;
+    if (!sp || !sp.sampleRail || !sp.railLen) return;
+    const cars = [];
+    const specs = [
+      { kind: "loco", mesh: EK.warTrainLoco() },
+      { kind: "tank", mesh: EK.warTrainCar("tank") },
+      { kind: "aa", mesh: EK.warTrainCar("aa") },
+      { kind: "tank", mesh: EK.warTrainCar("tank") }
+    ];
+    // Start the Armored War Train cleanly opposite the civilian freight train on the Brine Rail loop!
+    const startS = (((sp.train ? sp.train.s : 0) + sp.railLen * 0.5) % sp.railLen);
+    for (let i = 0; i < specs.length; i++) {
+      const pt = sp.sampleRail((startS - i * 17.5 + sp.railLen) % sp.railLen);
+      specs[i].mesh.position.set(pt.x, pt.y, pt.z);
+      specs[i].mesh.rotation.set(0, pt.h, 0, "YXZ");
+      scene.add(specs[i].mesh);
+      cars.push({ kind: specs[i].kind, mesh: specs[i].mesh, x: pt.x, y: pt.y, z: pt.z, h: pt.h, fireCd: 1.2 + i * 0.6 });
+    }
+    B.warTrain = {
+      name: "TOMATO ARMORED WAR TRAIN (KETCHUP EXPRESS)",
+      s: startS, speed: 24, hp: 780, maxHp: 780, dead: false, reward: 5000,
+      cars, x: cars[0].x, y: cars[0].y, z: cars[0].z,
+      lockLabel: "[BOSS] ARMORED TOMATO WAR TRAIN", lockCol: "#facc15"
+    };
+    toast("🚂🚨 BOSS ALERT! ARMORED TOMATO WAR TRAIN 'KETCHUP EXPRESS' ROLLING INTO DOWNTOWN!", "red");
+    if (window.DGM_COMMS) window.DGM_COMMS.say("KETCHUP COMMAND", "Deploy the Ketchup Express! Armored War Train pushing straight into Downtown Brine City!", "enemy", 5.2);
+  }
+
+  function damageWarTrain(dmg, byPlayer = false) {
+    const wt = B.warTrain;
+    if (!wt || wt.dead) return;
+    wt.hp -= dmg;
+    emitSparks(wt.x + rnd(-3, 3), wt.y + 3, wt.z + rnd(-3, 3), 16);
+    if (wt.hp > 0) return;
+    wt.dead = true;
+    for (let i = 0; i < wt.cars.length; i++) {
+      const c = wt.cars[i];
+      battleBoom(c.x, c.y + 2.5, c.z, 2.2);
+      if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.ring(c.x, c.y + 2, c.z, 48, 0xff7b29, 1.1);
+      c.mesh.rotation.z = (i % 2 ? 1 : -1) * 0.42;
+      c.mesh.rotation.x = 0.14;
+    }
+    if (byPlayer) {
+      B.kills++; addCash(wt.reward, "ARMORED WAR TRAIN DERAILED");
+      toast(`🚂💥 ARMORED TOMATO WAR TRAIN DESTROYED! +$${wt.reward}`, "gold");
+    } else B.allyKills++;
+    if (window.DGM_COMMS) window.DGM_COMMS.say("BRINE ACTUAL", "Ketchup Express is derailed and burning! Downtown Brine City is safe!", "gold", 5.0);
+    updateHudDom();
+  }
+
+  function startUrbanBoss() {
+    if (!B.active) startBattle("beach");
+    skipIntro();
+    B.wave = Math.max(2, B.wave + 1);
+    B.zone = { x: -40, z: 268, name: "DOWNTOWN PUSH" };
+    // Push enemy armor & troops north past the boardwalk into Downtown Brine City!
+    for (let i = 0; i < 4; i++) spawnUnit("enemy", "tank", -120 + i * 55, 295, Math.PI);
+    for (let i = 0; i < 3; i++) spawnUnit("enemy", "btr", -95 + i * 70, 310, Math.PI);
+    for (let i = 0; i < 8; i++) spawnUnit("enemy", "troop", -130 + i * 28, 285, Math.PI);
+    spawnEnemyHelis(B.wave);
+    spawnWarTrain();
+    updateHudDom();
   }
 
   const patMslGeo = new THREE.CylinderGeometry(0.18, 0.22, 4.4, 8); patMslGeo.rotateX(Math.PI / 2);
@@ -989,6 +1179,7 @@ function initBattleMode() {
       // Enemy tanks, BTRs & troops arrive organically from the 6 slowly-approaching Amphibious Landing Craft!
       spawnLandingCraftWave(waveNum);
       if (B.enemyNavy.filter((s) => !s.dead).length === 0) spawnEnemyNavy();
+      if (B.searchlights.length === 0) spawnSearchlights();
     } else {
       const nTanks = 4 + Math.min(2, waveNum - 1);
       const nBtrs = 4;
@@ -1007,6 +1198,8 @@ function initBattleMode() {
       }
       if (B.enemyNavy.filter((s) => !s.dead).length === 0) spawnEnemyNavy();
     }
+    spawnEnemyHelis(waveNum);
+    if (waveNum >= 2) spawnWarTrain();
 
     playAirRaidSiren();
     const runIntro = waveNum === 1 && isBeach;
@@ -1014,8 +1207,9 @@ function initBattleMode() {
       B.introT = B.introTotal;
       introBar.style.display = "flex";
     }
-    toast(`🚨 AIR RAID WAVE ${waveNum} — HEAVY TU-160 BOMBERS OVERHEAD · PATRIOTS ENGAGED · INVASION FLEET APPROACHING FROM SEA!`, "red");
-    if (splash && !runIntro) splash(`🚨 AIR RAID · WAVE ${waveNum}`, `TU-160 HEAVY BOMBERS OVERHEAD · INVASION ARMADA APPROACHING FROM SEA`, "PATRIOT AIR DEFENSE & F-14D/F-22 SQUADRON ENGAGED · COPS OFF", 3.6);
+    toast(`🚨 AIR RAID WAVE ${waveNum} — HEAVY TU-160 BOMBERS, KA-52 & MI-26 HELIS OVERHEAD · INVASION FLEET APPROACHING FROM SEA!`, "red");
+    if (window.DGM_COMMS) window.DGM_COMMS.say("BRINE ACTUAL", `Air raid Wave ${waveNum}! Heavy Tu-160 bombers, Ka-52 choppers & 6 landing craft inbound — Patriot batteries weapons free!`, "ally", 5.0);
+    if (splash && !runIntro) splash(`🚨 AIR RAID · WAVE ${waveNum}`, `TU-160 HEAVY BOMBERS & WAR TRAIN PUSHING INTO DOWNTOWN`, "PATRIOT AIR DEFENSE & F-14D/F-22 SQUADRON ENGAGED · COPS OFF", 3.6);
     updateHudDom();
   }
 
@@ -1026,17 +1220,22 @@ function initBattleMode() {
     for (const lc of B.landingCraft) scene.remove(lc.mesh);
     for (const p of B.patriots) scene.remove(p.root);
     for (const pm of B.patriotMissiles) scene.remove(pm.mesh);
+    for (const h of B.helis) scene.remove(h.mesh);
+    for (const sl of B.searchlights) scene.remove(sl.root);
+    clearWarTrain();
     for (const bm of B.bombs) scene.remove(bm.mesh);
     for (const sh of B.shots) scene.remove(sh.mesh);
     for (const ms of B.missiles) scene.remove(ms.mesh);
     for (const t of B.turrets) scene.remove(t.mesh);
     B.allies.length = 0; B.enemies.length = 0; B.enemyNavy.length = 0;
     B.landingCraft.length = 0; B.patriots.length = 0; B.patriotMissiles.length = 0;
+    B.helis.length = 0; B.searchlights.length = 0;
     B.bombs.length = 0; B.shots.length = 0; B.missiles.length = 0; B.turrets.length = 0;
     window.__dgmBattleBlips = [];
     // Dock Dilly's Navy back at Naval Station Brine Point!
     B.navyCalled = false; B.navyCd = 0;
     for (const dn of DILLY_NAVY) {
+      if (dn.playerControlled) continue;
       dn.deployed = false; dn.x = dn.homeX; dn.z = dn.homeZ; dn.h = dn.homeH;
       dn.mesh.position.set(dn.x, 0, dn.z); dn.mesh.rotation.set(0, dn.h, 0, "YXZ");
     }
@@ -1175,17 +1374,29 @@ function initBattleMode() {
     updateHudDom();
   }
 
-  // Hooks called by dgm-military.js weapons & F-14D AIM-54 radar lock-on!
+  // Hooks called by dgm-military.js weapons, Warships, Apache/B-2 & F-14D AIM-54 radar lock-on!
   window.__dgmBattleTargets = () => {
     if (!B.active) return [];
     const out = [];
+    if (B.warTrain && !B.warTrain.dead) out.push(B.warTrain);
     for (const s of B.enemyNavy) if (!s.dead && !s.sinking) out.push(s);
+    for (const h of B.helis) if (!h.dead && !h.crashing) out.push(h);
     for (const lc of B.landingCraft) if (!lc.dead) out.push(lc);
     for (const e of B.enemies) if (!e.dead && !e.crashing && e.kind !== "troop") out.push(e);
     return out;
   };
   window.__dgmBattleHitPoint = (x, y, z, rTank, rJet, dmg) => {
+    if (window.DGM_COMMS && window.DGM_COMMS.hitTargetsArea(x, y, z, Math.max(2.5, rTank * 0.6), dmg)) return true;
     if (!B.active) return false;
+    if (B.warTrain && !B.warTrain.dead) {
+      for (const c of B.warTrain.cars) {
+        if (Math.hypot(c.x - x, c.z - z) < 9.5 && Math.abs((c.y + 3) - y) < 6) { damageWarTrain(dmg, true); return true; }
+      }
+    }
+    for (const h of B.helis) {
+      if (h.dead) continue;
+      if (Math.hypot(h.x - x, h.y - y, h.z - z) < rJet + 6) { damageHeli(h, dmg, true); return true; }
+    }
     for (const s of B.enemyNavy) {
       if (s.dead || s.sinking) continue;
       if (Math.hypot(s.x - x, s.z - z) < s.radius && Math.abs(8 - y) < 26) { damageShip(s, dmg, true); return true; }
@@ -1207,7 +1418,15 @@ function initBattleMode() {
     return false;
   };
   window.__dgmBattleHitArea = (x, y, z, radius, dmg) => {
+    if (window.DGM_COMMS) window.DGM_COMMS.hitTargetsArea(x, y, z, radius, dmg * 0.9);
     if (!B.active) return;
+    if (B.warTrain && !B.warTrain.dead) {
+      if (B.warTrain.cars.some((c) => Math.hypot(c.x - x, c.z - z) < radius + 10)) damageWarTrain(dmg, true);
+    }
+    for (const h of B.helis) {
+      if (h.dead) continue;
+      if (Math.hypot(h.x - x, h.y - y, h.z - z) < radius + 11) damageHeli(h, dmg, true);
+    }
     for (const s of B.enemyNavy) {
       if (s.dead || s.sinking) continue;
       const d = Math.hypot(s.x - x, s.z - z);
@@ -1274,6 +1493,7 @@ function initBattleMode() {
     for (const dn of DILLY_NAVY) {
       if (dn.mesh.userData.radar) dn.mesh.userData.radar.rotation.y += dt * 2.2;
       if (dn.mesh.userData.flag) dn.mesh.userData.flag.rotation.y = Math.sin(C.gameTime * 5.0) * 0.28;
+      if (dn.playerControlled) continue;
       if (dn.deployed) {
         // Steam out of Naval Station Brine Point toward the invasion zone!
         const dx = dn.battleX - dn.x, dz = dn.battleZ - dn.z, d = Math.hypot(dx, dz);
@@ -1844,13 +2064,138 @@ function initBattleMode() {
       if (t.t > 12) { scene.remove(t.mesh); B.turrets.splice(i, 1); }
     }
 
+    // Step Night Air Raid Sweeping Coastal AA Searchlights!
+    if (B.nightMode) {
+      const skyTgts = B.enemies.filter((e) => !e.dead && e.kind === "air").concat(B.helis.filter((h) => !h.dead));
+      for (let i = 0; i < B.searchlights.length; i++) {
+        const sl = B.searchlights[i];
+        sl.root.visible = true;
+        const tgt = skyTgts.length ? skyTgts[i % skyTgts.length] : null;
+        if (tgt) {
+          const dx = tgt.x - sl.x, dy = Math.max(25, (tgt.y || 80) - sl.y), dz = tgt.z - sl.z;
+          const horiz = Math.hypot(dx, dz) || 1;
+          const wantY = Math.atan2(dx, dz);
+          const wantTilt = clamp(Math.atan2(horiz, dy), 0.15, 1.15);
+          sl.piv.rotation.set(wantTilt, wantY, 0, "YXZ");
+        } else {
+          sl.piv.rotation.set(0.55 + Math.sin(C.gameTime * 0.8 + sl.phase) * 0.25, Math.sin(C.gameTime * 0.45 + sl.phase) * 0.9, 0, "YXZ");
+        }
+        dynGlow.add(sl.x, sl.y + 1.6, sl.z, 1.0, 0.96, 0.72, 10, 0.85);
+      }
+    }
+
+    // Step Enemy Ka-52 "Alligator" Attack Helis & Mi-26 "Halo" Heavy Troop-Drop Helicopter!
+    for (const h of B.helis) {
+      if (h.dead) continue;
+      if (h.mesh.userData.badge) h.mesh.userData.badge.rotation.y += dt * 3;
+      if (h.mesh.userData.rotTop) { h.mesh.userData.rotTop.rotation.y += dt * 24; h.mesh.userData.rotBot.rotation.y -= dt * 24; }
+      if (h.mesh.userData.mainRot) { h.mesh.userData.mainRot.rotation.y += dt * 16; h.mesh.userData.tailRot.rotation.x += dt * 32; }
+      if (h.crashing) {
+        h.vy -= 16 * dt;
+        h.y += h.vy * dt;
+        h.h += dt * 6.5;
+        h.mesh.position.set(h.x, h.y, h.z);
+        h.mesh.rotation.set(0.35, h.h, 0.4, "YXZ");
+        if (Math.random() < dt * 26) emitSmoke(h.x, h.y, h.z, 1.0, 3.0, 0.8, 0.35);
+        if (h.y <= Math.max(0.5, groundH(h.x, h.z)) + 1.0) damageHeli(h, 999, false);
+        continue;
+      }
+      if (h.variant === "ka52") {
+        h.orbitAng += dt * 0.28;
+        const tx = B.zone.x + Math.cos(h.orbitAng) * h.orbitR;
+        const tz = B.zone.z + Math.sin(h.orbitAng) * 95 + 55;
+        const ty = 26 + Math.sin(h.orbitAng * 2 + h.phase) * 6;
+        const wantH = Math.atan2(tx - h.x, tz - h.z);
+        h.h += wrapA(wantH - h.h) * Math.min(1, dt * 2.4);
+        h.x += Math.sin(h.h) * 26 * dt; h.z += Math.cos(h.h) * 26 * dt; h.y = lerp(h.y, ty, Math.min(1, dt * 2));
+        h.mesh.position.set(h.x, h.y, h.z);
+        h.mesh.rotation.set(0.16, h.h, Math.sin(C.gameTime * 2 + h.phase) * 0.14, "YXZ");
+        h.fireCd -= dt;
+        if (h.fireCd <= 0) {
+          const foe = B.allies.find((a) => !a.dead && a.kind !== "air");
+          if (foe && Math.hypot(foe.x - h.x, foe.z - h.z) < 320) {
+            fireShot(h, foe.x, foe.y + 1.4, foe.z, true);
+            h.fireCd = rnd(1.8, 3.0);
+          } else h.fireCd = 0.9;
+        }
+      } else {
+        // Mi-26 "Halo" flies in from sea, descends to hover, lowers rear clamshell ramp & drops 5 Ratnik assault troopers!
+        if (!h.dropped) {
+          const dx = h.dropX - h.x, dz = h.dropZ - h.z, d = Math.hypot(dx, dz);
+          if (d > 14) {
+            const wantH = Math.atan2(dx, dz);
+            h.h += wrapA(wantH - h.h) * Math.min(1, dt * 2.0);
+            h.x += Math.sin(h.h) * 24 * dt; h.z += Math.cos(h.h) * 24 * dt;
+            h.y = lerp(h.y, 26, Math.min(1, dt * 1.5));
+          } else {
+            h.y = lerp(h.y, 11.5, Math.min(1, dt * 2.2));
+            h.rampT = Math.min(1, h.rampT + dt * 0.9);
+            if (h.mesh.userData.ramp) h.mesh.userData.ramp.rotation.x = -h.rampT * 0.72;
+            h.hoverT += dt;
+            if (h.hoverT > 1.8) {
+              h.dropped = true;
+              for (let k = 0; k < 5; k++) spawnUnit("enemy", "troop", h.x + rnd(-8, 8), h.z + rnd(-6, 6), Math.PI);
+              toast("🚁 MI-26 HALO AIR-DROPPED A RATNIK ASSAULT SQUAD BEHIND PEPINO BEACH!", "red");
+              if (window.DGM_COMMS) window.DGM_COMMS.say("BRINE ACTUAL", "Enemy Mi-26 Halo just dropped paratroopers behind the beach line — light it up!", "ally", 4.2);
+            }
+          }
+        } else {
+          h.rampT = Math.max(0, h.rampT - dt * 0.8);
+          if (h.mesh.userData.ramp) h.mesh.userData.ramp.rotation.x = -h.rampT * 0.72;
+          h.y = lerp(h.y, 44, Math.min(1, dt * 1.2));
+          h.h += dt * 0.25;
+          h.x += Math.sin(h.h) * 22 * dt; h.z += Math.cos(h.h) * 22 * dt;
+        }
+        h.mesh.position.set(h.x, h.y, h.z);
+        h.mesh.rotation.set(h.dropped ? 0.1 : 0.05, h.h, 0, "YXZ");
+      }
+      blips.push({ x: h.x, z: h.z, side: "enemy", kind: "heli", col: h.variant === "mi26" ? "#fb923c" : "#ef4444", r: 5.8, shape: "tri", dead: false });
+    }
+
+    // Step Armored Tomato War Train Boss ("KETCHUP EXPRESS") rolling along Brine Rail!
+    if (B.warTrain && !B.warTrain.dead) {
+      const wt = B.warTrain, sp = window.DGM_SETPIECES;
+      if (sp && sp.sampleRail && sp.railLen) {
+        wt.s = (wt.s + wt.speed * dt) % sp.railLen;
+        for (let i = 0; i < wt.cars.length; i++) {
+          const c = wt.cars[i];
+          const pt = sp.sampleRail((wt.s - i * 17.5 + sp.railLen) % sp.railLen);
+          c.x = pt.x; c.y = pt.y; c.z = pt.z; c.h = pt.h;
+          c.mesh.position.set(c.x, c.y, c.z);
+          c.mesh.rotation.set(0, c.h, 0, "YXZ");
+          if (i === 0) {
+            wt.x = c.x; wt.y = c.y; wt.z = c.z;
+            if (Math.random() < dt * 16) emitSmoke(c.x - Math.sin(c.h) * 3.5, c.y + 6.5, c.z - Math.cos(c.h) * 3.5, 0.9, 3.2, 0.9, 0.32);
+          }
+          // Aim car tank & ZSU anti-air turrets at nearby Allied units or Dilly!
+          c.fireCd -= dt;
+          const foe = c.kind === "aa"
+            ? B.allies.find((a) => !a.dead && a.kind === "air" && Math.hypot(a.x - c.x, a.z - c.z) < 420)
+            : B.allies.find((a) => !a.dead && Math.hypot(a.x - c.x, a.z - c.z) < 280);
+          if (foe && c.mesh.userData && c.mesh.userData.turret) {
+            const wantY = Math.atan2(foe.x - c.x, foe.z - c.z) - c.h;
+            c.mesh.userData.turret.rotation.y += wrapA(wantY - c.mesh.userData.turret.rotation.y) * Math.min(1, dt * 4);
+            if (c.fireCd <= 0) {
+              fireShot({ side: "enemy", kind: "tank", x: c.x, y: c.y + 2.2, z: c.z }, foe.x, foe.y + 1.5, foe.z, c.kind !== "aa");
+              c.fireCd = c.kind === "aa" ? 0.55 : rnd(1.8, 2.8);
+            }
+          }
+        }
+        blips.push({ x: wt.x, z: wt.z, side: "enemy", kind: "train", col: "#facc15", r: 7.4, shape: "star", dead: false });
+      }
+    }
+
     window.__dgmBattleBlips = blips;
 
     // Auto-reinforce Dilly Army & CAP fighters if allies drop low, and escalate waves when all enemies + approaching craft fall!
     const aliveA = B.allies.filter((u) => !u.dead).length;
     const aliveAAir = B.allies.filter((u) => !u.dead && u.kind === "air").length;
-    const aliveEAir = B.enemies.filter((u) => !u.dead && u.kind === "air").length;
-    const aliveE = B.enemies.filter((u) => !u.dead).length + B.enemyNavy.filter((s) => !s.dead).length + B.landingCraft.filter((l) => !l.dead && !l.unloaded).length;
+    const aliveEAir = B.enemies.filter((u) => !u.dead && u.kind === "air").length + B.helis.filter((h) => !h.dead).length;
+    const aliveE = B.enemies.filter((u) => !u.dead).length
+      + B.helis.filter((h) => !h.dead).length
+      + (B.warTrain && !B.warTrain.dead ? 1 : 0)
+      + B.enemyNavy.filter((s) => !s.dead).length
+      + B.landingCraft.filter((l) => !l.dead && !l.unloaded).length;
     if ((aliveA <= 6 && aliveE > 0) || (aliveAAir <= 1 && aliveEAir >= 2)) spawnAlliedReinforcements(false);
     if (aliveE === 0) {
       if (B.waveClearCd <= 0) {
@@ -1876,6 +2221,9 @@ function initBattleMode() {
     stop: () => stopBattle(),
     skipIntro: () => skipIntro(),
     setIntroT: (t) => { B.introT = t; introBar.style.display = t > 0 ? "flex" : "none"; },
+    setNightMode: (on) => setNightMode(on),
+    startUrbanBoss: () => startUrbanBoss(),
+    spawnWarTrain: () => spawnWarTrain(),
     reinforce: () => spawnAlliedReinforcements(true),
     callNavy: () => callDillyNavy(),
     sinkCarrierNow: () => triggerCarrierDamage(120),
@@ -1885,6 +2233,8 @@ function initBattleMode() {
     get enemyNavy() { return B.enemyNavy; },
     get landingCraft() { return B.landingCraft; },
     get patriots() { return B.patriots; },
+    get helis() { return B.helis; },
+    get warTrain() { return B.warTrain; },
     get allies() { return B.allies; },
     get enemies() { return B.enemies; },
     get state() {
@@ -1893,6 +2243,8 @@ function initBattleMode() {
         active: B.active,
         wave: B.wave,
         phase: B.phase,
+        nightMode: B.nightMode,
+        searchlights: B.searchlights.filter((s) => s.root.visible).length,
         introActive: B.introT > 0,
         introT: +B.introT.toFixed(2),
         zone: B.zone,
@@ -1905,7 +2257,10 @@ function initBattleMode() {
         patriotsCount: B.patriots.length,
         patriotMissiles: B.patriotMissiles.length,
         enemiesAlive: B.enemies.filter((u) => !u.dead).length,
-        enemiesTotal: B.enemies.filter((u) => !u.dead).length + B.enemyNavy.filter((s) => !s.dead).length + B.landingCraft.filter((l) => !l.dead).length + pendingCargo,
+        helisAlive: B.helis.filter((h) => !h.dead).length,
+        warTrainAlive: !!(B.warTrain && !B.warTrain.dead),
+        warTrainHp: B.warTrain ? Math.max(0, Math.round(B.warTrain.hp)) : 0,
+        enemiesTotal: B.enemies.filter((u) => !u.dead).length + B.helis.filter((h) => !h.dead).length + (B.warTrain && !B.warTrain.dead ? 1 : 0) + B.enemyNavy.filter((s) => !s.dead).length + B.landingCraft.filter((l) => !l.dead).length + pendingCargo,
         bombersAlive: B.enemies.filter((e) => !e.dead && !e.crashing && e.variant === "tu160").length,
         su35Alive: B.enemies.filter((e) => !e.dead && !e.crashing && e.variant === "su35").length,
         su57Alive: B.enemies.filter((e) => !e.dead && !e.crashing && e.variant === "su57").length,
@@ -1924,7 +2279,7 @@ function initBattleMode() {
       };
     }
   };
-  console.info("[dgm-battle] Air Raid + Slow Sea Approach Invasion Mode (Tu-160 Heavy Bombers, MIM-104 Patriot Air Defense, F-14D/F-22 CAP, 6 Landing Craft & Full-Scale Combined Arms) ready!");
+  console.info("[dgm-battle] Escalated Invasion Mode (Night Raid Searchlights, Ka-52/Mi-26 Helis, Armored War Train Boss, Tu-160 Heavy Bombers & Patriot AD) ready!");
 }
 
 if (window.DGM_CORE) initBattleMode();
