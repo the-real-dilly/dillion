@@ -69,8 +69,11 @@ views.home = () => {
     <div class="dg-stats">
       <div><strong>9</strong><span>Flagship Titles</span></div>
       <div><strong>0 MB</strong><span>Instant Play</span></div>
-      <div><strong>WebGL 2</strong><span>&amp; Rust Powered</span></div>
+      <div><strong>Dilly ID</strong><span>Multi-Device Cloud</span></div>
       <div><strong>100%</strong><span>Free to Play</span></div>
+    </div>
+    <div style="margin-top:16px;padding:10px 14px;border-radius:12px;background:rgba(16,185,129,0.10);border:1px solid rgba(52,211,153,0.32);font-size:13px;line-height:1.45;max-width:760px;margin-inline:auto;color:#d1fae5">
+      <strong>☁️ Dilly ID Multi-Device Accounts (Spring Boot Cloud):</strong> Sign in once to sync your <strong>Empire Tycoon</strong> empire &amp; <strong>Dilly Exchange (DX)</strong> portfolio across phones, tablets &amp; desktop. <span style="color:#fcd34d;font-weight:700">Other Dilly Gaming titles — Coming Soon!</span>
     </div>
   </section>
 
@@ -87,12 +90,12 @@ views.home = () => {
       <article class="dg-game featured">
         <a class="dg-shot" href="dilly-exchange/index.html">
           <img src="img/dilly-exchange.jpg" width="1280" height="720" alt="Dilly Exchange live stock market, DillyCast prediction arena, and DX-TV press conferences">
-          <span class="dg-badge gold">NEW · STOCK EXCHANGE · DILLYCAST · RUST BACKEND</span>
+          <span class="dg-badge gold">STOCK EXCHANGE · DILLYCAST · MULTI-DEVICE CLOUD</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">#1 Dilly AI ($DLAI) · #2 Dilly Gaming ($DLYG) · #3 Dilly Deli ($DELI) · DillyCast YES/NO · Live Empire Tycoon IPOs</div>
+          <div class="dg-meta">#1 Dilly AI ($DLAI) · #2 Dilly Gaming ($DLYG) · #3 Dilly Deli ($DELI) · DillyCast · Dilly ID Cloud Sync</div>
           <h3>DILLY EXCHANGE (DX)</h3>
-          <p>Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO event contracts, and buy shares directly into live Empire Tycoon players' companies via a dedicated pure-Rust exchange backend.</p>
+          <p>Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO contracts, buy into live Empire Tycoon IPOs, and sync your portfolio across phone &amp; desktop with Dilly ID.</p>
           <div class="dg-actions">
             <a class="btn big" href="dilly-exchange/index.html">📈 Launch Terminal</a>
             <a class="btn ghost small" href="empire-tycoon/index.html">🏛️ Open Empire Tycoon</a>
@@ -103,12 +106,12 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="empire-tycoon/index.html">
           <img src="img/empire-tycoon.jpg" width="1280" height="720" loading="lazy" alt="Empire Tycoon 3D idle business simulator">
-          <span class="dg-badge gold">3D IDLE BUSINESS SIM · DX LIVE BRIDGE</span>
+          <span class="dg-badge gold">3D IDLE BUSINESS SIM · MULTI-DEVICE CLOUD</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Integrated Dilly Exchange · EP Vault</div>
+          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Dilly Exchange IPOs · Dilly ID Cloud Save</div>
           <h3>EMPIRE TYCOON</h3>
-          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a Three.js 3D metropolis rise across 8 districts, gild franchises ×7.77 &amp; collect luxury suits in the Empire Points Vault, and auto-IPO your company live onto Dilly Exchange while trading $DLAI, $DLYG &amp; DillyCast contracts.</p>
+          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a Three.js 3D metropolis rise across 8 districts, gild franchises ×7.77 in the Empire Points Vault, auto-IPO live onto Dilly Exchange, and seamlessly continue your empire across mobile &amp; desktop with Dilly ID.</p>
           <div class="dg-actions">
             <a class="btn" href="empire-tycoon/index.html">▶ Play Now</a>
           </div>

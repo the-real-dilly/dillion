@@ -9,6 +9,8 @@ import {
   Building2,
   ArrowLeft,
   Zap,
+  Cloud,
+  UserCheck,
 } from 'lucide-react';
 import { EXECUTIVE_SUIT_BY_ID } from '../data/upgrades';
 import { D, formatMoney, formatNumber, formatRate } from '../engine/decimal';
@@ -18,6 +20,7 @@ import {
   getEmpireValuation,
   getTotalRevenuePerSec,
 } from '../engine/economy';
+import { useAuthStore } from '../net/useAuthStore';
 import { useGameStore } from '../store/useGameStore';
 
 interface CashDeltaPill {
@@ -33,6 +36,9 @@ export const TopBar: React.FC = () => {
   const setSaveModalOpen = useGameStore((s) => s.setSaveModalOpen);
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const updateSettings = useGameStore((s) => s.updateSettings);
+  const authUser = useAuthStore((s) => s.user);
+  const authSync = useAuthStore((s) => s.syncState);
+  const setAuthModalOpen = useAuthStore((s) => s.setModalOpen);
 
   const prevCashRef = useRef(game.cash);
   const lastPillAtRef = useRef(0);
@@ -217,10 +223,33 @@ export const TopBar: React.FC = () => {
           </button>
           <button
             type="button"
+            id="btn-account-cloud"
+            aria-label={authUser ? `Dilly ID account @${authUser.username}` : 'Sign in for Multi-Device Cloud Save'}
+            onClick={() => setAuthModalOpen(true)}
+            className={`inline-flex items-center gap-1.5 px-2 sm:px-3 py-2 rounded-lg border text-xs font-bold transition cursor-pointer shrink-0 ${
+              authUser
+                ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-200'
+                : 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/40 text-sky-200'
+            }`}
+          >
+            {authUser ? (
+              <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            ) : (
+              <Cloud className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+            )}
+            <span className="max-w-[78px] sm:max-w-[110px] truncate">
+              {authUser ? `@${authUser.username}` : 'Sign In'}
+            </span>
+            {authUser && authSync === 'synced' && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="Synced to Cloud" />
+            )}
+          </button>
+          <button
+            type="button"
             id="btn-save-settings"
             aria-label="Save & Audio Settings"
             onClick={() => setSaveModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-xs font-semibold text-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-xs font-semibold text-slate-200 transition cursor-pointer"
           >
             <Save className="w-3.5 h-3.5 text-emerald-400" />
             <span className="hidden sm:inline">Save &amp; Audio</span>

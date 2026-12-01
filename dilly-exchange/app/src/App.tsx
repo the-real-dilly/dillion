@@ -4,12 +4,14 @@ import {
   ArrowUpRight,
   BarChart3,
   Building2,
+  Cloud,
   Flame,
   Send,
   Sparkles,
   TrendingDown,
   TrendingUp,
   Trophy,
+  UserCheck,
   Volume2,
   VolumeX,
   Wifi,
@@ -17,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { sfx } from './audio/sfx';
+import { AccountModal, type DxSyncState } from './components/AccountModal';
 import { CandlestickChart } from './components/CandlestickChart';
 import { PressConferenceBanner } from './components/PressConferenceBanner';
 import {
@@ -26,6 +29,26 @@ import {
   loadProfile,
   saveProfile,
 } from './engine/localExchange';
+import {
+  FALLBACK_GAMES,
+  apiAuthLogout,
+  apiAuthMe,
+  apiAuthPost,
+  apiAuthRevokeDevice,
+  apiAuthUpdateProfile,
+  apiGetDxSave,
+  apiPutDxSave,
+  detectDeviceName,
+  isFreshDefaultProfile,
+  loadStoredSession,
+  resolveDefaultAuthUrl,
+  sanitizeCloudTraderProfile,
+  saveStoredSession,
+  type DillyDevice,
+  type DillyGameSupport,
+  type DillySaveMeta,
+  type DillyUser,
+} from './net/authClient';
 import type {
   ExchangeSnapshot,
   KalshiPosition,
@@ -93,6 +116,30 @@ export default function App() {
   ]);
   const [chatInput, setChatInput] = useState('');
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
+
+  // Dilly ID Multi-Device Account & Spring Boot Cloud Save State
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [authServerUrl, setAuthServerUrl] = useState<string>(() => resolveDefaultAuthUrl());
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authUser, setAuthUser] = useState<DillyUser | null>(null);
+  const [authDevices, setAuthDevices] = useState<DillyDevice[]>([]);
+  const [authSaves, setAuthSaves] = useState<DillySaveMeta[]>([]);
+  const [authGames, setAuthGames] = useState<DillyGameSupport[]>(FALLBACK_GAMES);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [syncState, setSyncState] = useState<DxSyncState>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [lastRevision, setLastRevision] = useState<number | null>(null);
+  const [lastSyncedDevice, setLastSyncedDevice] = useState<string | null>(null);
+  const deviceNameRef = useRef<string>(detectDeviceName());
+  const authServerRef = useRef(authServerUrl);
+  const authTokenRef = useRef(authToken);
+  const authUserRef = useRef(authUser);
+  const skipNextAutoPushRef = useRef(false);
+
+  authServerRef.current = authServerUrl;
+  authTokenRef.current = authToken;
+  authUserRef.current = authUser;
 
   const wsRef = useRef<WebSocket | null>(null);
   const wsStatusRef = useRef(wsStatus);
@@ -613,7 +660,429 @@ export default function App() {
     [sendWsOrLocal],
   );
 
-  // Expose deterministic test handle window.DX
+  const changeAuthServerUrl = useCallback((rawUrl: string) => {
+    const clean = rawUrl.trim().replace(/\/+$/, '');
+    if (!clean) return;
+    setAuthServerUrl(clean);
+    authServerRef.current = clean;
+    try {
+      localStorage.setItem('dilly_id_server_url_v1', clean);
+    } catch {
+      /* ignore */
+    }
+    if (authTokenRef.current && authUserRef.current) {
+      saveStoredSession({
+        serverUrl: clean,
+        token: authTokenRef.current,
+        user: authUserRef.current,
+        deviceName: deviceNameRef.current,
+      });
+    }
+  }, []);
+
+  const refreshAuthProfile = useCallback(
+    async (serverOverride?: string, tokenOverride?: string): Promise<boolean> => {
+      const srv = serverOverride || authServerRef.current;
+      const tok = tokenOverride || authTokenRef.current;
+      if (!tok) return false;
+      try {
+        const { status, data } = await apiAuthMe(srv, tok);
+        if (status === 401) {
+          saveStoredSession(null);
+          setAuthToken(null);
+          setAuthUser(null);
+          setAuthDevices([]);
+          setAuthSaves([]);
+          setSyncState('idle');
+          return false;
+        }
+        if (!data.ok || !data.user) return false;
+        saveStoredSession({
+          serverUrl: srv,
+          token: tok,
+          user: data.user,
+          deviceName: deviceNameRef.current,
+        });
+        setAuthUser(data.user);
+        setAuthDevices(Array.isArray(data.devices) ? data.devices : []);
+        setAuthSaves(Array.isArray(data.saves) ? data.saves : []);
+        if (Array.isArray(data.games) && data.games.length) setAuthGames(data.games);
+        return true;
+      } catch {
+        setSyncState('offline');
+        return false;
+      }
+    },
+    [],
+  );
+
+  const pushDxCloudSave = useCallback(
+    async (silent = false, serverOverride?: string, tokenOverride?: string): Promise<boolean> => {
+      const srv = serverOverride || authServerRef.current;
+      const tok = tokenOverride || authTokenRef.current;
+      if (!tok) return false;
+      setSyncState('syncing');
+      try {
+        const p = profileRef.current;
+        const nw = computeNetWorth(p, snapRef.current);
+        const summary = {
+          traderName: p.name,
+          cash: Math.round(p.cash),
+          netWorth: Math.round(nw),
+          rank: getTraderRank(nw).title,
+          kalshiWins: p.kalshiWins,
+          kalshiLosses: p.kalshiLosses,
+          positionsCount:
+            Object.keys(p.longs).length +
+            Object.keys(p.shorts).length +
+            Object.keys(p.ventureHoldings).length +
+            p.kalshiBets.length,
+        };
+        const { status, data } = await apiPutDxSave(
+          srv,
+          tok,
+          deviceNameRef.current,
+          p,
+          summary,
+        );
+        if (status === 401) {
+          saveStoredSession(null);
+          setAuthToken(null);
+          setAuthUser(null);
+          setSyncState('idle');
+          return false;
+        }
+        if (!data.ok) {
+          setSyncState('error');
+          setAuthError(data.error || 'Cloud portfolio sync failed.');
+          return false;
+        }
+        setSyncState('synced');
+        setLastSyncedAt(Date.now());
+        setLastRevision(Number(data.revision || 1));
+        setLastSyncedDevice(String(data.updatedByDevice || deviceNameRef.current));
+        setAuthError(null);
+        if (!silent) {
+          void refreshAuthProfile(srv, tok);
+          pushToast(
+            'Portfolio Synced!',
+            `Dilly Exchange rev #${data.revision} saved to Spring Boot cloud.`,
+            'emerald',
+          );
+        }
+        return true;
+      } catch {
+        setSyncState('offline');
+        return false;
+      }
+    },
+    [computeNetWorth, pushToast, refreshAuthProfile],
+  );
+
+  const pullDxCloudSave = useCallback(
+    async (
+      silent = false,
+      serverOverride?: string,
+      tokenOverride?: string,
+    ): Promise<'loaded' | 'empty' | 'error'> => {
+      const srv = serverOverride || authServerRef.current;
+      const tok = tokenOverride || authTokenRef.current;
+      if (!tok) return 'error';
+      setSyncState('syncing');
+      try {
+        const { status, data } = await apiGetDxSave(srv, tok);
+        if (status === 404 || (status === 200 && data.exists === false)) {
+          setSyncState('idle');
+          return 'empty';
+        }
+        if (status === 401) {
+          saveStoredSession(null);
+          setAuthToken(null);
+          setAuthUser(null);
+          setSyncState('idle');
+          return 'error';
+        }
+        if (!data.ok || !data.payload) {
+          setSyncState('error');
+          setAuthError(data.error || 'Could not load cloud portfolio.');
+          return 'error';
+        }
+        const hydrated = sanitizeCloudTraderProfile(data.payload, profileRef.current);
+        if (!hydrated) {
+          setSyncState('error');
+          return 'error';
+        }
+        skipNextAutoPushRef.current = true;
+        setProfile(hydrated);
+        saveProfile(hydrated);
+        setSyncState('synced');
+        setLastSyncedAt(Date.now());
+        setLastRevision(Number(data.revision || 1));
+        setLastSyncedDevice(String(data.updatedByDevice || 'Cloud'));
+        setAuthError(null);
+        if (!silent) {
+          pushToast(
+            'Cloud Portfolio Loaded',
+            `Synced rev #${data.revision} from ${data.updatedByDevice || 'another device'}.`,
+            'emerald',
+          );
+        }
+        return 'loaded';
+      } catch {
+        setSyncState('offline');
+        return 'error';
+      }
+    },
+    [pushToast],
+  );
+
+  const handleRegister = useCallback(
+    async (username: string, password: string, displayName?: string, email?: string) => {
+      setAuthBusy(true);
+      setAuthError(null);
+      const srv = authServerRef.current;
+      try {
+        const { status, data } = await apiAuthPost(
+          srv,
+          '/api/auth/register',
+          {
+            username: username.trim(),
+            password,
+            displayName: displayName?.trim() || undefined,
+            email: email?.trim() || undefined,
+            deviceName: deviceNameRef.current,
+          },
+          deviceNameRef.current,
+        );
+        if (!data.ok || !data.token || !data.user) {
+          setAuthBusy(false);
+          setAuthError(data.error || `Registration failed (HTTP ${status})`);
+          return false;
+        }
+        saveStoredSession({
+          serverUrl: srv,
+          token: data.token,
+          user: data.user,
+          deviceName: deviceNameRef.current,
+        });
+        setAuthToken(data.token);
+        authTokenRef.current = data.token;
+        setAuthUser(data.user);
+        authUserRef.current = data.user;
+        setAuthDevices(Array.isArray(data.devices) ? data.devices : []);
+        setAuthSaves(Array.isArray(data.saves) ? data.saves : []);
+        if (Array.isArray(data.games) && data.games.length) setAuthGames(data.games);
+        if (profileRef.current.name === 'Wolf of Dilly St' && data.user.displayName) {
+          setProfile((p) => ({ ...p, name: data.user!.displayName }));
+        }
+        setAuthBusy(false);
+        await pushDxCloudSave(true, srv, data.token);
+        pushToast(
+          'Dilly ID Created!',
+          `Signed in as @${data.user.username}. Portfolio backed up across devices.`,
+          'emerald',
+        );
+        return true;
+      } catch {
+        setAuthBusy(false);
+        setSyncState('offline');
+        setAuthError(`Could not reach Spring Boot Auth Server at ${srv}.`);
+        return false;
+      }
+    },
+    [pushDxCloudSave, pushToast],
+  );
+
+  const handleLogin = useCallback(
+    async (username: string, password: string) => {
+      setAuthBusy(true);
+      setAuthError(null);
+      const srv = authServerRef.current;
+      try {
+        const { status, data } = await apiAuthPost(
+          srv,
+          '/api/auth/login',
+          { username: username.trim(), password, deviceName: deviceNameRef.current },
+          deviceNameRef.current,
+        );
+        if (!data.ok || !data.token || !data.user) {
+          setAuthBusy(false);
+          setAuthError(data.error || `Sign in failed (HTTP ${status})`);
+          return false;
+        }
+        saveStoredSession({
+          serverUrl: srv,
+          token: data.token,
+          user: data.user,
+          deviceName: deviceNameRef.current,
+        });
+        setAuthToken(data.token);
+        authTokenRef.current = data.token;
+        setAuthUser(data.user);
+        authUserRef.current = data.user;
+        setAuthDevices(Array.isArray(data.devices) ? data.devices : []);
+        setAuthSaves(Array.isArray(data.saves) ? data.saves : []);
+        if (Array.isArray(data.games) && data.games.length) setAuthGames(data.games);
+        setAuthBusy(false);
+
+        const pulled = await pullDxCloudSave(false, srv, data.token);
+        if (pulled === 'empty') {
+          await pushDxCloudSave(true, srv, data.token);
+          pushToast(
+            `Welcome back, ${data.user.displayName}!`,
+            'Local trading portfolio uploaded as your initial cloud save.',
+            'emerald',
+          );
+        }
+        return true;
+      } catch {
+        setAuthBusy(false);
+        setSyncState('offline');
+        setAuthError(`Could not reach Spring Boot Auth Server at ${srv}.`);
+        return false;
+      }
+    },
+    [pullDxCloudSave, pushDxCloudSave, pushToast],
+  );
+
+  const handleLogout = useCallback(async () => {
+    const srv = authServerRef.current;
+    const tok = authTokenRef.current;
+    if (tok) await apiAuthLogout(srv, tok);
+    saveStoredSession(null);
+    setAuthToken(null);
+    authTokenRef.current = null;
+    setAuthUser(null);
+    authUserRef.current = null;
+    setAuthDevices([]);
+    setAuthSaves([]);
+    setSyncState('idle');
+    setLastRevision(null);
+    setLastSyncedAt(null);
+    setLastSyncedDevice(null);
+    pushToast('Signed Out', 'Dilly ID disconnected from this device.', 'gold');
+  }, [pushToast]);
+
+  const handleUpdateProfile = useCallback(
+    async (patch: { displayName?: string; email?: string }) => {
+      const srv = authServerRef.current;
+      const tok = authTokenRef.current;
+      if (!tok) return false;
+      setAuthBusy(true);
+      setAuthError(null);
+      try {
+        const { data } = await apiAuthUpdateProfile(srv, tok, patch);
+        setAuthBusy(false);
+        if (!data.ok || !data.user) {
+          setAuthError(data.error || 'Could not update profile.');
+          return false;
+        }
+        saveStoredSession({
+          serverUrl: srv,
+          token: tok,
+          user: data.user,
+          deviceName: deviceNameRef.current,
+        });
+        setAuthUser(data.user);
+        setProfile((p) => ({ ...p, name: data.user!.displayName }));
+        pushToast('Profile Updated', `Display name: ${data.user.displayName}`, 'emerald');
+        return true;
+      } catch {
+        setAuthBusy(false);
+        setAuthError('Could not reach Spring Boot Auth Server.');
+        return false;
+      }
+    },
+    [pushToast],
+  );
+
+  const handleRevokeDevice = useCallback(
+    async (deviceId: string) => {
+      const srv = authServerRef.current;
+      const tok = authTokenRef.current;
+      if (!tok) return false;
+      const ok = await apiAuthRevokeDevice(srv, tok, deviceId);
+      if (ok) {
+        await refreshAuthProfile(srv, tok);
+        pushToast('Device Revoked', 'That device has been signed out remotely.', 'gold');
+      }
+      return ok;
+    },
+    [pushToast, refreshAuthProfile],
+  );
+
+  // Initialize shared Dilly ID session on mount (SSO with Empire Tycoon!)
+  useEffect(() => {
+    const queryAuth =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('auth')
+        : null;
+    const stored = loadStoredSession();
+    const initUrl =
+      queryAuth && /^https?:\/\//i.test(queryAuth.trim())
+        ? queryAuth.trim().replace(/\/+$/, '')
+        : stored?.serverUrl || resolveDefaultAuthUrl();
+    setAuthServerUrl(initUrl);
+    authServerRef.current = initUrl;
+
+    if (stored?.token) {
+      setAuthToken(stored.token);
+      authTokenRef.current = stored.token;
+      setAuthUser(stored.user);
+      authUserRef.current = stored.user;
+      deviceNameRef.current = stored.deviceName || detectDeviceName();
+
+      void (async () => {
+        const valid = await refreshAuthProfile(initUrl, stored.token);
+        if (!valid) return;
+        const { status, data } = await apiGetDxSave(initUrl, stored.token);
+        if (status === 200 && data.ok && data.payload) {
+          setLastRevision(Number(data.revision || 1));
+          setLastSyncedDevice(String(data.updatedByDevice || 'Cloud'));
+          setLastSyncedAt(data.updatedAt ? Date.parse(data.updatedAt) : Date.now());
+          setSyncState('synced');
+          if (isFreshDefaultProfile(profileRef.current)) {
+            const hydrated = sanitizeCloudTraderProfile(data.payload, profileRef.current);
+            if (hydrated) {
+              skipNextAutoPushRef.current = true;
+              setProfile(hydrated);
+              saveProfile(hydrated);
+              pushToast(
+                'Cloud Portfolio Synced',
+                `Loaded rev #${data.revision} for @${stored.user.username}.`,
+                'emerald',
+              );
+            }
+          }
+        } else if (status === 404 || (status === 200 && data.exists === false)) {
+          await pushDxCloudSave(true, initUrl, stored.token);
+        }
+      })();
+    }
+  }, [pushDxCloudSave, pushToast, refreshAuthProfile]);
+
+  // Debounced auto-push after trades/DillyCast bets + 25s heartbeat while signed in
+  useEffect(() => {
+    if (!authToken) return;
+    if (skipNextAutoPushRef.current) {
+      skipNextAutoPushRef.current = false;
+      return;
+    }
+    const id = window.setTimeout(() => {
+      void pushDxCloudSave(true);
+    }, 3500);
+    return () => window.clearTimeout(id);
+  }, [profile, authToken, pushDxCloudSave]);
+
+  useEffect(() => {
+    if (!authToken) return;
+    const id = window.setInterval(() => {
+      void pushDxCloudSave(true);
+    }, 25000);
+    return () => window.clearInterval(id);
+  }, [authToken, pushDxCloudSave]);
+
+  // Expose deterministic test handle window.DX & window.DX_AUTH
   useEffect(() => {
     const api = {
       getSnapshot: () => snapRef.current,
@@ -628,9 +1097,21 @@ export default function App() {
         placeKalshiBet(marketId, side, stake),
       tradeVenture: (vid: string, isBuy: boolean, qty: number) => tradeVenture(vid, isBuy, qty),
       triggerPressConf: (tk?: string) => triggerPressConf(tk),
+      openAccount: () => setAccountModalOpen(true),
+      pushCloud: () => pushDxCloudSave(true),
+      pullCloud: () => pullDxCloudSave(true),
+      getAuthUser: () => authUserRef.current,
     };
     (window as unknown as { DX: typeof api }).DX = api;
-  }, [connectRust, executeStockOrder, placeKalshiBet, tradeVenture, triggerPressConf]);
+  }, [
+    connectRust,
+    executeStockOrder,
+    placeKalshiBet,
+    pullDxCloudSave,
+    pushDxCloudSave,
+    tradeVenture,
+    triggerPressConf,
+  ]);
 
   const activeStock =
     snapshot.stocks.find((s) => s.ticker === selectedTicker) ?? snapshot.stocks[0];
@@ -727,7 +1208,25 @@ export default function App() {
             </div>
 
             {/* Mobile-only right utility cluster (keeps header slim on phones!) */}
-            <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+            <div className="flex lg:hidden items-center gap-1 shrink-0">
+              <button
+                type="button"
+                id="dx-btn-account-mobile"
+                aria-label={authUser ? `Dilly ID @${authUser.username}` : 'Sign in with Dilly ID'}
+                onClick={() => setAccountModalOpen(true)}
+                className={`px-2 py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer max-w-[106px] ${
+                  authUser
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                    : 'bg-sky-500/15 border-sky-400/40 text-sky-200'
+                }`}
+              >
+                {authUser ? (
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ) : (
+                  <Cloud className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                )}
+                <span className="truncate">{authUser ? `@${authUser.username}` : 'Sign In'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setTab('pit')}
@@ -740,14 +1239,6 @@ export default function App() {
                 {wsStatus === 'rust' ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3 text-amber-400" />}
                 <span>{wsStatus === 'rust' ? `${pingMs ?? 1}ms` : 'Local'}</span>
               </button>
-              <a
-                href="../empire-tycoon/index.html"
-                className="px-2 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-200 font-bold text-[11px] inline-flex items-center gap-0.5"
-                title="Open Empire Tycoon"
-              >
-                <span>🏛️</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </a>
               <button
                 type="button"
                 aria-label={profile.muted ? 'Unmute audio' : 'Mute audio'}
@@ -779,6 +1270,29 @@ export default function App() {
                 {rank.badge} {rank.title}
               </div>
             </div>
+
+            <button
+              type="button"
+              id="dx-btn-account"
+              onClick={() => setAccountModalOpen(true)}
+              className={`hidden lg:inline-flex px-2.5 py-1.5 rounded-xl border text-xs font-bold items-center gap-1.5 cursor-pointer ${
+                authUser
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-200'
+                  : 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/40 text-sky-200'
+              }`}
+            >
+              {authUser ? (
+                <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 text-sky-300" />
+              )}
+              <span className="max-w-[110px] truncate">
+                {authUser ? `@${authUser.username}` : 'Dilly ID Sign In'}
+              </span>
+              {authUser && syncState === 'synced' && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Synced to Cloud" />
+              )}
+            </button>
 
             <button
               type="button"
@@ -1841,6 +2355,31 @@ cargo run --release -- 8087`}
           })}
         </div>
       </nav>
+
+      <AccountModal
+        open={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+        serverUrl={authServerUrl}
+        onChangeServerUrl={changeAuthServerUrl}
+        user={authUser}
+        devices={authDevices}
+        saves={authSaves}
+        games={authGames}
+        busy={authBusy}
+        error={authError}
+        onClearError={() => setAuthError(null)}
+        syncState={syncState}
+        lastSyncedAt={lastSyncedAt}
+        lastRevision={lastRevision}
+        lastSyncedDevice={lastSyncedDevice}
+        onRegister={handleRegister}
+        onLogin={handleLogin}
+        onLogout={handleLogout}
+        onUpdateProfile={handleUpdateProfile}
+        onRevokeDevice={handleRevokeDevice}
+        onPushCloud={() => pushDxCloudSave(false)}
+        onPullCloud={async () => (await pullDxCloudSave(false)) === 'loaded'}
+      />
 
       {/* Floating Notification Toasts (Positioned cleanly above mobile bottom bar, tap to dismiss) */}
       <div className="fixed bottom-20 inset-x-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 flex flex-col gap-2 sm:max-w-xs sm:w-full pointer-events-none">

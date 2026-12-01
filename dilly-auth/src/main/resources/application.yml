@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8088}
+  address: 0.0.0.0
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain
+
+spring:
+  application:
+    name: dilly-auth
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:./data/dilly-auth;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;AUTO_RECONNECT=TRUE}
+    username: ${SPRING_DATASOURCE_USERNAME:dilly}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.h2.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+dilly:
+  auth:
+    # Provide a >=32-char secret in production via DILLY_AUTH_JWT_SECRET (or DILLY_SESSION_SECRET)
+    jwt-secret: ${DILLY_AUTH_JWT_SECRET:${DILLY_SESSION_SECRET:dilly-dev-local-jwt-secret-change-in-production-94f2a8c1}}
+    token-ttl-seconds: ${DILLY_AUTH_TOKEN_TTL_SECONDS:604800}
+    max-save-bytes: ${DILLY_AUTH_MAX_SAVE_BYTES:2097152}
+    allowed-origins: ${DILLY_AUTH_ALLOWED_ORIGINS:*}

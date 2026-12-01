@@ -71,6 +71,8 @@ spec:
           port: 8086
         - protocol: TCP
           port: 8087
+        - protocol: TCP
+          port: 8088
 ---
 # 4. Allow ONLY Stateful DB-Backed Rust Servers -> PostgreSQL (5432) & Redis (6379)
 #    Zero-dependency backends (rome-royale, empire-tycoon, dilly-exchange) CANNOT reach DB or Redis!

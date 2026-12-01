@@ -13,7 +13,9 @@ import { PrestigeView } from './components/PrestigeView';
 import { DillyExchangePanel } from './components/DillyExchangePanel';
 import { MultiplayerView } from './components/MultiplayerView';
 import { OfflineModal, SaveSettingsModal, ToastStack } from './components/ModalsAndToasts';
+import { AccountModal } from './components/AccountModal';
 import { FxLayer } from './components/FxLayer';
+import { useAuthStore } from './net/useAuthStore';
 import { useDillyExchangeBridge } from './net/useDillyExchangeBridge';
 import { useMultiplayerStore } from './net/useMultiplayerStore';
 import { useGameStore } from './store/useGameStore';
@@ -42,6 +44,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     init().then(() => {
       useDillyExchangeBridge.getState().initBridge();
+      void useAuthStore.getState().initAuth();
       if (typeof window !== 'undefined') {
         const wsParam = new URLSearchParams(window.location.search).get('ws');
         if (wsParam && (wsParam.startsWith('ws://') || wsParam.startsWith('wss://'))) {
@@ -125,6 +128,7 @@ export const App: React.FC = () => {
 
       <OfflineModal />
       <SaveSettingsModal />
+      <AccountModal />
       <ToastStack />
       <FxLayer />
     </div>
