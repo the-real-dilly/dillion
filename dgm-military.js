@@ -1968,7 +1968,8 @@ function findLock(v) {
   const f = fwdOf(v, V3()), maxR = v === f14 ? 2600 : 1800; let best = null, ba = 0.62;
   const storyTgts = window.__dgmStoryTargets ? window.__dgmStoryTargets() : [];
   const battleTgts = window.__dgmBattleTargets ? window.__dgmBattleTargets() : [];
-  for (const a of storyTgts.concat(battleTgts, ARMY.jets, ARMY.tanks)) { if (a.dead || a.crashing) continue; _v1.set(a.x - v.x, (a.y || 0) - v.y, a.z - v.z); const d = _v1.length(); if (d > maxR || d < 25) continue; const ang = _v1.divideScalar(d).angleTo(f); if (ang < ba) { ba = ang; best = a; } }
+  const islandTgts = window.__dgmIslandTargets ? window.__dgmIslandTargets() : [];
+  for (const a of storyTgts.concat(battleTgts, islandTgts, ARMY.jets, ARMY.tanks)) { if (a.dead || a.crashing) continue; _v1.set(a.x - v.x, (a.y || 0) - v.y, a.z - v.z); const d = _v1.length(); if (d > maxR || d < 25) continue; const ang = _v1.divideScalar(d).angleTo(f); if (ang < ba) { ba = ang; best = a; } }
   if (best) return best;
   for (const c of traffic.concat(cops)) { if (c.off) continue; _v1.set(c.x - v.x, (c.y || 0) - v.y, c.z - v.z); const d = _v1.length(); if (d > 1500 || d < 30) continue; const a = _v1.divideScalar(d).angleTo(f); if (a < ba) { ba = a; best = c; } }
   return best;
@@ -2701,6 +2702,7 @@ function damageArmyJet(rj, amt) {
 function hitArmyPoint(x, y, z, rTank, rJet, dmg) {
   if (window.__dgmStoryHitPoint && window.__dgmStoryHitPoint(x, y, z, rTank, rJet, dmg)) return true;
   if (window.__dgmBattleHitPoint && window.__dgmBattleHitPoint(x, y, z, rTank, rJet, dmg)) return true;
+  if (window.__dgmIslandHitPoint && window.__dgmIslandHitPoint(x, y, z, rTank, rJet, dmg)) return true;
   for (const rt of ARMY.tanks) {
     if (rt.dead) continue;
     if (Math.hypot(rt.x - x, rt.z - z) < rTank && Math.abs((rt.y + 1.2) - y) < 2.8) { damageArmyTank(rt, dmg); return true; }
@@ -2714,6 +2716,7 @@ function hitArmyPoint(x, y, z, rTank, rJet, dmg) {
 function hitArmyArea(x, y, z, radius, dmg) {
   if (window.__dgmStoryHitArea) window.__dgmStoryHitArea(x, y, z, radius, dmg);
   if (window.__dgmBattleHitArea) window.__dgmBattleHitArea(x, y, z, radius, dmg);
+  if (window.__dgmIslandHitArea) window.__dgmIslandHitArea(x, y, z, radius, dmg);
   for (const rt of ARMY.tanks) {
     if (rt.dead) continue;
     const d = Math.hypot(rt.x - x, rt.z - z);
@@ -2764,6 +2767,11 @@ function fireRussianJetRocket(rj, tp) {
   if (Math.hypot(tp.x - rj.x, tp.z - rj.z) < 380) sfxWhoosh(0.35, 1100);
 }
 function updateArmy(dt) {
+  if (window.__dgmStoryTrailerActive || (window.DGM_TOMATO_ISLAND && window.DGM_TOMATO_ISLAND.state && window.DGM_TOMATO_ISLAND.state.invasionActive)) {
+    if (ARMY.active) clearArmy();
+    if (ARMY.hudEl) ARMY.hudEl.style.display = "none";
+    return;
+  }
   const play = C.mode === "game";
   if (!play) {
     if (C.mode === "busted") clearArmy();

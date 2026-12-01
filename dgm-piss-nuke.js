@@ -34,29 +34,30 @@ function initPissNukeStory() {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
   // -------------------------------------------------------------------
-  // 1. PERMANENT 3D LANDMARK: TOMATO PEOPLE'S PISS NUKE PLANT & CANYON
-  //    Nestled in NW volcanic crater bowl at x = -1240, z = -1480, y = 24
+  // 1. PERMANENT 3D LANDMARK: TOMATO PEOPLE'S PISS NUKE PLANT ON TOMATO ISLAND
+  //    Nestled in Tomato Island's southern volcanic crater bowl at
+  //    x = 785, z = 1565, y = 12.0 (right behind Tomatograd & Chernobyl NPP!)
   // -------------------------------------------------------------------
-  const PLANT = { x: -1240, z: -1480, y: 24.0 };
+  const PLANT = { x: 785, z: 1565, y: 14.0 };
   const VENT = { x: PLANT.x, y: PLANT.y + 13.5, z: PLANT.z };
 
-  // Winding Coffin Canyon low-level approach waypoints (south -> crater!)
+  // Low-level Pacific Ocean -> Tomato Island Canyon Run approach waypoints!
   const CANYON_WPS = [
-    { x: -1065, y: 34, z: -830, label: "WP-1 · CANYON MOUTH" },
-    { x: -1120, y: 40, z: -1010, label: "WP-2 · BRINE NARROWS" },
-    { x: -1175, y: 43, z: -1165, label: "WP-3 · KETCHUP BEND" },
-    { x: -1238, y: 44, z: -1305, label: "WP-4 · COFFIN STRAIGHT" },
-    { x: -1240, y: 66, z: -1405, label: "WP-5 · POP-UP RIDGE!" }
+    { x: 180, y: 26, z: 890, label: "WP-1 · PACIFIC SEA-SKIM" },
+    { x: 430, y: 28, z: 1080, label: "WP-2 · TOMATO HARBOR GATE" },
+    { x: 525, y: 34, z: 1265, label: "WP-3 · TOMATOGRAD ALLEY" },
+    { x: 645, y: 38, z: 1415, label: "WP-4 · CHERNOBYL CANYON" },
+    { x: 735, y: 54, z: 1488, label: "WP-5 · CRATER POP-UP RIDGE!" }
   ];
 
-  // 6 Crimson SA-3 "TOMATO-SAM" Air Defense positions perched on canyon ridges & crater rim!
+  // 6 Crimson SA-3 "TOMATO-SAM" Air Defense positions perched on Tomato Island ridges & crater rim!
   const SAM_POS = [
-    { x: -1005, z: -935, name: "TOMATO-SAM ALPHA" },
-    { x: -1245, z: -1095, name: "TOMATO-SAM BRAVO" },
-    { x: -1105, z: -1280, name: "TOMATO-SAM CHARLIE" },
-    { x: -1375, z: -1395, name: "TOMATO-SAM DELTA" },
-    { x: -1105, z: -1535, name: "TOMATO-SAM ECHO" },
-    { x: -1330, z: -1615, name: "TOMATO-SAM FOXTROT" }
+    { x: 520, y: 2.8, z: 1110, name: "TOMATO-SAM ALPHA (HARBOR)" },
+    { x: 570, y: 22.0, z: 1518, name: "TOMATO-SAM BRAVO (WEST RIM)" },
+    { x: 625, y: 24.0, z: 1625, name: "TOMATO-SAM CHARLIE (SW RIDGE)" },
+    { x: 790, y: 32.0, z: 1682, name: "TOMATO-SAM DELTA (SOUTH WALL)" },
+    { x: 945, y: 25.0, z: 1605, name: "TOMATO-SAM ECHO (EAST RIM)" },
+    { x: 970, y: 17.0, z: 1495, name: "TOMATO-SAM FOXTROT (REACTOR RIDGE)" }
   ];
 
   const plantGroup = new THREE.Group();
@@ -181,21 +182,22 @@ function initPissNukeStory() {
     }
     pb(px, py + 4.5, pz + 56, 32, 9, 14, 0x7f1d1d);
 
-    // GIANT ILLUMINATED INDUSTRIAL BILLBOARDS (Crisp, unclipped, positioned cleanly on gantry!)
+    // GIANT ILLUMINATED INDUSTRIAL BILLBOARDS (Facing North toward Tomatograd & Pacific Ocean!)
     const sign1 = new THREE.Mesh(
       new THREE.PlaneGeometry(54, 18),
       new THREE.MeshBasicMaterial({
         map: makeSignTex([
           ["☢️ TOMATO PISS NUKE PLANT", "#fde047", 54],
-          ["URANIUM-PEE 235 · ENRICHMENT SECTOR", "#ffffff", 32],
+          ["URANIUM-PEE 235 · TOMATO ISLAND SECTOR", "#ffffff", 32],
           ["0 DAYS SINCE GOLDEN ACCIDENT", "#f87171", 34]
         ]),
         side: THREE.DoubleSide
       })
     );
-    sign1.position.set(px, py + 15.5, pz + 72);
+    sign1.position.set(px, py + 15.5, pz - 72);
+    sign1.rotation.y = Math.PI;
     plantGroup.add(sign1);
-    for (const sx of [-22, 22]) pb(px + sx, py + 7.5, pz + 72, 1.4, 15, 1.4, 0x27272a);
+    for (const sx of [-22, 22]) pb(px + sx, py + 7.5, pz - 72, 1.4, 15, 1.4, 0x27272a);
 
     const sign2 = new THREE.Mesh(
       new THREE.PlaneGeometry(46, 16),
@@ -207,24 +209,23 @@ function initPissNukeStory() {
         side: THREE.DoubleSide
       })
     );
-    sign2.position.set(px, py + 17, pz - 66);
-    sign2.rotation.y = Math.PI;
+    sign2.position.set(px, py + 17, pz + 72);
     plantGroup.add(sign2);
 
-    // Layered Stratified Red-Rock Canyon Mesa Cliffs flanking Coffin Canyon!
+    // Layered Stratified Volcanic Crater Rim Cliffs wrapping West, South & East of the Island Crater!
     const rockDefs = [
-      [-992, -830, 62, 58, 72], [-1152, -860, 58, 56, 72],
-      [-1020, -1020, 64, 68, 78], [-1220, -1045, 64, 72, 78],
-      [-1088, -1200, 62, 74, 78], [-1298, -1215, 64, 78, 80],
-      [-1122, -1355, 62, 80, 74], [-1362, -1345, 66, 84, 76],
-      [-1425, -1485, 74, 92, 108], [-1055, -1495, 74, 90, 108],
-      [-1240, -1668, 130, 96, 76]
+      [608, 1496, 56, 44, 58],
+      [592, 1595, 62, 54, 72],
+      [666, 1684, 74, 60, 60],
+      [785, 1702, 118, 66, 62],
+      [906, 1682, 74, 58, 60],
+      [964, 1590, 62, 52, 72],
+      [974, 1490, 54, 42, 58]
     ];
-    const strataCols = [0x8c5b42, 0xa06a4d, 0x7a4e3a, 0x946247];
+    const strataCols = [0x6e4738, 0x855540, 0x5c3c30, 0x7a4e3c];
     for (const [rx, rz, rw, rh, rd] of rockDefs) {
-      const gy = terrainRaw(rx, rz);
+      const gy = PLANT.y - 4.0;
       const yaw = (rx * 0.013 + rz * 0.007) % 1.2;
-      // 4 terraced red-rock mesa strata tiers (authentic Grand Canyon / Maverick rock walls!)
       for (let tier = 0; tier < 4; tier++) {
         const s = 1 - tier * 0.19;
         const th = rh * 0.28;
@@ -271,7 +272,7 @@ function initPissNukeStory() {
   // -------------------------------------------------------------------
   const SAMS = [];
   function buildSamBattery(info) {
-    const gy = terrainRaw(info.x, info.z);
+    const gy = info.y != null ? info.y : Math.max(terrainRaw(info.x, info.z), groundH(info.x, info.z));
     const { root, launcher, radar, beacon } = EK.samSite();
     root.position.set(info.x, gy, info.z);
     scene.add(root);
@@ -359,12 +360,12 @@ function initPissNukeStory() {
       </div>
       <h2 style="margin:4px 0 6px;font-size:32px;letter-spacing:1px;color:#fde047;">☢️ OPERATION: PISS NUKE</h2>
       <p style="margin:0 0 12px;font-size:16px;line-height:1.4;color:#e2e8f0;font-family:system-ui,sans-serif;">
-        The <b>Tomato People</b> built an underground <b>Piss Nuke Plant</b> inside Coffin Canyon. Their ridge is bristling with <b>Tomato-SAM Air Defense</b> — and intel confirms they deployed <b>5TH-GENERATION FIGHTERS</b> (Su-57 Stealth Felons with thrust-vectoring).
+        The <b>Tomato People</b> built a fortified <b>Piss Nuke Plant</b> inside the volcanic crater on <b>Tomato Island (Tomatograd)</b> — right beside their leaking <b>Chernobyl-style Reactor #4</b>! Their island ridges bristle with <b>Tomato-SAM Air Defense</b> &amp; <b>5TH-GENERATION FIGHTERS</b> (Su-57 Stealth Felons).
       </p>
       <div style="background:#060a12;border:1px solid #334155;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14.5px;line-height:1.55;color:#cbd5e1;">
-        <div><b style="color:#38bdf8;">ACT 1 · CATAPULT LAUNCH:</b> Launch your <b>F-14D Tomcat</b> off <b>USS Gherkin CVN-69</b> (<kbd>W</kbd>+<kbd>Shift</kbd>).</div>
-        <div><b style="color:#4ade80;">ACT 2 · COFFIN CANYON RUN:</b> Thread 5 canyon rings <b>below 55m AGL</b> so <b>Tomato-SAMs</b> can't lock on! Use <kbd>X</kbd> Flares if a SAM fires.</div>
-        <div><b style="color:#facc15;">ACT 3 · TWO MIRACLES:</b> Dive into the crater and put <b>2 hits</b> (<kbd>R</kbd> AIM-54 / <kbd>LMB</kbd> Vulcan) straight into the glowing <b>Piss Reactor Vent</b>!</div>
+        <div><b style="color:#38bdf8;">ACT 1 · CATAPULT LAUNCH:</b> Launch your <b>F-14D Tomcat</b> off <b>USS Gherkin CVN-69</b> (<kbd>W</kbd>+<kbd>Shift</kbd>) and turn SE toward <b>Tomato Island</b>!</div>
+        <div><b style="color:#4ade80;">ACT 2 · ISLAND CANYON RUN:</b> Sea-skim past Tomatograd &amp; Chernobyl Reactor #4 <b>below 55m AGL</b> so <b>Tomato-SAMs</b> can't lock on! Pop <kbd>X</kbd> Flares if fired on.</div>
+        <div><b style="color:#facc15;">ACT 3 · TWO MIRACLES:</b> Pop up over the volcanic ridge and put <b>2 hits</b> (<kbd>R</kbd> AIM-54 / <kbd>LMB</kbd> Vulcan) straight into the glowing <b>Piss Reactor Vent</b>!</div>
         <div><b style="color:#f87171;">ACT 4 · 5TH-GEN AMBUSH:</b> Outfly two <b>Su-57 5th-Generation Stealth Fighters</b> pulling impossible Cobra flips &amp; fly home to USS Gherkin for <b>+$10,000</b>!</div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -712,8 +713,8 @@ function initPissNukeStory() {
     ventBeacon.visible = true;
     worldLoad();
 
-    if (splash) splash("TOP DILL: OPERATION PISS NUKE", "ACT 1 · STEAM CATAPULT LAUNCH FROM USS GHERKIN CVN-69", "HOLD [W] + [SHIFT] FOR CATAPULT LAUNCH — HEAD NORTH TO COFFIN CANYON!", 3.6);
-    subtitle(`<b>Admiral Dill:</b> Dilly, launch your <b>F-14D Tomcat</b> off USS Gherkin! Head NW to <b>Coffin Canyon</b> and vaporize the <b>Tomato People's Piss Nuke Plant!</b>`, 5.5);
+    if (splash) splash("TOP DILL: OPERATION PISS NUKE", "ACT 1 · STEAM CATAPULT LAUNCH FROM USS GHERKIN CVN-69", "HOLD [W] + [SHIFT] FOR CATAPULT LAUNCH — HEAD SE TO TOMATO ISLAND!", 3.6);
+    subtitle(`<b>Admiral Dill:</b> Dilly, launch your <b>F-14D Tomcat</b> off USS Gherkin! Head SE across the ocean to <b>Tomato Island</b> and vaporize the <b>Tomato People's Piss Nuke Plant!</b>`, 5.5);
     updateStoryHud();
   }
 
@@ -734,10 +735,10 @@ function initPissNukeStory() {
 
     if (S.act === 1) {
       $sAct.textContent = "☢️ ACT 1/5 · CARRIER LAUNCH";
-      $sObj.textContent = "CATAPULT LAUNCH F-14D [W]+[SHIFT] → COFFIN CANYON";
+      $sObj.textContent = "CATAPULT LAUNCH F-14D [W]+[SHIFT] → TOMATO ISLAND";
       $sAlt.textContent = "CVN-69 READY"; $sAlt.style.color = "#4ade80";
     } else if (S.act === 2) {
-      $sAct.textContent = `☢️ ACT 2/5 · COFFIN CANYON (${S.wpIdx}/${CANYON_WPS.length})`;
+      $sAct.textContent = `☢️ ACT 2/5 · TOMATO ISLAND RUN (${S.wpIdx}/${CANYON_WPS.length})`;
       $sObj.textContent = `FLY LOW (<55m AGL) · ${CANYON_WPS[Math.min(S.wpIdx, CANYON_WPS.length - 1)].label}`;
     } else if (S.act === 3) {
       $sAct.textContent = "☢️ ACT 3/5 · MIRACLE DIVE!";
@@ -801,7 +802,7 @@ function initPissNukeStory() {
     const px = pv ? pv.x : (D.onFoot ? D.x : P.x);
     const py = pv ? pv.y : (D.onFoot ? D.y : P.y);
     const pz = pv ? pv.z : (D.onFoot ? D.z : P.z);
-    const agl = Math.max(0, py - terrainRaw(px, pz));
+    const agl = Math.max(0, py - Math.max(terrainRaw(px, pz), groundH(px, pz)));
 
     // Animate canyon waypoint rings & beacon
     for (let i = 0; i < wpRings.length; i++) {
@@ -815,8 +816,8 @@ function initPissNukeStory() {
     if (S.act === 1) {
       if (pv && pv.mil === "air" && !pv.onGround && py > 24) {
         S.act = 2;
-        toast("✈️ AIRBORNE! DIVE LOW INTO COFFIN CANYON (NW)!", "gold");
-        subtitle(`<b>Rooster-Brine:</b> Clean catapult shot! Turn NW to <b>Coffin Canyon</b> — drop below <b>55 meters</b> or the Tomato-SAMs will light us up!`, 4.8);
+        toast("✈️ AIRBORNE! SKIM SE TOWARD TOMATO ISLAND!", "gold");
+        subtitle(`<b>Rooster-Brine:</b> Clean catapult shot! Turn SE toward <b>Tomato Island</b> — drop below <b>55 meters</b> past Tomatograd &amp; Chernobyl Reactor #4 or the Tomato-SAMs will light us up!`, 4.8);
       }
     } else if (S.act === 2) {
       const wp = CANYON_WPS[S.wpIdx];
@@ -843,7 +844,7 @@ function initPissNukeStory() {
     // Tomato-SAM Air Defense Radar & Live Homing Missile Fire (Acts 2, 3, 4)!
     if (S.act >= 2 && S.act <= 4) {
       const distPlant = Math.hypot(px - PLANT.x, pz - PLANT.z);
-      const inSamZone = distPlant < 880 || (px < -820 && pz < -720);
+      const inSamZone = distPlant < 720 || (px > 360 && pz > 1020);
       const exposed = inSamZone && agl > 55 && py > 45;
       if (exposed) {
         $sAlt.textContent = `🔴 SAM LOCK! (${Math.round(agl)}m) [X] FLARES`;
@@ -893,7 +894,7 @@ function initPissNukeStory() {
         toast("💥 GRAZED BY TOMATO-SAM! POP FLARES [X]!", "red");
         if (window.DGM_MIL) window.DGM_MIL.boom(m.x, m.y, m.z, 0.7);
         scene.remove(m.mesh); S.samsFired.splice(i, 1);
-      } else if (m.life <= 0 || m.y < terrainRaw(m.x, m.z)) {
+      } else if (m.life <= 0 || m.y < Math.max(terrainRaw(m.x, m.z), groundH(m.x, m.z))) {
         if (window.DGM_MIL) window.DGM_MIL.boom(m.x, m.y, m.z, 0.55);
         scene.remove(m.mesh); S.samsFired.splice(i, 1);
       }
@@ -910,7 +911,7 @@ function initPissNukeStory() {
           f.roll += dt * 4.5;
           f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.set(0.45, f.h, f.roll, "YXZ");
           if (Math.random() < dt * 26) emitSmoke(f.x, f.y, f.z, 1.2, 3.0, 0.9, 0.4);
-          if (f.y <= terrainRaw(f.x, f.z) + 2 || f.deadT > 5) {
+          if (f.y <= Math.max(terrainRaw(f.x, f.z), groundH(f.x, f.z)) + 2 || f.deadT > 5) {
             f.dead = true; scene.remove(f.mesh);
             if (window.DGM_MIL) window.DGM_MIL.boom(f.x, f.y, f.z, 1.4);
           }
@@ -939,7 +940,7 @@ function initPissNukeStory() {
           f.pitch = lerp(f.pitch, 0, Math.min(1, dt * 4));
           const tx = px + Math.cos(C.gameTime * 0.55 + (f.callsign === "FELON-1" ? 0 : Math.PI)) * 185;
           const tz = pz + Math.sin(C.gameTime * 0.55 + (f.callsign === "FELON-1" ? 0 : Math.PI)) * 185;
-          const ty = clamp(py + 22 + Math.sin(C.gameTime * 1.1) * 25, terrainRaw(f.x, f.z) + 65, 290);
+          const ty = clamp(py + 22 + Math.sin(C.gameTime * 1.1) * 25, Math.max(terrainRaw(f.x, f.z), groundH(f.x, f.z)) + 65, 290);
           const wantH = Math.atan2(tx - f.x, tz - f.z);
           const dh = wrapA(wantH - f.h);
           f.h += clamp(dh, -1.8 * dt, 1.8 * dt);
@@ -1062,9 +1063,11 @@ function initPissNukeStory() {
     window.__dgmStoryTrailerActive = true;
 
     // Hide ALL standard UI & title screen instantly (zero CSS fade-out ghosts on frame 0!)
+    clearDynamicStoryEntities();
+    if (EXP.veh && C.exitVehicle) C.exitVehicle(true);
     for (const id of ["title", "help"]) { const el = document.getElementById(id); if (el) el.classList.add(id === "title" ? "hidden" : "off"); }
     for (const id of ["hud", "sub", "toast"]) { const el = document.getElementById(id); if (el) { el.classList.remove("on"); el.style.display = "none"; } }
-    for (const id of ["dgm-exp-bar", "dgm-battle-hud", "dgm-story-hud", "dgm-exp-prompt", "help"]) {
+    for (const id of ["dgm-exp-bar", "dgm-battle-hud", "dgm-story-hud", "dgm-exp-prompt", "dgm-radio-box", "dgm-island-hud", "dgm-geiger-hud", "dgm-army-bar", "dgm-mil-hud", "help"]) {
       const el = document.getElementById(id); if (el) el.style.display = "none";
     }
     trlUI.style.display = "block";
@@ -1109,7 +1112,7 @@ function initPissNukeStory() {
   function stepStoryTrailer(dt) {
     if (!TRL.active) return;
     // Keep normal HUD / pills / subtitles cleanly hidden on every trailer frame
-    for (const id of ["dgm-exp-bar", "dgm-story-hud", "dgm-exp-prompt"]) {
+    for (const id of ["dgm-exp-bar", "dgm-story-hud", "dgm-exp-prompt", "dgm-radio-box", "dgm-island-hud", "dgm-geiger-hud", "dgm-army-bar", "dgm-mil-hud"]) {
       const el = document.getElementById(id); if (el && el.style.display !== "none") el.style.display = "none";
     }
     const subEl = document.getElementById("sub"); if (subEl) subEl.classList.remove("on");
@@ -1143,48 +1146,48 @@ function initPissNukeStory() {
       $stRadio.innerHTML = `<span style="color:#fde047;">ADMIRAL DILL:</span> "Your mission is impossible, Dilly. The Tomato People built a Piss Nuke Plant."`;
       if (u > 0.1 && Math.random() < dt * 20) spawnQ(0, fx - 12, 14.5, 686 + rnd(-2, 2), -14, 2, rnd(-2, 2), 1.6, 2.4, 0.96, 0.96, 0.98, 0, 1.5);
     } else if (t < 11.5) {
-      // SCENE 2: Sweeping Aerial Reveal of the Tomato People's Piss Nuke Plant!
+      // SCENE 2: Sweeping Aerial Reveal of Tomato Island — Tomatograd, Chernobyl Reactor #4 & Piss Nuke Plant!
       const u = (t - 5.5) / 6.0;
       if (TRL.sceneIdx !== 1) {
         TRL.sceneIdx = 1; hideTrailerProps(); resetPlantVisuals();
         setTrailerFocus(PLANT.x, PLANT.z);
         if (window.DGM && window.DGM.living_set) window.DGM.living_set({ clock: 15.0, weather: "clear" });
       }
-      const ang = lerp(-0.48, 0.48, u);
-      const cx = PLANT.x + Math.sin(ang) * 158;
-      const cz = PLANT.z + Math.cos(ang) * 158;
-      C.camOverride = [cx, PLANT.y + lerp(66, 52, u), cz, PLANT.x, PLANT.y + 18, PLANT.z + 10, 52];
-      $stEye.textContent = "COFFIN CANYON · VOLCANIC CRATER";
+      const ang = lerp(-0.46, 0.42, u);
+      const cx = PLANT.x + Math.sin(ang) * 168;
+      const cz = PLANT.z - Math.cos(ang) * 168;
+      C.camOverride = [cx, PLANT.y + lerp(68, 54, u), cz, PLANT.x, PLANT.y + 18, PLANT.z - 8, 52];
+      $stEye.textContent = "TOMATO ISLAND · VOLCANIC CRATER";
       $stTitle.textContent = "THE TOMATO PISS NUKE PLANT";
-      $stSub.textContent = "URANIUM-PEE 235 · 0 DAYS SINCE GOLDEN ACCIDENT";
-      $stRadio.innerHTML = `<span style="color:#f87171;">INTEL BRIEFING:</span> "Two cooling towers. Bubbling urine lagoons. One 3-meter thermal exhaust vent."`;
+      $stSub.textContent = "NEXT TO CHERNOBYL REACTOR #4 · 0 DAYS SINCE GOLDEN ACCIDENT";
+      $stRadio.innerHTML = `<span style="color:#f87171;">INTEL BRIEFING:</span> "Fortified Tomato Island. Chernobyl Reactor #4. Two Piss cooling towers. One 3-meter exhaust vent."`;
     } else if (t < 17.5) {
-      // SCENE 3: Razor-Low Coffin Canyon Run & Tomato-SAM Air Defense Launch!
+      // SCENE 3: Razor-Low Tomato Island Canyon Run past Tomatograd & Tomato-SAM Launch!
       const u = (t - 11.5) / 6.0;
       if (TRL.sceneIdx !== 2) {
         TRL.sceneIdx = 2; hideTrailerProps();
-        setTrailerFocus(-1180, -1180);
+        setTrailerFocus(640, 1340);
         if (smMsl) smMsl.visible = true;
       }
-      const fx = lerp(-1115, -1230, u) + Math.sin(u * Math.PI * 2) * 18;
-      const fz = lerp(-960, -1355, u);
-      const fy = terrainRaw(fx, fz) + 26 + Math.sin(u * Math.PI) * 8;
-      const roll = Math.cos(u * Math.PI * 2) * 0.58;
-      if (mil) mil.air("f14", fx, fy, fz, Math.PI + 0.18, -0.04, roll, { throttle: 1, abOn: true, gear: 0, gearT: 0, sweepT: 0.92 }, dt);
+      const fx = lerp(520, 725, u) + Math.sin(u * Math.PI * 2) * 16;
+      const fz = lerp(1120, 1460, u);
+      const fy = Math.max(2.6, groundH(fx, fz)) + 26 + Math.sin(u * Math.PI) * 8;
+      const roll = Math.cos(u * Math.PI * 2) * 0.56;
+      if (mil) mil.air("f14", fx, fy, fz, 0.46, -0.04, roll, { throttle: 1, abOn: true, gear: 0, gearT: 0, sweepT: 0.92 }, dt);
       if (smMsl) {
         const sp = SAMS[1];
-        const sx = lerp(sp.x, fx + 20, u), sy = lerp(sp.y + 5, fy + 14, u), sz = lerp(sp.z, fz + 12, u);
-        smMsl.position.set(sx, sy, sz); smMsl.lookAt(fx + 20, fy + 14, fz + 12);
+        const sx = lerp(sp.x, fx + 18, u), sy = lerp(sp.y + 5, fy + 14, u), sz = lerp(sp.z, fz - 12, u);
+        smMsl.position.set(sx, sy, sz); smMsl.lookAt(fx + 18, fy + 14, fz - 12);
         spawnQ(0, sx, sy, sz, 0, 0, 0, 1.8, 2.5, 0.98, 0.98, 0.98, 0, 1.2);
       }
       if (u > 0.42 && Math.random() < dt * 28) {
-        spawnQ(1, fx + rnd(-3, 3), fy - 1, fz + 10, rnd(-14, 14), -6, 12, 1.9, 1.5, 1, 0.88, 0.4, 5, 0.8);
+        spawnQ(1, fx + rnd(-3, 3), fy - 1, fz - 10, rnd(-14, 14), -6, -12, 1.9, 1.5, 1, 0.88, 0.4, 5, 0.8);
       }
-      C.camOverride = [fx + 24, fy + 10, fz - 30, fx, fy + 2, fz, 54];
-      $stEye.textContent = "BELOW RADAR · ALT 26M";
+      C.camOverride = [fx - 26, fy + 11, fz + 32, fx, fy + 2, fz, 54];
+      $stEye.textContent = "TOMATO ISLAND · BELOW RADAR (ALT 26M)";
       $stTitle.textContent = "DODGE TOMATO AIR DEFENSE";
-      $stSub.textContent = "6 SA-3 TOMATO-SAM BATTERIES LINING COFFIN CANYON";
-      $stRadio.innerHTML = `<span style="color:#38bdf8;">ROOSTER-BRINE:</span> "TOMATO-SAM LAUNCH ON THE RIDGE!! POPPING FLARES — STAY BELOW THE CANYON WALLS!!"`;
+      $stSub.textContent = "6 SA-3 TOMATO-SAM BATTERIES LINING THE ISLAND RIDGES";
+      $stRadio.innerHTML = `<span style="color:#38bdf8;">ROOSTER-BRINE:</span> "TOMATO-SAM LAUNCH ON THE RIDGE!! POPPING FLARES — STAY BELOW THE CRATER WALLS!!"`;
     } else if (t < 22.5) {
       // SCENE 4: The Miracle Dive & Colossal Golden Nuclear Piss Detonation!
       const u = (t - 17.5) / 5.0;
@@ -1193,14 +1196,14 @@ function initPissNukeStory() {
         setTrailerFocus(PLANT.x, PLANT.z);
         if (m1 && m2) { m1.visible = true; m2.visible = true; }
       }
-      const fy = u < 0.45 ? lerp(115, 58, u / 0.45) : lerp(58, 150, (u - 0.45) / 0.55);
-      const fz = lerp(PLANT.z + 110, PLANT.z - 150, u);
+      const fy = u < 0.45 ? lerp(112, 56, u / 0.45) : lerp(56, 148, (u - 0.45) / 0.55);
+      const fz = lerp(PLANT.z - 110, PLANT.z + 150, u);
       const pitch = u < 0.45 ? 0.55 : -0.68;
-      if (mil) mil.air("f14", PLANT.x, fy, fz, Math.PI, pitch, u < 0.45 ? Math.PI : 0, { throttle: 1, abOn: true, gear: 0, gearT: 0, sweepT: 0.78 }, dt);
+      if (mil) mil.air("f14", PLANT.x, fy, fz, 0, pitch, u < 0.45 ? Math.PI : 0, { throttle: 1, abOn: true, gear: 0, gearT: 0, sweepT: 0.78 }, dt);
       if (u < 0.48 && m1 && m2) {
         const mu = u / 0.48;
-        m1.position.set(PLANT.x - 1.5, lerp(92, VENT.y, mu), lerp(PLANT.z + 70, VENT.z, mu)); m1.lookAt(VENT.x, VENT.y, VENT.z);
-        m2.position.set(PLANT.x + 1.5, lerp(98, VENT.y, mu), lerp(PLANT.z + 82, VENT.z, mu)); m2.lookAt(VENT.x, VENT.y, VENT.z);
+        m1.position.set(PLANT.x - 1.5, lerp(90, VENT.y, mu), lerp(PLANT.z - 70, VENT.z, mu)); m1.lookAt(VENT.x, VENT.y, VENT.z);
+        m2.position.set(PLANT.x + 1.5, lerp(96, VENT.y, mu), lerp(PLANT.z - 82, VENT.z, mu)); m2.lookAt(VENT.x, VENT.y, VENT.z);
       } else {
         if (m1) m1.visible = false; if (m2) m2.visible = false;
         if (!TRL.boomDone) {
@@ -1210,7 +1213,7 @@ function initPissNukeStory() {
           spawnPissMushroom(VENT.x, PLANT.y + 12, VENT.z, 1.35);
         }
       }
-      C.camOverride = [PLANT.x + 118, PLANT.y + lerp(68, 84, u), PLANT.z + 108, PLANT.x, PLANT.y + 44, PLANT.z, 54];
+      C.camOverride = [PLANT.x - 118, PLANT.y + lerp(68, 84, u), PLANT.z - 110, PLANT.x, PLANT.y + 44, PLANT.z, 54];
       $stEye.textContent = "TWO MIRACLES · DIRECT HIT";
       $stTitle.textContent = u < 0.48 ? "THE MIRACLE DIVE" : "ZERO PISS LEFT.";
       $stSub.textContent = u < 0.48 ? "LOCKED ONTO THE 3-METER THERMAL PISS VENT" : "THERMONUCLEAR GOLDEN MELTDOWN!";
