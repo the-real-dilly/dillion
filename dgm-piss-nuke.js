@@ -1,13 +1,13 @@
 // =====================================================================
-// DILLY GONE MAD — "TOP DILL: OPERATION PISS NUKE" STORYLINE & TRAILER
-//  - Top Gun: Maverick parody storyline to destroy the Tomato People's
+// DILLY GONE MAD — "OPERATION PISS NUKE" STORYLINE & TRAILER
+//  - Ace Dill parody storyline to destroy the Tomato People's
 //    "Piss Nuke Plant" deep inside Coffin Canyon Volcanic Crater!
 //  - Permanent 3D Landmark: Tomato Piss Nuke Plant (glowing neon-yellow
 //    cooling towers, bubbling urine lagoons, billboards, armored reactor
 //    exhaust vent, sculpted canyon walls & 6 crimson Tomato-SAM sites!)
-//  - Air Defense: Live homing SA-3 "Tomato-SAM" batteries (stay under
+//  - Air Defense: Live homing TSA-3 "Tomato-SAM" batteries (stay under
 //    55m AGL in Coffin Canyon or pop [X] Flares to spoof incoming SAMs!)
-//  - Boss Squadron: "5TH-GENERATION FIGHTERS" (Su-57 Stealth Felons with
+//  - Boss Squadron: "5TH-GENERATION FIGHTERS" (Tk-57 Stealth Phantomatoes with
 //    dark graphite/crimson splinter camo, gold radar canopy, canted
 //    V-tails & impossible mid-air "5th-Gen Cobra Flips"!)
 //  - Dedicated Standalone 34-Second In-Engine 3D Storyline Trailer!
@@ -36,7 +36,7 @@ function initPissNukeStory() {
   // -------------------------------------------------------------------
   // 1. PERMANENT 3D LANDMARK: TOMATO PEOPLE'S PISS NUKE PLANT ON TOMATO ISLAND
   //    Nestled in Tomato Island's southern volcanic crater bowl at
-  //    x = 785, z = 1565, y = 12.0 (right behind Tomatograd & Chernobyl NPP!)
+  //    x = 785, z = 1565, y = 12.0 (right behind Tomatograd & Tomatobyl NPP!)
   // -------------------------------------------------------------------
   const PLANT = { x: 785, z: 1565, y: 14.0 };
   const VENT = { x: PLANT.x, y: PLANT.y + 13.5, z: PLANT.z };
@@ -46,11 +46,11 @@ function initPissNukeStory() {
     { x: 180, y: 26, z: 890, label: "WP-1 · PACIFIC SEA-SKIM" },
     { x: 430, y: 28, z: 1080, label: "WP-2 · TOMATO HARBOR GATE" },
     { x: 525, y: 34, z: 1265, label: "WP-3 · TOMATOGRAD ALLEY" },
-    { x: 645, y: 38, z: 1415, label: "WP-4 · CHERNOBYL CANYON" },
+    { x: 645, y: 38, z: 1415, label: "WP-4 · TOMATOBYL CANYON" },
     { x: 735, y: 54, z: 1488, label: "WP-5 · CRATER POP-UP RIDGE!" }
   ];
 
-  // 6 Crimson SA-3 "TOMATO-SAM" Air Defense positions perched on Tomato Island ridges & crater rim!
+  // 6 Crimson TSA-3 "TOMATO-SAM" Air Defense positions perched on Tomato Island ridges & crater rim!
   const SAM_POS = [
     { x: 520, y: 2.8, z: 1110, name: "TOMATO-SAM ALPHA (HARBOR)" },
     { x: 570, y: 22.0, z: 1518, name: "TOMATO-SAM BRAVO (WEST RIM)" },
@@ -139,7 +139,7 @@ function initPissNukeStory() {
       }
     }
 
-    // CENTRAL ARMORED REACTOR BUNKER & 3-METER THERMAL PISS EXHAUST VENT (The Maverick Target!)
+    // CENTRAL ARMORED REACTOR BUNKER & 3-METER THERMAL PISS EXHAUST VENT (The Mav-Relish Target!)
     pb(px, py + 5.8, pz, 44, 11.6, 44, 0x525d6b);
     pb(px, py + 11.9, pz, 34, 1.4, 34, 0xb91c1c);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -268,7 +268,7 @@ function initPissNukeStory() {
   }
 
   // -------------------------------------------------------------------
-  // 2. 6 PERCHED CRIMSON "TOMATO-SAM" AIR DEFENSE BATTERIES (SA-3)
+  // 2. 6 PERCHED CRIMSON "TOMATO-SAM" AIR DEFENSE BATTERIES (TSA-3)
   // -------------------------------------------------------------------
   const SAMS = [];
   function buildSamBattery(info) {
@@ -286,8 +286,8 @@ function initPissNukeStory() {
   for (const sp of SAM_POS) SAMS.push(buildSamBattery(sp));
 
   // -------------------------------------------------------------------
-  // 3. "5TH-GENERATION FIGHTERS" (Su-57 "FELON" STEALTH BOSSES!)
-  //    Lofted wide lifting-body Su-57 stealth airframe with splinter camo,
+  // 3. "5TH-GENERATION FIGHTERS" (Tk-57 "PHANTOMATO" STEALTH BOSSES!)
+  //    Lofted wide lifting-body Tk-57 stealth airframe with splinter camo,
   //    gold radar-reflective canopy, moving LEVCON strakes, outward-canted
   //    V-tails, twin Mach-diamond burners & mid-air "5th-Gen Cobra Flips"!
   // -------------------------------------------------------------------
@@ -345,7 +345,7 @@ function initPissNukeStory() {
   };
   window.__dgmStoryBlips = [];
 
-  // Pre-Mission Top Gun: Maverick Tactical Briefing Modal
+  // Pre-Mission Ace Dill Tactical Briefing Modal
   const briefModal = document.createElement("div");
   briefModal.id = "dgm-story-brief";
   briefModal.style.cssText = `
@@ -355,21 +355,21 @@ function initPissNukeStory() {
   briefModal.innerHTML = `
     <div style="max-width:680px;width:100%;background:linear-gradient(160deg,#111827,#0b0f19);border:2px solid #facc15;border-radius:16px;padding:22px 26px;color:#f8fafc;box-shadow:0 24px 70px rgba(0,0,0,0.75);font-family:'Barlow Condensed',system-ui,sans-serif;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="background:#991b1b;color:#fde047;padding:3px 10px;border-radius:6px;font:800 12px inherit;letter-spacing:1.5px;">TOP SECRET · TOP DILL BRIEFING</span>
+        <span style="background:#991b1b;color:#fde047;padding:3px 10px;border-radius:6px;font:800 12px inherit;letter-spacing:1.5px;">TOP SECRET · ACE DILL BRIEFING</span>
         <button id="dgm-sb-close" style="cursor:pointer;background:transparent;border:1px solid #475569;color:#cbd5e1;border-radius:8px;padding:3px 10px;font:700 13px inherit;">✕ Close</button>
       </div>
       <h2 style="margin:4px 0 6px;font-size:32px;letter-spacing:1px;color:#fde047;">☢️ OPERATION: PISS NUKE</h2>
       <p style="margin:0 0 12px;font-size:16px;line-height:1.4;color:#e2e8f0;font-family:system-ui,sans-serif;">
-        The <b>Tomato People</b> built a fortified <b>Piss Nuke Plant</b> inside the volcanic crater on <b>Tomato Island (Tomatograd)</b> — right beside their leaking <b>Chernobyl-style Reactor #4</b>! Their island ridges bristle with <b>Tomato-SAM Air Defense</b> &amp; <b>5TH-GENERATION FIGHTERS</b> (Su-57 Stealth Felons).
+        The <b>Tomato People</b> built a fortified <b>Piss Nuke Plant</b> inside the volcanic crater on <b>Tomato Island (Tomatograd)</b> — right beside their leaking <b>Tomatobyl-style Reactor #4</b>! Their island ridges bristle with <b>Tomato-SAM Air Defense</b> &amp; <b>5TH-GENERATION FIGHTERS</b> (Tk-57 Stealth Phantomatoes).
       </p>
       <div style="background:#060a12;border:1px solid #334155;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14.5px;line-height:1.55;color:#cbd5e1;">
-        <div><b style="color:#38bdf8;">ACT 1 · CATAPULT LAUNCH:</b> Launch your <b>F-14D Tomcat</b> off <b>USS Gherkin CVN-69</b> (<kbd>W</kbd>+<kbd>Shift</kbd>) and turn SE toward <b>Tomato Island</b>!</div>
-        <div><b style="color:#4ade80;">ACT 2 · ISLAND CANYON RUN:</b> Sea-skim past Tomatograd &amp; Chernobyl Reactor #4 <b>below 55m AGL</b> so <b>Tomato-SAMs</b> can't lock on! Pop <kbd>X</kbd> Flares if fired on.</div>
-        <div><b style="color:#facc15;">ACT 3 · TWO MIRACLES:</b> Pop up over the volcanic ridge and put <b>2 hits</b> (<kbd>R</kbd> AIM-54 / <kbd>LMB</kbd> Vulcan) straight into the glowing <b>Piss Reactor Vent</b>!</div>
-        <div><b style="color:#f87171;">ACT 4 · 5TH-GEN AMBUSH:</b> Outfly two <b>Su-57 5th-Generation Stealth Fighters</b> pulling impossible Cobra flips &amp; fly home to USS Gherkin for <b>+$10,000</b>!</div>
+        <div><b style="color:#38bdf8;">ACT 1 · CATAPULT LAUNCH:</b> Launch your <b>PK-14D Dillcat</b> off <b>DNS Gherkin PCV-69</b> (<kbd>W</kbd>+<kbd>Shift</kbd>) and turn SE toward <b>Tomato Island</b>!</div>
+        <div><b style="color:#4ade80;">ACT 2 · ISLAND CANYON RUN:</b> Sea-skim past Tomatograd &amp; Tomatobyl Reactor #4 <b>below 55m AGL</b> so <b>Tomato-SAMs</b> can't lock on! Pop <kbd>X</kbd> Flares if fired on.</div>
+        <div><b style="color:#facc15;">ACT 3 · TWO MIRACLES:</b> Pop up over the volcanic ridge and put <b>2 hits</b> (<kbd>R</kbd> AIM-54 / <kbd>LMB</kbd> Vulcorn) straight into the glowing <b>Piss Reactor Vent</b>!</div>
+        <div><b style="color:#f87171;">ACT 4 · 5TH-GEN AMBUSH:</b> Outfly two <b>Tk-57 5th-Generation Stealth Fighters</b> pulling impossible Cobra flips &amp; fly home to DNS Gherkin for <b>+$10,000</b>!</div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button id="dgm-sb-play" style="flex:1;min-width:190px;cursor:pointer;background:linear-gradient(90deg,#eab308,#f59e0b);color:#090d16;border:none;border-radius:10px;padding:11px 16px;font:900 17px inherit;letter-spacing:0.8px;">🚀 LAUNCH MISSION (F-14D)</button>
+        <button id="dgm-sb-play" style="flex:1;min-width:190px;cursor:pointer;background:linear-gradient(90deg,#eab308,#f59e0b);color:#090d16;border:none;border-radius:10px;padding:11px 16px;font:900 17px inherit;letter-spacing:0.8px;">🚀 LAUNCH MISSION (PK-14D)</button>
         <button id="dgm-sb-trailer" style="flex:1;min-width:190px;cursor:pointer;background:#991b1b;color:#fde047;border:1.5px solid #facc15;border-radius:10px;padding:11px 16px;font:900 17px inherit;letter-spacing:0.8px;">🎬 WATCH STORY TRAILER</button>
       </div>
     </div>
@@ -388,7 +388,7 @@ function initPissNukeStory() {
   `;
   storyHud.innerHTML = `
     <span id="dgm-s-act" style="color:#fde047;font-size:14px;">☢️ ACT 1/5</span>
-    <span id="dgm-s-obj" style="color:#e2e8f0;">LAUNCH F-14D FROM USS GHERKIN</span>
+    <span id="dgm-s-obj" style="color:#e2e8f0;">LAUNCH PK-14D FROM DNS GHERKIN</span>
     <span id="dgm-s-alt" style="color:#4ade80;">RADAR SAFE</span>
     <span id="dgm-s-tmr" style="color:#38bdf8;">⏱ 02:15</span>
     <button id="dgm-s-trl" style="cursor:pointer;background:#1e3a8a;color:#fde047;border:1px solid #60a5fa;border-radius:8px;padding:3px 9px;font:700 11px inherit;">🎬 Trailer</button>
@@ -424,7 +424,7 @@ function initPissNukeStory() {
     </div>
     <div id="dgm-st-endcard" style="position:absolute;inset:10.5% 0;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(15,23,42,0.45),rgba(0,0,0,0.78));pointer-events:auto;">
       <div style="color:#f87171;font-size:17px;letter-spacing:5px;font-weight:800;">IN LOS PEPINOS NOW</div>
-      <div style="color:#fde047;font-size:clamp(34px,4.8vw,58px);letter-spacing:2.5px;font-weight:900;white-space:nowrap;text-shadow:0 6px 32px rgba(234,179,8,0.55);">TOP DILL: OPERATION PISS NUKE</div>
+      <div style="color:#fde047;font-size:clamp(34px,4.8vw,58px);letter-spacing:2.5px;font-weight:900;white-space:nowrap;text-shadow:0 6px 32px rgba(234,179,8,0.55);">OPERATION PISS NUKE</div>
       <div style="color:#e2e8f0;font-size:19px;letter-spacing:1.4px;margin:6px 0 22px;">CAN YOU SURVIVE THE TOMATO SAMs &amp; 5TH-GEN FIGHTERS?</div>
       <div style="display:flex;gap:14px;">
         <button id="dgm-st-end-play" style="cursor:pointer;background:linear-gradient(90deg,#eab308,#f97316);color:#090d16;border:none;border-radius:10px;padding:12px 26px;font:900 19px inherit;letter-spacing:1px;">🚀 PLAY STORYLINE NOW</button>
@@ -515,8 +515,8 @@ function initPissNukeStory() {
     for (const f of S.fifthGenJets) scene.remove(f.mesh);
     S.fifthGenJets.length = 0;
     const specs = [
-      { callsign: "FELON-1", tagline: "SU-57 STEALTH · THRUST-VECTORING", x: PLANT.x - 190, y: 185, z: PLANT.z - 220, h: 0.4 },
-      { callsign: "FELON-2", tagline: "5TH-GEN · TOMATO AIR SUPERIORITY", x: PLANT.x + 210, y: 205, z: PLANT.z - 190, h: -0.4 }
+      { callsign: "PHANTOMATO-1", tagline: "TK-57 STEALTH · THRUST-VECTORING", x: PLANT.x - 190, y: 185, z: PLANT.z - 220, h: 0.4 },
+      { callsign: "PHANTOMATO-2", tagline: "5TH-GEN · TOMATO AIR SUPERIORITY", x: PLANT.x + 210, y: 205, z: PLANT.z - 190, h: -0.4 }
     ];
     for (const sp of specs) {
       const m = buildFifthGenFighter(sp.callsign, sp.tagline);
@@ -526,22 +526,22 @@ function initPissNukeStory() {
         callsign: sp.callsign, tagline: sp.tagline,
         mesh: m, x: sp.x, y: sp.y, z: sp.z, h: sp.h, pitch: 0, roll: 0, vy: 0,
         speed: 82, hp: 110, dead: false, crashing: false, deadT: 0,
-        cobraT: 0, cobraCd: sp.callsign === "FELON-1" ? 3.5 : 8.5,
+        cobraT: 0, cobraCd: sp.callsign === "PHANTOMATO-1" ? 3.5 : 8.5,
         fireCd: rnd(3.2, 5.2),
-        lockLabel: `[5TH-GEN] SU-57 ${sp.callsign}`,
+        lockLabel: `[5TH-GEN] TK-57 ${sp.callsign}`,
         lockCol: "#f97316"
       });
     }
-    subtitle(`<b>Rooster-Brine:</b> BANDITS AT 12 O'CLOCK! Those are <b>5TH-GENERATION FIGHTERS</b> — we're in an F-14 from 1986!!`, 4.4);
+    subtitle(`<b>Snapback:</b> BANDITS AT 12 O'CLOCK! Those are <b>5TH-GENERATION FIGHTERS</b> — we're in an PK-14 from 1986!!`, 4.4);
     setTimeout(() => {
       if (S.active && S.act === 4) {
-        subtitle(`<b>Dilly:</b> Relax, Rooster-Brine — it's not the plane, <b>it's the PICKLE!</b> Fox Two!!`, 4.8);
+        subtitle(`<b>Dilly:</b> Relax, Snapback — it's not the plane, <b>it's the PICKLE!</b> Fox Two!!`, 4.8);
       }
     }, 3800);
-    toast(`⚡ AMBUSHED BY 2 5TH-GENERATION FIGHTERS (SU-57 FELONS)!`, "red");
-    if (splash) splash("5TH-GENERATION FIGHTERS!", "SU-57 'FELON-1' & 'FELON-2' · STEALTH INTERCEPTORS", "SHOOT BOTH 5TH-GEN JETS DOWN WITH [R] AIM-54 & [LMB] VULCAN!", 3.2);
+    toast(`⚡ AMBUSHED BY 2 5TH-GENERATION FIGHTERS (TK-57 PHANTOMATOES)!`, "red");
+    if (splash) splash("5TH-GENERATION FIGHTERS!", "TK-57 'PHANTOMATO-1' & 'PHANTOMATO-2' · STEALTH INTERCEPTORS", "SHOOT BOTH 5TH-GEN JETS DOWN WITH [R] AIM-54 & [LMB] VULCAN!", 3.2);
     if (AU && AU.ctx) {
-      // Menacing low synth-brass Top Gun bandit stinger!
+      // Menacing low synth-brass Ace Dill bandit stinger!
       const t = AU.ctx.currentTime;
       for (const freq of [110, 164.81, 220, 329.63]) tone(freq, t, 1.3, 0.09, "sawtooth", AU.sfx);
     }
@@ -577,7 +577,7 @@ function initPissNukeStory() {
       if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.boom(VENT.x, VENT.y + 2, VENT.z, 1.5);
       else sfxBoom(1.1);
       toast("🎯 MIRACLE #1! ARMORED PISS HATCH CRACKED — HIT IT AGAIN!", "gold");
-      subtitle(`<b>Rooster-Brine:</b> MIRACLE NUMBER ONE!! The armored hatch is wide open — put ONE MORE straight down the <b>Piss Shaft!</b>`, 4.4);
+      subtitle(`<b>Snapback:</b> MIRACLE NUMBER ONE!! The armored hatch is wide open — put ONE MORE straight down the <b>Piss Shaft!</b>`, 4.4);
       addCash(1500, "REACTOR HATCH BREACHED");
     } else {
       // MIRACLE #2 — COLOSSAL GOLDEN NUCLEAR PISS MUSHROOM CLOUD!
@@ -624,7 +624,7 @@ function initPissNukeStory() {
     }
     addCash(1500, `5TH-GEN ${fj.callsign} SPLASHED`);
     toast(`✈️💥 ${fj.callsign} SPLASHED! 5TH-GEN DOWN! +$1,500`, "gold");
-    subtitle(`<b>Dilly:</b> <b>${fj.callsign}</b> SPLASHED! Turns out <b>5th-Gen stealth</b> can't dodge a vintage Tomcat!!`, 4.0);
+    subtitle(`<b>Dilly:</b> <b>${fj.callsign}</b> SPLASHED! Turns out <b>5th-Gen stealth</b> can't dodge a vintage Dillcat!!`, 4.0);
   }
 
   // Expose live combat & radar hooks to dgm-military.js!
@@ -701,7 +701,7 @@ function initPissNukeStory() {
     S.aboveRadarT = 0;
     S.samWarnCd = 0;
 
-    // Reset F-14D Tomcat cleanly on USS Gherkin CVN-69 & put Dilly right in the cockpit!
+    // Reset PK-14D Dillcat cleanly on DNS Gherkin PCV-69 & put Dilly right in the cockpit!
     if (window.DGM_MIL) {
       window.DGM_MIL.reset("f14");
       const f14 = window.DGM_MIL.vehs.f14;
@@ -713,8 +713,8 @@ function initPissNukeStory() {
     ventBeacon.visible = true;
     worldLoad();
 
-    if (splash) splash("TOP DILL: OPERATION PISS NUKE", "ACT 1 · STEAM CATAPULT LAUNCH FROM USS GHERKIN CVN-69", "HOLD [W] + [SHIFT] FOR CATAPULT LAUNCH — HEAD SE TO TOMATO ISLAND!", 3.6);
-    subtitle(`<b>Admiral Dill:</b> Dilly, launch your <b>F-14D Tomcat</b> off USS Gherkin! Head SE across the ocean to <b>Tomato Island</b> and vaporize the <b>Tomato People's Piss Nuke Plant!</b>`, 5.5);
+    if (splash) splash("OPERATION PISS NUKE", "ACT 1 · STEAM CATAPULT LAUNCH FROM DNS GHERKIN PCV-69", "HOLD [W] + [SHIFT] FOR CATAPULT LAUNCH — HEAD SE TO TOMATO ISLAND!", 3.6);
+    subtitle(`<b>Admiral Dill:</b> Dilly, launch your <b>PK-14D Dillcat</b> off DNS Gherkin! Head SE across the ocean to <b>Tomato Island</b> and vaporize the <b>Tomato People's Piss Nuke Plant!</b>`, 5.5);
     updateStoryHud();
   }
 
@@ -735,8 +735,8 @@ function initPissNukeStory() {
 
     if (S.act === 1) {
       $sAct.textContent = "☢️ ACT 1/5 · CARRIER LAUNCH";
-      $sObj.textContent = "CATAPULT LAUNCH F-14D [W]+[SHIFT] → TOMATO ISLAND";
-      $sAlt.textContent = "CVN-69 READY"; $sAlt.style.color = "#4ade80";
+      $sObj.textContent = "CATAPULT LAUNCH PK-14D [W]+[SHIFT] → TOMATO ISLAND";
+      $sAlt.textContent = "PCV-69 READY"; $sAlt.style.color = "#4ade80";
     } else if (S.act === 2) {
       $sAct.textContent = `☢️ ACT 2/5 · TOMATO ISLAND RUN (${S.wpIdx}/${CANYON_WPS.length})`;
       $sObj.textContent = `FLY LOW (<55m AGL) · ${CANYON_WPS[Math.min(S.wpIdx, CANYON_WPS.length - 1)].label}`;
@@ -748,8 +748,8 @@ function initPissNukeStory() {
       $sAct.textContent = `⚡ ACT 4/5 · 5TH-GEN AMBUSH`;
       $sObj.textContent = `SHOOT DOWN 5TH-GEN FIGHTERS (${aliveF} LEFT)`;
     } else if (S.act === 5) {
-      $sAct.textContent = "⚓ ACT 5/5 · RTB USS GHERKIN";
-      $sObj.textContent = "FLY BACK TO USS GHERKIN CVN-69 FOR VICTORY!";
+      $sAct.textContent = "⚓ ACT 5/5 · RTB DNS GHERKIN";
+      $sObj.textContent = "FLY BACK TO DNS GHERKIN PCV-69 FOR VICTORY!";
       $sAlt.textContent = "SKIES CLEAR"; $sAlt.style.color = "#4ade80";
     }
   }
@@ -817,7 +817,7 @@ function initPissNukeStory() {
       if (pv && pv.mil === "air" && !pv.onGround && py > 24) {
         S.act = 2;
         toast("✈️ AIRBORNE! SKIM SE TOWARD TOMATO ISLAND!", "gold");
-        subtitle(`<b>Rooster-Brine:</b> Clean catapult shot! Turn SE toward <b>Tomato Island</b> — drop below <b>55 meters</b> past Tomatograd &amp; Chernobyl Reactor #4 or the Tomato-SAMs will light us up!`, 4.8);
+        subtitle(`<b>Snapback:</b> Clean catapult shot! Turn SE toward <b>Tomato Island</b> — drop below <b>55 meters</b> past Tomatograd &amp; Tomatobyl Reactor #4 or the Tomato-SAMs will light us up!`, 4.8);
       }
     } else if (S.act === 2) {
       const wp = CANYON_WPS[S.wpIdx];
@@ -828,7 +828,7 @@ function initPissNukeStory() {
           S.act = 3;
           setWaypoint(PLANT.x, PLANT.z);
           toast("⛰️ POP-UP CLIMB! ROLL INVERTED & HIT THE PISS REACTOR VENT!", "gold");
-          subtitle(`<b>Rooster-Brine:</b> RIDGE CLEAR!! Roll inverted into the bowl — put <b>2 HITS</b> (<kbd>R</kbd> AIM-54 / <kbd>LMB</kbd> Gun) straight down the <b>Piss Reactor Vent!</b>`, 5.2);
+          subtitle(`<b>Snapback:</b> RIDGE CLEAR!! Roll inverted into the bowl — put <b>2 HITS</b> (<kbd>R</kbd> AIM-54 / <kbd>LMB</kbd> Gun) straight down the <b>Piss Reactor Vent!</b>`, 5.2);
         } else {
           setWaypoint(CANYON_WPS[S.wpIdx].x, CANYON_WPS[S.wpIdx].z);
           toast(`✅ ${wp.label} CLEARED! STAY LOW!`, "gold");
@@ -923,8 +923,8 @@ function initPissNukeStory() {
           // INITIATE IMPOSSIBLE MID-AIR "5TH-GEN COBRA FLIP"!!
           f.cobraT = 2.4;
           f.cobraCd = rnd(10, 15);
-          const quip = f.callsign === "FELON-1"
-            ? `<b>Rooster-Brine:</b> <i>"WHAT THE HELL WAS THAT?! <b>${f.callsign}</b> JUST PULLED A 5TH-GEN COBRA FLIP IN MID-AIR!!"</i>`
+          const quip = f.callsign === "PHANTOMATO-1"
+            ? `<b>Snapback:</b> <i>"WHAT THE HELL WAS THAT?! <b>${f.callsign}</b> JUST PULLED A 5TH-GEN COBRA FLIP IN MID-AIR!!"</i>`
             : `<b>⚡ ${f.callsign}:</b> <i>"5TH-GEN THRUST VECTORING, PICKLE!! WATCH THIS IMPOSSIBLE COBRA BACKFLIP!!"</i>`;
           subtitle(quip, 4.0);
           toast(`⚡ ${f.callsign} PULLED A 5TH-GEN COBRA FLIP!!`, "gold");
@@ -938,8 +938,8 @@ function initPissNukeStory() {
           if (Math.random() < dt * 24) spawnQ(0, f.x + rnd(-2, 2), f.y + 1, f.z + rnd(-2, 2), rnd(-4, 4), rnd(2, 5), rnd(-4, 4), 1.4, 1.1, 0.94, 0.96, 1.0, 0, 0);
         } else {
           f.pitch = lerp(f.pitch, 0, Math.min(1, dt * 4));
-          const tx = px + Math.cos(C.gameTime * 0.55 + (f.callsign === "FELON-1" ? 0 : Math.PI)) * 185;
-          const tz = pz + Math.sin(C.gameTime * 0.55 + (f.callsign === "FELON-1" ? 0 : Math.PI)) * 185;
+          const tx = px + Math.cos(C.gameTime * 0.55 + (f.callsign === "PHANTOMATO-1" ? 0 : Math.PI)) * 185;
+          const tz = pz + Math.sin(C.gameTime * 0.55 + (f.callsign === "PHANTOMATO-1" ? 0 : Math.PI)) * 185;
           const ty = clamp(py + 22 + Math.sin(C.gameTime * 1.1) * 25, Math.max(terrainRaw(f.x, f.z), groundH(f.x, f.z)) + 65, 290);
           const wantH = Math.atan2(tx - f.x, tz - f.z);
           const dh = wrapA(wantH - f.h);
@@ -956,21 +956,21 @@ function initPissNukeStory() {
       }
       if (aliveF === 0) {
         S.act = 5;
-        setWaypoint(-260, 690); // USS Gherkin CVN-69!
-        toast("🏆 BOTH 5TH-GEN FIGHTERS DOWN! RETURN TO USS GHERKIN!", "gold");
-        subtitle(`<b>Admiral Dill:</b> BOTH <b>5TH-GENERATION FIGHTERS</b> ARE SPLASHED!! Bring that Tomcat home to <b>USS Gherkin CVN-69!</b>`, 5.2);
+        setWaypoint(-260, 690); // DNS Gherkin PCV-69!
+        toast("🏆 BOTH 5TH-GEN FIGHTERS DOWN! RETURN TO DNS GHERKIN!", "gold");
+        subtitle(`<b>Admiral Dill:</b> BOTH <b>5TH-GENERATION FIGHTERS</b> ARE SPLASHED!! Bring that Dillcat home to <b>DNS Gherkin PCV-69!</b>`, 5.2);
       }
     }
 
-    // Act 5 — Return triumphant to USS Gherkin CVN-69!
+    // Act 5 — Return triumphant to DNS Gherkin PCV-69!
     if (S.act === 5) {
       if (Math.hypot(px + 260, pz - 690) < 260) {
         S.active = false; S.act = 0;
         clearDynamicStoryEntities();
         addCash(10000, "OPERATION PISS NUKE COMPLETE");
-        if (splash) splash("MISSION ACCOMPLISHED!", "TOP DILL: PISS NUKE PLANT & 5TH-GEN SQUADRON DESTROYED!", "+$10,000 HERO BONUS · WELCOME HOME TO USS GHERKIN CVN-69!", 4.5);
-        toast("🏆 TOP DILL HERO BONUS: +$10,000!", "gold");
-        subtitle(`<b>Rooster-Brine:</b> Talk to me, Dilly! Not a drop of tomato piss left in Coffin Canyon!`, 5.0);
+        if (splash) splash("MISSION ACCOMPLISHED!", "ACE DILL: PISS NUKE PLANT & 5TH-GEN SQUADRON DESTROYED!", "+$10,000 HERO BONUS · WELCOME HOME TO DNS GHERKIN PCV-69!", 4.5);
+        toast("🏆 ACE DILL HERO BONUS: +$10,000!", "gold");
+        subtitle(`<b>Snapback:</b> Nice flying, Dilly! Not a drop of tomato piss left in Coffin Canyon!`, 5.0);
         updateStoryHud();
         return;
       }
@@ -988,7 +988,7 @@ function initPissNukeStory() {
   }
 
   // -------------------------------------------------------------------
-  // 7. DEDICATED 34-SECOND IN-ENGINE 3D STORYLINE TRAILER ("TOP DILL")
+  // 7. DEDICATED 34-SECOND IN-ENGINE 3D STORYLINE TRAILER ("ACE DILL")
   // -------------------------------------------------------------------
   const TRL = {
     active: false,
@@ -1004,8 +1004,8 @@ function initPissNukeStory() {
 
   function ensureTrailerProps() {
     if (!TRL.props.fifth1) {
-      TRL.props.fifth1 = buildFifthGenFighter("FELON-1", "SU-57 STEALTH · THRUST-VECTORING");
-      TRL.props.fifth2 = buildFifthGenFighter("FELON-2", "5TH-GEN · TOMATO AIR SUPERIORITY");
+      TRL.props.fifth1 = buildFifthGenFighter("PHANTOMATO-1", "TK-57 STEALTH · THRUST-VECTORING");
+      TRL.props.fifth2 = buildFifthGenFighter("PHANTOMATO-2", "5TH-GEN · TOMATO AIR SUPERIORITY");
       scene.add(TRL.props.fifth1); scene.add(TRL.props.fifth2);
       const mkMsl = (col) => {
         const g = new THREE.Group();
@@ -1024,21 +1024,21 @@ function initPissNukeStory() {
     for (const k of Object.keys(TRL.props)) if (TRL.props[k]) TRL.props[k].visible = false;
   }
 
-  // Synthesized Top Gun-style "Danger-Brine" synth anthem + 5th-Gen power stinger!
+  // Synthesized Ace Dill-style "Brine-Zone" synth anthem + 5th-Gen power stinger!
   function triggerTrailerAudioBeat(t) {
     if (!AU || !AU.ctx || AU.ctx.state !== "running") return;
     const step = Math.floor(t * 2);
     if (step === TRL.audioStep) return;
     TRL.audioStep = step;
     const now = AU.ctx.currentTime;
-    // Driving 80s Top Gun anthem bass pulse (A2 - G2 - F2 - G2)
+    // Driving 80s Ace Dill anthem bass pulse (A2 - G2 - F2 - G2)
     const bass = [110, 110, 110, 98, 87.3, 87.3, 98, 110];
     if (t < 31.5) tone(bass[step % bass.length], now, 0.32, 0.08, "sawtooth", AU.sfx);
     // Heroic synth-guitar bell melody cues
     const lead = [440, 0, 523.25, 493.88, 392, 0, 440, 0, 659.25, 587.33, 523.25, 493.88];
     const n = lead[step % lead.length];
     if (n && t < 22.0) tone(n, now, 0.36, 0.06, "triangle", AU.sfx);
-    // Menacing 5th-Gen low synth-brass power chord right when the Su-57 Felons appear (22.5s)!
+    // Menacing 5th-Gen low synth-brass power chord right when the Tk-57 Phantomatoes appear (22.5s)!
     if (step === 45 || step === 51) {
       for (const f of [110, 164.81, 220, 329.63]) tone(f, now, 1.6, 0.08, "sawtooth", AU.sfx);
     }
@@ -1128,7 +1128,7 @@ function initPissNukeStory() {
     const smMsl = TRL.props.samMissile, m1 = TRL.props.msl1, m2 = TRL.props.msl2;
 
     if (t < 5.5) {
-      // SCENE 1: USS Gherkin CVN-69 Golden-Afternoon Steam Catapult Launch!
+      // SCENE 1: DNS Gherkin PCV-69 Golden-Afternoon Steam Catapult Launch!
       const u = t / 5.5;
       if (TRL.sceneIdx !== 0) {
         TRL.sceneIdx = 0; hideTrailerProps();
@@ -1141,12 +1141,12 @@ function initPissNukeStory() {
       if (mil) mil.air("f14", fx, fy, 686, Math.PI / 2, pitch, 0, { throttle: 1, abOn: true, gear: u < 0.8 ? 1 : 0, gearT: u < 0.8 ? 1 : 0, sweepT: 0 }, dt);
       C.camOverride = [lerp(-285, -160, u), lerp(19, 26, u), lerp(652, 646, u), fx + 12, fy + 2, 686, 48];
       $stEye.textContent = "DILLY GONE MAD · STORYLINE TRAILER";
-      $stTitle.textContent = "TOP DILL: OPERATION PISS NUKE";
-      $stSub.textContent = "LAUNCH FROM USS GHERKIN CVN-69";
+      $stTitle.textContent = "OPERATION PISS NUKE";
+      $stSub.textContent = "LAUNCH FROM DNS GHERKIN PCV-69";
       $stRadio.innerHTML = `<span style="color:#fde047;">ADMIRAL DILL:</span> "Your mission is impossible, Dilly. The Tomato People built a Piss Nuke Plant."`;
       if (u > 0.1 && Math.random() < dt * 20) spawnQ(0, fx - 12, 14.5, 686 + rnd(-2, 2), -14, 2, rnd(-2, 2), 1.6, 2.4, 0.96, 0.96, 0.98, 0, 1.5);
     } else if (t < 11.5) {
-      // SCENE 2: Sweeping Aerial Reveal of Tomato Island — Tomatograd, Chernobyl Reactor #4 & Piss Nuke Plant!
+      // SCENE 2: Sweeping Aerial Reveal of Tomato Island — Tomatograd, Tomatobyl Reactor #4 & Piss Nuke Plant!
       const u = (t - 5.5) / 6.0;
       if (TRL.sceneIdx !== 1) {
         TRL.sceneIdx = 1; hideTrailerProps(); resetPlantVisuals();
@@ -1159,8 +1159,8 @@ function initPissNukeStory() {
       C.camOverride = [cx, PLANT.y + lerp(68, 54, u), cz, PLANT.x, PLANT.y + 18, PLANT.z - 8, 52];
       $stEye.textContent = "TOMATO ISLAND · VOLCANIC CRATER";
       $stTitle.textContent = "THE TOMATO PISS NUKE PLANT";
-      $stSub.textContent = "NEXT TO CHERNOBYL REACTOR #4 · 0 DAYS SINCE GOLDEN ACCIDENT";
-      $stRadio.innerHTML = `<span style="color:#f87171;">INTEL BRIEFING:</span> "Fortified Tomato Island. Chernobyl Reactor #4. Two Piss cooling towers. One 3-meter exhaust vent."`;
+      $stSub.textContent = "NEXT TO TOMATOBYL REACTOR #4 · 0 DAYS SINCE GOLDEN ACCIDENT";
+      $stRadio.innerHTML = `<span style="color:#f87171;">INTEL BRIEFING:</span> "Fortified Tomato Island. Tomatobyl Reactor #4. Two Piss cooling towers. One 3-meter exhaust vent."`;
     } else if (t < 17.5) {
       // SCENE 3: Razor-Low Tomato Island Canyon Run past Tomatograd & Tomato-SAM Launch!
       const u = (t - 11.5) / 6.0;
@@ -1186,8 +1186,8 @@ function initPissNukeStory() {
       C.camOverride = [fx - 26, fy + 11, fz + 32, fx, fy + 2, fz, 54];
       $stEye.textContent = "TOMATO ISLAND · BELOW RADAR (ALT 26M)";
       $stTitle.textContent = "DODGE TOMATO AIR DEFENSE";
-      $stSub.textContent = "6 SA-3 TOMATO-SAM BATTERIES LINING THE ISLAND RIDGES";
-      $stRadio.innerHTML = `<span style="color:#38bdf8;">ROOSTER-BRINE:</span> "TOMATO-SAM LAUNCH ON THE RIDGE!! POPPING FLARES — STAY BELOW THE CRATER WALLS!!"`;
+      $stSub.textContent = "6 TSA-3 TOMATO-SAM BATTERIES LINING THE ISLAND RIDGES";
+      $stRadio.innerHTML = `<span style="color:#38bdf8;">SNAPBACK-BRINE:</span> "TOMATO-SAM LAUNCH ON THE RIDGE!! POPPING FLARES — STAY BELOW THE CRATER WALLS!!"`;
     } else if (t < 22.5) {
       // SCENE 4: The Miracle Dive & Colossal Golden Nuclear Piss Detonation!
       const u = (t - 17.5) / 5.0;
@@ -1219,7 +1219,7 @@ function initPissNukeStory() {
       $stSub.textContent = u < 0.48 ? "LOCKED ONTO THE 3-METER THERMAL PISS VENT" : "THERMONUCLEAR GOLDEN MELTDOWN!";
       $stRadio.innerHTML = u < 0.48
         ? `<span style="color:#fde047;">DILLY:</span> "Fox Two! Sending TWO AIM-54s straight down the Tomato Piss Shaft!"`
-        : `<span style="color:#fde047;">ROOSTER-BRINE:</span> "BULLSEYE!! THE PISS NUKE PLANT IS GONE — PULL UP, PULL UP!!"`;
+        : `<span style="color:#fde047;">SNAPBACK-BRINE:</span> "BULLSEYE!! THE PISS NUKE PLANT IS GONE — PULL UP, PULL UP!!"`;
     } else if (t < 30.0) {
       // SCENE 5: THE DOGFIGHT CLIMAX — "5TH-GENERATION FIGHTERS" PULLING AN IMPOSSIBLE COBRA FLIP!!
       const u = (t - 22.5) / 7.5;
@@ -1230,7 +1230,7 @@ function initPissNukeStory() {
       }
       const bx = PLANT.x + 20, by = PLANT.y + 165, bz = PLANT.z - 80;
       if (mil) mil.air("f14", bx - 28, by - 12, bz + lerp(48, -14, u), Math.PI, -0.08, 0.22, { throttle: 1, abOn: true, gear: 0, gearT: 0, sweepT: 0.95 }, dt);
-      // 5th-Gen Fighter #1 ("FELON-1") pulls a dramatic slow-mo 5TH-GEN COBRA FLIP with supersonic vapor!
+      // 5th-Gen Fighter #1 ("PHANTOMATO-1") pulls a dramatic slow-mo 5TH-GEN COBRA FLIP with supersonic vapor!
       const cobraAng = u > 0.28 ? clamp((u - 0.28) / 0.52, 0, 1) * Math.PI * 1.45 : 0;
       if (f1) {
         f1.position.set(bx - 4, by - 4 + Math.sin(u * Math.PI) * 3, bz - 4);
@@ -1241,22 +1241,22 @@ function initPissNukeStory() {
         f2.position.set(bx + 21, by - 1, bz - 16);
         f2.rotation.set(-0.08, Math.PI * 0.16, 0.28, "YXZ");
       }
-      // Look slightly upward so BOTH 5th-Gen Su-57 Felons & tags sit cleanly in the lower 60% below the title!
+      // Look slightly upward so BOTH 5th-Gen Tk-57 Phantomatoes & tags sit cleanly in the lower 60% below the title!
       const oAng = lerp(-0.35, 0.32, u);
       C.camOverride = [bx + 8 + Math.sin(oAng) * 44, by + 6, bz - 6 + Math.cos(oAng) * 44, bx + 8, by + 6, bz - 10, 48];
       if (u < 0.36) {
         $stEye.textContent = "BANDITS AT 12 O'CLOCK · MACH 2.0";
         $stTitle.textContent = `"5TH-GENERATION FIGHTERS."`;
-        $stSub.textContent = "TOMATO SU-57 STEALTH FELONS · IMPOSSIBLE THRUST-VECTORING";
-        $stRadio.innerHTML = `<span style="color:#38bdf8;">ROOSTER-BRINE:</span> "Wait — TWO <b>5th-Generation</b> stealth fighters?! We're flying an F-14 from 1986!!"`;
+        $stSub.textContent = "TOMATO TK-57 STEALTH PHANTOMATOES · IMPOSSIBLE THRUST-VECTORING";
+        $stRadio.innerHTML = `<span style="color:#38bdf8;">SNAPBACK-BRINE:</span> "Wait — TWO <b>5th-Generation</b> stealth fighters?! We're flying an PK-14 from 1986!!"`;
       } else {
-        $stEye.textContent = "⚡ SU-57 FELON · 5TH-GEN COBRA FLIP";
+        $stEye.textContent = "⚡ TK-57 PHANTOMATO · 5TH-GEN COBRA FLIP";
         $stTitle.textContent = `"WHAT THE HELL WAS THAT?!"`;
         $stSub.textContent = "IT'S NOT THE PLANE. IT'S THE PICKLE.";
         $stRadio.innerHTML = `<span style="color:#fde047;">DILLY:</span> "He just pulled a <b>5th-Gen Cobra flip</b> in mid-air!! Relax — it's not the plane, <b>it's the PICKLE!</b>"`;
       }
     } else {
-      // SCENE 6: Finale Poster End Card over USS Gherkin CVN-69!
+      // SCENE 6: Finale Poster End Card over DNS Gherkin PCV-69!
       if (TRL.sceneIdx !== 5) {
         TRL.sceneIdx = 5; hideTrailerProps();
         setTrailerFocus(-260, 690);
@@ -1310,7 +1310,7 @@ function initPissNukeStory() {
       grid.appendChild(b);
     };
     mk("☢️ Story: Destroy Piss Nuke Plant", () => { briefModal.style.display = "flex"; });
-    mk("🎬 Trailer: Top Dill (Piss Nuke)", () => startStoryTrailer());
+    mk("🎬 Trailer: Ace Dill (Piss Nuke)", () => startStoryTrailer());
   })();
 
   window.addEventListener("keydown", (e) => {
@@ -1366,7 +1366,7 @@ function initPissNukeStory() {
       };
     }
   };
-  console.info("[dgm-piss-nuke] TOP DILL: Operation Piss Nuke Storyline, Tomato-SAMs, 5th-Generation Fighters & Dedicated Trailer ready!");
+  console.info("[dgm-piss-nuke] ACE DILL: Operation Piss Nuke Storyline, Tomato-SAMs, 5th-Generation Fighters & Dedicated Trailer ready!");
 }
 
 if (window.DGM_CORE) initPissNukeStory();
