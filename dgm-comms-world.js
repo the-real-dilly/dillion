@@ -81,14 +81,14 @@ function initCommsWorld() {
   }
 
   const AMBIENT_LINES = [
-    ["PATRIOT-2", "Fox Three! Tracking heavy Tu-160 Blackjacks over Pepino Pier — missiles away!", "ally"],
-    ["KETCHUP COMMAND", "Blyat! Who gave the giant pickle Patriot batteries and an F-14 Tomcat?!", "enemy"],
-    ["BRINE ACTUAL", "All coastal M1A2 crews hold the sand line! Smoke those landing craft ramps!", "ally"],
-    ["VIPER-1 (F-14D)", "Good tone! Good tone! Switching wings aft — tally two Flankers at angels four!", "ally"],
-    ["USS DILL BURKE", "AEGIS spy radar tracking sea-skimmers — standing by for VLS Tomahawk tasking!", "navy"],
-    ["KETCHUP-ACTUAL", "Comrade Admiral, our Typhoon sub just dropped its lunchbox in the torpedo tube!", "enemy"],
-    ["DILLWING-2 (F-22)", "Cleared hot on the beachhead! Watch the crossfire, Brinebreaker boys!", "ally"],
-    ["TEXACO-1 (KC-135)", "Dilly Air Force tanker on station over the Pacific — boom is green and ready!", "gold"]
+    ["BRINE SHIELD-2", "Fox Three! Tracking heavy Tm-16 Blackjars over Pepino Pier — missiles away!", "ally"],
+    ["KETCHUP COMMAND", "Mamma marinara! Who gave the giant pickle Brine Shield batteries and a PK-14 Dillcat?!", "enemy"],
+    ["BRINE ACTUAL", "All coastal PM-1 crews hold the sand line! Smoke those landing craft ramps!", "ally"],
+    ["VIPER-1 (PK-14D)", "Good tone! Good tone! Switching wings aft — tally two Flankensteins at angels four!", "ally"],
+    ["DNS DILL BURKE", "BRINEGIS spy radar tracking sea-skimmers — standing by for VLS Dillahawk tasking!", "navy"],
+    ["KETCHUP-ACTUAL", "Comrade Admiral, our Octomato-class sub just dropped its lunchbox in the torpedo tube!", "enemy"],
+    ["DILLWING-2 (PK-22)", "Cleared hot on the beachhead! Watch the crossfire, Brinebreaker boys!", "ally"],
+    ["BRINECO-1 (PKC-35)", "Dilly Air Force tanker on station over the Pacific — boom is green and ready!", "gold"]
   ];
 
   // -------------------------------------------------------------------
