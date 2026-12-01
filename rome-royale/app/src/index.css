@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+:root {
+  --bg-stone: #120b08;
+  --bg-panel: #1c120d;
+  --gold: #f59e0b;
+  --gold-bright: #fde047;
+  --crimson: #b91c1c;
+  --imperial-blue: #2563eb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: radial-gradient(circle at 50% 0%, #2a1810 0%, #120b08 65%, #090504 100%);
+  color: #fbf5e9;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.font-roman {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.marble-panel,
+.imperial-panel {
+  background: linear-gradient(180deg, rgba(38, 24, 16, 0.95), rgba(20, 12, 8, 0.98));
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(253, 224, 71, 0.1);
+}
+
+@keyframes elixirFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.elixir-shimmer {
+  background: linear-gradient(90deg, #9333ea 0%, #d946ef 35%, #f472b6 50%, #c026d3 70%, #9333ea 100%);
+  background-size: 200% 100%;
+  animation: elixirFlow 2.2s linear infinite;
+  box-shadow: 0 0 14px rgba(217, 70, 239, 0.75);
+}
+
+.btn-roman-gold {
+  background: linear-gradient(180deg, #fde047 0%, #eab308 55%, #b45309 100%);
+  color: #1c0f04;
+  font-weight: 800;
+  border: 1px solid rgba(254, 240, 138, 0.65);
+  box-shadow: 0 4px 16px rgba(234, 179, 8, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.btn-roman-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-roman-gold:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-roman-gold:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-roman-crimson {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 60%, #7f1d1d 100%);
+  color: #fff7ed;
+  font-weight: 800;
+  border: 1px solid rgba(252, 165, 165, 0.35);
+  box-shadow: 0 4px 16px rgba(185, 28, 28, 0.35);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.btn-roman-crimson:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* Collectible Face Card Rarity Frames */
+.card-frame-common {
+  background: linear-gradient(160deg, #475569, #1e293b 50%, #334155);
+  border: 2px solid #94a3b8;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+.card-frame-rare {
+  background: linear-gradient(160deg, #fb923c, #9a3412 50%, #f59e0b);
+  border: 2px solid #fdba74;
+  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.35);
+}
+
+.card-frame-epic {
+  background: linear-gradient(160deg, #c084fc, #581c87 50%, #9333ea);
+  border: 2px solid #e9d5ff;
+  box-shadow: 0 6px 20px rgba(147, 51, 234, 0.42);
+}
+
+@keyframes legendaryShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.card-frame-legendary {
+  background: linear-gradient(135deg, #fde047, #f59e0b, #22d3ee, #c084fc, #fde047);
+  background-size: 260% 260%;
+  animation: legendaryShimmer 4s ease infinite;
+  border: 2px solid #fef08a;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.55);
+}
+
+@keyframes crownDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.6) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px) scale(0.95) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.anim-crown-drop,
+.crown-drop {
+  animation: crownDrop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes emotePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) translateY(10px);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.1) translateY(0);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1) translateY(-4px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.85) translateY(-14px);
+  }
+}
+
+.anim-emote-pop,
+.emote-pop {
+  animation: emotePop 2.5s ease-out forwards;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 9, 6, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(245, 158, 11, 0.3);
+  border-radius: 999px;
+}
