@@ -64,10 +64,10 @@ views.home = () => {
     <p class="dg-lede">Dilly Gaming builds fast, original 3D open-world, voxel sandbox, and tycoon experiences that launch instantaneously in any desktop browser.</p>
     <div class="dg-hero-actions">
       <a class="btn big" href="#dg-catalog">▶ Explore Games</a>
-      <a class="btn ghost" href="dillyverse/index.html">🧊 Launch DillyVerse</a>
+      <a class="btn ghost" href="empire-tycoon/index.html">🏛️ Launch Empire Tycoon</a>
     </div>
     <div class="dg-stats">
-      <div><strong>6</strong><span>Flagship Titles</span></div>
+      <div><strong>7</strong><span>Flagship Titles</span></div>
       <div><strong>0 MB</strong><span>Instant Play</span></div>
       <div><strong>WebGL 2</strong><span>&amp; Rust Powered</span></div>
       <div><strong>100%</strong><span>Free to Play</span></div>
@@ -85,17 +85,32 @@ views.home = () => {
 
     <div class="dg-grid">
       <article class="dg-game featured">
+        <a class="dg-shot" href="empire-tycoon/index.html">
+          <img src="img/empire-tycoon.jpg" width="1280" height="720" alt="Empire Tycoon 3D idle business simulator">
+          <span class="dg-badge gold">NEW · 3D IDLE BUSINESS SIM</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">3D Evolving City · M&amp;A · Global Markets · Space Economy</div>
+          <h3>EMPIRE TYCOON</h3>
+          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch an interactive Three.js 3D metropolis rise across 8 districts, acquire rivals, expand to 7 global regions, and launch an interplanetary solar system economy.</p>
+          <div class="dg-actions">
+            <a class="btn big" href="empire-tycoon/index.html">▶ Play Now</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game">
         <a class="dg-shot" href="dilly-strike/index.html">
-          <img src="img/dilly-strike.png" width="1280" height="800" alt="Dilly Strike 3D tactical FPS">
-          <span class="dg-badge gold">NEW · 3D TACTICAL FPS</span>
+          <img src="img/dilly-strike.png" width="1280" height="800" loading="lazy" alt="Dilly Strike 3D tactical FPS">
+          <span class="dg-badge gold">3D TACTICAL FPS</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">CS:GO + Valorant Style · Rust WebSocket Multiplayer</div>
           <h3>DILLY STRIKE</h3>
           <p>Competitive 3D tactical shooter on Dustline Citadel. Buy Vandals, Phantoms &amp; scoped Operators, deploy Flashbangs, Smokes &amp; Dashes, and battle Tactical Bots or live players on the Rust backend.</p>
           <div class="dg-actions">
-            <a class="btn big" href="dilly-strike/index.html">▶ Play Now</a>
-            <a class="btn ghost" href="dilly-strike/index.html#trailer">🎬 Watch Trailer</a>
+            <a class="btn" href="dilly-strike/index.html">▶ Play Now</a>
+            <a class="btn ghost small" href="dilly-strike/index.html#trailer">🎬 Trailer</a>
           </div>
         </div>
       </article>
