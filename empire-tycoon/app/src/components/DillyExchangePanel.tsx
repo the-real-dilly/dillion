@@ -40,7 +40,7 @@ export const DillyExchangePanel: React.FC = () => {
               </h1>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Trade the world&apos;s top corporations (<b>#1 Dilly AI</b>, <b>#2 Dilly Gaming</b>, <b>#3 Dilly Deli</b>), watch live <b>Fake Press Conferences</b>, bet <b>Kalshi YES/NO</b> contracts, and automatically IPO-list your Empire Tycoon company so Dilly Exchange traders can invest in you!
+              Trade the world&apos;s top corporations (<b>#1 Dilly AI</b>, <b>#2 Dilly Gaming</b>, <b>#3 Dilly Deli</b>), watch live <b>Fake Press Conferences</b>, bet <b>DillyCast YES/NO</b> contracts, and automatically IPO-list your Empire Tycoon company so Dilly Exchange traders can invest in you!
             </p>
           </div>
           <a
@@ -262,7 +262,7 @@ export const DillyExchangePanel: React.FC = () => {
           <div>
             <h2 className="font-display font-bold text-lg text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-sky-400" />
-              <span>Kalshi Prediction Contracts (Live YES/NO)</span>
+              <span>DillyCast Prediction Contracts (Live YES/NO)</span>
             </h2>
             <p className="text-xs text-slate-400">
               Wager Empire Cash on live Dilly AI prices, Press Conferences &amp; Titan Clashes — winning contracts pay $1.00 each!

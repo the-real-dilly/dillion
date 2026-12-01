@@ -84,7 +84,7 @@ export default function App() {
   const [leaderboard, setLeaderboard] = useState<TraderLeaderRow[]>([
     { name: 'Dill Buffett', netWorth: 2_450_000, rankTitle: 'Dilly Exchange Sovereign' },
     { name: 'Brine Capital LP', netWorth: 1_180_000, rankTitle: 'Hedge Fund Titan' },
-    { name: 'Kalshi Queen', netWorth: 640_000, rankTitle: 'Floor Shark' },
+    { name: 'DillyCast Queen', netWorth: 640_000, rankTitle: 'Floor Shark' },
     { name: 'Option Pickle', netWorth: 315_000, rankTitle: 'Day Trader' },
   ]);
   const [chat, setChat] = useState<ChatRow[]>([
@@ -152,12 +152,12 @@ export default function App() {
       if (wins > 0) {
         sfx.winPayout();
         pushToast(
-          `Kalshi Settled ${outcome}!`,
+          `DillyCast Settled ${outcome}!`,
           `WON ${formatUsd(totalPayout)} on "${title}"`,
           'gold',
         );
       } else if (losses > 0) {
-        pushToast(`Kalshi Settled ${outcome}`, `Position expired on "${title}"`, 'rose');
+        pushToast(`DillyCast Settled ${outcome}`, `Position expired on "${title}"`, 'rose');
       }
     },
     [pushToast],
@@ -535,7 +535,7 @@ export default function App() {
       }));
       sfx.fillOrder(side === 'YES');
       pushToast(
-        `Kalshi ${side} Contract Bought`,
+        `DillyCast ${side} Contract Bought`,
         `${contracts} ${side} @ ${Math.round(entryPrice * 100)}¢ → Pays ${formatUsd(contracts)} if ${side}!`,
         side === 'YES' ? 'emerald' : 'rose',
       );
@@ -717,7 +717,7 @@ export default function App() {
                 </span>
               </div>
               <div className="text-[10px] text-slate-400 hidden sm:block">
-                Global Stock Exchange · Kalshi Predictions · Live Empire Tycoon IPOs
+                Global Stock Exchange · DillyCast Predictions · Live Empire Tycoon IPOs
               </div>
             </div>
           </div>
@@ -779,7 +779,7 @@ export default function App() {
           {(
             [
               ['stocks', '📈 Stock Market (10)', BarChart3],
-              ['kalshi', `🔮 Kalshi Predictions (${snapshot.predictions.length})`, Sparkles],
+              ['kalshi', `🔮 DillyCast (${snapshot.predictions.length})`, Sparkles],
               ['ventures', `🏛️ Tycoon Ventures (${snapshot.ventures.length})`, Building2],
               ['pit', '🏆 Pit, Portfolio & Rust Server', Trophy],
             ] as const
@@ -1176,16 +1176,16 @@ export default function App() {
           </div>
         )}
 
-        {/* ==================== TAB 2: KALSHI ("KAISHE") PREDICTION ARENA ==================== */}
+        {/* ==================== TAB 2: DILLYCAST PREDICTION ARENA ==================== */}
         {tab === 'kalshi' && (
           <div className="space-y-4">
             <div className="dx-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-[10px] uppercase tracking-widest font-black text-sky-400">
-                  Event Contracts · Regulated by Dilly Exchange
+                  DillyCast Event Contracts · Regulated by Dilly Exchange
                 </div>
                 <h2 className="font-display text-xl sm:text-2xl font-black text-white">
-                  Kalshi-Style YES / NO Prediction Markets
+                  DillyCast YES / NO Prediction Markets
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Buy <b>YES</b> or <b>NO</b> contracts priced 5¢–95¢. Winning contracts automatically settle at <b>$1.00 each</b>! Bet on Dilly AI, Press Conferences, Titan Clashes &amp; live Empire Tycoon players!
@@ -1288,11 +1288,11 @@ export default function App() {
               })}
             </div>
 
-            {/* Active Open Kalshi Contracts */}
+            {/* Active Open DillyCast Contracts */}
             <div className="dx-panel rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-base text-white">
-                  Your Active Kalshi Contracts ({profile.kalshiBets.length})
+                  Your Active DillyCast Contracts ({profile.kalshiBets.length})
                 </h3>
                 <span className="font-mono-num text-xs text-slate-300">
                   Record: <b className="text-emerald-400">{profile.kalshiWins}W</b> -{' '}
@@ -1574,7 +1574,7 @@ cargo run --release -- 8087`}
                     <div className="text-amber-300 font-black text-sm">{formatUsd(profile.dividendsEarned)}</div>
                   </div>
                   <div className="dx-card rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400 uppercase">Kalshi W/L</div>
+                    <div className="text-[10px] text-slate-400 uppercase">DillyCast W/L</div>
                     <div className="text-sky-300 font-black text-sm">
                       {profile.kalshiWins}W - {profile.kalshiLosses}L
                     </div>

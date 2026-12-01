@@ -1,5 +1,5 @@
 //! Core market microstructure, OHLC candlesticks, Fake Press Conferences,
-//! Empire Tycoon Player Ventures, and Kalshi-style YES/NO Prediction Markets.
+//! Empire Tycoon Player Ventures, and DillyCast YES/NO Prediction Markets.
 
 use crate::ws::json_esc;
 

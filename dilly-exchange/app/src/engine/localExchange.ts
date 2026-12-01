@@ -15,7 +15,7 @@ export const TRADER_RANKS = [
   { min: 150_000, title: 'Day Trader', badge: '⚡' },
   { min: 350_000, title: 'Floor Shark', badge: '🦈' },
   { min: 1_000_000, title: 'Hedge Fund Titan', badge: '🏦' },
-  { min: 5_000_000, title: 'Kalshi Oracle', badge: '🔮' },
+  { min: 5_000_000, title: 'DillyCast Oracle', badge: '🔮' },
   { min: 25_000_000, title: 'Dilly Exchange Sovereign', badge: '👑' },
 ];
 
