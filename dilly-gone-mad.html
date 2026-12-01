@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261201003543";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261201004800";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -398,7 +398,7 @@
     <img class="dglogo" src="assets/brand/dg-logo.png" alt="DG" onerror="this.remove()"><div class="logo">Dilly<span class="l2">Gone Mad</span></div>
     <div class="badge">Story Mode · Free Roam</div>
     <p>Dilly just got the keys to a cherry-red convertible. Now the coastal metropolis of <b>Los Pepinos</b> is one big playground: deliver crates, hit stunt ramps, hunt golden pickles and shake off the cops. Cartoon chaos only: pies, banana peels, bubble guns and a confetti bazooka knock people over, but everyone gets back up seeing stars.</p>
-    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button><button class="btn ghost" id="storyTrailerBtn" style="border-color:#facc15;color:#fde047;">☢️ Piss Nuke Trailer</button></div>
+    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button><button class="btn ghost" id="storyTrailerBtn" style="border-color:#facc15;color:#fde047;">☢️ Piss Nuke Trailer</button><button class="btn ghost" id="redemptionTrailerBtn" style="border-color:#ef4444;color:#fca5a5;">🎬 Redemption Trailer</button></div>
     <div class="stats" id="stats" hidden></div>
     <p class="keys" id="titleKeys" hidden><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> drift · <kbd>Shift</kbd> boost · <kbd>E</kbd> get out / in · <kbd>P</kbd> phone · <kbd>M</kbd> map · <kbd>Tab</kbd> weapons · <kbd>F</kbd> / click fire · <kbd>Esc</kbd> pause</p>
     <p id="msg"></p>
@@ -10573,15 +10573,16 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261201003543"></script>
-<script type="module" src="dgm-world-detail.js?v=20261201003543"></script>
-<script type="module" src="dgm-setpieces.js?v=20261201003543"></script>
-<script type="module" src="dgm-battle.js?v=20261201003543"></script>
-<script type="module" src="dgm-tomato-island.js?v=20261201003543"></script>
-<script type="module" src="dgm-piss-nuke.js?v=20261201003543"></script>
-<script type="module" src="dgm-comms-world.js?v=20261201003543"></script>
-<script type="module" src="dgm-warships-air.js?v=20261201003543"></script>
-<script type="module" src="dgm-carrier-ops.js?v=20261201003543"></script>
-<script type="module" src="dgm-red-octomato.js?v=20261201003543"></script>
+<script type="module" src="dgm-military.js?v=20261201004800"></script>
+<script type="module" src="dgm-world-detail.js?v=20261201004800"></script>
+<script type="module" src="dgm-setpieces.js?v=20261201004800"></script>
+<script type="module" src="dgm-battle.js?v=20261201004800"></script>
+<script type="module" src="dgm-tomato-island.js?v=20261201004800"></script>
+<script type="module" src="dgm-piss-nuke.js?v=20261201004800"></script>
+<script type="module" src="dgm-comms-world.js?v=20261201004800"></script>
+<script type="module" src="dgm-warships-air.js?v=20261201004800"></script>
+<script type="module" src="dgm-carrier-ops.js?v=20261201004800"></script>
+<script type="module" src="dgm-red-octomato.js?v=20261201004800"></script>
+<script type="module" src="dgm-redemption-trailer.js?v=20261201004800"></script>
 </body>
 </html>
