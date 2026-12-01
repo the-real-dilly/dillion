@@ -163,16 +163,17 @@ views.home = () => {
       </article>
 
       <article class="dg-game">
-        <a class="dg-shot" href="last-zone-preview.html">
-          <img src="img/last-zone/01_title.jpg" width="1280" height="720" loading="lazy" alt="Last Zone Battle Royale sneak peek">
-          <span class="dg-badge dev">IN DEVELOPMENT</span>
+        <a class="dg-shot" href="last-zone.html">
+          <img src="img/last-zone/01_title.jpg" width="1280" height="720" loading="lazy" alt="DILLION: LAST ZONE Battle Royale">
+          <span class="dg-badge">OUT NOW</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">Battle Royale · Early Build Preview</div>
-          <h3>Last Zone</h3>
-          <p>Drop from a plane, gear up, and outlast 24 rival contractors inside a shrinking gas ring. Preview early screenshots from the upcoming battle royale.</p>
+          <div class="dg-meta">3D Battle Royale · Solo &amp; Trios Squads</div>
+          <h3>Dillion: Last Zone</h3>
+          <p>Drop over Zone Nine off Los Pepinos with 12 weapons, drivable vehicles, Buy Stations, Contracts, UAVs, Precision Airstrikes, and The Pit 1v1 second-chance arena.</p>
           <div class="dg-actions">
-            <a class="btn ghost" href="last-zone-preview.html">See Sneak Peek</a>
+            <a class="btn" href="last-zone.html">▶ Play Now</a>
+            <a class="btn ghost small" href="last-zone-preview.html">Showcase</a>
           </div>
         </div>
       </article>

@@ -54,6 +54,7 @@ function chain(dist, pan, dryV = 1) {
 }
 const GUN = {
   pistol: { crack: 2400, cd: 0.09, cv: 0.6, th: 170, td: 0.09, tv: 0.55 },
+  suppressed: { crack: 3600, cd: 0.045, cv: 0.22, th: 240, td: 0.045, tv: 0.2 },
   revolver: { crack: 1800, cd: 0.14, cv: 0.8, th: 105, td: 0.2, tv: 0.9 },
   smg: { crack: 2600, cd: 0.06, cv: 0.5, th: 190, td: 0.07, tv: 0.45 },
   rifle: { crack: 2100, cd: 0.1, cv: 0.65, th: 120, td: 0.12, tv: 0.7 },
@@ -100,7 +101,7 @@ export function sfxStep(surf, v = 0.25, dist = 0) {
 }
 export function sfxReload(stage) { if (!AU.ctx) return; const t = AU.ctx.currentTime; if (stage === 0) { nhit(t, 0.05, 0.25, "bandpass", 1800, AU.sfx, 3); tone(t, 600, 0.04, "square", 0.04, AU.sfx); } else if (stage === 1) { nhit(t, 0.06, 0.3, "bandpass", 1200, AU.sfx, 3); tone(t + 0.03, 300, 0.05, "square", 0.05, AU.sfx); } else { nhit(t, 0.04, 0.35, "highpass", 2500, AU.sfx); tone(t, 900, 0.03, "square", 0.05, AU.sfx); nhit(t + 0.08, 0.05, 0.3, "bandpass", 2000, AU.sfx, 2); } }
 export function sfxDry() { if (!AU.ctx) return; tone(AU.ctx.currentTime, 2200, 0.03, "square", 0.05, AU.sfx); }
-export function sfxPickup(kind) { if (!AU.ctx) return; const t = AU.ctx.currentTime; if (kind === "weapon") { nhit(t, 0.08, 0.3, "bandpass", 1400, AU.sfx, 2); nhit(t + 0.1, 0.05, 0.3, "highpass", 2500, AU.sfx); } else if (kind === "pickle") { [0, 4, 7, 12].forEach((n, i) => tone(t + i * 0.07, 523 * Math.pow(2, n / 12), 0.3, "triangle", 0.08, AU.sfx)); } else { nhit(t, 0.06, 0.2, "bandpass", 900 + Math.random() * 400, AU.sfx, 2); } }
+export function sfxPickup(kind) { if (!AU.ctx) return; const t = AU.ctx.currentTime; if (kind === "weapon") { nhit(t, 0.08, 0.3, "bandpass", 1400, AU.sfx, 2); nhit(t + 0.1, 0.05, 0.3, "highpass", 2500, AU.sfx); } else if (kind === "cash") { tone(t, 920, 0.08, "triangle", 0.08, AU.sfx); tone(t + 0.06, 1380, 0.12, "triangle", 0.08, AU.sfx); } else if (kind === "pickle") { [0, 4, 7, 12].forEach((n, i) => tone(t + i * 0.07, 523 * Math.pow(2, n / 12), 0.3, "triangle", 0.08, AU.sfx)); } else { nhit(t, 0.06, 0.2, "bandpass", 900 + Math.random() * 400, AU.sfx, 2); } }
 export function sfxPlate() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.1, 0.3, "bandpass", 700, AU.sfx, 2); tone(t + 0.05, 220, 0.12, "triangle", 0.12, AU.sfx); nhit(t + 0.12, 0.06, 0.3, "highpass", 2000, AU.sfx); }
 export function sfxHeal() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.3, 0.2, "bandpass", 3000, AU.sfx, 1); tone(t + 0.1, 660, 0.2, "sine", 0.06, AU.sfx); }
 export function sfxSwap() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.07, 0.25, "bandpass", 1100, AU.sfx, 2); nhit(t + 0.12, 0.04, 0.25, "highpass", 2200, AU.sfx); }
@@ -111,6 +112,11 @@ export function sfxChute(open) { if (!AU.ctx) return; const t = AU.ctx.currentTi
 export function sfxLand(hard) { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.15, hard ? 0.8 : 0.4, "lowpass", 500, AU.sfx); tone(t, 90, 0.15, "sine", hard ? 0.6 : 0.3, AU.sfx, 50); }
 export function sfxUI(kind) { if (!AU.ctx) return; const t = AU.ctx.currentTime; if (kind === "alert") { tone(t, 880, 0.12, "square", 0.05, AU.sfx); tone(t + 0.15, 660, 0.18, "square", 0.05, AU.sfx); } else if (kind === "kill") { tone(t, 330, 0.15, "triangle", 0.08, AU.sfx); tone(t + 0.08, 494, 0.25, "triangle", 0.08, AU.sfx); } else if (kind === "ping") { tone(t, 1320, 0.1, "sine", 0.08, AU.sfx); tone(t + 0.08, 1760, 0.15, "sine", 0.06, AU.sfx); } else tone(t, 1200, 0.04, "square", 0.03, AU.sfx); }
 export function sfxRadioBlip() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.12, 0.08, "bandpass", 2500, AU.sfx, 4); tone(t, 1700, 0.05, "square", 0.025, AU.sfx); }
+export function sfxBuy() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 740, 0.09, "triangle", 0.09, AU.sfx); tone(t + 0.07, 1110, 0.16, "triangle", 0.09, AU.sfx); }
+export function sfxSlide() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.42, 0.35, "bandpass", 950, AU.sfx, 0.7, 0.02); }
+export function sfxHorn() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 410, 0.28, "sawtooth", 0.09, AU.sfx); tone(t, 515, 0.28, "sawtooth", 0.07, AU.sfx); }
+export function sfxUav() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 1040, 0.12, "sine", 0.08, AU.sfx, 1560); tone(t + 0.14, 1560, 0.2, "sine", 0.07, AU.sfx); }
+export function sfxJetPass() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 1.9, 0.75, "bandpass", 1400, AU.sfx, 0.6, 0.3); tone(t, 280, 1.8, "sawtooth", 0.14, AU.sfx, 90); }
 
 // ---------------------------------------------------------------------------------------------
 // continuous loops: plane drone, freefall wind, chute flap, gas hiss, ambient wind, birds

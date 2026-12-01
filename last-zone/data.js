@@ -20,6 +20,8 @@ export const AMMO = {
 export const WEAPONS = {
   warden: { name: "Warden P9", cls: "Sidearm", model: "Pistol_1", scale: 0.12, ammo: "light", dmg: 24, rpm: 420, auto: false, mag: 12, reload: 1.35,
     r0: 20, r1: 45, minMul: 0.6, hip: 1.6, ads: 0.35, bloom: 0.55, bloomMax: 3.2, rec: [1.1, 0.25, -0.2, 0.3, -0.35], hs: 1.9, zoom: 1.2, move: 1.0, snd: "pistol", tracer: 0.5 },
+  viper: { name: "Viper-9 Tactical", cls: "Sidearm", model: "Pistol_3", scale: 0.125, ammo: "light", dmg: 28, rpm: 380, auto: false, mag: 15, reload: 1.25,
+    r0: 26, r1: 58, minMul: 0.65, hip: 1.25, ads: 0.2, bloom: 0.4, bloomMax: 2.6, rec: [0.85, 0.15, -0.15, 0.2, -0.18], hs: 2.0, zoom: 1.28, move: 1.0, snd: "suppressed", tracer: 0.35 },
   marshal: { name: "Marshal .44", cls: "Revolver", model: "Revolver_1", scale: 0.115, ammo: "heavy", dmg: 58, rpm: 150, auto: false, mag: 6, reload: 2.4,
     r0: 30, r1: 70, minMul: 0.65, hip: 2.2, ads: 0.25, bloom: 1.6, bloomMax: 4, rec: [3.6, 0.6, -0.8], hs: 2.0, zoom: 1.3, move: 1.0, snd: "revolver", tracer: 0.7 },
   hornet: { name: "Hornet SMG", cls: "SMG", model: "SubmachineGun_1", scale: 0.17, ammo: "light", dmg: 19, rpm: 920, auto: true, mag: 32, reload: 2.0,
@@ -30,8 +32,14 @@ export const WEAPONS = {
     r0: 40, r1: 95, minMul: 0.7, hip: 3.0, ads: 0.35, bloom: 0.2, bloomMax: 3.0, rec: [0.42, 0.18, 0.12, -0.2, 0.25, -0.1, 0.15], hs: 1.6, zoom: 1.45, move: 0.93, snd: "rifle", tracer: 0.6 },
   kestrel: { name: "Kestrel Bullpup", cls: "Assault rifle", model: "Bullpup_1", scale: 0.18, ammo: "heavy", dmg: 30, rpm: 600, auto: true, mag: 30, reload: 2.6,
     r0: 50, r1: 115, minMul: 0.72, hip: 3.2, ads: 0.28, bloom: 0.24, bloomMax: 3.2, rec: [0.5, -0.2, -0.25, 0.3, -0.1, 0.2], hs: 1.6, zoom: 1.55, move: 0.91, snd: "rifle2", tracer: 0.6 },
+  ridge: { name: "Ridge-240 LMG", cls: "LMG", model: "AssaultRifle2_1", scale: 0.22, ammo: "heavy", dmg: 29, rpm: 620, auto: true, mag: 60, reload: 3.4,
+    r0: 45, r1: 120, minMul: 0.74, hip: 4.0, ads: 0.48, bloom: 0.28, bloomMax: 3.8, rec: [0.46, 0.22, -0.26, 0.28, -0.2, 0.18], hs: 1.55, zoom: 1.4, move: 0.85, snd: "rifle2", tracer: 0.75 },
   breaker: { name: "Breaker 12", cls: "Shotgun", model: "Shotgun_1", scale: 0.2, ammo: "shell", dmg: 14, pellets: 9, rpm: 72, auto: false, mag: 6, reload: 3.0,
     r0: 7, r1: 22, minMul: 0.25, hip: 4.6, ads: 3.6, bloom: 0, bloomMax: 0, rec: [5.0, 0.8, -0.8], hs: 1.3, zoom: 1.15, move: 0.95, snd: "shotgun", tracer: 0.3 },
+  sawed: { name: "Stubby Double", cls: "Shotgun", model: "Shotgun_SawedOff", scale: 0.19, ammo: "shell", dmg: 18, pellets: 10, rpm: 145, auto: false, mag: 2, reload: 1.85,
+    r0: 5, r1: 16, minMul: 0.2, hip: 5.6, ads: 4.4, bloom: 0, bloomMax: 0, rec: [6.4, 1.1, -1.1], hs: 1.35, zoom: 1.12, move: 0.99, snd: "shotgun", tracer: 0.35 },
+  lynx: { name: "Lynx-14 DMR", cls: "DMR", model: "SniperRifle_3", scale: 0.18, ammo: "sniper", dmg: 54, rpm: 185, auto: false, mag: 10, reload: 2.5,
+    r0: 85, r1: 240, minMul: 0.8, hip: 4.4, ads: 0.1, bloom: 0.45, bloomMax: 2.2, rec: [2.6, 0.35, -0.3], hs: 2.0, zoom: 2.6, move: 0.9, snd: "rifle2", tracer: 0.85, scope: true },
   vigil: { name: "Vigil Marksman", cls: "Sniper", model: "SniperRifle_1", scale: 0.17, ammo: "sniper", dmg: 92, rpm: 46, auto: false, mag: 5, reload: 3.1,
     r0: 150, r1: 400, minMul: 0.85, hip: 6.0, ads: 0.02, bloom: 0, bloomMax: 0, rec: [6.5, 0.6, -0.5], hs: 2.2, zoom: 4.2, move: 0.88, snd: "sniper", tracer: 1, scope: true }
 };
@@ -43,18 +51,45 @@ export const ITEMS = {
   medkit: { name: "Med kit", max: 3, heal: 100, time: 4.5, col: "#ff6b6b" },
   frag: { name: "Frag grenade", max: 3, col: "#a4b06a" },
   smoke: { name: "Smoke grenade", max: 2, col: "#cfd6d9" },
+  cash: { name: "Cash stack", max: 999999, col: "#4ade80" },
+  gasmask: { name: "Gas mask", max: 1, dur: 18, col: "#38bdf8" },
+  selfrev: { name: "Self-revive kit", max: 1, col: "#facc15" },
   pickle: { name: "Golden pickle", max: 99, col: "#ffd166" }
 };
-export const PLATE_HP = 50, PLATE_TIME = 1.4, MAX_HP = 100;
+export const PLATE_HP = 50, PLATE_TIME = 1.4, MAX_HP = 100, GASMASK_DUR = 18;
+
+// Buy Station catalog (spend match cash at green Buy Stations around POIs)
+export const BUY_ITEMS = [
+  { id: "plates", key: "1", name: "Armour Plate Bundle", desc: "+3 armour plates", cost: 600, col: "#7fd0ff" },
+  { id: "gasmask", key: "2", name: "Tactical Gas Mask", desc: "18s automatic gas protection", cost: 1200, col: "#38bdf8" },
+  { id: "selfrev", key: "3", name: "Self-Revive Kit", desc: "Revive yourself once when downed", cost: 1800, col: "#facc15" },
+  { id: "uav", key: "4", name: "UAV Recon Sweep", desc: "Reveals all contractors on radar (25s)", cost: 2000, col: "#4ade80" },
+  { id: "airstrike", key: "5", name: "Precision Airstrike", desc: "Twin jet bombing run on aimed spot (Press J)", cost: 2500, col: "#ff7a45" },
+  { id: "loadout", key: "6", name: "Loadout Supply Drop", desc: "Legendary weapons + full kit dropped by air", cost: 3000, col: "#ffb52e" },
+  { id: "buyback", key: "7", name: "Squad Redeploy", desc: "Redeploy an eliminated squadmate", cost: 1500, col: "#60a5fa", squadOnly: true }
+];
+
+// Drivable ground vehicles parked along roads & POIs
+export const VEHICLES = {
+  suv: { name: "Tactical 4×4", top: 24, rev: 9, acc: 11, turn: 2.0, hp: 520, w: 2.1, len: 4.5, h: 1.9, col: 0x4b533b, seats: 4 },
+  atv: { name: "Sand Quad ATV", top: 27, rev: 8, acc: 15, turn: 2.6, hp: 260, w: 1.35, len: 2.3, h: 1.25, col: 0x8f7a54, seats: 2 },
+  dilly: { name: "Dilly's Convertible", top: 30, rev: 11, acc: 14, turn: 2.35, hp: 380, w: 1.95, len: 4.4, h: 1.35, col: 0xc82828, seats: 2 }
+};
+
+export const CONTRACTS = {
+  bounty: { name: "Bounty", reward: 2000, dur: 120, col: "#ffd166", desc: "Eliminate the marked rival contractor" },
+  scavenger: { name: "Scavenger", reward: 1800, dur: 180, col: "#fb923c", desc: "Open 3 marked supply crates" },
+  recon: { name: "Recon Uplink", reward: 1500, dur: 150, col: "#38bdf8", desc: "Secure the flare to reveal the next safe zone" }
+};
 
 // loot tier weights per POI tier (1 = outskirts .. 4 = compound)
 export const LOOT_TIERS = {
-  1: { rarity: [[0, 55], [1, 30], [2, 12], [3, 3], [4, 0]], kind: [["weapon", 28], ["ammo", 30], ["plate", 16], ["bandage", 12], ["medkit", 3], ["frag", 6], ["smoke", 5]] },
-  2: { rarity: [[0, 35], [1, 35], [2, 20], [3, 8], [4, 2]], kind: [["weapon", 30], ["ammo", 28], ["plate", 18], ["bandage", 10], ["medkit", 4], ["frag", 6], ["smoke", 4]] },
-  3: { rarity: [[0, 20], [1, 32], [2, 28], [3, 14], [4, 6]], kind: [["weapon", 32], ["ammo", 25], ["plate", 20], ["bandage", 9], ["medkit", 5], ["frag", 6], ["smoke", 3]] },
-  4: { rarity: [[0, 0], [1, 15], [2, 35], [3, 32], [4, 18]], kind: [["weapon", 34], ["ammo", 22], ["plate", 22], ["bandage", 6], ["medkit", 8], ["frag", 6], ["smoke", 2]] }
+  1: { rarity: [[0, 52], [1, 30], [2, 13], [3, 4], [4, 1]], kind: [["weapon", 25], ["ammo", 26], ["cash", 15], ["plate", 14], ["bandage", 10], ["medkit", 3], ["frag", 4], ["smoke", 3]] },
+  2: { rarity: [[0, 32], [1, 35], [2, 22], [3, 9], [4, 2]], kind: [["weapon", 26], ["ammo", 24], ["cash", 16], ["plate", 16], ["bandage", 8], ["medkit", 4], ["frag", 4], ["smoke", 2]] },
+  3: { rarity: [[0, 18], [1, 30], [2, 28], [3, 16], [4, 8]], kind: [["weapon", 27], ["ammo", 22], ["cash", 17], ["plate", 16], ["bandage", 6], ["medkit", 5], ["frag", 4], ["gasmask", 2], ["smoke", 1]] },
+  4: { rarity: [[0, 0], [1, 12], [2, 34], [3, 34], [4, 20]], kind: [["weapon", 28], ["ammo", 18], ["cash", 18], ["plate", 16], ["medkit", 6], ["frag", 5], ["gasmask", 5], ["selfrev", 4]] }
 };
-export const WEAPON_WEIGHTS = [["warden", 14], ["marshal", 9], ["hornet", 13], ["vandal", 12], ["falcon", 14], ["kestrel", 11], ["breaker", 11], ["vigil", 6]];
+export const WEAPON_WEIGHTS = [["warden", 10], ["viper", 9], ["marshal", 7], ["hornet", 11], ["vandal", 10], ["falcon", 12], ["kestrel", 9], ["ridge", 7], ["breaker", 8], ["sawed", 6], ["lynx", 6], ["vigil", 5]];
 
 // gas circle schedule: wait (s), shrink (s), radius at end (m), damage per second outside
 export const GAS_STAGES = [
@@ -81,6 +116,13 @@ export const RADIO = {
   plane: ["Control: Zone Nine tournament is live. Contractors, stand by at the ramp.", "Pilot: Green light. Jump when ready.", "Control: The Dillion Group wishes you a profitable afternoon."],
   stage: ["Control: The zone is collapsing. Move to the marked area.", "Control: Gas is spreading. Rotate now.", "Control: Final zones. Keep your head down."],
   near: ["Control: Shots fired nearby.", "Control: Hostile contractors in your area."],
-  kill: ["Control: Contractor eliminated.", "Control: Target down. Keep moving."],
+  kill: ["Control: Contractor eliminated. Bounty credited.", "Control: Target down. Keep moving."],
+  uav: "Control: UAV overhead. Sweeping Zone Nine for hostile transponders.",
+  loadout: "Pilot: Loadout crate away. Watch for red smoke.",
+  airstrike: "Strike-1: Copy target mark. Twin jets inbound hot — danger close!",
+  pitEnter: "Warden: Welcome to The Pit. Win this 1v1 and you earn a ticket back to the sky.",
+  pitWin: "Warden: Pit winner cleared for redeployment. Back in the fight, contractor!",
+  contractStart: { bounty: "Control: Bounty contract active. Hunt the marked target.", scavenger: "Control: Scavenger contract online. Hit all three supply crates.", recon: "Control: Recon uplink live. Hold the flare to decrypt the next safe zone." },
+  contractDone: "Control: Contract complete. Payout transferred to your account.",
   pickle: "Control: ...is that a golden pickle? Someone at head office has a sense of humour."
 };

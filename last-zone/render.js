@@ -736,6 +736,35 @@ function buildDetails(W) {
     da.quad([d.x - ca - sa, y, d.z - sa + ca], [d.x + ca - sa, y, d.z + sa + ca], [d.x + ca + sa, y, d.z + sa - ca], [d.x - ca + sa, y, d.z - sa - ca], [0, 1, 0], dc, [u0, v0], [u0 + 0.5, v0], [u0 + 0.5, v0 + 0.5], [u0, v0 + 0.5]);
   }
   if (!da.empty) { const m = std({ map: dtex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexColors: true }); const mesh = addMesh(da.geo(), m, false, true); mesh.renderOrder = 1; }
+  // THE PIT — 1v1 Second-Chance Gulag Arena visuals
+  if (W.pit) {
+    const pt = W.pit, grp = new THREE.Group();
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(pt.hw * 2 + 2, 2, pt.hd * 2 + 2), std({ map: TX.concrete, color: 0x7c7a72, roughness: 0.92 }));
+    fl.position.set(pt.x, pt.y - 1, pt.z); fl.receiveShadow = true; grp.add(fl);
+    const wMat = std({ map: TX.concrete, color: 0x646660, roughness: 0.88 });
+    const cMat = std({ map: TX.concrete, color: 0x867e6d, roughness: 0.85 });
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0xff7a45 });
+    for (const w of pt.walls) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0, w.y1 - w.y0, w.z1 - w.z0), w.kind === "perim" ? wMat : cMat);
+      m.position.set((w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, (w.z0 + w.z1) / 2);
+      m.castShadow = m.receiveShadow = true; grp.add(m);
+      if (w.kind !== "perim") {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0 + 0.04, 0.12, w.z1 - w.z0 + 0.04), trimMat);
+        cap.position.set((w.x0 + w.x1) / 2, w.y1 + 0.05, (w.z0 + w.z1) / 2); grp.add(cap);
+      }
+    }
+    // central overtime capture ring + stadium floodlight strips
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.9, 3.4, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+    ring.position.set(pt.x, pt.y + 0.06, pt.z); grp.add(ring);
+    const poleMat = std({ color: 0x26282a, metalness: 0.6 }), lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.2, 1.8) });
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 10, 6), poleMat);
+      p.position.set(pt.x + sx * (pt.hw - 0.5), pt.y + 5, pt.z + sz * (pt.hd - 0.5)); grp.add(p);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.4), lampMat);
+      l.position.set(pt.x + sx * (pt.hw - 1.2), pt.y + 9.8, pt.z + sz * (pt.hd - 1.2)); l.lookAt(pt.x, pt.y, pt.z); grp.add(l);
+    }
+    R.scene.add(grp);
+  }
   makeGrass(W);
 }
 // grass tufts and wildflowers in a ring that follows the camera (cheap density near the player)

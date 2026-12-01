@@ -124,6 +124,12 @@ export function smokeCloud(x, y, z, t) {
 }
 export function landingDust(x, y, z) { for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; FX.smoke.spawn({ x, y: y + 0.1, z, vx: Math.cos(a) * 3, vy: 0.3, vz: Math.sin(a) * 3, drag: 2.5, life: 1.2, s0: 0.5, s1: 2.2, r: 0.6, gc: 0.56, b: 0.48, a: 0.6 }); } }
 export function splash(x, y, z) { for (let i = 0; i < 12; i++) FX.smoke.spawn({ x, y, z, vx: rnd(-1.5, 1.5), vy: rnd(2, 5), vz: rnd(-1.5, 1.5), g: 10, drag: 1, life: 0.9, s0: 0.3, s1: 1, r: 0.85, gc: 0.9, b: 0.92, a: 0.7 }); }
+export function redSmoke(x, y, z, col = [0.95, 0.22, 0.18]) {
+  if (Math.random() < 0.55) FX.smoke.spawn({ x: x + rnd(-0.35, 0.35), y: y + 0.5, z: z + rnd(-0.35, 0.35), vx: rnd(-0.5, 0.5), vy: rnd(2.2, 4.2), vz: rnd(-0.5, 0.5), drag: 0.35, life: rnd(2.6, 4.2), s0: 0.65, s1: 4.2, r: col[0], gc: col[1], b: col[2], a: 0.65, fadeIn: true });
+}
+export function slideDust(x, y, z) {
+  for (let i = 0; i < 6; i++) FX.smoke.spawn({ x: x + rnd(-0.3, 0.3), y: y + 0.15, z: z + rnd(-0.3, 0.3), vx: rnd(-1.5, 1.5), vy: rnd(0.2, 1.0), vz: rnd(-1.5, 1.5), drag: 3, life: 0.55, s0: 0.25, s1: 1.1, r: 0.65, gc: 0.6, b: 0.52, a: 0.5 });
+}
 
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 export function updateFX(dt, cam, M) {

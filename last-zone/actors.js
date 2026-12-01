@@ -61,7 +61,8 @@ export const STYLES = {
     { top: 0x6b4a3a, legs: 0x4f4a42, boots: 0x231d18, skin: 0x9a7058, glove: 0x2c2620, helmet: 0x5a4f40, vest: 0x6a5a44, pack: 0x4c4234 },
     { top: 0x5e6b6b, legs: 0x4f5650, boots: 0x22251f, skin: 0xb0866a, glove: 0x2a2e2a, helmet: 0x56605a, vest: 0x6a756a, pack: 0x4c5450, cap: true }
   ],
-  target: { top: 0xd8d4c8, legs: 0xc8c2b4, boots: 0x6a6460, skin: 0xd8d4c8, glove: 0xb8b2a4, helmet: 0xc0503a, vest: 0xc0503a, pack: 0x8a8478, joint: 0x8a8478, hat: "helmet", face: "bare", packType: "none" }
+  target: { top: 0xd8d4c8, legs: 0xc8c2b4, boots: 0x6a6460, skin: 0xd8d4c8, glove: 0xb8b2a4, helmet: 0xc0503a, vest: 0xc0503a, pack: 0x8a8478, joint: 0x8a8478, hat: "helmet", face: "bare", packType: "none" },
+  ally: { top: 0x3b5872, legs: 0x2f3b46, boots: 0x1e2022, skin: 0xb0866a, glove: 0x23272b, helmet: 0x2a455d, vest: 0x385064, pack: 0x2a3b49, joint: 0x2a3038, headset: true, hat: "helmet", face: "goggles", packType: "assault", patch: 0x38bdf8, belt: 0x2b3036, knee: 0x1e2226 }
 };
 
 const BONES = ["DEF-head", "DEF-spine001", "DEF-spine002", "DEF-spine003", "DEF-hips", "DEF-handR", "DEF-handL", "DEF-upper_armR", "DEF-forearmR", "DEF-upper_armL", "DEF-forearmL", "DEF-f_middle01R", "DEF-f_middle01L", "DEF-thighR", "DEF-thighL", "DEF-shinR", "DEF-shinL", "DEF-neck"];
@@ -88,7 +89,7 @@ function rotBoneWorld(bone, axis, ang) {
 }
 
 // left-hand reach along the gun (metres forward of the grip) per class
-export const FORE = { Sidearm: 0, Revolver: 0, SMG: 0.2, "Assault rifle": 0.3, Shotgun: 0.36, Sniper: 0.42 };
+export const FORE = { Sidearm: 0, Revolver: 0, SMG: 0.2, "Assault rifle": 0.3, LMG: 0.34, Shotgun: 0.36, DMR: 0.38, Sniper: 0.42 };
 const _f = new THREE.Vector3(), _af = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _c = new THREE.Vector3(), _gf = new THREE.Vector3(), _gu = new THREE.Vector3(), _gr = new THREE.Vector3();
 const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _dir = new THREE.Vector3(), _pole = new THREE.Vector3();
 const _A = new THREE.Vector3(), _E = new THREE.Vector3(), _H = new THREE.Vector3(), _n = new THREE.Vector3(), _pp = new THREE.Vector3(), _tg = new THREE.Vector3(), _cur = new THREE.Vector3(), _want = new THREE.Vector3();
@@ -291,11 +292,21 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
   // p: sim player; view: { dt, t, aimYaw, aimPitch, local:boolean }
   update(p, dt, t, near = true) {
     const root = this.root;
-    root.visible = p.st !== "plane";
-    this.gunHolder.visible = root.visible && !!this.gun && p.st === "ground";
+    const inVeh = p.st === "veh";
+    const openVeh = inVeh && p.veh && (p.veh.kind === "dilly" || p.veh.kind === "atv");
+    root.visible = p.st !== "plane" && (!inVeh || openVeh);
+    const ground = p.st === "ground" || p.st === "pit";
+    this.gunHolder.visible = root.visible && !!this.gun && ground;
     if (!root.visible) return;
-    const yaw = p.yaw, ground = p.st === "ground";
-    root.position.set(p.x, p.y, p.z);
+    const yaw = openVeh && p.veh ? p.veh.yaw : p.yaw;
+    if (openVeh && p.veh) {
+      const sy = p.veh.kind === "atv" ? 0.32 : 0.14;
+      const sx = p.veh.kind === "dilly" ? -0.34 : 0;
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      root.position.set(p.veh.x + rx * sx, p.veh.y + sy, p.veh.z + rz * sx);
+    } else {
+      root.position.set(p.x, p.y, p.z);
+    }
     // facing: body faces the aim yaw
     root.rotation.set(0, yaw, 0);
     this.chute.visible = p.st === "chute";
@@ -309,8 +320,11 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
       if (this.dead) { this.dead = false; }
       if (p.st === "fall") { lower = sp > 20 ? "Swim_Fwd_Loop" : "Swim_Idle_Loop"; upper = lower; }
       else if (p.st === "chute") { lower = "Jump_Loop"; upper = "Idle_Loop"; }
+      else if (openVeh) { lower = "Crouch_Idle_Loop"; upper = "Crouch_Idle_Loop"; }
+      else if (p.st === "down") { lower = sp > 0.3 ? "Crouch_Fwd_Loop" : "Crouch_Idle_Loop"; upper = lower; }
       else if (p.swim) { lower = sp > 0.5 ? "Swim_Fwd_Loop" : "Swim_Idle_Loop"; upper = lower; }
       else if (!p.onGround) lower = "Jump_Loop";
+      else if (p.slideT > 0) lower = "Crouch_Fwd_Loop";
       else if (p.crouch) lower = sp > 0.6 ? "Crouch_Fwd_Loop" : "Crouch_Idle_Loop";
       else if (sp > 6) lower = "Sprint_Loop";
       else if (sp > 3.2) lower = "Jog_Fwd_Loop";
@@ -332,8 +346,9 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
       for (const n of ["Walk_Loop", "Jog_Fwd_Loop", "Crouch_Fwd_Loop"]) { const a = this.act.lower[n]; if (a) a.timeScale = back ? -1 : 1; const u = this.act.upper[n]; if (u) u.timeScale = back ? -1 : 1; }
       const rl = this.act.upper.Pistol_Reload; if (rl && p.act && p.act.k === "reload") rl.timeScale = 1.66 / Math.max(0.5, p.act.dur);
     }
-    // freefall body tilt
-    const tiltT = p.st === "fall" ? -1.25 : 0; this.tilt += (tiltT - this.tilt) * Math.min(1, dt * 3); this.model.rotation.x = 0;
+    // freefall / slide / downed body tilt
+    const tiltT = p.st === "fall" ? -1.25 : p.st === "down" ? -0.45 : p.slideT > 0 ? 0.38 : 0;
+    this.tilt += (tiltT - this.tilt) * Math.min(1, dt * (p.slideT > 0 ? 10 : 4)); this.model.rotation.x = 0;
     root.rotation.x = this.tilt;
     if (near) { this.blend(dt); this.mixer.update(dt); } else { this.blend(dt * 4); this.mixer.update(dt); }
     if (p.st === "dead") { this.gunHolder.visible = false; return; }
@@ -493,6 +508,9 @@ function small(kind) {
   else if (kind === "medkit") { g = new THREE.BoxGeometry(0.36, 0.18, 0.26).translate(0, 0.09, 0); m = new THREE.MeshStandardMaterial({ map: TX.medkit || (TX.medkit = medTex()), roughness: 0.6 }); }
   else if (kind === "frag") { g = new THREE.SphereGeometry(0.07, 10, 8).scale(1, 1.3, 1).translate(0, 0.09, 0); m = new THREE.MeshStandardMaterial({ color: 0x4f5a32, roughness: 0.5 }); }
   else if (kind === "smoke") { g = new THREE.CylinderGeometry(0.05, 0.05, 0.2, 10).translate(0, 0.1, 0); m = new THREE.MeshStandardMaterial({ color: 0x9aa4a8, roughness: 0.5 }); }
+  else if (kind === "cash") { g = new THREE.BoxGeometry(0.28, 0.07, 0.14).translate(0, 0.04, 0); m = new THREE.MeshStandardMaterial({ color: 0x2e8b57, roughness: 0.65, emissive: 0x0b2a14 }); }
+  else if (kind === "gasmask") { g = new THREE.SphereGeometry(0.12, 10, 8).scale(1, 0.9, 1.15).translate(0, 0.12, 0); m = new THREE.MeshStandardMaterial({ color: 0x22333b, roughness: 0.4, metalness: 0.4, emissive: 0x0a2536 }); }
+  else if (kind === "selfrev") { g = new THREE.CylinderGeometry(0.05, 0.05, 0.28, 10).rotateZ(Math.PI / 2).translate(0, 0.06, 0); m = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.4, emissive: 0x3b2c00 }); }
   else if (kind === "pickle") { g = new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.07, 0.22, 4, 10).rotateZ(1.3).translate(0, 0.1, 0) : new THREE.SphereGeometry(0.1, 10, 8); m = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.25, emissive: 0x6a4a00 }); }
   else { g = new THREE.BoxGeometry(0.26, 0.16, 0.16).translate(0, 0.08, 0); m = {}; }
   smallGeo[kind] = g; smallMat[kind] = m; return [g, m];
@@ -524,3 +542,115 @@ export function makeCrateMesh(c) {
   return g;
 }
 export function makeGrenadeMesh(k) { const [geo, m] = small(k); const mesh = new THREE.Mesh(geo, m); return mesh; }
+
+// ---------------------------------------------------------------------------------------------
+// Warzone 3D props: Drivable Vehicles, Buy Stations, Contract Tablets, Loadout Drops, Strike Jets
+export function makeVehicleMesh(kind) {
+  const g = new THREE.Group();
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.85, metalness: 0.2 });
+  const rim = new THREE.MeshStandardMaterial({ color: 0x8c9094, roughness: 0.35, metalness: 0.75 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x5c7c92, roughness: 0.12, metalness: 0.6, transparent: true, opacity: 0.62 });
+  const head = new THREE.MeshBasicMaterial({ color: 0xfff4c8 });
+  const tail = new THREE.MeshBasicMaterial({ color: 0xe53935 });
+  const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx) m.rotation.x = rx; g.add(m); return m; };
+  const wheels = [];
+  const addWheel = (x, y, z, r, w) => {
+    const wg = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2), dark);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.02, 10).rotateZ(Math.PI / 2), rim);
+    wg.add(tire, hub); wg.position.set(x, y, z); g.add(wg); wheels.push(wg);
+  };
+  if (kind === "atv") {
+    const bodyM = new THREE.MeshStandardMaterial({ color: 0x8f7a54, roughness: 0.55, metalness: 0.25 });
+    add(new THREE.BoxGeometry(1.15, 0.44, 2.05), bodyM, 0, 0.62, 0);
+    add(new THREE.BoxGeometry(0.6, 0.22, 0.88), dark, 0, 0.92, 0.2);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 6).rotateZ(Math.PI / 2), dark, 0, 1.08, -0.58);
+    for (const sx of [-0.62, 0.62]) for (const sz of [-0.72, 0.72]) addWheel(sx, 0.34, sz, 0.34, 0.28);
+    for (const sx of [-0.36, 0.36]) add(new THREE.BoxGeometry(0.18, 0.1, 0.06), head, sx, 0.74, -1.03);
+  } else if (kind === "dilly") {
+    // Dilly's iconic red convertible (Los Pepinos crossover!)
+    const paint = new THREE.MeshStandardMaterial({ color: 0xd12626, roughness: 0.28, metalness: 0.55 });
+    const leather = new THREE.MeshStandardMaterial({ color: 0xc29c6b, roughness: 0.8 });
+    add(new THREE.BoxGeometry(1.92, 0.58, 4.35), paint, 0, 0.64, 0);
+    add(new THREE.BoxGeometry(1.62, 0.16, 1.55), dark, 0, 0.88, 0.15); // dark cabin floor
+    for (const sx of [-0.4, 0.4]) add(new THREE.BoxGeometry(0.56, 0.52, 0.16), leather, sx, 1.06, 0.58, -0.15); // bucket seatbacks
+    add(new THREE.BoxGeometry(1.74, 0.48, 0.08), glass, 0, 1.14, -0.68, 0.45);
+    add(new THREE.BoxGeometry(1.72, 0.08, 0.34), paint, 0, 1.04, 1.98); // spoiler
+    for (const sx of [-0.94, 0.94]) for (const sz of [-1.36, 1.36]) addWheel(sx, 0.36, sz, 0.36, 0.28);
+    for (const sx of [-0.68, 0.68]) {
+      add(new THREE.BoxGeometry(0.32, 0.14, 0.08), head, sx, 0.68, -2.18);
+      add(new THREE.BoxGeometry(0.36, 0.14, 0.08), tail, sx, 0.72, 2.18);
+    }
+  } else {
+    // Tactical 4x4 SUV
+    const bodyM = new THREE.MeshStandardMaterial({ color: 0x4b533b, roughness: 0.65, metalness: 0.25 });
+    add(new THREE.BoxGeometry(2.06, 0.74, 4.45), bodyM, 0, 0.78, 0);
+    add(new THREE.BoxGeometry(1.88, 0.72, 2.35), bodyM, 0, 1.48, 0.28);
+    add(new THREE.BoxGeometry(1.92, 0.56, 2.15), glass, 0, 1.46, 0.26);
+    add(new THREE.BoxGeometry(1.7, 0.1, 2.0), dark, 0, 1.88, 0.28); // roof rack
+    add(new THREE.BoxGeometry(2.08, 0.24, 0.22), dark, 0, 0.64, -2.26); // bullbar
+    for (const sx of [-1.02, 1.02]) for (const sz of [-1.42, 1.42]) addWheel(sx, 0.44, sz, 0.44, 0.34);
+    for (const sx of [-0.72, 0.72]) {
+      add(new THREE.BoxGeometry(0.3, 0.16, 0.08), head, sx, 0.86, -2.24);
+      add(new THREE.BoxGeometry(0.28, 0.18, 0.08), tail, sx, 0.9, 2.24);
+    }
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.wheels = wheels;
+  return g;
+}
+
+export function makeBuyStationMesh(bs) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.15, 0.8), new THREE.MeshStandardMaterial({ color: 0x263122, roughness: 0.55, metalness: 0.4 }));
+  base.position.y = 0.575; base.castShadow = base.receiveShadow = true; g.add(base);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.48, 0.08), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+  screen.position.set(0, 1.12, 0.34); screen.rotation.x = -0.35; g.add(screen);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x333834, metalness: 0.6 }));
+  pole.position.set(0.48, 1.8, -0.25); g.add(pole);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+  beacon.position.set(0.48, 2.95, -0.25); g.add(beacon);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
+  ring.position.y = 0.05; g.add(ring);
+  g.position.set(bs.x, bs.y, bs.z);
+  g.userData.beacon = beacon;
+  return g;
+}
+
+export function makeContractMesh(ct) {
+  const col = ct.kind === "bounty" ? 0xffd166 : ct.kind === "scavenger" ? 0xfb923c : 0x38bdf8;
+  const g = new THREE.Group();
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.45), new THREE.MeshStandardMaterial({ color: 0x2a2d24, roughness: 0.7 }));
+  stand.position.y = 0.375; stand.castShadow = true; g.add(stand);
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.32), new THREE.MeshBasicMaterial({ color: col }));
+  tab.position.set(0, 0.8, 0); tab.rotation.x = 0.25; g.add(tab);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 3.8, 8, 1, true).translate(0, 1.9, 0), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }));
+  g.add(beam);
+  g.position.set(ct.x, ct.y, ct.z);
+  return g;
+}
+
+export function makeLoadoutDropMesh(d) {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.1), new THREE.MeshStandardMaterial({ color: 0x384232, roughness: 0.5, metalness: 0.45 }));
+  box.position.y = 0.55; box.castShadow = box.receiveShadow = true; g.add(box);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.16, 1.14), new THREE.MeshBasicMaterial({ color: 0xffb52e }));
+  stripe.position.y = 0.6; g.add(stripe);
+  const chute = makeChute(); chute.position.y = 0.8; g.add(chute);
+  g.userData.chute = chute;
+  g.position.set(d.x, d.y, d.z);
+  return g;
+}
+
+export function makeStrikeJetMesh() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.4, metalness: 0.65 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0xff9440 });
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  add(new THREE.ConeGeometry(0.7, 9.5, 8).rotateX(Math.PI / 2), mat, 0, 0, 0);
+  add(new THREE.BoxGeometry(10.5, 0.16, 2.4), mat, 0, 0, -0.5);
+  add(new THREE.BoxGeometry(0.18, 2.1, 1.6), mat, -0.7, 0.9, -3.5);
+  add(new THREE.BoxGeometry(0.18, 2.1, 1.6), mat, 0.7, 0.9, -3.5);
+  add(new THREE.SphereGeometry(0.48, 8, 6), glow, 0, 0, -4.8);
+  return g;
+}
