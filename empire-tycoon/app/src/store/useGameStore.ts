@@ -12,7 +12,15 @@ import { MANAGER_BY_ID } from '../data/managers';
 import { REGION_BY_ID } from '../data/regions';
 import { RESEARCH_BY_ID } from '../data/research';
 import { PLANET_BY_ID, SPACE_UNLOCK_COST } from '../data/space';
-import { UPGRADE_BY_ID } from '../data/upgrades';
+import {
+  EP_INVESTMENT_BY_ID,
+  EP_POWERUP_BY_ID,
+  EXECUTIVE_SUIT_BY_ID,
+  GILD_BUSINESS_EP_COST,
+  GILD_REVENUE_MULT,
+  UPGRADE_BY_ID,
+  getEpInvestmentCost,
+} from '../data/upgrades';
 import { D, Decimal, formatMoney } from '../engine/decimal';
 import {
   calculatePendingEmpirePoints,
@@ -37,6 +45,7 @@ import {
 } from '../engine/persistence';
 import { incrementDailyChallenge, simulateElapsed } from '../engine/simulation';
 import type {
+  ActiveBoost,
   BuyAmount,
   DistrictId,
   NotificationItem,
@@ -107,9 +116,25 @@ interface GameStore {
   buildOrbitalFactory: (planetId: PlanetId) => boolean;
   buySupplyShip: (routeId: string) => boolean;
 
-  // Daily challenges & Prestige
+  // Daily challenges & Prestige / Empire Points Vault
   claimDailyChallenge: (challengeId: string) => boolean;
   performEmpireReset: () => boolean;
+  buyEpInvestment: (investmentId: string) => boolean;
+  gildBusiness: (businessId: string) => boolean;
+  buyEpPowerup: (powerupId: string) => boolean;
+  buyExecutiveSuit: (suitId: string) => boolean;
+  equipExecutiveSuit: (suitId: string | null) => void;
+
+  // Multiplayer & Live Stock Exchange
+  setMultiplayerProfile: (name: string, serverUrl: string) => void;
+  applyExternalBoost: (boost: ActiveBoost, announcement?: string) => void;
+  grantBonusEp: (amount: number, reason: string) => void;
+  receiveCashGift: (amountStr: string, fromName: string) => void;
+  spendCashGift: (pct: number) => { amountStr: string; amountDisplay: string } | null;
+  spendEpForRoomBoost: (costEp: number) => boolean;
+  spendCashForProject: () => boolean;
+  buyStockShares: (ticker: string, price: number, shares: number) => boolean;
+  sellStockShares: (ticker: string, price: number, shares: number) => boolean;
 
   // Persistence & settings
   manualSave: () => Promise<void>;
@@ -768,6 +793,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
     fresh.totalEmpirePointsEarned = D(cur.totalEmpirePointsEarned).plus(pending).toString();
     fresh.prestigeCount = cur.prestigeCount + 1;
     fresh.prestigeUpgrades = [...cur.prestigeUpgrades];
+    fresh.epInvestments = { ...cur.epInvestments };
+    fresh.gildedBusinesses = [...cur.gildedBusinesses];
+    fresh.ownedSuits = [...cur.ownedSuits];
+    fresh.equippedSuitId = cur.equippedSuitId;
+    fresh.multiplayerName = cur.multiplayerName;
+    fresh.multiplayerServerUrl = cur.multiplayerServerUrl;
     fresh.achievements = [...cur.achievements];
     fresh.corporate.companyName = cur.corporate.companyName;
     fresh.settings = { ...cur.settings };
@@ -777,9 +808,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
     fresh.totalClicks = cur.totalClicks;
     fresh.totalCycles = cur.totalCycles;
 
-    // Starting capital & early orbital charter from prestige upgrades
+    // Starting capital & permanent Dynasty perks
     fresh.cash = mods.startingCash.toString();
     fresh.runEarnings = mods.startingCash.toString();
+    if (mods.autoStarterBoard) {
+      fresh.businesses.lemonade.owned = Math.max(10, fresh.businesses.lemonade.owned);
+      for (const mid of ['mgr_lemonade', 'mgr_newspaper', 'mgr_car_wash']) {
+        if (fresh.managers[mid]) {
+          fresh.managers[mid].hired = true;
+        }
+      }
+    }
+    if (mods.keepCorpFormed) {
+      fresh.corporate.formed = true;
+      fresh.corporate.hqLevel = 1;
+    }
+    if (mods.unlockRegionsStarter) {
+      fresh.regions.north_america.unlocked = true;
+      fresh.regions.europe.unlocked = true;
+    }
     if (mods.spacePermanentlyUnlocked) {
       fresh.space.unlocked = true;
       if (!fresh.unlockedDistricts.includes('spaceport')) {
@@ -796,6 +843,263 @@ export const useGameStore = create<GameStore>((set, get) => ({
       'gold',
     );
     window.setTimeout(() => set({ prestigeFlash: false }), 1600);
+    return true;
+  },
+
+  buyEpInvestment: (investmentId) => {
+    const cur = get().game;
+    const def = EP_INVESTMENT_BY_ID[investmentId];
+    if (!def) return false;
+    const level = cur.epInvestments[investmentId] || 0;
+    if (def.maxLevel && level >= def.maxLevel) return false;
+    const cost = new Decimal(getEpInvestmentCost(investmentId, level));
+    const bal = D(cur.empirePoints);
+    if (bal.lt(cost)) return false;
+
+    const next = cloneGame(cur);
+    next.empirePoints = bal.minus(cost).toString();
+    next.epInvestments[investmentId] = level + 1;
+    set({ game: next });
+    soundEngine.playUnlock();
+    get().pushNotification(
+      `${def.name} Lv.${level + 1}`,
+      `${def.bonusPerLevelLabel} permanently stacked!`,
+      'gold',
+    );
+    return true;
+  },
+
+  gildBusiness: (businessId) => {
+    const cur = get().game;
+    const def = BUSINESS_BY_ID[businessId];
+    if (!def || cur.gildedBusinesses.includes(businessId)) return false;
+    const cost = new Decimal(GILD_BUSINESS_EP_COST);
+    const bal = D(cur.empirePoints);
+    if (bal.lt(cost)) return false;
+
+    const next = cloneGame(cur);
+    next.empirePoints = bal.minus(cost).toString();
+    next.gildedBusinesses.push(businessId);
+    set({ game: next });
+    soundEngine.playAchievement();
+    get().pushNotification(
+      'Golden Franchise Gilded!',
+      `${def.name} permanently yields ×${GILD_REVENUE_MULT} revenue forever!`,
+      'gold',
+    );
+    return true;
+  },
+
+  buyEpPowerup: (powerupId) => {
+    const cur = get().game;
+    const def = EP_POWERUP_BY_ID[powerupId];
+    if (!def) return false;
+    const cost = new Decimal(def.costEp);
+    const bal = D(cur.empirePoints);
+    if (bal.lt(cost)) return false;
+
+    const next = cloneGame(cur);
+    next.empirePoints = bal.minus(cost).toString();
+
+    if (def.kind === 'time_warp') {
+      const rps = getTotalRevenuePerSec(cur);
+      const seconds = (def.hours ?? 1) * 3600;
+      const earned = Decimal.max(D(def.minCash ?? '25000'), rps.mul(seconds));
+      next.cash = D(next.cash).plus(earned).toString();
+      next.lifetimeEarnings = D(next.lifetimeEarnings).plus(earned).toString();
+      next.runEarnings = D(next.runEarnings).plus(earned).toString();
+      set({ game: next });
+      soundEngine.playPrestige();
+      get().pushNotification(
+        `${def.icon} ${def.name}!`,
+        `Harvested ${formatMoney(earned)} instantly into your treasury!`,
+        'gold',
+      );
+      return true;
+    }
+
+    // Stackable Live Market Surge Boost
+    const existingIdx = next.activeBoosts.findIndex((b) => b.id === def.id);
+    if (existingIdx >= 0) {
+      next.activeBoosts[existingIdx].remainingSec += def.durationSec ?? 180;
+    } else {
+      next.activeBoosts.push({
+        id: def.id,
+        label: def.name,
+        mult: def.mult ?? 5,
+        speedMult: def.speedMult ?? 1,
+        remainingSec: def.durationSec ?? 180,
+        source: 'ep',
+      });
+    }
+    set({ game: next });
+    soundEngine.playAchievement();
+    get().pushNotification(
+      `${def.icon} ${def.name} ACTIVE!`,
+      `×${def.mult} Revenue Overdrive roaring for ${Math.round((def.durationSec ?? 180) / 60)} min!`,
+      'gold',
+    );
+    return true;
+  },
+
+  buyExecutiveSuit: (suitId) => {
+    const cur = get().game;
+    const def = EXECUTIVE_SUIT_BY_ID[suitId];
+    if (!def || cur.ownedSuits.includes(suitId)) return false;
+    const cost = new Decimal(def.costEp);
+    const bal = D(cur.empirePoints);
+    if (bal.lt(cost)) return false;
+
+    const next = cloneGame(cur);
+    next.empirePoints = bal.minus(cost).toString();
+    next.ownedSuits.push(suitId);
+    next.equippedSuitId = suitId;
+    set({ game: next });
+    soundEngine.playPrestige();
+    get().pushNotification(
+      `${def.badge} ${def.name} Unlocked!`,
+      'Equipped automatically — badge now visible on Multiplayer Leaderboards!',
+      'gold',
+    );
+    return true;
+  },
+
+  equipExecutiveSuit: (suitId) => {
+    const cur = get().game;
+    if (suitId !== null && !cur.ownedSuits.includes(suitId)) return;
+    const next = cloneGame(cur);
+    next.equippedSuitId = suitId;
+    set({ game: next });
+    soundEngine.playPurchase();
+  },
+
+  setMultiplayerProfile: (name, serverUrl) => {
+    const next = cloneGame(get().game);
+    if (name.trim()) next.multiplayerName = name.trim().slice(0, 28);
+    if (serverUrl.trim()) next.multiplayerServerUrl = serverUrl.trim();
+    set({ game: next });
+  },
+
+  applyExternalBoost: (boost, announcement) => {
+    const next = cloneGame(get().game);
+    const idx = next.activeBoosts.findIndex((b) => b.id === boost.id);
+    if (idx >= 0) {
+      next.activeBoosts[idx].remainingSec = Math.max(
+        next.activeBoosts[idx].remainingSec,
+        boost.remainingSec,
+      );
+      next.activeBoosts[idx].mult = Math.max(next.activeBoosts[idx].mult, boost.mult);
+    } else {
+      next.activeBoosts.push({ ...boost });
+    }
+    set({ game: next });
+    soundEngine.playAchievement();
+    if (announcement) {
+      get().pushNotification('Syndicate Boost Active!', announcement, 'gold');
+    }
+  },
+
+  grantBonusEp: (amount, reason) => {
+    if (amount <= 0) return;
+    const next = cloneGame(get().game);
+    const add = new Decimal(amount);
+    next.empirePoints = D(next.empirePoints).plus(add).toString();
+    next.totalEmpirePointsEarned = D(next.totalEmpirePointsEarned).plus(add).toString();
+    set({ game: next });
+    soundEngine.playPrestige();
+    get().pushNotification(`+${amount} Bonus Empire Points!`, reason, 'gold');
+  },
+
+  receiveCashGift: (amountStr, fromName) => {
+    const amt = D(amountStr);
+    if (amt.lte(0)) return;
+    const next = cloneGame(get().game);
+    next.cash = D(next.cash).plus(amt).toString();
+    next.lifetimeEarnings = D(next.lifetimeEarnings).plus(amt).toString();
+    next.runEarnings = D(next.runEarnings).plus(amt).toString();
+    set({ game: next });
+    soundEngine.playAchievement();
+    get().pushNotification(
+      'Capital Grant Received!',
+      `${fromName} wired ${formatMoney(amt)} directly into your treasury!`,
+      'emerald',
+    );
+  },
+
+  spendCashGift: (pct) => {
+    const cur = get().game;
+    const cash = D(cur.cash);
+    const amt = cash.mul(Math.max(0.01, Math.min(0.5, pct))).floor();
+    if (amt.lt(10)) return null;
+    const next = cloneGame(cur);
+    next.cash = cash.minus(amt).toString();
+    set({ game: next });
+    soundEngine.playPurchase();
+    return { amountStr: amt.toString(), amountDisplay: formatMoney(amt) };
+  },
+
+  spendEpForRoomBoost: (costEp) => {
+    const cur = get().game;
+    const bal = D(cur.empirePoints);
+    const cost = new Decimal(costEp);
+    if (bal.lt(cost)) return false;
+    const next = cloneGame(cur);
+    next.empirePoints = bal.minus(cost).toString();
+    set({ game: next });
+    soundEngine.playPrestige();
+    return true;
+  },
+
+  spendCashForProject: () => {
+    const cur = get().game;
+    const cash = D(cur.cash);
+    const cost = Decimal.max(new Decimal(500), cash.mul(0.05).floor());
+    if (cash.lt(cost)) return false;
+    const next = cloneGame(cur);
+    next.cash = cash.minus(cost).toString();
+    set({ game: next });
+    soundEngine.playBuild();
+    return true;
+  },
+
+  buyStockShares: (ticker, price, shares) => {
+    const cur = get().game;
+    if (price <= 0 || shares <= 0) return false;
+    // Scale trade lot size nicely to player's tier while keeping exact share price transparency
+    const totalCost = new Decimal(price).mul(shares);
+    const cash = D(cur.cash);
+    if (cash.lt(totalCost)) return false;
+
+    const next = cloneGame(cur);
+    next.cash = cash.minus(totalCost).toString();
+    const prev = next.stockPortfolio[ticker] ?? { shares: 0, avgCost: 0 };
+    const newShares = prev.shares + shares;
+    const newAvg = (prev.shares * prev.avgCost + shares * price) / newShares;
+    next.stockPortfolio[ticker] = { shares: newShares, avgCost: +newAvg.toFixed(2) };
+    set({ game: next });
+    soundEngine.playPurchase();
+    return true;
+  },
+
+  sellStockShares: (ticker, price, shares) => {
+    const cur = get().game;
+    const prev = cur.stockPortfolio[ticker];
+    if (!prev || prev.shares <= 0 || price <= 0) return false;
+    const sellCount = Math.min(prev.shares, shares);
+    const proceeds = new Decimal(price).mul(sellCount);
+
+    const next = cloneGame(cur);
+    next.cash = D(next.cash).plus(proceeds).toString();
+    next.lifetimeEarnings = D(next.lifetimeEarnings).plus(proceeds).toString();
+    next.runEarnings = D(next.runEarnings).plus(proceeds).toString();
+    const remaining = prev.shares - sellCount;
+    if (remaining <= 0) {
+      delete next.stockPortfolio[ticker];
+    } else {
+      next.stockPortfolio[ticker] = { shares: remaining, avgCost: prev.avgCost };
+    }
+    set({ game: next });
+    soundEngine.playCash();
     return true;
   },
 
@@ -847,6 +1151,7 @@ declare global {
       state: () => SaveFile;
       revPerSec: () => string;
       grantCash: (amount: string) => void;
+      grantEp: (amount: string) => void;
       advance: (seconds: number) => void;
       setTab: (tab: TabId) => void;
       store: typeof useGameStore;
@@ -864,6 +1169,12 @@ if (typeof window !== 'undefined') {
       s.cash = D(s.cash).plus(D(amount)).toString();
       s.lifetimeEarnings = D(s.lifetimeEarnings).plus(D(amount)).toString();
       s.runEarnings = D(s.runEarnings).plus(D(amount)).toString();
+      useGameStore.setState({ game: s });
+    },
+    grantEp: (amount: string) => {
+      const s = cloneGame(useGameStore.getState().game);
+      s.empirePoints = D(s.empirePoints).plus(D(amount)).toString();
+      s.totalEmpirePointsEarned = D(s.totalEmpirePointsEarned).plus(D(amount)).toString();
       useGameStore.setState({ game: s });
     },
     advance: (seconds: number) => useGameStore.getState().tick(seconds),

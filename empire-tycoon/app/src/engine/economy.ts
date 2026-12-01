@@ -12,7 +12,12 @@ import { MANAGER_BY_ID, MANAGERS } from '../data/managers';
 import { MARKET_CONDITION_INFO, REGION_BY_ID, REGIONS } from '../data/regions';
 import { RESEARCH_BY_ID } from '../data/research';
 import { PLANET_BY_ID, PLANETS, SUPPLY_ROUTES } from '../data/space';
-import { UPGRADE_BY_ID } from '../data/upgrades';
+import {
+  EP_INVESTMENTS,
+  EXECUTIVE_SUIT_BY_ID,
+  GILD_REVENUE_MULT,
+  UPGRADE_BY_ID,
+} from '../data/upgrades';
 import {
   D,
   Decimal,
@@ -34,7 +39,17 @@ import type {
   SaveFile,
 } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+
+let liveSyndicateSynergyPct = 0;
+
+export function setLiveSyndicateSynergyPct(pct: number): void {
+  liveSyndicateSynergyPct = Math.max(0, Math.min(200, Math.round(pct)));
+}
+
+export function getLiveSyndicateSynergyPct(): number {
+  return liveSyndicateSynergyPct;
+}
 
 export function todayDateKey(now = Date.now()): string {
   return new Date(now).toISOString().slice(0, 10);
@@ -123,6 +138,18 @@ export function createInitialState(now = Date.now()): SaveFile {
     managers,
     upgrades: [],
     prestigeUpgrades: [],
+    epInvestments: {},
+    gildedBusinesses: [],
+    ownedSuits: [],
+    equippedSuitId: null,
+    activeBoosts: [],
+    stockPortfolio: {},
+    multiplayerName: 'Apex Mogul',
+    multiplayerServerUrl:
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? 'ws://127.0.0.1:8086'
+        : 'ws://localhost:8086',
     unlockedDistricts: ['main_street'],
     landmarks: [],
     corporate: {
@@ -168,9 +195,22 @@ export function createInitialState(now = Date.now()): SaveFile {
 export interface GlobalModifiers {
   globalRevenueMult: Decimal;
   globalSpeedMult: number;
-  costDiscount: number; // 0..0.65
+  costDiscount: number; // 0..0.72
   managerPowerMult: number;
   investorBonusPct: Decimal;
+  epPerUnitRatePct: number;
+  epGainMult: number;
+  researchSpeedMult: number;
+  cityRevMult: number;
+  regionalSuitMult: number;
+  spaceRevMult: number;
+  passiveIncomeMult: number;
+  clickSurgeMult: number;
+  activeBoostRevMult: number;
+  syndicateSynergyPct: number;
+  autoStarterBoard: boolean;
+  keepCorpFormed: boolean;
+  unlockRegionsStarter: boolean;
   achievementBonusPct: number;
   districtBonusPct: number;
   landmarkBonusPct: number;
@@ -193,6 +233,17 @@ export function computeGlobalModifiers(state: SaveFile): GlobalModifiers {
   let maxResearchSlots = 1;
   let startingCash = new Decimal(10);
   let spacePermanentlyUnlocked = false;
+  let extraEpRate = 0;
+  let epGainMult = 1;
+  let researchSpeedMult = 1;
+  let cityRevMult = 1;
+  let regionalSuitMult = 1;
+  let spaceRevMult = 1;
+  let passiveIncomeMult = 1;
+  let clickSurgeMult = 1;
+  let autoStarterBoard = false;
+  let keepCorpFormed = false;
+  let unlockRegionsStarter = false;
 
   const applyEffect = (effect: import('./types').UpgradeEffect) => {
     switch (effect.kind) {
@@ -225,6 +276,34 @@ export function computeGlobalModifiers(state: SaveFile): GlobalModifiers {
         spacePermanentlyUnlocked = true;
         revMult = revMult.mul(1.5);
         break;
+      case 'ep_rate_bonus':
+        extraEpRate += effect.extraPerEp;
+        break;
+      case 'ep_gain_mult':
+        epGainMult *= effect.mult;
+        break;
+      case 'research_speed':
+        researchSpeedMult *= effect.mult;
+        break;
+      case 'city_rev':
+        cityRevMult *= effect.mult;
+        break;
+      case 'space_rev':
+        spaceRevMult *= effect.mult;
+        break;
+      case 'auto_starter_board':
+        autoStarterBoard = true;
+        break;
+      case 'keep_corp_formed':
+        keepCorpFormed = true;
+        break;
+      case 'unlock_regions_starter':
+        unlockRegionsStarter = true;
+        break;
+      case 'click_surge':
+        clickSurgeMult *= effect.mult;
+        speedMult *= 1.25;
+        break;
       default:
         break;
     }
@@ -243,9 +322,67 @@ export function computeGlobalModifiers(state: SaveFile): GlobalModifiers {
     if (r) applyEffect(r.effect);
   }
 
-  // Investor / Empire Points bonus: +12% permanent revenue per total EP earned (amplified by Luxury District)
+  // Repeatable Infinite EP Investments
+  for (const inv of EP_INVESTMENTS) {
+    const lvl = state.epInvestments?.[inv.id] || 0;
+    if (lvl <= 0) continue;
+    switch (inv.kind) {
+      case 'global_rev':
+        revMult = revMult.mul(Decimal.pow(1.25, lvl));
+        break;
+      case 'global_speed':
+        speedMult *= 1 + lvl * 0.15;
+        break;
+      case 'cost_discount':
+        costDiscount += Math.min(0.3, lvl * 0.03);
+        break;
+      case 'research_speed':
+        researchSpeedMult *= 1 + lvl * 0.25;
+        break;
+      case 'ep_gain':
+        epGainMult *= 1 + lvl * 0.1;
+        break;
+      case 'passive_income':
+        passiveIncomeMult *= 1 + lvl * 0.4;
+        break;
+    }
+  }
+
+  // Equipped Executive Suit / Prestige Relic
+  const suit = state.equippedSuitId ? EXECUTIVE_SUIT_BY_ID[state.equippedSuitId] : null;
+  if (suit) {
+    revMult = revMult.mul(suit.revMult);
+    speedMult *= suit.speedMult;
+    epGainMult *= 1 + suit.epGainPct / 100;
+    regionalSuitMult *= suit.regionalMult;
+    spaceRevMult *= suit.spaceMult;
+    passiveIncomeMult *= suit.passiveMult;
+    offlineMaxHours += suit.offlineHours;
+  }
+
+  // Live Active Boosts (5x/10x EP Surges + Multiplayer Room-Wide Bull Booms)
+  let activeBoostRevMult = 1;
+  for (const boost of state.activeBoosts || []) {
+    if (boost.remainingSec > 0) {
+      activeBoostRevMult *= boost.mult;
+      speedMult *= Math.max(1, boost.speedMult);
+    }
+  }
+  if (activeBoostRevMult > 1) {
+    revMult = revMult.mul(activeBoostRevMult);
+  }
+
+  // Live Multiplayer Syndicate Synergy (+15% per online Syndicate partner)
+  const syndicateSynergyPct = liveSyndicateSynergyPct;
+  if (syndicateSynergyPct > 0) {
+    revMult = revMult.mul(1 + syndicateSynergyPct / 100);
+  }
+
+  // Investor / Empire Points bonus: +(12% + bonus) permanent revenue per total EP earned (doubled by Luxury District)
   const hasLuxury = state.unlockedDistricts.includes('luxury');
-  const epRate = hasLuxury ? 0.24 : 0.12;
+  const baseEpRate = 0.12 + extraEpRate;
+  const epRate = hasLuxury ? baseEpRate * 2 : baseEpRate;
+  const epPerUnitRatePct = Math.round(epRate * 100);
   const epTotal = D(state.totalEmpirePointsEarned);
   const investorBonusPct = epTotal.mul(epRate * 100);
   if (epTotal.gt(0)) {
@@ -349,9 +486,22 @@ export function computeGlobalModifiers(state: SaveFile): GlobalModifiers {
   return {
     globalRevenueMult: revMult,
     globalSpeedMult: speedMult,
-    costDiscount: Math.min(0.65, costDiscount),
+    costDiscount: Math.min(0.72, costDiscount),
     managerPowerMult,
     investorBonusPct,
+    epPerUnitRatePct,
+    epGainMult,
+    researchSpeedMult,
+    cityRevMult,
+    regionalSuitMult,
+    spaceRevMult,
+    passiveIncomeMult,
+    clickSurgeMult,
+    activeBoostRevMult,
+    syndicateSynergyPct,
+    autoStarterBoard,
+    keepCorpFormed,
+    unlockRegionsStarter,
     achievementBonusPct,
     districtBonusPct,
     landmarkBonusPct,
@@ -494,13 +644,25 @@ export function getBusinessMetrics(
     }
   }
 
+  // Golden Franchise Ticket (Permanent x7.77 Gilding!)
+  if (state.gildedBusinesses?.includes(businessId)) {
+    bizRevMult = bizRevMult.mul(GILD_REVENUE_MULT);
+  }
+
+  // City Businesses EP multiplier
+  if (def.scope === 'city' && m.cityRevMult > 1) {
+    bizRevMult = bizRevMult.mul(m.cityRevMult);
+  }
+
   // Regional market condition multiplier for regional businesses
   if (def.scope === 'regional' && def.regionId) {
     const regRt = state.regions[def.regionId];
     const regDef = REGION_BY_ID[def.regionId];
     if (regRt?.unlocked && regDef) {
       const cond = MARKET_CONDITION_INFO[regRt.condition];
-      bizRevMult = bizRevMult.mul(regDef.revenueMult * cond.mult * (regRt.hqBuilt ? 1.5 : 1));
+      bizRevMult = bizRevMult.mul(
+        regDef.revenueMult * cond.mult * (regRt.hqBuilt ? 1.5 : 1) * m.regionalSuitMult,
+      );
       bizSpeedMult *= regDef.speedMult;
     }
   }
@@ -509,7 +671,7 @@ export function getBusinessMetrics(
   if (def.scope === 'space' && def.planetId) {
     const pr = state.space.planets[def.planetId];
     const pMult = pr ? 1 + pr.colonies * 0.35 + pr.orbitalFactories * 0.6 : 1;
-    bizRevMult = bizRevMult.mul(pMult * m.spaceLogisticsMult);
+    bizRevMult = bizRevMult.mul(pMult * m.spaceLogisticsMult * m.spaceRevMult);
   }
 
   const effectiveOwned = Math.max(1, owned);
@@ -521,7 +683,7 @@ export function getBusinessMetrics(
   const cycleDuration = Math.max(0.05, def.baseDuration / Math.max(0.1, bizSpeedMult));
   const revenuePerSec = owned > 0 ? revenuePerCycle.div(cycleDuration) : ZERO;
 
-  const discMult = Math.max(0.25, 1 - Math.min(0.72, localCostDiscount));
+  const discMult = Math.max(0.25, 1 - Math.min(0.75, localCostDiscount));
   const baseCost = D(def.baseCost);
   const cash = D(state.cash);
   const singleUnitCost = geometricSeriesCost(baseCost, def.costGrowth, owned, 1, discMult);
@@ -579,7 +741,11 @@ export function getPassiveIncomePerSec(state: SaveFile, mods?: GlobalModifiers):
     }
   }
 
-  return passive.mul(ONE.plus(m.investorBonusPct.div(100)));
+  return passive
+    .mul(ONE.plus(m.investorBonusPct.div(100)))
+    .mul(m.passiveIncomeMult)
+    .mul(m.activeBoostRevMult)
+    .mul(1 + m.syndicateSynergyPct / 100);
 }
 
 export function getTotalRevenuePerSec(state: SaveFile, mods?: GlobalModifiers): Decimal {
@@ -651,7 +817,8 @@ export function calculateTotalEmpirePointsForEarnings(lifetimeEarnings: Decimal)
 }
 
 export function calculatePendingEmpirePoints(state: SaveFile): Decimal {
-  const target = calculateTotalEmpirePointsForEarnings(D(state.lifetimeEarnings));
+  const mods = computeGlobalModifiers(state);
+  const target = calculateTotalEmpirePointsForEarnings(D(state.lifetimeEarnings)).mul(mods.epGainMult).floor();
   const already = D(state.totalEmpirePointsEarned);
   const diff = target.minus(already);
   return diff.gt(0) ? diff : ZERO;

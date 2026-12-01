@@ -8,7 +8,9 @@ import {
   Music,
   Building2,
   ArrowLeft,
+  Zap,
 } from 'lucide-react';
+import { EXECUTIVE_SUIT_BY_ID } from '../data/upgrades';
 import { D, formatMoney, formatNumber, formatRate } from '../engine/decimal';
 import {
   calculatePendingEmpirePoints,
@@ -62,6 +64,8 @@ export const TopBar: React.FC = () => {
   const revPerSec = getTotalRevenuePerSec(game, mods);
   const valuation = getEmpireValuation(game, mods);
   const pendingEP = calculatePendingEmpirePoints(game);
+  const equippedSuit = game.equippedSuitId ? EXECUTIVE_SUIT_BY_ID[game.equippedSuitId] : null;
+  const maxBoostRem = game.activeBoosts.reduce((mx, b) => Math.max(mx, b.remainingSec), 0);
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#070B14]/95 backdrop-blur-md">
@@ -79,15 +83,25 @@ export const TopBar: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-amber-500 p-[1.5px] shadow-md">
               <div className="w-full h-full rounded-[7px] bg-[#08101f] flex items-center justify-center">
-                <Building2 className="w-5 h-5 text-emerald-400" />
+                {equippedSuit ? (
+                  <span className="text-lg leading-none" title={equippedSuit.name}>
+                    {equippedSuit.badge}
+                  </span>
+                ) : (
+                  <Building2 className="w-5 h-5 text-emerald-400" />
+                )}
               </div>
             </div>
             <div>
               <div className="font-display text-sm sm:text-base font-bold tracking-tight text-slate-100 leading-tight">
                 EMPIRE <span className="text-amber-400">TYCOON</span>
               </div>
-              <div className="text-[11px] text-slate-400 leading-none mt-0.5 truncate max-w-[170px]">
-                {game.corporate.formed ? game.corporate.companyName : 'Startup Venture · Main Street'}
+              <div className="text-[11px] text-slate-400 leading-none mt-0.5 truncate max-w-[180px]">
+                {equippedSuit
+                  ? `${equippedSuit.name}`
+                  : game.corporate.formed
+                    ? game.corporate.companyName
+                    : 'Startup Venture · Main Street'}
               </div>
             </div>
           </div>
@@ -140,6 +154,19 @@ export const TopBar: React.FC = () => {
               {formatMoney(valuation)}
             </div>
           </div>
+
+          {mods.activeBoostRevMult > 1 && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('prestige')}
+              className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-extrabold animate-pulse cursor-pointer shrink-0"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-300" />
+              <span className="font-mono-num">
+                ×{mods.activeBoostRevMult} · {Math.ceil(maxBoostRem)}s
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

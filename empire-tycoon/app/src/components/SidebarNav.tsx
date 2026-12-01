@@ -10,10 +10,12 @@ import {
   FlaskConical,
   Trophy,
   Crown,
+  Users,
 } from 'lucide-react';
 import { formatNumber } from '../engine/decimal';
 import { calculatePendingEmpirePoints } from '../engine/economy';
 import type { TabId } from '../engine/types';
+import { useMultiplayerStore } from '../net/useMultiplayerStore';
 import { useGameStore } from '../store/useGameStore';
 
 interface NavItem {
@@ -33,13 +35,16 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'space', label: 'Space Economy', shortLabel: 'Space', icon: Rocket },
   { id: 'research', label: 'Research Tree', shortLabel: 'R&D', icon: FlaskConical },
   { id: 'achievements', label: 'Achievements', shortLabel: 'Awards', icon: Trophy },
-  { id: 'prestige', label: 'Empire Reset', shortLabel: 'Reset', icon: Crown },
+  { id: 'prestige', label: 'EP Vault & Reset', shortLabel: 'EP', icon: Crown },
+  { id: 'multiplayer', label: 'Multiplayer', shortLabel: 'Live', icon: Users },
 ];
 
 export const SidebarNav: React.FC = () => {
   const activeTab = useGameStore((s) => s.activeTab);
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const game = useGameStore((s) => s.game);
+  const mpStatus = useMultiplayerStore((s) => s.status);
+  const mpOnline = useMultiplayerStore((s) => s.onlineTotal);
 
   const pendingEP = calculatePendingEmpirePoints(game);
   const claimableDailies = game.dailyChallenges.filter(
@@ -76,6 +81,11 @@ export const SidebarNav: React.FC = () => {
               {item.id === 'prestige' && pendingEP.gt(0) && (
                 <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
                   +{formatNumber(pendingEP, 0)}
+                </span>
+              )}
+              {item.id === 'multiplayer' && mpStatus === 'connected' && (
+                <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300">
+                  ● {mpOnline}
                 </span>
               )}
               {item.id === 'achievements' && claimableDailies > 0 && (

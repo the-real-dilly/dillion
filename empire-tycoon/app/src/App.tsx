@@ -10,8 +10,10 @@ import { GlobalMapView } from './components/GlobalMapView';
 import { ResearchView } from './components/ResearchView';
 import { AchievementsView } from './components/AchievementsView';
 import { PrestigeView } from './components/PrestigeView';
+import { MultiplayerView } from './components/MultiplayerView';
 import { OfflineModal, SaveSettingsModal, ToastStack } from './components/ModalsAndToasts';
 import { FxLayer } from './components/FxLayer';
+import { useMultiplayerStore } from './net/useMultiplayerStore';
 import { useGameStore } from './store/useGameStore';
 
 // Lazy-load 3D Three.js Metropolis and Space Solar System chunks for crisp initial load
@@ -36,7 +38,14 @@ export const App: React.FC = () => {
   const prestigeFlash = useGameStore((s) => s.prestigeFlash);
 
   useEffect(() => {
-    init();
+    init().then(() => {
+      if (typeof window !== 'undefined') {
+        const wsParam = new URLSearchParams(window.location.search).get('ws');
+        if (wsParam && (wsParam.startsWith('ws://') || wsParam.startsWith('wss://'))) {
+          useMultiplayerStore.getState().connectRust(wsParam);
+        }
+      }
+    });
   }, [init]);
 
   if (!ready) {
@@ -85,6 +94,7 @@ export const App: React.FC = () => {
             {activeTab === 'research' && <ResearchView />}
             {activeTab === 'achievements' && <AchievementsView />}
             {activeTab === 'prestige' && <PrestigeView />}
+            {activeTab === 'multiplayer' && <MultiplayerView />}
           </motion.div>
         </main>
       </div>

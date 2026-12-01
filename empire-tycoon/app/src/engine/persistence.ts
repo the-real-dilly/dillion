@@ -91,6 +91,31 @@ export function migrateAndSanitizeSave(raw: unknown, now = Date.now()): SaveFile
       prestigeUpgrades: Array.isArray(src.prestigeUpgrades)
         ? [...new Set(src.prestigeUpgrades.filter(Boolean))]
         : [],
+      epInvestments:
+        src.epInvestments && typeof src.epInvestments === 'object'
+          ? { ...src.epInvestments }
+          : {},
+      gildedBusinesses: Array.isArray(src.gildedBusinesses)
+        ? [...new Set(src.gildedBusinesses.filter(Boolean))]
+        : [],
+      ownedSuits: Array.isArray(src.ownedSuits) ? [...new Set(src.ownedSuits.filter(Boolean))] : [],
+      equippedSuitId:
+        typeof src.equippedSuitId === 'string' && src.equippedSuitId ? src.equippedSuitId : null,
+      activeBoosts: Array.isArray(src.activeBoosts)
+        ? src.activeBoosts.filter((b) => b && b.remainingSec > 0).slice(0, 8)
+        : [],
+      stockPortfolio:
+        src.stockPortfolio && typeof src.stockPortfolio === 'object'
+          ? { ...src.stockPortfolio }
+          : {},
+      multiplayerName:
+        typeof src.multiplayerName === 'string' && src.multiplayerName.trim()
+          ? src.multiplayerName.slice(0, 28)
+          : base.multiplayerName,
+      multiplayerServerUrl:
+        typeof src.multiplayerServerUrl === 'string' && src.multiplayerServerUrl.trim()
+          ? src.multiplayerServerUrl.trim()
+          : base.multiplayerServerUrl,
       unlockedDistricts:
         Array.isArray(src.unlockedDistricts) && src.unlockedDistricts.length > 0
           ? [...new Set(['main_street' as const, ...src.unlockedDistricts])]
