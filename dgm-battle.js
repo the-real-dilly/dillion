@@ -1251,6 +1251,7 @@ function initBattleMode() {
   }
 
   function startBattle(zoneChoice) {
+    if (window.DGM_TOMATO_ISLAND && window.DGM_TOMATO_ISLAND.state && window.DGM_TOMATO_ISLAND.state.invasionActive) window.DGM_TOMATO_ISLAND.stopInvasion();
     clearBattleEntities();
     B.prevNoHeat = !!W.noHeat;
     disableCopsNow();

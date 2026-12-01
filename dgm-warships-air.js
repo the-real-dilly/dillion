@@ -130,6 +130,8 @@ function initWarshipsAir() {
   function getAllTargets() {
     const out = [];
     if (window.__dgmBattleTargets) out.push(...window.__dgmBattleTargets());
+    if (window.__dgmIslandTargets) out.push(...window.__dgmIslandTargets());
+    if (window.__dgmStoryTargets) out.push(...window.__dgmStoryTargets());
     if (window.DGM_OCTOMATO && window.DGM_OCTOMATO.getTargets) out.push(...window.DGM_OCTOMATO.getTargets());
     if (window.DGM_COMMS && window.DGM_COMMS.targets) {
       for (const t of window.DGM_COMMS.targets) if (!t.dead) out.push(t);
@@ -154,6 +156,7 @@ function initWarshipsAir() {
     else sfxBoom(Math.min(1.5, power));
     if (window.DGM_MIL && window.DGM_MIL.tr) window.DGM_MIL.tr.ring(x, y + 0.5, z, radius * 1.4, 0xff8c32, 0.75);
     if (window.__dgmBattleHitArea) window.__dgmBattleHitArea(x, y, z, radius, dmg);
+    if (window.__dgmIslandHitArea) window.__dgmIslandHitArea(x, y, z, radius, dmg);
     if (window.__dgmStoryHitArea) window.__dgmStoryHitArea(x, y, z, radius, dmg);
     if (window.__dgmOctoHitArea) window.__dgmOctoHitArea(x, y, z, radius, dmg);
   }
@@ -397,6 +400,7 @@ function initWarshipsAir() {
       let hit = o.life <= 0 || o.y <= gy;
       if (!hit && o.kind === "ciws") {
         if (window.__dgmBattleHitPoint && window.__dgmBattleHitPoint(o.x, o.y, o.z, 5.5, 11, o.dmg)) hit = true;
+        if (!hit && window.__dgmIslandHitPoint && window.__dgmIslandHitPoint(o.x, o.y, o.z, 5.5, 11, o.dmg)) hit = true;
         if (!hit && window.__dgmOctoHitPoint && window.__dgmOctoHitPoint(o.x, o.y, o.z, 9, o.dmg)) hit = true;
       } else if (!hit && o.target && !o.target.dead) {
         const d = Math.hypot(o.target.x - o.x, (o.target.y || 2) - o.y, o.target.z - o.z);
@@ -431,8 +435,14 @@ function initWarshipsAir() {
       v.speed = lerp(v.speed, fwd * topSpd, Math.min(1, dt * (fwd ? 1.8 : 1.4)));
       v.h += turn * dt * 0.72 * clamp(Math.abs(v.speed) / 8 + 0.35, 0.35, 1.0) * (v.speed < -1 ? -1 : 1);
       const fx = Math.sin(v.h), fz = Math.cos(v.h);
-      v.x += fx * v.speed * dt;
-      v.z = Math.max(SEA + 58, v.z + fz * v.speed * dt);
+      const nx = v.x + fx * v.speed * dt;
+      const nz = Math.max(SEA + 58, v.z + fz * v.speed * dt);
+      const tiH = window.DGM_TOMATO_ISLAND && window.DGM_TOMATO_ISLAND.heightAt ? window.DGM_TOMATO_ISLAND.heightAt(nx + fx * 32, nz + fz * 32) : null;
+      if (tiH != null && tiH > -0.35) {
+        v.speed *= -0.25;
+      } else {
+        v.x = nx; v.z = nz;
+      }
       v.y = Math.sin(C.gameTime * 1.4) * 0.32;
       v.roll = lerp(v.roll, -turn * clamp(v.speed / 28, -1, 1) * 0.08, Math.min(1, dt * 3.5));
       if (dn) {

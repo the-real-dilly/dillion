@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261201000606";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261201003543";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -498,7 +498,7 @@ const HDR_TYPE = renderer.capabilities.isWebGL2 || renderer.extensions.has("EXT_
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x000000, 0.003);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2800);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.65, 3400);
 camera.position.set(0, 120, 300);
 const shared = { uScale: { value: 400 }, uFog: { value: 0.003 } };
 
@@ -1316,12 +1316,7 @@ const HSIGN = { x: 0, z: -1655 };
 // flattened building pads for add-on locations (dgm-locations.js: airport + military base)
 const TMODS = [
   { x0: 900, x1: 1760, z0: -1050, z1: -640, h: 3.4, m: 40 },
-  { x0: 1135, x1: 1490, z0: -1480, z1: -1135, h: 4.6, m: 28 },
-  // Coffin Canyon Corridor & Tomato Piss Nuke Plant Crater Bowl (Top Dill Storyline!)
-  { x0: -1360, x1: -1120, z0: -1610, z1: -1365, h: 24.0, m: 78 },
-  { x0: -1290, x1: -1190, z0: -1385, z1: -1180, h: 26.0, m: 55 },
-  { x0: -1185, x1: -1085, z0: -1220, z1: -980, h: 22.0, m: 55 },
-  { x0: -1120, x1: -1010, z0: -1020, z1: -760, h: 14.0, m: 55 }
+  { x0: 1135, x1: 1490, z0: -1480, z1: -1135, h: 4.6, m: 28 }
 ];
 function tmodW(x, z, pad = 0) { let w = 0; for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz) - pad; if (d <= 0) return [1, t]; if (d < t.m) w = Math.max(w, 1 - d / t.m); } return [w, null]; }
 function terrainMod(h, x, z) { for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz); if (d < t.m) { const u = 1 - d / t.m; h = lerp(h, t.h, u * u * (3 - 2 * u)); } } return h; }
@@ -4087,9 +4082,9 @@ function updateParticles(dt) {
    time of day
    ===================================================================== */
 const PRESETS = {
-  dusk: { top: "#1c2b58", mid: "#f09862", bot: "#2e1a24", fog: "#c98b6d", fogD: 0.0017, sun: "#ffbe7a", sunI: 3.2, dir: [0.34, 0.12, -0.93], hs: "#ffd0aa", hg: "#35262e", hi: 0.52, win: 0.95, lamp: 0.65, stars: 0.14, exp: 0.96, sunSize: 1.7, ad: 0.55, cloud: 0.52, cc: "#ffbe96", cd: "#5a4256", bloom: 0.42, sat: 1.07, split: 0.65 },
-  night: { top: "#040712", mid: "#15223b", bot: "#05070d", fog: "#10192d", fogD: 0.0023, sun: "#8eb0e6", sunI: 0.65, dir: [-0.35, 0.55, -0.76], hs: "#3f5285", hg: "#0b0d14", hi: 0.42, win: 2.0, lamp: 1.35, stars: 1, exp: 1.18, sunSize: 0.75, ad: 0.95, cloud: 0.35, cc: "#2c3858", cd: "#0a0e1c", bloom: 0.68, sat: 1.08, split: 0.55 },
-  day: { top: "#1e5bb8", mid: "#c8dff2", bot: "#788896", fog: "#bad0e4", fogD: 0.0011, sun: "#fff4e2", sunI: 3.65, dir: [0.42, 0.78, 0.46], hs: "#b4d4f8", hg: "#5c5348", hi: 0.62, win: 0.02, lamp: 0, stars: 0, exp: 0.88, sunSize: 0.95, ad: 0.12, cloud: 0.42, cc: "#ffffff", cd: "#8d9db2", bloom: 0.24, sat: 1.05, split: 0.32 }
+  dusk: { top: "#1c2b58", mid: "#f09862", bot: "#2e1a24", fog: "#c98b6d", fogD: 0.0013, sun: "#ffbe7a", sunI: 3.2, dir: [0.34, 0.12, -0.93], hs: "#ffd0aa", hg: "#35262e", hi: 0.52, win: 0.95, lamp: 0.65, stars: 0.14, exp: 0.96, sunSize: 1.7, ad: 0.55, cloud: 0.52, cc: "#ffbe96", cd: "#5a4256", bloom: 0.42, sat: 1.07, split: 0.65 },
+  night: { top: "#040712", mid: "#15223b", bot: "#05070d", fog: "#10192d", fogD: 0.0021, sun: "#8eb0e6", sunI: 0.65, dir: [-0.35, 0.55, -0.76], hs: "#3f5285", hg: "#0b0d14", hi: 0.42, win: 2.0, lamp: 1.35, stars: 1, exp: 1.18, sunSize: 0.75, ad: 0.95, cloud: 0.35, cc: "#2c3858", cd: "#0a0e1c", bloom: 0.68, sat: 1.08, split: 0.55 },
+  day: { top: "#1e5bb8", mid: "#c8dff2", bot: "#788896", fog: "#bad0e4", fogD: 0.00084, sun: "#fff4e2", sunI: 3.65, dir: [0.42, 0.78, 0.46], hs: "#b4d4f8", hg: "#5c5348", hi: 0.62, win: 0.02, lamp: 0, stars: 0, exp: 0.88, sunSize: 0.95, ad: 0.12, cloud: 0.42, cc: "#ffffff", cd: "#8d9db2", bloom: 0.24, sat: 1.05, split: 0.32 }
 };
 PRESETS.dawn = Object.assign({}, PRESETS.dusk, { top: "#273b6e", mid: "#f0b29e", bot: "#3c2b3a", fog: "#d6b0a6", fogD: 0.0026, sun: "#ffcda8", sunI: 2.75, dir: [-0.62, 0.16, 0.77], hs: "#ffd4c2", hg: "#42363c", hi: 0.54, win: 0.42, lamp: 0.22, stars: 0.05, exp: 0.96, sunSize: 1.5, cloud: 0.45, cc: "#ffccb6", cd: "#6c5064", bloom: 0.38 });
 const COLS = ["top", "mid", "bot", "fog", "sun", "hs", "hg", "cc", "cd"], NUMS = ["fogD", "sunI", "hi", "win", "lamp", "stars", "exp", "sunSize", "ad", "cloud", "bloom", "sat", "split"];
@@ -4578,6 +4573,7 @@ let subT = 0, splashT = 0, radioT = 0, hintT = 14, passCount = null;
 const HROADS = ["Harbor Way", "Crunch Ave", "Spear St", "Jar Lane", "Brine Blvd", "Relish Ave", "Pickle Pkwy", "Salt Ave", "Boardwalk Dr"];
 const VROADS = ["Fennel St", "Dill Ave", "Cucumber Way", "Gherkin Blvd", "Main St", "Vinegar Ave", "Caper St", "Kosher Way", "Palm Dr"];
 function district(x, z) {
+  if (window.DGM_TOMATO_ISLAND && window.DGM_TOMATO_ISLAND.districtAt) { const td = window.DGM_TOMATO_ISLAND.districtAt(x, z); if (td) return td; }
   if (!inCore(x, z) || z < -EDGE - 4 || Math.abs(x) > EDGE + 4) return z > EDGE && Math.abs(x) < CORE + 40 ? "Pepino Beach" : districtOuter(x, z);
   if (z > EDGE) return "Pepino Beach";
   const bi = Math.floor((x + HALF) / CELL), bj = Math.floor((z + HALF) / CELL);
@@ -4672,6 +4668,7 @@ function drawMinimap() {
   if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 5.6 : 3.2, i === 0, "sq"); } }
   if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), b.r || (b.kind === "air" ? 5.6 : b.kind === "tank" ? 5.0 : 3.4), b.side === "enemy" && b.kind !== "troop", b.shape || (b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null)); }
   if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", s.r || 5.8, !!s.pulse, s.shape || "star"); }
+  if (window.__dgmIslandBlips) { for (const b of window.__dgmIslandBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), b.r || 5.2, !!b.pulse, b.shape || "sq"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 4, false);
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 5.5, true);
   if (window.__ambReady && EVT.cur && EVT.cur.x != null) blip(EVT.cur.x, EVT.cur.z, "#3888d8", 5.5, true, "sq");
@@ -4938,7 +4935,7 @@ function updateOnFoot(dt) {
   if (m > 0.01) { mx /= m; mz /= m; tvx = mx * baseSpd; tvz = mz * baseSpd; D.h += wrapA(Math.atan2(mx, mz) - D.h) * Math.min(1, dt * (D.swim === 2 ? 6.5 : 10)); }
   const a = Math.min(1, dt * (D.swim === 2 ? 4.5 : 9)); D.vx += (tvx - D.vx) * a; D.vz += (tvz - D.vz) * a;
   D.x = clamp(D.x + D.vx * dt, -1780, 1780);
-  D.z = clamp(D.z + D.vz * dt, -1880, SEA + 980);
+  D.z = clamp(D.z + D.vz * dt, -1880, 1880);
   collideCircle(D, D.x, D.z, 0.45, 0);
   for (const c of [P, ...traffic, ...cops]) { if (c.off) continue; const dx = D.x - c.x, dz = D.z - c.z, d = Math.hypot(dx, dz); if (d < 2.3 && d > 1e-3 && D.y < (c.y || 0) + 1.35) { D.x = c.x + dx / d * 2.3; D.z = c.z + dz / d * 2.3; const cv = Math.hypot(c.vx, c.vz); if (c !== P && cv > 6 && !D.stumble) { D.stumble = 0.8; D.vx += dx / d * 6; D.vz += dz / d * 6; toast(pick(["HEY!", "WATCH IT!", "BEEP BEEP!"]), "red"); camState.shake += 0.3; } } }
   if (D.stumble) { D.stumble -= dt; if (D.stumble <= 0) D.stumble = 0; }
@@ -7726,6 +7723,7 @@ function drawBigMap() {
   if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 7.5 : 4.2, "sq"); } }
   if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), b.r ? b.r * 1.35 : (b.kind === "air" ? 7.5 : b.kind === "tank" ? 6.5 : 4.2), b.shape || (b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null)); }
   if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", (s.r || 5.8) * 1.35, s.shape || "star"); }
+  if (window.__dgmIslandBlips) { for (const b of window.__dgmIslandBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), (b.r || 5.2) * 1.35, b.shape || "sq"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 5);
   if (mission) blip(mission.x, mission.z, mission.stage === "pickup" ? blipCol("pickup") : blipCol("drop"), 11, "star");
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 7, "pin");
@@ -7752,7 +7750,7 @@ function legend() {
     if (hintEl) { const distM = Math.round(Math.hypot(wx - ME.x, wz - ME.z)); hintEl.textContent = `${district(wx, wz).toUpperCase()} · ${distM}M AWAY · CLICK: WAYPOINT · DRAG: PAN · SCROLL: ZOOM`; }
     const d = MAPV.drag; if (!d) return; const r = cv.getBoundingClientRect(), sc = mapScale(cv.width, cv.height) * r.width / cv.width; d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y)); MAPV.cx = d.cx - (e.clientX - d.x) / sc; MAPV.cz = d.cz - (e.clientY - d.y) / sc; drawBigMap();
   });
-  wrap.addEventListener("pointerup", (e) => { const d = MAPV.drag; MAPV.drag = null; if (!d || d.moved > 5) return; const [x, z] = toWorld(e); if (WAYPOINT && Math.hypot(WAYPOINT.x - x, WAYPOINT.z - z) < 14 / mapScale(1, 1) * 0.02 + 12) setWaypoint(null); else setWaypoint(clamp(x, -WALLD + 4, WALLD - 4), clamp(z, -WALLD + 4, SEA + 120)); drawBigMap(); });
+  wrap.addEventListener("pointerup", (e) => { const d = MAPV.drag; MAPV.drag = null; if (!d || d.moved > 5) return; const [x, z] = toWorld(e); if (WAYPOINT && Math.hypot(WAYPOINT.x - x, WAYPOINT.z - z) < 14 / mapScale(1, 1) * 0.02 + 12) setWaypoint(null); else setWaypoint(clamp(x, -WALLD + 4, WALLD - 4), clamp(z, -WALLD + 4, 1840)); drawBigMap(); });
   wrap.addEventListener("wheel", (e) => { e.preventDefault(); const [x0, z0] = toWorld(e); MAPV.zoom = clamp(MAPV.zoom * (e.deltaY > 0 ? 1 / 1.15 : 1.15), 0.15, 7); const [x1, z1] = toWorld(e); MAPV.cx += x0 - x1; MAPV.cz += z0 - z1; drawBigMap(); }, { passive: false });
   $("zin").addEventListener("click", () => { MAPV.zoom = Math.min(7, MAPV.zoom * 1.3); drawBigMap(); });
   $("zout").addEventListener("click", () => { MAPV.zoom = Math.max(0.15, MAPV.zoom / 1.3); drawBigMap(); });
@@ -9441,9 +9439,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     const eyGround = groundH(ex, ez, v.y);
     const bailAir = !silent && v.y > eyGround + 10;
     if (v.id === "boat" || v.id === "jetski" || v.id === "sub") {
-      // Disembark cleanly onto the beach
-      ex = clamp(v.x, -120, 120);
-      ez = SEA - 6;
+      // Disembark cleanly onto Tomato Island beach if near the island, else Pepino Beach
+      const ti = window.DGM_TOMATO_ISLAND;
+      if (ti && Math.hypot(v.x - ti.center.x, v.z - ti.center.z) < 520) {
+        ex = ti.beach.x;
+        ez = ti.beach.z;
+      } else {
+        ex = clamp(v.x, -120, 120);
+        ez = SEA - 6;
+      }
     }
     const ey = groundH(ex, ez, v.y);
     avatarOnFoot(ex, ez, v.h);
@@ -10569,14 +10573,15 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261201000606"></script>
-<script type="module" src="dgm-world-detail.js?v=20261201000606"></script>
-<script type="module" src="dgm-setpieces.js?v=20261201000606"></script>
-<script type="module" src="dgm-battle.js?v=20261201000606"></script>
-<script type="module" src="dgm-piss-nuke.js?v=20261201000606"></script>
-<script type="module" src="dgm-comms-world.js?v=20261201000606"></script>
-<script type="module" src="dgm-warships-air.js?v=20261201000606"></script>
-<script type="module" src="dgm-carrier-ops.js?v=20261201000606"></script>
-<script type="module" src="dgm-red-octomato.js?v=20261201000606"></script>
+<script type="module" src="dgm-military.js?v=20261201003543"></script>
+<script type="module" src="dgm-world-detail.js?v=20261201003543"></script>
+<script type="module" src="dgm-setpieces.js?v=20261201003543"></script>
+<script type="module" src="dgm-battle.js?v=20261201003543"></script>
+<script type="module" src="dgm-tomato-island.js?v=20261201003543"></script>
+<script type="module" src="dgm-piss-nuke.js?v=20261201003543"></script>
+<script type="module" src="dgm-comms-world.js?v=20261201003543"></script>
+<script type="module" src="dgm-warships-air.js?v=20261201003543"></script>
+<script type="module" src="dgm-carrier-ops.js?v=20261201003543"></script>
+<script type="module" src="dgm-red-octomato.js?v=20261201003543"></script>
 </body>
 </html>
