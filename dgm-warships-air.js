@@ -498,7 +498,7 @@ function initWarshipsAir() {
         opticHud.style.display = "none";
         C.camOverride = [v.x - fx * 17.5, v.y + 6.2, v.z - fz * 17.5, v.x + fx * 14, v.y + 0.5, v.z + fz * 14, 62];
       }
-      showPrompt(`🚁 ${v.name} · ALT ${Math.round(v.y)}m · HELLFIRES ${v.hellfires} · [WASD] Fly · [Shift/Q] Alt · [F/LMB] 30mm · [Space/R] Hellfire · [C] FLIR · [E] Exit`);
+      showPrompt(`🚁 ${v.name} · ALT ${Math.round(v.y)}m · HELLFIRES ${v.hellfires} · [WASD] Fly · [Shift/Ctrl] Alt+/- · [F/LMB] 30mm · [Space/R] Hellfire · [C] FLIR · [E] Exit`);
       return;
     }
 
@@ -508,17 +508,17 @@ function initWarshipsAir() {
       // Automatically accelerate into smooth flying-wing cruise once airborne or throttling!
       const gy = Math.max(0.2, groundH(v.x, v.z)) + 1.2;
       const airborne = v.y > gy + 2.5;
-      const targetSpd = airborne ? clamp((v.speed || 58) + fwd * 36 * dt, 38, 86) : (fwd > 0 || keys.shift ? 54 : 0);
+      const targetSpd = airborne ? clamp((v.speed || 58) + fwd * 36 * dt, 38, 92) : (fwd > 0 || keys.shift ? 54 : 0);
       v.speed = airborne ? targetSpd : lerp(v.speed, targetSpd, Math.min(1, dt * 1.6));
-      v.h += turn * dt * (airborne ? 0.95 : 1.25);
-      const climbCmd = (keys.shift ? 26 : 0) - (keys.q || keys.control ? 24 : 0);
-      v.vy = lerp(v.vy, climbCmd, Math.min(1, dt * 3.5));
+      v.h += turn * dt * (airborne ? 1.15 : 1.25);
+      const climbCmd = (keys.shift ? 28 : 0) - (keys.control || keys.q ? 28 : 0);
+      v.vy = lerp(v.vy, climbCmd, Math.min(1, dt * 4.5));
       const fx = Math.sin(v.h), fz = Math.cos(v.h);
       v.x += fx * v.speed * dt;
       v.z += fz * v.speed * dt;
       v.y = clamp(v.y + v.vy * dt, gy, 280);
-      v.pitch = lerp(v.pitch, clamp(-v.vy * 0.014, -0.35, 0.35), Math.min(1, dt * 4));
-      v.roll = lerp(v.roll, airborne ? clamp(-turn * 0.52, -0.58, 0.58) : 0, Math.min(1, dt * 4));
+      v.pitch = lerp(v.pitch, clamp(-v.vy * 0.014, -0.35, 0.35), Math.min(1, dt * 4.5));
+      v.roll = lerp(v.roll, airborne ? clamp(-turn * 0.56, -0.62, 0.62) : 0, Math.min(1, dt * 4.5));
       v.mesh.position.set(v.x, v.y, v.z);
       v.mesh.rotation.set(v.pitch, v.h, v.roll, "YXZ");
       if (mouseDown || keys.f || keys[" "]) triggerB2BombStick();
@@ -535,12 +535,12 @@ function initWarshipsAir() {
         opticHud.style.display = "block";
         C.camOverride = [v.x, v.y - 2.2, v.z, impX, impY, impZ, 52];
         $optTop.textContent = `B-2 SPIRIT STEALTH BOMBSIGHT · JDAM IMPACT PREDICTION LOCKED`;
-        $optBot.textContent = `ALT ${Math.round(v.y)}m · ${Math.round(v.speed * 1.94)} KTS · JDAMS ${v.jdams} [SPACE/LMB] · BAY ${v.bayT > 0 ? "OPEN" : "CLOSED"} · [C] EXT CAM`;
+        $optBot.textContent = `ALT ${Math.round(v.y)}m · ${Math.round(v.speed * 1.94)} KTS · JDAMS ${v.jdams} [SPACE/LMB] · [SHIFT/CTRL] ALT+/- · [C] EXT CAM`;
       } else {
         opticHud.style.display = "none";
         C.camOverride = [v.x - fx * 30, v.y + 9.5, v.z - fz * 30, v.x + fx * 18, v.y - 1.0, v.z + fz * 18, 60];
       }
-      showPrompt(`🖤 ${v.name} · ALT ${Math.round(v.y)}m · ${Math.round(v.speed * 1.94)} KTS · JDAMS ${v.jdams} · [WASD] Fly · [Shift/Q] Alt · [Space/LMB] 6× JDAM Stick · [C] Bombsight · [E] Exit`);
+      showPrompt(`🖤 ${v.name} · ALT ${Math.round(v.y)}m · ${Math.round(v.speed * 1.94)} KTS · JDAMS ${v.jdams} · [WASD] Fly · [Shift/Ctrl] Alt+/- · [Space/LMB] 6× JDAMs · [C] Bombsight · [E] Exit`);
     }
   }
 
