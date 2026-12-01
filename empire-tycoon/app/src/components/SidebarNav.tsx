@@ -11,6 +11,7 @@ import {
   Trophy,
   Crown,
   Users,
+  TrendingUp,
 } from 'lucide-react';
 import { formatNumber } from '../engine/decimal';
 import { calculatePendingEmpirePoints } from '../engine/economy';
@@ -36,6 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'research', label: 'Research Tree', shortLabel: 'R&D', icon: FlaskConical },
   { id: 'achievements', label: 'Achievements', shortLabel: 'Awards', icon: Trophy },
   { id: 'prestige', label: 'EP Vault & Reset', shortLabel: 'EP', icon: Crown },
+  { id: 'exchange', label: 'Dilly Exchange', shortLabel: 'Stocks', icon: TrendingUp },
   { id: 'multiplayer', label: 'Multiplayer', shortLabel: 'Live', icon: Users },
 ];
 

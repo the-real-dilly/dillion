@@ -64,10 +64,10 @@ views.home = () => {
     <p class="dg-lede">Dilly Gaming builds fast, original 3D open-world, voxel sandbox, and tycoon experiences that launch instantaneously in any desktop browser.</p>
     <div class="dg-hero-actions">
       <a class="btn big" href="#dg-catalog">▶ Explore Games</a>
-      <a class="btn ghost" href="rome-royale/index.html">⚔️ Launch Imperium Royale</a>
+      <a class="btn ghost" href="dilly-exchange/index.html">📈 Launch Dilly Exchange (DX)</a>
     </div>
     <div class="dg-stats">
-      <div><strong>8</strong><span>Flagship Titles</span></div>
+      <div><strong>9</strong><span>Flagship Titles</span></div>
       <div><strong>0 MB</strong><span>Instant Play</span></div>
       <div><strong>WebGL 2</strong><span>&amp; Rust Powered</span></div>
       <div><strong>100%</strong><span>Free to Play</span></div>
@@ -85,16 +85,17 @@ views.home = () => {
 
     <div class="dg-grid">
       <article class="dg-game featured">
-        <a class="dg-shot" href="rome-royale/index.html">
-          <img src="img/rome-royale.jpg" width="1280" height="720" alt="Imperium Royale Roman Clash card arena game">
-          <span class="dg-badge gold">NEW · CLASH OF ROME · RUST PvP</span>
+        <a class="dg-shot" href="dilly-exchange/index.html">
+          <img src="img/dilly-exchange.jpg" width="1280" height="720" alt="Dilly Exchange live stock market, Kalshi prediction arena, and DX-TV press conferences">
+          <span class="dg-badge gold">NEW · STOCK EXCHANGE · KALSHI · RUST BACKEND</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">16 Illustrated Roman Face Cards · Single-Player AI &amp; Authoritative Rust WebSocket 1v1</div>
-          <h3>IMPERIUM ROYALE</h3>
-          <p>Build your 8-card Roman battle deck with Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire. Fight across the twin Tiber River bridges against tactical Roman Legates solo or duel live players on a 20Hz pure-Rust backend.</p>
+          <div class="dg-meta">#1 Dilly AI ($DLAI) · #2 Dilly Gaming ($DLYG) · #3 Dilly Deli ($DELI) · Kalshi YES/NO · Live Empire Tycoon IPOs</div>
+          <h3>DILLY EXCHANGE (DX)</h3>
+          <p>Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet Kalshi YES/NO event contracts, and buy shares directly into live Empire Tycoon players' companies via a dedicated pure-Rust exchange backend.</p>
           <div class="dg-actions">
-            <a class="btn big" href="rome-royale/index.html">▶ Play Now</a>
+            <a class="btn big" href="dilly-exchange/index.html">📈 Launch Terminal</a>
+            <a class="btn ghost small" href="empire-tycoon/index.html">🏛️ Open Empire Tycoon</a>
           </div>
         </div>
       </article>
@@ -102,14 +103,29 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="empire-tycoon/index.html">
           <img src="img/empire-tycoon.jpg" width="1280" height="720" loading="lazy" alt="Empire Tycoon 3D idle business simulator">
-          <span class="dg-badge gold">3D IDLE BUSINESS SIM</span>
+          <span class="dg-badge gold">3D IDLE BUSINESS SIM · DX LIVE BRIDGE</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Shared Stock Exchange · EP Vault</div>
+          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Integrated Dilly Exchange · EP Vault</div>
           <h3>EMPIRE TYCOON</h3>
-          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a Three.js 3D metropolis rise across 8 districts, gild franchises ×7.77 &amp; collect luxury suits in the Empire Points Vault, and team up or race live in Rust Multiplayer Syndicates.</p>
+          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a Three.js 3D metropolis rise across 8 districts, gild franchises ×7.77 &amp; collect luxury suits in the Empire Points Vault, and auto-IPO your company live onto Dilly Exchange while trading $DLAI, $DLYG &amp; Kalshi contracts.</p>
           <div class="dg-actions">
             <a class="btn" href="empire-tycoon/index.html">▶ Play Now</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game">
+        <a class="dg-shot" href="rome-royale/index.html">
+          <img src="img/rome-royale.jpg" width="1280" height="720" loading="lazy" alt="Imperium Royale Roman Clash card arena game">
+          <span class="dg-badge gold">CLASH OF ROME · RUST PvP</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">16 Illustrated Roman Face Cards · Single-Player AI &amp; Authoritative Rust WebSocket 1v1</div>
+          <h3>IMPERIUM ROYALE</h3>
+          <p>Build your 8-card Roman battle deck with Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire. Fight across the twin Tiber River bridges against tactical Roman Legates solo or duel live players on a 20Hz pure-Rust backend.</p>
+          <div class="dg-actions">
+            <a class="btn" href="rome-royale/index.html">▶ Play Now</a>
           </div>
         </div>
       </article>
