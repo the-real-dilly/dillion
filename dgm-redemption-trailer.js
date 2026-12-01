@@ -3,8 +3,8 @@
 // 56-SECOND HYBRID LIVE-ACTION CGI + REAL-TIME 3D GAMEPLAY TRAILER
 //  - Dramatic Hollywood narrative arc: Dilly gives up a life of crime
 //    in Los Pepinos, turns in his cherry-red convertible keys to
-//    Admiral Brine, suits up on USS Gherkin CVN-69, and leads the
-//    assault on Tomato Island's Chernobyl Reactor #4 & Piss Nuke Plant
+//    Admiral Brine, suits up on DNS Gherkin PCV-69, and leads the
+//    assault on Tomato Island's Red Vine Power Station & Tomato Nuke Works
 //    to save the city he loves!
 //  - Seamlessly intercuts 6 photorealistic 16:9 Live-Action + CGI IMAX
 //    cinema frames (with Ken Burns anamorphic drift, 35mm film grain,
@@ -97,7 +97,7 @@ function initRedemptionTrailer() {
       <div style="color:#fde047;font-size:clamp(16px,2vw,23px);letter-spacing:3.2px;font-weight:800;margin:10px 0 24px;">HE GAVE UP CRIME TO SAVE THE CITY HE LOVES.</div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
         <button id="dgm-rt-end-inv" style="cursor:pointer;background:linear-gradient(90deg,#dc2626,#f97316);color:#fff;border:none;border-radius:10px;padding:12px 24px;font:900 18px inherit;letter-spacing:1px;box-shadow:0 8px 26px rgba(220,38,38,0.45);">🍅 INVADE TOMATO ISLAND</button>
-        <button id="dgm-rt-end-nuke" style="cursor:pointer;background:linear-gradient(90deg,#eab308,#f59e0b);color:#090d16;border:none;border-radius:10px;padding:12px 22px;font:900 18px inherit;letter-spacing:1px;">☢️ OPERATION PISS NUKE</button>
+        <button id="dgm-rt-end-nuke" style="cursor:pointer;background:linear-gradient(90deg,#f97316,#dc2626);color:#090d16;border:none;border-radius:10px;padding:12px 22px;font:900 18px inherit;letter-spacing:1px;">☢️ OPERATION RED GIANT</button>
         <button id="dgm-rt-end-replay" style="cursor:pointer;background:#1e293b;color:#fde047;border:1.5px solid #facc15;border-radius:10px;padding:12px 20px;font:800 17px inherit;">↻ REPLAY</button>
         <button id="dgm-rt-end-exit" style="cursor:pointer;background:rgba(255,255,255,0.1);color:#f8fafc;border:1px solid rgba(255,255,255,0.3);border-radius:10px;padding:12px 18px;font:800 17px inherit;">✕ EXIT</button>
       </div>
@@ -362,13 +362,13 @@ function initRedemptionTrailer() {
       const cx = lerp(115, 22, u), cy = lerp(18, 42, u), cz = lerp(495, 385, u);
       C.camOverride = [cx, cy, cz, lerp(110, -25, u), lerp(20, 26, u), lerp(280, -140, u), 48];
     } else if (t < 19.0) {
-      // SCENE 3 [LIVE-ACTION + CGI]: Stunned beachgoers on Pepino Boardwalk watching Tomato Island & Chernobyl pillar!
+      // SCENE 3 [LIVE-ACTION + CGI]: Stunned beachgoers on Pepino Boardwalk watching Tomato Island & the Red Vine glow beam!
       const u = (t - 12.5) / 6.5;
       if (T.sceneIdx !== 2) {
         enterScene(2, "LIVE-ACTION + CGI · PEPINO BEACH", true,
           "UNTIL TOMATO ISLAND CAME TO BURN IT DOWN.",
-          "CHERNOBYL REACTOR #4 · THE PISS NUKE · AN INVASION FLEET",
-          `<span style="color:#f87171;">EMERGENCY BROADCAST:</span> "Hostile warships inbound from Tomato Island — radiation spiking at Reactor #4..."`,
+          "A LEAKY POWER STATION · THE RED GIANT · AN INVASION FLEET",
+          `<span style="color:#f87171;">EMERGENCY BROADCAST:</span> "Hostile warships inbound from Tomato Island — radiation spiking at the Red Vine Power Station..."`,
           "Until Tomato Island came to burn it down."
         );
       }
@@ -386,10 +386,10 @@ function initRedemptionTrailer() {
       }
       showLiveAction(SHOTS.s3, 1.04, 1.16, 1.0, -0.8, 0.4, -0.4, u, 0.45);
     } else if (t < 31.5) {
-      // SCENE 5 [LIVE-ACTION + CGI]: USS Gherkin CVN-69 Flight Deck — Dilly suits up in front of F-14D afterburners!
+      // SCENE 5 [LIVE-ACTION + CGI]: DNS Gherkin PCV-69 Flight Deck — Dilly suits up in front of PK-14D afterburners!
       const u = (t - 26.0) / 5.5;
       if (T.sceneIdx !== 4) {
-        enterScene(4, "LIVE-ACTION + CGI · USS GHERKIN CVN-69", true,
+        enterScene(4, "LIVE-ACTION + CGI · DNS GHERKIN PCV-69", true,
           "ONE OUTLAW. ONE LAST MISSION.",
           "FOR EVERY STREET, EVERY PIER, EVERY PICKLE",
           `<span style="color:#fde047;">DILLY:</span> "If anybody's gonna tear up Los Pepinos, it's me. Nobody touches my city."`,
@@ -398,15 +398,15 @@ function initRedemptionTrailer() {
       }
       showLiveAction(SHOTS.s4, 1.02, 1.14, 0, 0, 1.2, -1.2, u, 0.72);
     } else if (t < 36.5) {
-      // SCENE 6 [LIVE IN-ENGINE 3D GAMEPLAY]: Screaming low over Tomato Island, Tomatograd & Chernobyl Reactor #4!
+      // SCENE 6 [LIVE IN-ENGINE 3D GAMEPLAY]: Screaming low over Tomato Island, Tomatograd & the Red Vine Power Station!
       const u = (t - 31.5) / 5.0;
       if (T.sceneIdx !== 5) {
         setFocus(740, 1320);
         if (window.DGM && window.DGM.living_set) window.DGM.living_set({ clock: 15.2, weather: "clear" });
         enterScene(5, "IN-ENGINE 3D GAMEPLAY · TOMATO ISLAND", false,
           "STORM TOMATOGRAD.",
-          "BREACH CHERNOBYL REACTOR #4 · DESTROY THE PISS NUKE",
-          `<span style="color:#4ade80;">BRINE ACTUAL (RADIO):</span> "All units weapons free! Dilly's Tomcat is screaming straight through Tomatograd's flak!"`,
+          "BREACH RED VINE BLOCK 2 · STOP THE RED GIANT",
+          `<span style="color:#4ade80;">BRINE ACTUAL (RADIO):</span> "All units weapons free! Dilly's Dillcat is screaming straight through Tomatograd's flak!"`,
           "Storm Tomato Island. Breach Reactor four."
         );
       }
@@ -418,11 +418,11 @@ function initRedemptionTrailer() {
       if (Math.random() < dt * 24) spawnQ(1, fx + (Math.random() - 0.5) * 3, fy - 1, fz - 8, (Math.random() - 0.5) * 10, -4, -10, 1.8, 1.4, 1, 0.85, 0.35, 5, 0.8);
       C.camOverride = [fx - 34, fy + 16, fz - 38, lerp(695, 885, u), 34, lerp(1305, 1445, u), 54];
     } else if (t < 41.0) {
-      // SCENE 7 [LIVE-ACTION + CGI]: High-G F-14D Cockpit Dive with Cherenkov Beam & HUD glowing on Dilly's brow!
+      // SCENE 7 [LIVE-ACTION + CGI]: High-G PK-14D Cockpit Dive with Cherenkov Beam & HUD glowing on Dilly's brow!
       const u = (t - 36.5) / 4.5;
       if (T.sceneIdx !== 6) {
         enterScene(6, "LIVE-ACTION + CGI · HIGH-G COCKPIT DIVE", true,
-          "3.6 ROENTGEN? NOT TODAY.",
+          "MAXIMUM ZEST? NOT TODAY.",
           "LOCKED ONTO THE REACTOR CORE",
           `<span style="color:#fde047;">DILLY:</span> "Fox Two! Putting it straight down the reactor shaft... THIS IS FOR LOS PEPINOS!!"`,
           "This is for Los Pepinos!", "#000"
@@ -430,19 +430,19 @@ function initRedemptionTrailer() {
       }
       showLiveAction(SHOTS.s5, 1.03, 1.18, 0, 0, 0, 0, u, 0.95);
     } else if (t < 45.5) {
-      // SCENE 8 [LIVE-ACTION + CGI CLIMAX]: F-14D pulling up in flares as Chernobyl & Piss Nuke erupt behind!
+      // SCENE 8 [LIVE-ACTION + CGI CLIMAX]: PK-14D pulling up in flares as the power station & Nuke Works erupt behind!
       const u = (t - 41.0) / 4.5;
       if (T.sceneIdx !== 7) {
         enterScene(7, "LIVE-ACTION + CGI · TOTAL MELTDOWN", true,
           "FOR THE CITY HE LOVES.",
-          "CHERNOBYL REACTOR #4 & PISS NUKE OBLITERATED",
+          "RED VINE BLOCK 2 & THE RED GIANT OBLITERATED",
           `<span style="color:#38bdf8;">ADMIRAL BRINE:</span> "BULLSEYE!! Both reactors just went critical — you actually did it, kid!!"`,
           "Direct hit! Both reactors are gone!", "#fff"
         );
       }
       showLiveAction(SHOTS.s6, 1.15, 1.02, -1.5, 0.5, -1.0, 0.5, u, 1.0);
     } else if (t < 50.5) {
-      // SCENE 9 [LIVE IN-ENGINE 3D GAMEPLAY FINALE]: Real 3D Piss Nuke Mushroom Cloud + Cherenkov Beam + F-14D Climb!
+      // SCENE 9 [LIVE IN-ENGINE 3D GAMEPLAY FINALE]: Real 3D Mushroom Cloud + Glow Beam + PK-14D Climb!
       const u = (t - 45.5) / 5.0;
       if (T.sceneIdx !== 8) {
         setFocus(785, 1465);

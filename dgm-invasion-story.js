@@ -1,6 +1,6 @@
 // =====================================================================
 // DILLY GONE MAD — INVASION OF PEPINO BEACH: story layer
-//  Builds on the existing saga (Operation Last Light, the Red Octomato,
+//  Builds on the existing saga (Operation Red Giant, the Red Octomato,
 //  Tomatograd, Admiral Ketchupov) with a letterboxed briefing cutscene,
 //  named original characters, radio beats tied to battle events and a
 //  victory / defeat epilogue. Comedic, pickle-vs-tomato, no gore.
@@ -67,7 +67,7 @@ function initStory() {
   const S = { active: false, t: 0, lineIdx: -1, epi: null };
   const BRIEF_LINES = [
     [0.4, "brine", "All stations, this is Admiral Brine. Radar's lit up on the southern horizon… and I mean <b>lit up</b>."],
-    [5.4, "ketch", "Attention, pickle people! This is <b>Grand Admiral Marinaro Ketchupov</b>. After the Red Octomato <i>incident</i> and that Operation Last Light business, I have come for revenge — and your boardwalk."],
+    [5.4, "ketch", "Attention, pickle people! This is <b>Grand Admiral Marinaro Ketchupov</b>. After the Red Octomato <i>incident</i> and that Operation Red Giant business, I have come for revenge — and your boardwalk."],
     [10.4, "passata", "Admiral, the hat is blocking the bridge window again."],
     [12.6, "ketch", "Silence, Passata! First my <b>Blackjar bombers</b> soften them up for three minutes. Then the hovercraft land. Mwah-ha-<i>ketchup</i>!"],
     [17.6, "gunny", "Flak guns and Brine Shield launchers are dug in on Pepino Beach, Admiral. We just need Dilly down here."],
