@@ -354,7 +354,7 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
             if (remaining.length !== open.length) {
               set({ openBets: remaining });
               if (payout > 0) {
-                useGameStore.getState().receiveCashGift(String(payout), `Dilly Exchange Kalshi (${outcome})`);
+                useGameStore.getState().receiveCashGift(String(payout), `Dilly Exchange · DillyCast (${outcome})`);
               }
             }
           }
@@ -428,7 +428,7 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
       dxWs.send(JSON.stringify({ type: 'bet_kalshi', marketId, side, contracts }));
     }
     useGameStore.getState().pushNotification(
-      `Kalshi ${side} Bought!`,
+      `DillyCast ${side} Bought!`,
       `${contracts} contracts @ ${Math.round(entryPrice * 100)}¢ (Pays ${formatMoney(contracts)} if ${side})`,
       'gold',
     );

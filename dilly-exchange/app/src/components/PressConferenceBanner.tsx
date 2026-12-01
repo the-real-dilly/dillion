@@ -34,7 +34,7 @@ export const PressConferenceBanner: React.FC<PressConferenceBannerProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-400 truncate">
-              Stand by for live CEO Fake Press Conferences — big announcements shock stock candles &amp; settle Kalshi contracts!
+              Stand by for live CEO Fake Press Conferences — big announcements shock stock candles &amp; settle DillyCast contracts!
             </p>
           </div>
         </div>
@@ -144,7 +144,7 @@ export const PressConferenceBanner: React.FC<PressConferenceBannerProps> = ({
             onClick={onJumpKalshi}
             className="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 text-xs font-extrabold cursor-pointer"
           >
-            Bet Kalshi YES/NO
+            Bet DillyCast YES/NO
           </button>
         </div>
       </div>

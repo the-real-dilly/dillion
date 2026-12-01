@@ -1,4 +1,4 @@
-//! Dilly Exchange (DX) — Dedicated Zero-Dependency Rust Stock Market & Kalshi Prediction Server
+//! Dilly Exchange (DX) — Dedicated Zero-Dependency Rust Stock Market & DillyCast Prediction Server
 //!
 //! Default Port: 8087 (ws://127.0.0.1:8087, GET /health, GET /api/market, GET /api/leaderboard)
 
@@ -62,7 +62,7 @@ impl ExchangeState {
         for (name, nw, rank) in [
             ("Dill Buffett", 2_450_000.0, "Exchange Sovereign"),
             ("Brine Capital LP", 1_180_000.0, "Hedge Fund Titan"),
-            ("Kalshi Queen", 640_000.0, "Quant Shark"),
+            ("DillyCast Queen", 640_000.0, "Quant Shark"),
             ("Option Pickle", 315_000.0, "Floor Trader"),
         ] {
             leaderboard.insert(
