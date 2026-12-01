@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261130223811";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261201000606";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -9691,7 +9691,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     #dgm-exp-bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:950;display:none;gap:8px;align-items:center;font-family:system-ui,-apple-system,sans-serif;}
     .dgm-pill{background:rgba(12,14,18,.86);color:#f8fafc;border:1px solid rgba(250,204,21,.45);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;letter-spacing:.4px;cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 6px 20px rgba(0,0,0,.45);transition:.15s;}
     .dgm-pill:hover{background:#facc15;color:#09090b;transform:translateY(-1px);}
-    #dgm-exp-menu{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:960;display:none;background:rgba(12,14,18,.94);border:1px solid rgba(250,204,21,.4);border-radius:16px;padding:12px;width:320px;box-shadow:0 18px 48px rgba(0,0,0,.65);backdrop-filter:blur(14px);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;}
+    #dgm-exp-menu{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:960;display:none;background:rgba(12,14,18,.94);border:1px solid rgba(250,204,21,.4);border-radius:16px;padding:12px;width:360px;max-height:78vh;overflow-y:auto;box-shadow:0 18px 48px rgba(0,0,0,.65);backdrop-filter:blur(14px);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;}
     #dgm-exp-menu h4{margin:6px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#facc15;}
     .dgm-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;}
     .dgm-btn{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#f8fafc;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;text-align:left;transition:.14s;}
@@ -9737,6 +9737,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     </div>
     <h4>Military · Fort Brinewater, Gherkin Field &amp; CVN-69</h4>
     <div class="dgm-grid">
+      <button class="dgm-btn" data-veh="destroyer">🚢 USS Dill Burke (DDG-42)</button>
+      <button class="dgm-btn" data-veh="apache">🚁 AH-64D Pickle Apache</button>
+      <button class="dgm-btn" data-veh="b2">🖤 B-2 Spirit Stealth Bomber</button>
       <button class="dgm-btn" data-veh="tank">🪖 Brinebreaker MBT</button>
       <button class="dgm-btn" data-veh="f14">🛩️ F-14D Tomcat (Carrier)</button>
       <button class="dgm-btn" data-veh="jet">🛩️ DW-1 Dillwing</button>
@@ -10566,10 +10569,14 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261130223811"></script>
-<script type="module" src="dgm-world-detail.js?v=20261130223811"></script>
-<script type="module" src="dgm-setpieces.js?v=20261130223811"></script>
-<script type="module" src="dgm-battle.js?v=20261130223811"></script>
-<script type="module" src="dgm-piss-nuke.js?v=20261130223811"></script>
+<script type="module" src="dgm-military.js?v=20261201000606"></script>
+<script type="module" src="dgm-world-detail.js?v=20261201000606"></script>
+<script type="module" src="dgm-setpieces.js?v=20261201000606"></script>
+<script type="module" src="dgm-battle.js?v=20261201000606"></script>
+<script type="module" src="dgm-piss-nuke.js?v=20261201000606"></script>
+<script type="module" src="dgm-comms-world.js?v=20261201000606"></script>
+<script type="module" src="dgm-warships-air.js?v=20261201000606"></script>
+<script type="module" src="dgm-carrier-ops.js?v=20261201000606"></script>
+<script type="module" src="dgm-red-octomato.js?v=20261201000606"></script>
 </body>
 </html>

@@ -801,7 +801,283 @@ export function makeEnemyKit(C) {
     return root;
   }
 
-  const kit = { tankT90, apcBTR82, trooperRu, landingCraft, su35, su57, tu160, sovremenny, typhoon, ketchupov, samSite, patriotBattery, allyF14, allyF22, M };
+  // =================================================================== KA-52 "ALLIGATOR" ATTACK HELICOPTER (Coaxial Twin-Rotor)
+  function ka52() {
+    const root = new THREE.Group();
+    const SHK = 0x383f47, DK = 0x20252b, RED = 0xb91c1c, STL = 0x4b5563;
+    const S = [[6.8, 0.06, 0.08, 0, -0.08], [5.8, 0.52, 0.42, -0.04, -0.45], [4.0, 0.96, 0.72, 0.04, -0.68], [1.4, 1.08, 0.96, 0.14, -0.74], [-2.2, 0.92, 0.88, 0.08, -0.62], [-6.8, 0.36, 0.42, 0, -0.26], [-8.4, 0.20, 0.30, 0, -0.18]];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, SHK)];
+    // Twin side turbine nacelles + exhaust baffles + stub weapons wings
+    for (const s of [-1, 1]) {
+      p.push(box(s * 1.15, 0.62, -0.4, 0.62, 0.68, 3.6, DK));
+      p.push(P(wing({ x: s * 1.0, y: 0.18, zLE: 0.8, zTE: -1.4, t: 0.24 }, { x: s * 3.8, y: -0.05, zLE: -0.2, zTE: -1.3, t: 0.08 }), null, SHK));
+      // 6-tube Vikhr ATGM rack + S-8 rocket pod under each wing!
+      p.push(cylZ(s * 2.1, -0.28, -0.1, 0.26, 1.6, STL), box(s * 3.1, -0.26, -0.3, 0.56, 0.38, 1.9, DK));
+      p.push(cylX(s * 0.85, -1.05, 1.6, 0.28, 0.22, 0x141517)); // main wheels
+    }
+    p.push(sph(0, -0.46, 5.2, 0.34, 0.30, 0.34, 0x111827)); // chin GOES-451 FLIR ball
+    p.push(cylZ(0.85, -0.52, 3.2, 0.08, 2.4, 0x1f2937)); // starboard 30mm 2A42 autocannon!
+    // Swept vertical tailfin + horizontal stabilizer w/ endplates
+    p.push(P(fin(0.2, 2.5, -6.2, -8.3, -7.8, -8.9, 0.20, 0.08), null, SHK));
+    p.push(box(0, 0.45, -7.8, 3.4, 0.14, 0.9, SHK));
+    for (const s of [-1, 1]) p.push(box(s * 1.68, 0.45, -7.8, 0.12, 0.95, 0.85, RED));
+    // Rotor mast shaft
+    p.push(cyl(0, 1.9, 0.2, 0.18, 2.0, STL));
+    mesh(p, M.camo, root);
+    const can = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10, 0, PI * 2, 0, HP), M.canopy);
+    can.scale.set(0.84, 0.62, 1.95); can.position.set(0, 0.58, 3.0); root.add(can);
+    for (const s of [-1, 1]) decal(starMat, root, s * 0.14, 1.45, -7.6, 0.85, 0.85, 0, s * HP, 0);
+    // Iconic Kamov dual counter-rotating coaxial 3-blade rotors!
+    const mkRot = (ry) => {
+      const rg = new THREE.Group(); rg.position.set(0, ry, 0.2);
+      const rp = [cyl(0, 0, 0, 0.36, 0.22, DK)];
+      for (let i = 0; i < 3; i++) {
+        const a = i * (PI * 2 / 3);
+        rp.push(box(Math.sin(a) * 3.1, 0, Math.cos(a) * 3.1, 0.32, 0.05, 6.0, 0x181c22, 0, a));
+        rp.push(box(Math.sin(a) * 5.8, 0, Math.cos(a) * 5.8, 0.33, 0.06, 0.45, 0xfacc15, 0, a));
+      }
+      mesh(rp, M.plain, rg); root.add(rg); return rg;
+    };
+    const rotTop = mkRot(2.85), rotBot = mkRot(2.15);
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false }));
+    badge.position.set(0, 4.6, 0); root.add(badge);
+    root.userData = { rotTop, rotBot, badge };
+    return root;
+  }
+
+  // =================================================================== MI-26 "HALO" HEAVY TRANSPORT HELICOPTER
+  function mi26() {
+    const root = new THREE.Group();
+    const OLV = 0x525d49, GY = 0x6c757d, DK = 0x262b30;
+    const S = [[11.5, 0.15, 0.1, 0, -0.3], [10.4, 1.4, 1.2, 0.1, -1.2], [7.8, 2.25, 2.15, 0.2, -1.75], [2.0, 2.4, 2.25, 0.15, -1.85], [-4.5, 2.2, 2.1, 0.1, -1.55], [-8.8, 1.1, 1.5, 0.4, -0.2], [-15.8, 0.45, 1.15, 0.6, 0.35]];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, OLV)];
+    // Twin huge Lotarev D-136 overhead engine cowlings + rotor gearbox doghouse
+    p.push(box(0, 2.75, 1.4, 2.4, 1.25, 7.6, DK));
+    for (const s of [-1, 1]) {
+      p.push(cylZ(s * 0.92, 2.78, 5.1, 0.48, 0.9, 0x111317), cylZ(s * 0.92, 2.72, -2.5, 0.44, 0.9, 0x3b3532));
+      p.push(box(s * 2.1, -1.25, -1.0, 0.85, 1.0, 2.8, GY), cylX(s * 2.35, -2.15, -1.0, 0.56, 0.52, 0x141517));
+    }
+    p.push(cylX(0, -2.15, 7.8, 0.44, 0.65, 0x141517)); // nose twin wheel
+    p.push(P(fin(1.0, 5.2, -13.4, -16.4, -15.6, -17.4, 0.42, 0.16), null, OLV));
+    p.push(box(0, 1.8, -14.8, 4.6, 0.20, 1.1, OLV));
+    mesh(p, M.camo, root);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.05, 1.6), M.canopy); glass.position.set(0, 1.05, 9.6); glass.rotation.x = 0.25; root.add(glass);
+    for (const s of [-1, 1]) decal(starMat, root, s * 0.24, 3.4, -15.6, 1.5, 1.5, 0, s * HP, 0);
+    // Hinged rear clamshell troop-drop ramp!
+    const ramp = new THREE.Group(); ramp.position.set(0, -1.55, -5.0);
+    mesh([box(0, 0.75, -1.9, 2.8, 0.24, 3.8, GY)], M.metal, ramp); root.add(ramp);
+    // Colossal 8-blade Mi-26 main rotor!
+    const mainRot = new THREE.Group(); mainRot.position.set(0, 3.85, 1.2);
+    const mr = [cyl(0, 0, 0, 0.75, 0.45, DK)];
+    for (let i = 0; i < 8; i++) {
+      const a = i * (PI / 4);
+      mr.push(box(Math.sin(a) * 6.4, 0, Math.cos(a) * 6.4, 0.42, 0.06, 12.6, 0x1d2229, 0, a));
+    }
+    mesh(mr, M.plain, mainRot); root.add(mainRot);
+    const tailRot = new THREE.Group(); tailRot.position.set(0.65, 4.6, -16.2);
+    const tr = [cylX(0, 0, 0, 0.28, 0.3, DK)];
+    for (let i = 0; i < 5; i++) {
+      const a = i * (PI * 2 / 5);
+      tr.push(box(0, Math.sin(a) * 1.45, Math.cos(a) * 1.45, 0.08, 0.24, 2.8, 0x181c22, a, 0));
+    }
+    mesh(tr, M.plain, tailRot); root.add(tailRot);
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xf97316, toneMapped: false }));
+    badge.position.set(0, 6.2, 1.2); root.add(badge);
+    root.userData = { mainRot, tailRot, ramp, badge };
+    return root;
+  }
+
+  // =================================================================== ARMORED TOMATO WAR TRAIN BOSS (Locomotive + Turret Cars)
+  function warTrainLoco() {
+    const root = new THREE.Group();
+    const CRM = 0x7f1d1d, STL = 0x2c323b, DK = 0x16191e, GLD = 0xfacc15;
+    const p = [
+      box(0, 1.4, 0, 3.8, 1.1, 16.4, DK), // armored underframe
+      box(0, 3.1, -0.4, 3.6, 2.4, 14.2, CRM), // riveted red-steel armored body
+      box(0, 3.3, 6.2, 3.2, 2.2, 2.8, STL, 0.24), // sloped front glacis armor
+      // Giant V-shaped steel ramming plow on nose!
+      box(-0.9, 1.2, 8.5, 2.1, 1.8, 0.35, STL, -0.18, 0.42),
+      box(0.9, 1.2, 8.5, 2.1, 1.8, 0.35, STL, -0.18, -0.42),
+      // Raised armored command cab + viewing slits + exhaust stack
+      box(0, 4.75, 2.2, 3.3, 1.4, 4.4, STL),
+      box(0, 4.85, 4.42, 2.5, 0.38, 0.12, 0xfef08a), // armored cab visor glow
+      cyl(0, 5.2, -3.5, 0.52, 2.4, DK), // heavy diesel stack
+      box(0, 4.42, -0.4, 3.66, 0.18, 14.3, GLD) // gold trim stripe
+    ];
+    for (const s of [-1, 1]) {
+      p.push(box(s * 1.94, 1.2, 0, 0.24, 1.35, 14.8, STL)); // armored wheel skirts
+      for (const wz of [-5.8, -3.8, -1.8, 1.8, 3.8, 5.8]) p.push(cylX(s * 1.62, 0.62, wz, 0.62, 0.28, 0x111317));
+    }
+    mesh(p, M.hull, root);
+    for (const s of [-1, 1]) {
+      decal(textMat("KETCHUP EXPRESS", "#fde047", 512, 96, 52, "#7f1d1d"), root, s * 1.82, 3.1, -1.2, 7.2, 1.3, 0, s * HP, 0);
+      decal(starMat, root, s * 1.67, 4.75, 2.2, 1.15, 1.15, 0, s * HP, 0);
+    }
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3b3b, toneMapped: false }));
+    hl.position.set(0, 3.9, 7.6); root.add(hl);
+    // Rotating Roof Twin-Autocannon Turret!
+    const turret = new THREE.Group(); turret.position.set(0, 4.45, -5.0);
+    mesh([cyl(0, 0.45, 0, 1.2, 0.85, STL), cylZ(-0.28, 0.55, 1.8, 0.10, 3.0, DK), cylZ(0.28, 0.55, 1.8, 0.10, 3.0, DK)], M.metal, turret);
+    root.add(turret);
+    root.userData = { turret };
+    return root;
+  }
+
+  function warTrainCar(kind = "tank") {
+    const root = new THREE.Group();
+    const CRM = 0x7f1d1d, STL = 0x333a44, DK = 0x181c22;
+    const p = [
+      box(0, 1.25, 0, 3.7, 0.9, 15.6, DK),
+      box(0, 2.25, -7.5, 3.7, 1.3, 0.45, CRM), box(0, 2.25, 7.5, 3.7, 1.3, 0.45, CRM)
+    ];
+    for (const s of [-1, 1]) {
+      p.push(box(s * 1.78, 2.25, 0, 0.24, 1.3, 15.2, CRM));
+      for (const wz of [-5.4, -3.6, 3.6, 5.4]) p.push(cylX(s * 1.56, 0.58, wz, 0.58, 0.26, 0x111317));
+    }
+    mesh(p, M.hull, root);
+    const turret = new THREE.Group(); turret.position.set(0, 1.8, 0);
+    if (kind === "aa") {
+      const tp = [box(0, 0.85, 0, 2.5, 1.35, 2.8, STL), box(0, 1.85, -0.8, 1.8, 0.85, 0.3, 0x64748b)]; // ZSU radar dish
+      for (const sx of [-0.45, -0.15, 0.15, 0.45]) tp.push(cylZ(sx, 1.15, 1.8, 0.07, 3.2, DK, -0.35));
+      mesh(tp, M.metal, turret);
+    } else {
+      mesh([
+        box(0, 0.85, 0, 2.8, 1.05, 3.2, STL),
+        box(0, 0.85, 1.65, 2.2, 0.85, 0.65, STL, 0.25),
+        box(0, 1.48, -0.4, 1.1, 0.35, 1.2, DK),
+        cylZ(0, 0.95, 3.2, 0.13, 5.6, DK), cylZ(0, 0.95, 3.5, 0.20, 0.9, CRM)
+      ], M.metal, turret);
+    }
+    root.add(turret);
+    root.userData = { turret };
+    return root;
+  }
+
+  // =================================================================== PLAYABLE AH-64D APACHE ("PICKLE APACHE")
+  function apacheModel() {
+    const root = new THREE.Group();
+    const OLV = 0x3b4932, DK = 0x1d231c, GLD = 0xfacc15, STL = 0x374151;
+    const S = [[6.8, 0.12, 0.18, 0, -0.22], [5.4, 0.56, 0.52, -0.05, -0.58], [3.6, 0.82, 0.92, 0.05, -0.78], [0.8, 0.94, 1.12, 0.15, -0.85], [-2.4, 0.78, 0.95, 0.05, -0.68], [-7.8, 0.28, 0.42, 0, -0.22], [-9.2, 0.16, 0.30, 0, -0.16]];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, OLV)];
+    // Side EFAB avionics sponsons + twin T700 turbine pods + stub wings + Hellfires & Hydra pods
+    for (const s of [-1, 1]) {
+      p.push(box(s * 0.96, -0.45, 1.2, 0.55, 0.65, 4.4, OLV));
+      p.push(cylZ(s * 1.15, 0.65, -0.4, 0.36, 3.0, DK));
+      p.push(P(wing({ x: s * 0.88, y: 0.08, zLE: 0.9, zTE: -1.1, t: 0.22 }, { x: s * 3.15, y: -0.12, zLE: 0.1, zTE: -1.0, t: 0.08 }), null, OLV));
+      p.push(cylZ(s * 1.85, -0.35, 0.0, 0.25, 1.45, STL)); // 19-tube Hydra-70 rocket pod
+      for (const mx of [2.55, 2.90]) p.push(...missile(s * mx, -0.36, 0.1, 1.7, 0.09, 0x181b20, GLD)); // AGM-114 Hellfire rails!
+      p.push(cylX(s * 1.05, -1.25, 1.4, 0.30, 0.24, 0x141517));
+    }
+    p.push(cylX(0, -0.58, -8.8, 0.18, 0.16, 0x141517)); // tailwheel
+    p.push(box(0, -0.25, 6.2, 0.72, 0.58, 0.95, DK), sph(0, -0.28, 6.72, 0.22, 0.20, 0.16, 0x38bdf8)); // TADS/PNVS nose turret!
+    p.push(P(fin(0.2, 2.6, -7.2, -9.2, -8.5, -9.8, 0.24, 0.08), null, OLV));
+    p.push(box(0, 0.55, -8.6, 2.8, 0.12, 0.72, OLV)); // low stabilator
+    mesh(p, M.camo, root);
+    // Stepped tandem flat-pane armored glass canopy + Pilot & Gunner helmets!
+    const can = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.88, 3.4), M.canopy); can.position.set(0, 0.95, 2.3); can.rotation.x = 0.16; root.add(can);
+    mesh([sph(0, 1.05, 3.0, 0.18, 0.20, 0.18, 0x4ade80), sph(0, 1.24, 1.6, 0.18, 0.20, 0.18, 0xfacc15)], M.plain, root);
+    // Under-chin M230 30mm Chain Gun!
+    const gun = new THREE.Group(); gun.position.set(0, -0.92, 4.4);
+    mesh([box(0, 0, 0, 0.34, 0.34, 0.8, DK), cylZ(0, -0.05, 1.15, 0.06, 2.0, 0x181b20)], M.metal, gun);
+    root.add(gun);
+    // 4-Blade Main Rotor + iconic AH-64D AN/APG-78 Longbow Mast Radar Cheese-Wheel!
+    const mainRot = new THREE.Group(); mainRot.position.set(0, 2.25, 0.3);
+    const mr = [cyl(0, -0.3, 0, 0.22, 0.9, STL), cyl(0, 0.42, 0, 0.72, 0.42, OLV), cyl(0, 0.42, 0, 0.76, 0.10, GLD)];
+    for (let i = 0; i < 4; i++) {
+      const a = i * HP;
+      mr.push(box(Math.sin(a) * 3.8, 0, Math.cos(a) * 3.8, 0.34, 0.05, 7.4, 0x181c22, 0, a));
+      mr.push(box(Math.sin(a) * 7.2, 0, Math.cos(a) * 7.2, 0.35, 0.06, 0.48, GLD, 0, a));
+    }
+    mesh(mr, M.plain, mainRot); root.add(mainRot);
+    // Iconic X-shaped scissors tail rotor!
+    const tailRot = new THREE.Group(); tailRot.position.set(-0.45, 2.15, -9.1);
+    const tr = [cylX(0, 0, 0, 0.20, 0.22, DK)];
+    for (const a of [0.35, 1.5, 3.49, 4.64]) tr.push(box(0, Math.sin(a) * 0.95, Math.cos(a) * 0.95, 0.06, 0.16, 1.85, 0x181c22, a, 0));
+    mesh(tr, M.plain, tailRot); root.add(tailRot);
+    for (const s of [-1, 1]) decal(textMat("DILLY ARMY", "#fde047", 256, 64, 34, "#2c3824"), root, s * 0.80, 0.18, -3.8, 2.6, 0.62, 0, s * HP, 0);
+    root.userData = { mainRot, tailRot, gun };
+    return root;
+  }
+
+  // =================================================================== PLAYABLE B-2 SPIRIT STEALTH FLYING-WING BOMBER
+  function b2Model() {
+    const root = new THREE.Group();
+    const STL = 0x262b33, DK = 0x171b21, GRN = 0x22c55e;
+    // True sawtooth-trailing-edge stealth flying wing (28m wingspan, 12m length)!
+    const S = [[6.8, 0.08, 0.12, 0, -0.10], [5.4, 1.85, 0.68, 0.05, -0.45], [2.6, 3.85, 1.12, 0.12, -0.68], [-0.8, 4.65, 1.05, 0.05, -0.70], [-3.8, 3.45, 0.62, 0, -0.45], [-6.2, 0.12, 0.08, 0, -0.08]];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, STL)];
+    for (const s of [-1, 1]) {
+      // Swept stealth wing panels creating the iconic double-W B-2 sawtooth trailing edge!
+      p.push(P(wing({ x: s * 2.4, y: 0.02, zLE: 4.4, zTE: -4.2, t: 0.72 }, { x: s * 8.2, y: -0.08, zLE: 0.6, zTE: -2.4, t: 0.34 }), null, STL));
+      p.push(P(wing({ x: s * 8.0, y: -0.08, zLE: 0.7, zTE: -2.4, t: 0.34 }, { x: s * 14.4, y: -0.18, zLE: -4.6, zTE: -6.4, t: 0.10 }), null, STL));
+      // Recessed dorsal serrated S-duct engine intakes + dark exhaust troughs
+      p.push(box(s * 3.1, 0.72, 0.8, 1.9, 0.55, 3.6, DK, 0, -s * 0.18));
+      p.push(box(s * 3.1, 0.52, -2.2, 1.65, 0.28, 2.2, 0x0b0e13));
+      // Subtle green stealth tactical wing chevron
+      p.push(P(wing({ x: s * 9.8, y: -0.02, zLE: -0.9, zTE: -2.0, t: 0.05 }, { x: s * 12.2, y: -0.12, zLE: -2.8, zTE: -3.7, t: 0.04 }), null, GRN));
+    }
+    mesh(p, M.air, root);
+    // Flush faceted tinted stealth cockpit canopy (4 iconic dark windshield panes!)
+    const can = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, PI * 2, 0, HP), M.gold);
+    can.scale.set(1.38, 0.58, 1.75); can.position.set(0, 0.78, 3.6); root.add(can);
+    // Animated split ventral rotary JDAM bomb-bay doors!
+    const bayL = new THREE.Group(); bayL.position.set(-1.1, -0.72, -0.4);
+    mesh([box(0.52, 0, 0, 1.04, 0.12, 4.8, DK)], M.plain, bayL); root.add(bayL);
+    const bayR = new THREE.Group(); bayR.position.set(1.1, -0.72, -0.4);
+    mesh([box(-0.52, 0, 0, 1.04, 0.12, 4.8, DK)], M.plain, bayR); root.add(bayR);
+    // Subtle recessed dorsal exhaust glow strips
+    const burners = [];
+    for (const s of [-1, 1]) {
+      const eg = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.14, 0.9), new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, toneMapped: false }));
+      eg.position.set(s * 3.1, 0.54, -3.1); root.add(eg); burners.push(eg);
+    }
+    root.userData = { bayL, bayR, burners };
+    return root;
+  }
+
+  // =================================================================== ORBITING KC-135 STRATOTANKER (Mid-Air Refueling!)
+  function kc135Model() {
+    const root = new THREE.Group();
+    const GY = 0xb8c2cc, GY2 = 0x8d99a6, DK = 0x1e252e, GLD = 0xfacc15;
+    const S = [[18.5, 0.1, 0.08, 0, -0.08], [16.5, 1.4, 1.35, 0, -1.3], [12.0, 2.05, 2.05, 0, -1.95], [0, 2.1, 2.1, 0, -2.0], [-11.5, 1.95, 1.95, 0, -1.8], [-17.5, 0.95, 1.15, 0.35, -0.35], [-19.8, 0.25, 0.55, 0.25, 0.1]];
+    const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, GY)];
+    for (const s of [-1, 1]) {
+      // Swept Boeing 707 / KC-135 wings (38m wingspan!) + 4 underslung CFM56 turbofan pods!
+      p.push(P(wing({ x: s * 1.9, y: -0.35, zLE: 5.5, zTE: -3.2, t: 0.85 }, { x: s * 19.2, y: 0.95, zLE: -6.8, zTE: -9.5, t: 0.22 }), null, GY));
+      p.push(P(wing({ x: s * 1.1, y: 0.45, zLE: -13.4, zTE: -17.6, t: 0.32 }, { x: s * 7.8, y: 0.72, zLE: -17.4, zTE: -19.2, t: 0.10 }), null, GY2));
+      for (const [ex, ey, ez] of [[6.8, -1.35, 2.6], [12.4, -0.75, -1.4]]) {
+        p.push(box(s * ex, ey + 0.95, ez - 0.5, 0.36, 1.25, 2.2, GY2));
+        p.push(cylZ(s * ex, ey, ez, 0.82, 3.8, GY2), cylZ(s * ex, ey, ez + 1.92, 0.68, 0.15, 0x0b0e13));
+      }
+    }
+    p.push(P(fin(1.5, 9.6, -11.8, -18.8, -16.8, -20.2, 0.58, 0.18), null, GY));
+    p.push(P(fin(7.8, 9.6, -15.6, -19.7, -16.8, -20.2, 0.62, 0.20), null, GLD));
+    mesh(p, M.air, root);
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.78, 1.4), M.canopy); cockpit.position.set(0, 0.95, 15.6); cockpit.rotation.x = 0.28; root.add(cockpit);
+    for (const s of [-1, 1]) decal(textMat("DILLY AIR FORCE · KC-135", "#0f172a", 512, 80, 34, "#e2e8f0"), root, s * 2.08, 0.45, 3.5, 9.8, 1.35, 0, s * HP, 0);
+    // Articulated Telescoping Flying Refueling Boom + Glowing Green Alignment Strip!
+    const boom = new THREE.Group(); boom.position.set(0, -1.45, -15.2);
+    const bp = [cylZ(0, 0, -5.8, 0.22, 11.6, 0x475569), box(0, 0.35, -7.8, 2.8, 0.14, 0.95, GLD)];
+    mesh(bp, M.metal, boom);
+    const tipGlow = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80, toneMapped: false }));
+    tipGlow.position.set(0, 0, -11.6); boom.add(tipGlow);
+    boom.rotation.x = 0.46; // angled 26° down behind tail ready for mid-air jet contact!
+    root.add(boom);
+    // Illuminated belly director light bar so pilots can line up cleanly!
+    const guideBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 6.2), new THREE.MeshBasicMaterial({ color: 0x22c55e, toneMapped: false }));
+    guideBar.position.set(0, -2.02, 2.0); root.add(guideBar);
+    const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false }));
+    strobe.position.set(0, 9.8, -18.5); root.add(strobe);
+    root.userData = { boom, strobe, tipGlow };
+    return root;
+  }
+
+  const kit = {
+    tankT90, apcBTR82, trooperRu, landingCraft, su35, su57, tu160,
+    sovremenny, typhoon, ketchupov, samSite, patriotBattery, allyF14, allyF22,
+    ka52, mi26, warTrainLoco, warTrainCar, apacheModel, b2Model, kc135Model,
+    M
+  };
   C.__enemyKit = kit;
   return kit;
 }

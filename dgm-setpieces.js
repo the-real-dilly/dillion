@@ -1240,6 +1240,8 @@ function initSetpieces() {
   window.DGM_SETPIECES = {
     carrier: CARRIER,
     train: TRAIN,
+    sampleRail,
+    railLen: RAIL_LEN,
     horn: () => playTrainHorn(),
     skydive: {
       start: (y, h) => startSkydive(y, h),
