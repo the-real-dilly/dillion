@@ -1,6 +1,6 @@
 // =====================================================================
 // DILLY GONE MAD — Big Sandbox Setpieces & Vehicles
-//  1. Offshore Aircraft Carrier (USS Gherkin · CVN-69) with walkable/
+//  1. Offshore Aircraft Carrier (DNS Gherkin · PCV-69) with walkable/
 //     landable flight deck, Island tower, rotating radar, catapult & wires
 //  2. Steerable 3D Parachute & Skydiving + Base Jump Launch Pads
 //  3. 3 New Drivable Vehicles:
@@ -42,7 +42,7 @@ function initSetpieces() {
   }
 
   // ===================================================================
-  // 1. REALISTIC NIMITZ-CLASS SUPERCARRIER (USS GHERKIN · CVN-69)
+  // 1. REALISTIC PICKLEWORTH-CLASS SUPERCARRIER (DNS GHERKIN · PCV-69)
   //    Anchored south of Pepino Beach at x = -260, z = 690, deckY = 14.2
   // ===================================================================
   const CARRIER = { x: -260, z: 690, len: 248, w: 56, deckY: 14.2, radar: null, radar2: null, awacs: null, flag: null, root: null, sunk: false, sinkT: 0 };
@@ -98,7 +98,7 @@ function initSetpieces() {
       }
     }
 
-    // --- 1B. 4 DECK-EDGE AIRCRAFT ELEVATORS, CATWALKS, LIFEBOATS & PHALANX CIWS ---
+    // --- 1B. 4 DECK-EDGE AIRCRAFT ELEVATORS, CATWALKS, LIFEBOATS & BRINELANX CIWS ---
     const elevs = [
       [cx + 68, cz + 27.6], [cx + 20, cz + 27.6], [cx - 82, cz + 27.6], [cx - 86, cz - 29.2]
     ];
@@ -114,21 +114,21 @@ function initSetpieces() {
         pc(lx, dy - 0.45, cz + s * 27.4, 0.42, 1.5, 0xf1f5f9, 0, 0, Math.PI / 2); // white life-raft canister
       }
     }
-    // 3 Phalanx CIWS Point-Defense Turrets (white R2-D2 dome + dark Vulcan rotary gun) & Sea Sparrow launchers
+    // 3 Brinelanx CIWS Point-Defense Turrets (white trash-can dome + dark Vulcorn rotary gun) & Sea Swallow launchers
     for (const [wx, wz] of [[cx + 114, cz + 23.5], [cx - 114, cz - 27.5], [cx - 114, cz + 24.5]]) {
       pb(wx, dy - 0.6, wz, 5.2, 1.4, 5.2, 0x475569, 0, 0, 0, mParts);
       pc(wx, dy + 1.0, wz, 0.95, 2.0, 0xe2e8f0);
       ps(wx, dy + 2.05, wz, 0.95, 0.95, 0.95, 0xf8fafc); // iconic white CIWS dome!
       pc(wx + 1.1, dy + 1.1, wz, 0.18, 2.2, 0x1f2937, 0, 0, Math.PI / 2, mParts);
     }
-    // Stern Swim-Up Boat Dock & Walkable Boarding Ramp (climb right from the ocean onto USS Gherkin!)
+    // Stern Swim-Up Boat Dock & Walkable Boarding Ramp (climb right from the ocean onto DNS Gherkin!)
     pb(cx - 129, 0.0, cz + 14, 10.5, 1.1, 7.5, 0x475569, 0, 0, 0, mParts); // waterline floating boat landing
     pb(cx - 129, 0.6, cz + 14, 10.5, 0.14, 0.35, 0xfacc15);
     // Sloped steel gangway rising from waterline dock (x = cx - 126, y = 0.5) up to stern flight deck (x = cx - 102, y = 14.2)
     pb(cx - 115, 7.1, cz + 14, 28, 0.65, 4.6, 0x525d6b, 0, 0, 0.51, mParts);
     for (const rs of [-2.1, 2.1]) pb(cx - 115, 8.2, cz + 14 + rs, 28, 0.18, 0.18, 0xfacc15, 0, 0, 0.51, mParts);
 
-    // --- 1C. MULTI-TIERED NIMITZ ISLAND SUPERSTRUCTURE (Starboard z = cz + 22.8) ---
+    // --- 1C. MULTI-TIERED PICKLEWORTH ISLAND SUPERSTRUCTURE (Starboard z = cz + 22.8) ---
     const ix = cx - 32, iz = cz + 22.8;
     // Level 01–04 Armored Island Base + Sloped Radar-Stealth Sides
     pb(ix, dy + 5.2, iz, 34, 10.4, 9.6, 0x677280);
@@ -145,12 +145,12 @@ function initSetpieces() {
     // Exhaust funnel & forward mast house
     pb(ix - 11, dy + 21.8, iz + 0.4, 7.2, 5.8, 6.2, 0x47515e);
     pb(ix + 5, dy + 20.6, iz + 0.3, 6.8, 3.2, 5.4, 0x5d6775);
-    // Twin Tall Nimitz Lattice Radar Masts + Yardarms + 3 White SATCOM Radome Spheres + Whip Antennas!
+    // Twin Tall Pickleworth Lattice Radar Masts + Yardarms + 3 White SATCOM Radome Spheres + Whip Antennas!
     pc(ix + 5, dy + 29.5, iz + 0.3, 0.52, 17.5, 0x8a95a3, 0, 0, 0, mParts); // primary forward mast
     pb(ix + 5, dy + 31.5, iz + 0.3, 1.2, 0.48, 11.5, 0x9aa4b2, 0, 0, 0, mParts); // upper yardarm
     pb(ix + 5, dy + 26.2, iz + 0.3, 1.0, 0.42, 8.2, 0x9aa4b2, 0, 0, 0, mParts); // lower yardarm
     pc(ix - 11, dy + 28.5, iz + 0.4, 0.48, 11.5, 0x7c8796, 0, 0, 0, mParts); // aft SPS-49 radar mast
-    // White Spherical SATCOM Radomes (iconic Nimitz island detail!)
+    // White Spherical SATCOM Radomes (iconic Pickleworth island detail!)
     ps(ix + 11.5, dy + 16.4, iz + 0.6, 1.75, 1.75, 1.75, 0xf8fafc);
     ps(ix - 14.5, dy + 16.2, iz + 1.2, 1.45, 1.45, 1.45, 0xf8fafc);
     ps(ix + 5, dy + 23.2, iz - 2.6, 1.15, 1.15, 1.15, 0xf8fafc);
@@ -270,12 +270,12 @@ function initSetpieces() {
       dx.strokeStyle = "#334155"; dx.lineWidth = 5;
       dx.beginPath(); dx.moveTo(cx0, cy0); dx.lineTo(cx1, cy0); dx.stroke();
     }
-    // Giant bold bow hull number "69" with drop shadow + "USS GHERKIN · CVN-69"
+    // Giant bold bow hull number "69" with drop shadow + "DNS GHERKIN · PCV-69"
     dx.fillStyle = "#0b0f14"; dx.font = "900 156px 'Barlow Condensed', Impact, sans-serif"; dx.textAlign = "center"; dx.textBaseline = "middle";
     dx.fillText("69", 1848, 232);
     dx.fillStyle = "#f8fafc"; dx.fillText("69", 1842, 226);
     dx.fillStyle = "rgba(250,204,21,0.94)"; dx.font = "800 38px 'Barlow Condensed', sans-serif";
-    dx.fillText("USS GHERKIN · CVN-69", 960, 56);
+    dx.fillText("DNS GHERKIN · PCV-69", 960, 56);
     const dTex = new THREE.CanvasTexture(dcv);
     dTex.colorSpace = THREE.SRGBColorSpace; dTex.anisotropy = 8;
     const deckPlane = new THREE.Mesh(
@@ -611,7 +611,7 @@ function initSetpieces() {
   // 3. DECK HEIGHT HOOK (Carrier Flight Deck + Train Flatbeds + Dill Tower Roof)
   // ===================================================================
   window.__dgmDeckH = function (x, z, y) {
-    // USS Gherkin CVN-69 Flight Deck (y = 14.2) + port angled deck overhang (disabled if sunk!)
+    // DNS Gherkin PCV-69 Flight Deck (y = 14.2) + port angled deck overhang (disabled if sunk!)
     const afloat = !CARRIER.sunk && (!CARRIER.root || CARRIER.root.position.y > -2.5);
     if (afloat) {
       const inMainDeck = x >= CARRIER.x - 125 && x <= CARRIER.x + 125 && z >= CARRIER.z - 33 && z <= CARRIER.z + 27.5;
@@ -1179,7 +1179,7 @@ function initSetpieces() {
       D.y = y; D.vy = 0; camState.init = false;
       toast("📍 " + label, "gold");
     };
-    mk("⚓ Carrier: USS Gherkin", () => goFoot(CARRIER.x - 45, CARRIER.deckY, CARRIER.z, Math.PI / 2, "USS GHERKIN · CVN-69"));
+    mk("⚓ Carrier: DNS Gherkin", () => goFoot(CARRIER.x - 45, CARRIER.deckY, CARRIER.z, Math.PI / 2, "DNS GHERKIN · PCV-69"));
     mk("🚂 Ride Train Flatbed", () => {
       const flat = TRAIN.cars[1];
       if (flat) goFoot(flat.x, flat.y + 1.65, flat.z, flat.h, "RIDING BRINE RAIL FLATBED CAR!");
@@ -1194,7 +1194,7 @@ function initSetpieces() {
     const ctx = WMAPCV.getContext("2d"), k = WMAP.px / WMAP.S;
     const wx = (x) => (x - WMAP.x0) * k, wz = (z) => (z - WMAP.z0) * k;
     ctx.save();
-    // USS Gherkin CVN-69 silhouette on ocean map
+    // DNS Gherkin PCV-69 silhouette on ocean map
     ctx.fillStyle = "#334155";
     ctx.fillRect(wx(CARRIER.x - 118), wz(CARRIER.z - 26), 236 * k, 52 * k);
     ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2;
@@ -1208,7 +1208,7 @@ function initSetpieces() {
   }
   if (Array.isArray(MAP_POIS)) {
     const addPoi = (ic, label, x, z, col) => { if (!MAP_POIS.some((p) => p[1] === label)) MAP_POIS.push([ic, label, x, z, col]); };
-    addPoi("⚓", "USS Gherkin CVN-69", CARRIER.x, CARRIER.z, "#38bdf8");
+    addPoi("⚓", "DNS Gherkin PCV-69", CARRIER.x, CARRIER.z, "#38bdf8");
     addPoi("🚂", "Brine Rail Depot", 920, 304, "#facc15");
     addPoi("🤿", "Sunken Shipwreck", 65, SEA + 135, "#22d3ee");
   }
@@ -1258,7 +1258,7 @@ function initSetpieces() {
       };
     }
   };
-  console.info("[dgm-setpieces] USS Gherkin CVN-69, 3D Parachute/Base Jumps, Monster Truck, Dirt Bike, Pickle-Sub & 8-Car Freight Train ready!");
+  console.info("[dgm-setpieces] DNS Gherkin PCV-69, 3D Parachute/Base Jumps, Monster Truck, Dirt Bike, Pickle-Sub & 8-Car Freight Train ready!");
 }
 
 if (window.DGM_CORE) initSetpieces();
