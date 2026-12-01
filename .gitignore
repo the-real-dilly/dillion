@@ -6,5 +6,7 @@ dilly-gone-mad/server/target/
 dilly-hub/server/target/
 empire-tycoon/app/node_modules/
 empire-tycoon/server/target/
+dilly-exchange/app/node_modules/
+dilly-exchange/server/target/
 rome-royale/app/node_modules/
 rome-royale/server/target/

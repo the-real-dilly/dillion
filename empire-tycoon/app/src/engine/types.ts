@@ -68,6 +68,7 @@ export type TabId =
   | 'research'
   | 'achievements'
   | 'prestige'
+  | 'exchange'
   | 'multiplayer';
 
 export interface BusinessMilestone {

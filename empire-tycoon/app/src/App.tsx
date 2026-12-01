@@ -10,9 +10,11 @@ import { GlobalMapView } from './components/GlobalMapView';
 import { ResearchView } from './components/ResearchView';
 import { AchievementsView } from './components/AchievementsView';
 import { PrestigeView } from './components/PrestigeView';
+import { DillyExchangePanel } from './components/DillyExchangePanel';
 import { MultiplayerView } from './components/MultiplayerView';
 import { OfflineModal, SaveSettingsModal, ToastStack } from './components/ModalsAndToasts';
 import { FxLayer } from './components/FxLayer';
+import { useDillyExchangeBridge } from './net/useDillyExchangeBridge';
 import { useMultiplayerStore } from './net/useMultiplayerStore';
 import { useGameStore } from './store/useGameStore';
 
@@ -39,6 +41,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     init().then(() => {
+      useDillyExchangeBridge.getState().initBridge();
       if (typeof window !== 'undefined') {
         const wsParam = new URLSearchParams(window.location.search).get('ws');
         if (wsParam && (wsParam.startsWith('ws://') || wsParam.startsWith('wss://'))) {
@@ -94,6 +97,7 @@ export const App: React.FC = () => {
             {activeTab === 'research' && <ResearchView />}
             {activeTab === 'achievements' && <AchievementsView />}
             {activeTab === 'prestige' && <PrestigeView />}
+            {activeTab === 'exchange' && <DillyExchangePanel />}
             {activeTab === 'multiplayer' && <MultiplayerView />}
           </motion.div>
         </main>
