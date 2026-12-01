@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261201004800";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261201112507";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -8135,9 +8135,13 @@ $("trailerBtn").addEventListener("click", () => startTrailer());
 $("resumeBtn").addEventListener("click", () => closePause());
 $("quitBtn").addEventListener("click", () => { persist(); showTitle(); });
 
-const GAME_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift", "tab", "f", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
+const GAME_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift", "control", "tab", "f", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
+  const _airV = window.DGM_CORE && window.DGM_CORE.EXP && window.DGM_CORE.EXP.veh;
+  if (mode === "game" && e.ctrlKey && _airV && (_airV.mil === "air" || _airV.id === "b2" || _airV.id === "apache" || _airV.id === "plane" || _airV.id === "heli")) {
+    if (k !== "c" || e.shiftKey) e.preventDefault();
+  }
   if (mode === "trailer") {
     if (e.repeat) return;
     if (!TR.unlocked && AU.ctx && AU.ctx.state !== "running") { TR.unlocked = true; audioInit(); setTimeout(startTrailerAudio, 60); $("skiphint").textContent = "press any key to skip"; return; }
@@ -8156,6 +8160,7 @@ window.addEventListener("keydown", (e) => {
   if (mode === "game" || mode === "busted") {
     if (GAME_KEYS.has(k) || k.startsWith("arrow")) e.preventDefault();
     keys[k] = true;
+    if (e.ctrlKey) keys.control = true;
     if (e.repeat) return;
     if (RADIO.wheel && (k === "q" || k === "e" || k.startsWith("arrow") || k === "a" || k === "d")) { const dd = k === "q" || k === "a" || k === "arrowleft" || k === "arrowup" ? -1 : 1; RADIO.wheelSel = (RADIO.wheelSel + dd + STATIONS.length) % STATIONS.length; renderRWheel(); return; }
     if (k === "escape") { if (WEP.wheel) wheelOpen(false); pauseGame("map"); return; }
@@ -9559,7 +9564,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
 
     const fwd = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
     const turn = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0);
-    const up = (keys[" "] ? 1 : 0) - (keys.shift ? 1 : 0);
+    const up = (keys[" "] ? 1 : 0) - (keys.control || keys.shift ? 1 : 0);
 
     // --- Active Vehicle Flight / Boat / Jet Ski Physics ---
     if (EXP.veh) {
@@ -9585,13 +9590,13 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
           v.x - Math.sin(v.h) * 12.8 + Math.cos(v.h) * 2.2, v.y + 4.8, v.z - Math.cos(v.h) * 12.8 - Math.sin(v.h) * 2.2,
           v.x + Math.sin(v.h) * 2.2, v.y + 1.7, v.z + Math.cos(v.h) * 2.2, 58
         ];
-        showPrompt(`🚁 ${v.name} • ALT ${Math.round(v.y)}m • [WASD] Fly • [SPACE/SHIFT] Up/Down • [E] Exit`);
+        showPrompt(`🚁 ${v.name} • ALT ${Math.round(v.y)}m • [WASD] Fly • [SPACE/CTRL] Up/Down • [E] Exit`);
       } else if (v.id === "plane") {
         v.h += turn * dt * 1.55;
         const targetSpd = fwd > 0 ? 54 : (fwd < 0 ? 12 : (v.y > groundH(v.x, v.z) + 2 ? 32 : 0));
         v.speed = lerp(v.speed, targetSpd, Math.min(1, dt * 2.4));
-        const climb = up !== 0 ? up * 20 : (v.speed > 26 && fwd > 0 && v.y < 14 ? 8 : 0);
-        v.vy = lerp(v.vy, climb, Math.min(1, dt * 3.5));
+        const climb = up !== 0 ? up * 22 : (v.speed > 26 && fwd > 0 && v.y < 14 ? 8 : 0);
+        v.vy = lerp(v.vy, climb, Math.min(1, dt * 4.2));
         v.x += Math.sin(v.h) * v.speed * dt;
         v.z += Math.cos(v.h) * v.speed * dt;
         v.y += v.vy * dt;
@@ -9607,7 +9612,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
           v.x - Math.sin(v.h) * 14.5 + Math.cos(v.h) * 1.8, v.y + 4.8, v.z - Math.cos(v.h) * 14.5 - Math.sin(v.h) * 1.8,
           v.x + Math.sin(v.h) * 4, v.y + 1.5, v.z + Math.cos(v.h) * 4, 62
         ];
-        showPrompt(`✈️ ${v.name} • ${Math.round(v.speed * 2.2)} MPH • ALT ${Math.round(v.y)}m • [W/S] Throttle • [A/D] Bank • [SPACE/SHIFT] Climb/Dive • [E] Exit`);
+        showPrompt(`✈️ ${v.name} • ${Math.round(v.speed * 2.2)} MPH • ALT ${Math.round(v.y)}m • [W/S] Throttle • [A/D] Bank • [SPACE/CTRL] Climb/Dive • [E] Exit`);
       } else if (v.id === "boat" || v.id === "jetski") {
         const isSki = v.id === "jetski";
         v.h += turn * dt * (isSki ? 2.7 : 1.95);
@@ -10573,16 +10578,16 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261201004800"></script>
-<script type="module" src="dgm-world-detail.js?v=20261201004800"></script>
-<script type="module" src="dgm-setpieces.js?v=20261201004800"></script>
-<script type="module" src="dgm-battle.js?v=20261201004800"></script>
-<script type="module" src="dgm-tomato-island.js?v=20261201004800"></script>
-<script type="module" src="dgm-piss-nuke.js?v=20261201004800"></script>
-<script type="module" src="dgm-comms-world.js?v=20261201004800"></script>
-<script type="module" src="dgm-warships-air.js?v=20261201004800"></script>
-<script type="module" src="dgm-carrier-ops.js?v=20261201004800"></script>
-<script type="module" src="dgm-red-octomato.js?v=20261201004800"></script>
-<script type="module" src="dgm-redemption-trailer.js?v=20261201004800"></script>
+<script type="module" src="dgm-military.js?v=20261201112507"></script>
+<script type="module" src="dgm-world-detail.js?v=20261201112507"></script>
+<script type="module" src="dgm-setpieces.js?v=20261201112507"></script>
+<script type="module" src="dgm-battle.js?v=20261201112507"></script>
+<script type="module" src="dgm-tomato-island.js?v=20261201112507"></script>
+<script type="module" src="dgm-piss-nuke.js?v=20261201112507"></script>
+<script type="module" src="dgm-comms-world.js?v=20261201112507"></script>
+<script type="module" src="dgm-warships-air.js?v=20261201112507"></script>
+<script type="module" src="dgm-carrier-ops.js?v=20261201112507"></script>
+<script type="module" src="dgm-red-octomato.js?v=20261201112507"></script>
+<script type="module" src="dgm-redemption-trailer.js?v=20261201112507"></script>
 </body>
 </html>

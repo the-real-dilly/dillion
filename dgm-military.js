@@ -860,15 +860,17 @@ const RUNWAYS = [
   { id: "GKF 27", x0: AP.runway.x1 - 60, z0: AP.runway.z, x1: AP.runway.x0 + 50, z1: AP.runway.z, y: AP.y, h: -Math.PI / 2, w: AP.runway.w, len: AP.runway.x1 - AP.runway.x0 - 110, pref: 160 },
   { id: "BRINE 09", x0: BS.strip.x0 + 24, z0: BS.strip.z, x1: BS.strip.x1 - 24, z1: BS.strip.z, y: BS.y, h: Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 90 },
   { id: "BRINE 27", x0: BS.strip.x1 - 24, z0: BS.strip.z, x1: BS.strip.x0 + 24, z1: BS.strip.z, y: BS.y, h: -Math.PI / 2, w: BS.strip.w, len: BS.strip.x1 - BS.strip.x0 - 48, pref: 190 },
-  { id: "CVN-69", x0: -355, z0: 690, x1: -165, z1: 690, y: 14.2, h: Math.PI / 2, w: 42, len: 190, pref: 75, carrier: true }
+  { id: "CVN-69", x0: -355, z0: 690, x1: -165, z1: 690, y: 14.2, h: Math.PI / 2, w: 42, len: 190, pref: 75, carrier: true },
+  { id: "TOMATO 18", x0: 470, z0: 1230, x1: 470, z1: 1412, y: 5.2, h: 0, w: 34, len: 182, pref: 110 },
+  { id: "TOMATO 36", x0: 470, z0: 1412, x1: 470, z1: 1230, y: 5.2, h: Math.PI, w: 34, len: 182, pref: 140 }
 ];
 const AIR = {
-  jet: { name: "DW-1 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.25, roll: 1.85, yaw: 0.65, grip: 4.5, auth: 56, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
-  f14: { name: "F-14D TOMCAT", thr: 32, ab: 62, drag: 0.00076, gearDrag: 0.00095, brakeDrag: 0.0048, gBrake: 28, stall: 27, rotate: 36, approach: 40, pitch: 1.32, roll: 1.92, yaw: 0.72, grip: 4.9, auth: 50, gLim: 9.5, hp: 230, mach: 180, cannonRate: 30, cannonDmg: 16 },
-  hog: { name: "HOG-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.20, roll: 1.45, yaw: 0.80, grip: 5.0, auth: 36, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 },
-  gunship: { name: "GP-4 GHOSTPICKLE", thr: 16, ab: 22, drag: 0.00118, gearDrag: 0.0008, brakeDrag: 0.0062, gBrake: 30, stall: 23, rotate: 29, approach: 33, pitch: 0.88, roll: 0.96, yaw: 0.72, grip: 5.2, auth: 34, gLim: 4.5, hp: 900, mach: 999, cannonRate: 24, cannonDmg: 18 },
-  sr71: { name: "BPX-3 BLACKPICKLE", thr: 34, ab: 78, drag: 0.00068, gearDrag: 0.0011, brakeDrag: 0.0072, gBrake: 34, stall: 34, rotate: 44, approach: 48, pitch: 1.05, roll: 1.48, yaw: 0.62, grip: 4.8, auth: 58, gLim: 7.5, hp: 260, mach: 98, cannonRate: 1, cannonDmg: 0 },
-  darkstar: { name: "HX-10 BRINE COMET", thr: 42, ab: 140, drag: 0.00050, gearDrag: 0.0011, brakeDrag: 0.0094, gBrake: 36, stall: 34, rotate: 44, approach: 48, pitch: 1.15, roll: 1.65, yaw: 0.68, grip: 5.0, auth: 64, gLim: 10.5, hp: 320, mach: 52, cannonRate: 22, cannonDmg: 20 }
+  jet: { name: "DW-1 DILLWING", thr: 28, ab: 52, drag: 0.00086, gearDrag: 0.0009, brakeDrag: 0.0042, gBrake: 25, stall: 32, rotate: 42, approach: 46, pitch: 1.38, roll: 2.05, yaw: 0.78, grip: 5.4, auth: 48, gLim: 9.5, hp: 180, mach: 205, cannonRate: 28, cannonDmg: 14 },
+  f14: { name: "F-14D TOMCAT", thr: 32, ab: 62, drag: 0.00076, gearDrag: 0.00095, brakeDrag: 0.0048, gBrake: 28, stall: 27, rotate: 36, approach: 40, pitch: 1.44, roll: 2.12, yaw: 0.84, grip: 5.6, auth: 44, gLim: 9.5, hp: 230, mach: 180, cannonRate: 30, cannonDmg: 16 },
+  hog: { name: "HOG-7 BRINEHOG", thr: 18, ab: 25, drag: 0.00105, gearDrag: 0.0007, brakeDrag: 0.0056, gBrake: 28, stall: 22, rotate: 30, approach: 33, pitch: 1.30, roll: 1.62, yaw: 0.90, grip: 5.6, auth: 32, gLim: 7.5, hp: 500, mach: 999, cannonRate: 36, cannonDmg: 24 },
+  gunship: { name: "GP-4 GHOSTPICKLE", thr: 16, ab: 22, drag: 0.00118, gearDrag: 0.0008, brakeDrag: 0.0062, gBrake: 30, stall: 23, rotate: 29, approach: 33, pitch: 0.96, roll: 1.08, yaw: 0.80, grip: 5.6, auth: 32, gLim: 4.5, hp: 900, mach: 999, cannonRate: 24, cannonDmg: 18 },
+  sr71: { name: "BPX-3 BLACKPICKLE", thr: 34, ab: 78, drag: 0.00068, gearDrag: 0.0011, brakeDrag: 0.0072, gBrake: 34, stall: 34, rotate: 44, approach: 48, pitch: 1.18, roll: 1.65, yaw: 0.72, grip: 5.4, auth: 50, gLim: 7.5, hp: 260, mach: 98, cannonRate: 1, cannonDmg: 0 },
+  darkstar: { name: "HX-10 BRINE COMET", thr: 42, ab: 140, drag: 0.00050, gearDrag: 0.0011, brakeDrag: 0.0094, gBrake: 36, stall: 34, rotate: 44, approach: 48, pitch: 1.28, roll: 1.82, yaw: 0.78, grip: 5.6, auth: 54, gLim: 10.5, hp: 320, mach: 52, cannonRate: 22, cannonDmg: 20 }
 };
 const AC130_WEPS = [
   { id: "25mm", name: "25MM BUZZ-DILL", rate: 22, key: "ammo25", max: 1800, power: 0.0, desc: "RAPID GATLING" },
@@ -909,16 +911,20 @@ const flashLight = new THREE.PointLight(0xffb060, 0, 60, 2); scene.add(flashLigh
 // =====================================================================
 // INPUT
 // =====================================================================
-const MK = { lmb: false, rmb: false, f: false, space: false, b: false, mx: 0, my: 0 };
+const MK = { lmb: false, rmb: false, f: false, space: false, ctrl: false, b: false, q: false, mx: 0, my: 0 };
 const myVeh = () => (isMil(EXP.veh) ? EXP.veh : null);
 const INTERCEPT = new Set(["g", "f", "c", "r", "x", "q", " ", "v", "b", "l"]);
 const GUNSHIP_KEYS = new Set(["1", "2", "3", "o", "z"]);
 window.addEventListener("keydown", (e) => {
   const v = myVeh(); if (!v || C.mode !== "game") return;
   const k = e.key.toLowerCase();
+  if (v.mil === "air" && (k === "control" || e.ctrlKey)) {
+    MK.ctrl = true;
+    if (k !== "c" || e.shiftKey) e.preventDefault();
+  }
   if (!INTERCEPT.has(k) && !(v === gunship && GUNSHIP_KEYS.has(k))) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (k === "f") MK.f = true; if (k === " ") MK.space = true; if (k === "b") MK.b = true;
+  if (k === "f") MK.f = true; if (k === " ") MK.space = true; if (k === "b") MK.b = true; if (k === "q") MK.q = true;
   if (e.repeat) return;
   if (k === "c") {
     if (v === tank) { tank.sight = !tank.sight; C.toast(tank.sight ? "🎯 GUNNER'S SIGHT" : "🪖 THIRD-PERSON", "gold"); }
@@ -940,7 +946,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "x" && v.mil === "air") dropFlares(v);
   if (k === " " && v === tank) fireCannon();
 }, true);
-window.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (k === "f") MK.f = false; if (k === " ") MK.space = false; if (k === "b") MK.b = false; }, true);
+window.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (k === "f") MK.f = false; if (k === " ") MK.space = false; if (k === "control") MK.ctrl = false; if (k === "b") MK.b = false; if (k === "q") MK.q = false; }, true);
 window.addEventListener("mousedown", (e) => {
   const v = myVeh(); if (!v || C.mode !== "game" || e.target !== C.canvas) return;
   e.stopImmediatePropagation(); e.preventDefault();
@@ -956,7 +962,7 @@ window.addEventListener("mousedown", (e) => {
 window.addEventListener("mouseup", (e) => { if (e.button === 0) MK.lmb = false; if (e.button === 2) MK.rmb = false; }, true);
 window.addEventListener("contextmenu", (e) => { if (myVeh()) e.preventDefault(); });
 document.addEventListener("mousemove", (e) => { if (!myVeh() || document.pointerLockElement !== C.canvas) return; MK.mx += e.movementX || 0; MK.my += e.movementY || 0; });
-window.addEventListener("blur", () => { MK.lmb = MK.rmb = MK.f = MK.space = MK.b = false; });
+window.addEventListener("blur", () => { MK.lmb = MK.rmb = MK.f = MK.space = MK.ctrl = MK.b = MK.q = false; });
 // armour: cop bullets ping off military vehicles instead of hurting Dilly
 window.__dgmArmor = (p) => { const v = myVeh(); if (!v) return false; v.hp -= v === tank ? 2 : v === gunship ? 2 : v === hog ? 3 : 6; C.emitSparks(p.x, p.y, p.z, 8); if (Math.random() < 0.3) C.sfxCrash(3); if (v.mil === "air" && v.hp <= 0) crashAir(v, "SHOT DOWN BY A VERY LUCKY COP"); return true; };
 
@@ -1595,26 +1601,34 @@ function updateAir(v, dt, active) {
     return;
   }
   let thrIn = 0, pIn = 0, rIn = 0, yIn = 0, steer = 0, brakeCmd = 0;
+  let climbIn = 0, diveIn = 0, altClimb = 0, altDive = 0, aeroPitch = 0;
   let manualOverride = false;
   if (active) {
     thrIn = (k.w ? 1 : 0) - (k.s ? 1 : 0);
-    pIn = ((k.arrowdown || MK.space) ? 1 : 0) - (k.arrowup ? 1 : 0) - MK.my * 0.008;
+    altClimb = MK.space ? 1 : 0;
+    altDive = (MK.ctrl || k.control || (v !== hog && v !== gunship && MK.q)) ? 1 : 0;
+    aeroPitch = (k.arrowdown ? 1 : 0) - (k.arrowup ? 1 : 0) - MK.my * 0.008;
+    climbIn = (altClimb || k.arrowdown) ? 1 : 0;
+    diveIn = (altDive || k.arrowup) ? 1 : 0;
+    pIn = altClimb - altDive + aeroPitch;
     rIn = (k.d ? 1 : 0) - (k.a ? 1 : 0) + MK.mx * 0.007;
     yIn = (k.arrowleft ? 1 : 0) - (k.arrowright ? 1 : 0);
     steer = (k.a ? 1 : 0) - (k.d ? 1 : 0) + yIn;
     pIn = clamp(pIn, -1, 1); rIn = clamp(rIn, -1, 1);
-    manualOverride = Math.abs(pIn) > 0.25 || Math.abs(rIn) > 0.25 || !!k.shift;
+    manualOverride = Math.abs(pIn) > 0.25 || Math.abs(rIn) > 0.25 || !!k.shift || diveIn > 0;
     if (v.autoLand && manualOverride) { v.autoLand = false; v.landPhase = ""; C.toast("✋ MANUAL CONTROL", "gold"); }
     if (!v.autoLand) {
       if (v.onGround && (k.s || MK.b)) v.throttle = Math.max(0, v.throttle - dt * 3.4);
-      else v.throttle = clamp(v.throttle + thrIn * dt * 1.05, 0, 1);
+      else if (!v.onGround && k.s && !MK.b && v.gearT < 0.4) v.throttle = Math.max(0.18, v.throttle - dt * 1.15);
+      else v.throttle = clamp(v.throttle + thrIn * dt * 1.15, 0, 1);
       v.abOn = !!k.shift && (v.throttle > 0.05 || k.w || !v.onGround);
-      if (v.abOn) v.throttle = Math.min(1, v.throttle + dt * 2.4);
-      brakeCmd = (MK.b || (k.s && (v.onGround || v.throttle <= 0.08))) ? 1 : 0;
+      if (v.abOn) v.throttle = Math.min(1, v.throttle + dt * 2.6);
+      brakeCmd = MK.b ? 1 : (k.s ? (v.onGround ? 1 : (v.gearT > 0.4 ? 0.85 : 0.65)) : 0);
     }
   } else {
     v.throttle = Math.max(0, v.throttle - dt * 0.45); v.abOn = false; brakeCmd = v.onGround ? 1 : 0;
   }
+  v.altMode = (active && !v.onGround && !v.autoLand) ? (diveIn && !climbIn ? "DIVE" : climbIn && !diveIn ? "CLIMB" : "HOLD") : "";
 
   // Afterburner ignition punch
   if (active && v.abOn && !v.wasAb) {
@@ -1768,34 +1782,56 @@ function updateAir(v, dt, active) {
     }
     if (v.gearT < 0.4) { v.gear = 1; v.gearT = 1; }
     for (const c of traffic.concat(cops)) if (!c.off && Math.hypot(c.x - v.x, c.z - v.z) < 4.5 && Math.abs(s) > 6) yeetCar(c, f.x, f.z, 0.5);
-    v.gPull = 1; v.stall = false;
+    v.gPull = 1; v.stall = false; v.gcas = false;
   } else {
     // --- Smart Fly-By-Wire (FBW) Flight ---
     const effStall = P.stall * (1 - v.flapT * 0.18);
     const liftF = clamp((sp - effStall * 0.45) / (effStall * 0.55), 0.12, 1);
-    const auth = clamp(sp / P.auth, 0.35, 1) * (sp > 260 ? 0.85 : 1);
+    const auth = clamp(sp / P.auth, 0.40, 1) * (sp > 260 ? 0.88 : 1);
 
-    // Gentle auto-leveling bank & pitch stability when stick is centered (still permits full 360° rolls & loops while held!)
+    // Snappy auto-leveling bank & governed climb/dive pitch stability (Arrows/Mouse still allow full 360° aerobatic loops!)
     let rCmd = v.ctl.r;
-    if (active && !v.autoLand && Math.abs(rIn) < 0.04 && Math.abs(curPitchUp) < 1.25) {
-      rCmd = clamp(-curBank * 2.15, -1.0, 1.0);
+    if (active && !v.autoLand && Math.abs(rIn) < 0.04 && Math.abs(curPitchUp) < 1.32) {
+      rCmd = clamp(-curBank * 2.85, -1.0, 1.0);
     }
     let pCmd = v.ctl.p;
-    if (active && !v.autoLand && Math.abs(pIn) < 0.04 && Math.abs(curPitchUp) < 0.65 && up.y > 0.25 && liftF > 0.45) {
-      const targetPitch = (v.gearT > 0.5 && (v.throttle < 0.18 || v.brakeT > 0.3)) ? -0.055 : (v.throttle > 0.78 && agl0 < 30 ? 0.08 : 0.0);
-      pCmd = clamp((targetPitch - curPitchUp) * 1.5, -0.45, 0.45);
+    if (active && !v.autoLand && Math.abs(aeroPitch) < 0.04 && up.y > 0.12 && liftF > 0.40) {
+      if (altDive && !altClimb) {
+        // Controlled smooth descent (-25° for fighters, -18° for gunship) — never violently pitches into -7G plummet
+        const wantDive = v === gunship ? -0.32 : -0.44;
+        pCmd = clamp((wantDive - curPitchUp) * 2.2, -0.52, 0.45);
+      } else if (altClimb && !altDive) {
+        // Commanding smooth climb (+32° for fighters, +20° for gunship) — never accidentally flips inverted
+        const wantClimb = v === gunship ? 0.35 : 0.56;
+        pCmd = clamp((wantClimb - curPitchUp) * 2.4, -0.35, 0.72);
+      } else if (Math.abs(pIn) < 0.04 && Math.abs(curPitchUp) < 1.38) {
+        // Instant smooth auto-level recovery back to horizon when Space/Ctrl are released
+        const targetPitch = (v.gearT > 0.5 && (v.throttle < 0.18 || v.brakeT > 0.3)) ? -0.055 : (v.throttle > 0.78 && agl0 < 30 ? 0.08 : 0.0);
+        pCmd = clamp((targetPitch - curPitchUp) * 2.45, -0.78, 0.78);
+      }
     }
+    // Auto-GCAS terrain-avoidance pullout cushion when diving low with gear up (disabled when gear is down for clean landings!)
+    const sinkRate = Math.max(0, -v.vel.y);
+    const gcasAlt = Math.max(20, 14 + sinkRate * 1.25);
+    let pulloutActive = false;
+    if (active && !v.autoLand && v.gearT < 0.35 && agl0 < gcasAlt && (curPitchUp < -0.05 || sinkRate > 7)) {
+      const prox = clamp((gcasAlt - agl0) / Math.max(12, gcasAlt * 0.65), 0, 1);
+      if (pCmd < 0) pCmd *= (1 - prox * 0.95);
+      if (agl0 < gcasAlt * 0.72) { pCmd = Math.max(pCmd, prox * 0.85); pulloutActive = true; }
+    }
+    v.gcas = pulloutActive;
 
     let pr = pCmd * P.pitch * auth;
-    const gMax = (P.gLim * 9.8) / Math.max(sp, 1); pr = clamp(pr, -gMax * 0.65, gMax);
+    const gMax = (P.gLim * 9.8) / Math.max(sp, 1); pr = clamp(pr, -gMax * 0.85, gMax);
     v.gPull = 1 + (pr * sp) / 9.8;
     _q1.setFromAxisAngle(AXX, -pr * dt); v.q.multiply(_q1);
     _q1.setFromAxisAngle(AXZ, rCmd * P.roll * auth * dt); v.q.multiply(_q1);
-    _q1.setFromAxisAngle(AXY, v.ctl.y * P.yaw * auth * dt); v.q.multiply(_q1);
-    // Smooth coordinated bank-to-turn yaw (carves graceful turns when rolling with A/D)
+    const yawCtrl = v.ctl.y - (active && !v.autoLand && Math.abs(rIn) > 0.05 ? v.ctl.r * 0.24 : 0);
+    _q1.setFromAxisAngle(AXY, yawCtrl * P.yaw * auth * dt); v.q.multiply(_q1);
+    // Smooth coordinated bank-to-turn yaw (carves crisp fighter turns when rolling with A/D)
     leftOf(v, left);
-    const turnGain = v === jet ? 0.92 : 0.82;
-    const yawW = -left.y * turnGain * liftF * clamp(sp / 55, 0.38, 1.35);
+    const turnGain = (v === jet || v === f14) ? 1.24 : 1.08;
+    const yawW = -left.y * turnGain * liftF * clamp(sp / 50, 0.42, 1.45);
     _q1.setFromAxisAngle(AXY, yawW * dt); v.q.premultiply(_q1);
     v.q.normalize(); fwdOf(v, f); upOf(v, up);
 
@@ -1804,11 +1840,25 @@ function updateAir(v, dt, active) {
     const dragK = P.drag + P.gearDrag * v.gearT + P.brakeDrag * v.brakeT + 0.00035 * v.flapT;
     const drag = dragK * sp * sp;
     if (sp > 0.1) v.vel.addScaledVector(v.vel, -drag / sp * dt);
-    const wingLift = 9.8 * liftF * clamp(Math.max(0, up.y) * 1.25 + (1 - Math.abs(up.y)) * 0.25, 0, 1.0);
+    const bankComp = active && !v.autoLand && Math.abs(pIn) < 0.04 ? Math.abs(Math.sin(curBank)) * 2.2 * liftF : 0;
+    const wingLift = (9.8 + bankComp) * liftF * clamp(Math.max(0, up.y) * 1.35 + (1 - Math.abs(up.y)) * 0.35, 0, 1.08);
     v.vel.y += (wingLift - 9.8) * dt;
-    // Gentle vertical-speed trim when flying level with no stick input
-    if (active && !v.autoLand && Math.abs(pIn) < 0.04 && Math.abs(curPitchUp) < 0.25 && up.y > 0.5 && v.gearT < 0.5 && liftF > 0.7) {
-      v.vel.y *= Math.exp(-dt * 1.6);
+    // Direct responsive climb / reduce-altitude assist when holding Space or Ctrl
+    if (active && !v.autoLand && !pulloutActive && liftF > 0.35) {
+      if (diveIn && !climbIn) {
+        const diveRate = v === gunship ? 12 : 16;
+        v.vel.y = Math.max(v.vel.y - diveRate * dt, -Math.max(24, sp * 0.46));
+      } else if (climbIn && !diveIn) {
+        const climbRate = v === gunship ? 12 : 16;
+        v.vel.y = Math.min(v.vel.y + climbRate * dt, Math.max(26, sp * 0.56));
+      }
+    }
+    // Crisp level-flight altitude hold when no climb/dive stick input is held
+    if (active && !v.autoLand && Math.abs(pIn) < 0.04 && Math.abs(curPitchUp) < 0.45 && up.y > 0.35 && v.gearT < 0.5 && liftF > 0.65) {
+      v.vel.y *= Math.exp(-dt * 3.4);
+    }
+    if (pulloutActive && v.vel.y < -2.5) {
+      v.vel.y = lerp(v.vel.y, Math.max(-2.0, 5 - agl0 * 0.35), Math.min(1, dt * 6.5));
     }
     // Aerodynamic ground effect cushion below 9m AGL when landing with gear down (cushions hard sink without blocking touchdown!)
     if (agl0 < 9 && v.gearT > 0.5 && v.vel.y < -2.4) {
@@ -2078,14 +2128,15 @@ function airCamera(v, dt) {
   const sp = v.vel.length();
   const baseDist = v === gunship ? 34.0 : (v === sr71 || v === darkstar) ? 24.5 : (v === jet || v === f14) ? 21.5 : 18.5;
   const dist = baseDist + clamp(sp * 0.018, 0, 7.5) + (v.abOn ? 2.2 : 0) - v.brakeT * 1.4;
-  const hgt = (v === gunship ? 9.8 : (v === sr71 || v === darkstar) ? 6.0 : (v === jet || v === f14) ? 5.6 : 5.2) + (v.onGround || v.gearT > 0.5 ? 1.0 : 0);
-  const camUp = V3(0, 1, 0).lerp(up, v.onGround ? 0 : (v.gearT > 0.5 ? 0.15 : 0.32)).normalize();
+  const hgt = (v === gunship ? 9.8 : (v === sr71 || v === darkstar) ? 6.0 : (v === jet || v === f14) ? 5.6 : 5.2) + (v.onGround || v.gearT > 0.5 ? 1.0 : 0) + (!v.onGround && v.ctl.p < -0.15 ? 1.2 * Math.min(1, -v.ctl.p) : 0);
+  const camUp = V3(0, 1, 0).lerp(up, v.onGround ? 0 : (v.gearT > 0.5 ? 0.12 : 0.22)).normalize();
   const back = f.clone().negate(); if (v.camYaw) back.applyAxisAngle(camUp, v.camYaw);
   const want = V3(v.x, v.y + (v === gunship ? 3.2 : 2.1), v.z).addScaledVector(back, dist).addScaledVector(camUp, hgt);
-  v.camPos = v.camPos || want.clone(); v.camPos.lerp(want, 1 - Math.exp(-dt * 9.5));
+  v.camPos = v.camPos || want.clone(); v.camPos.lerp(want, 1 - Math.exp(-dt * 11.0));
   const gp = gY(v.camPos.x, v.camPos.z) + 1.4; if (v.camPos.y < gp) v.camPos.y = gp;
   camera.up.copy(camUp);
-  const look = V3(v.x, v.y + (v === gunship ? 3.4 : v.onGround ? 2.6 : 2.3), v.z).addScaledVector(f, v.camYaw ? 2 : 26);
+  const pitchLook = v.onGround ? 0 : clamp(v.ctl.p * 3.0, -3.5, 2.2);
+  const look = V3(v.x, v.y + (v === gunship ? 3.4 : v.onGround ? 2.6 : 2.3) + pitchLook, v.z).addScaledVector(f, v.camYaw ? 2 : 28);
   const fov = 59 + clamp(sp / 22, 0, 16) + (v.abOn ? 4 : 0) + (v.scramjet ? 4 : 0) - v.brakeT * 2.5;
   return [v.camPos.x, v.camPos.y, v.camPos.z, look.x, look.y, look.z, fov];
 }
@@ -2097,10 +2148,10 @@ const css = document.createElement("style");
 css.textContent = `
   body.dgm-mil-on #xhair, body.dgm-mil-on #wep { display:none !important; }
   #dgm-mil-hud{position:fixed;inset:0;pointer-events:none;z-index:935;display:none;font-family:'Barlow Condensed',system-ui,sans-serif;}
-  #dgm-mil-hud .panel{position:absolute;right:22px;bottom:110px;background:rgba(10,14,10,.72);border:1px solid rgba(163,230,53,.45);border-radius:12px;padding:10px 14px;color:#e8f5d0;min-width:210px;backdrop-filter:blur(6px);}
-  #dgm-mil-hud .t{font-size:12px;letter-spacing:1.5px;color:#a3e635;font-weight:800;}
-  #dgm-mil-hud .big{font-size:30px;font-weight:800;line-height:1;}
-  #dgm-mil-hud .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:700;margin-top:4px;}
+  #dgm-mil-hud .panel{position:absolute;right:22px;bottom:126px;background:rgba(10,14,10,.76);border:1px solid rgba(163,230,53,.45);border-radius:12px;padding:8px 12px;color:#e8f5d0;min-width:196px;backdrop-filter:blur(6px);}
+  #dgm-mil-hud .t{font-size:12px;letter-spacing:1.4px;color:#a3e635;font-weight:800;}
+  #dgm-mil-hud .big{font-size:28px;font-weight:800;line-height:1;}
+  #dgm-mil-hud .row{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;margin-top:2px;}
   #dgm-mil-hud .bar{height:7px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:6px;}
   #dgm-mil-hud .bar>i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#a3e635);}
   #dgm-mil-ret{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,240,180,.9);border-radius:50%;box-shadow:0 0 6px rgba(0,0,0,.6);}
@@ -2163,7 +2214,17 @@ function hudUpdate(dt) {
   } else {
     retEl.style.display = "none"; aimEl.style.display = "none"; sightEl.style.display = "none"; if (sightActive || flirApplied) { C.canvas.style.filter = ""; sightActive = false; flirApplied = ""; }
     drawFlightHud(W, H, v);
-    const modeTag = v.autoLand ? `AUTO-LAND · ${v.landPhase || "ON"}` : (v.onGround ? (v === sr71 && v.brakeT > 0.25 && v.vel.length() > 3 ? "DRAG CHUTE DEPLOYED" : "GROUND · [W] ROLL") : (v.scramjet ? "SCRAMJET HYPERSONIC" : v.brakeT > 0.2 ? "AIRBRAKE ON" : "FBW STABILIZED"));
+    const aglM = Math.round(Math.max(0, v.y - gY(v.x, v.z)));
+    const vsMs = Math.round(v.vel.y);
+    const modeTag = v.autoLand ? `AUTO-LAND · ${v.landPhase || "ON"}`
+      : v.onGround ? (v === sr71 && v.brakeT > 0.25 && v.vel.length() > 3 ? "DRAG CHUTE DEPLOYED" : "GROUND · [W] ROLL")
+      : v.gcas ? "AUTO-GCAS PULLUP"
+      : v.altMode === "DIVE" ? "DIVING [CTRL]"
+      : v.altMode === "CLIMB" ? "CLIMBING [SPC]"
+      : v.scramjet ? "SCRAMJET HYPERSONIC"
+      : v.brakeT > 0.2 ? "AIRBRAKE ON"
+      : "FBW ALT HOLD";
+    const modeCol = v.gcas ? "#fb923c" : (v.altMode === "DIVE" || v.scramjet || v.autoLand) ? "#38bdf8" : v.altMode === "CLIMB" ? "#a3e635" : "#a8b89a";
     const abTag = v.scramjet ? " · SCRAMJET" : (v.abOn ? ((v === jet || v === f14 || v === sr71 || v === darkstar) ? " · AB" : " · WEP") : "");
     const wepRow = v === sr71
       ? `<span>MACH ${(v.mach || 0).toFixed(2)}</span><span>${v.reconCd > 0 ? "RECON " + v.reconCd.toFixed(1) + "S" : "RECON READY"}</span>`
@@ -2174,9 +2235,10 @@ function hudUpdate(dt) {
           : `<span>GUN ${v.ammoGun}</span><span>${v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + " · BMB " + v.ammoBomb}</span>`;
     panelEl.innerHTML = `<div class="t">${v.icon} ${v.name}</div>
       <div class="row"><span>THR ${Math.round(v.throttle * 100)}%${abTag}</span><span>GEAR ${v.gearT > 0.98 ? "DOWN" : v.gearT < 0.02 ? "UP" : "TRANSIT"}</span></div>
+      <div class="row"><span>ALT ${aglM}M</span><span style="color:${vsMs < -4 ? "#38bdf8" : vsMs > 4 ? "#a3e635" : "#e8f5d0"};">VS ${vsMs >= 0 ? "+" : ""}${vsMs} M/S</span></div>
       <div class="row">${wepRow}</div>
       <div class="row"><span>FLR ${v.flares}</span><span>HULL ${Math.max(0, Math.round(v.hp / v.P.hp * 100))}%</span></div>
-      <div class="row" style="font-size:11px;color:${v.scramjet ? "#38bdf8" : v.autoLand ? "#38bdf8" : "#a8b89a"};"><span>${modeTag}</span><span>${v.cockpit ? "COCKPIT" : "CHASE"} [C]</span></div>`;
+      <div class="row" style="font-size:11px;color:${modeCol};"><span>${modeTag}</span><span>${v.cockpit ? "COCKPIT" : "CHASE"} [C]</span></div>`;
   }
 }
 let sightActive = false, flirApplied = "";
@@ -2349,21 +2411,32 @@ function drawFlightHud(W, H, v) {
   // heading tape
   const hd = (Math.PI - v.h) * 57.2958; c.save(); c.translate(0, 64); c.beginPath(); c.rect(cx - 160, 40, 320, 40); c.clip();
   for (let d = Math.floor((hd - 40) / 5) * 5; d <= hd + 40; d += 5) { const x = cx + (d - hd) * 4; c.beginPath(); c.moveTo(x, 70); c.lineTo(x, d % 10 === 0 ? 58 : 64); c.stroke(); if (d % 10 === 0) { let n = ((d % 360) + 360) % 360; c.fillText(String(n / 10).padStart(2, "0"), x, 52); } }
-  c.restore(); c.strokeRect(cx - 24, 98, 48, 20); c.fillText(hdg(v.h), cx, 113);
+  c.restore();
+  c.fillStyle = "rgba(8,14,10,0.78)"; c.fillRect(cx - 24, 98, 48, 20);
+  c.fillStyle = col; c.strokeRect(cx - 24, 98, 48, 20); c.fillText(hdg(v.h), cx, 113);
   // speed / altitude boxes, throttle, G, mach, gear, airbrake, flaps, warnings
   const isSuper = v === jet || v === f14 || v === sr71 || v === darkstar;
   const sp = v.vel.length(), machVal = isSuper ? (v.mach || 0) : (sp / 343);
   const kts = (v === sr71 || v === darkstar) ? Math.round(machVal * 661) : Math.round(sp * 1.944 * ((v === jet || v === f14) ? 1.6 : 1.25));
   const alt = Math.round((v.y - gY(v.x, v.z)) * 3.28), msl = Math.round(v.y * 3.28);
-  c.textAlign = "right"; c.strokeRect(cx - W * 0.25 - 80, cy - 16, 84, 32); c.font = "bold 20px monospace"; c.fillText(String(kts), cx - W * 0.25, cy + 7);
-  c.font = "bold 13px monospace"; c.fillText("KTS", cx - W * 0.25, cy + 34);
+  const by = cy - 42;
+  c.textAlign = "right"; c.strokeRect(cx - W * 0.25 - 80, by - 16, 84, 32); c.font = "bold 20px monospace"; c.fillText(String(kts), cx - W * 0.25, by + 7);
+  c.font = "bold 13px monospace"; c.fillText("KTS", cx - W * 0.25, by + 34);
   if (v === darkstar && machVal >= 9.95) c.fillStyle = "rgba(56,189,248,0.98)";
-  c.fillText("MACH " + machVal.toFixed(2), cx - W * 0.25, cy - 26);
+  c.fillText("MACH " + machVal.toFixed(2), cx - W * 0.25, by - 26);
   c.fillStyle = col;
-  c.fillText("G " + v.gPull.toFixed(1), cx - W * 0.25, cy + 56);
-  c.textAlign = "left"; c.strokeRect(cx + W * 0.25 - 4, cy - 16, 96, 32); c.font = "bold 20px monospace"; c.fillText(String(msl), cx + W * 0.25 + 4, cy + 7);
-  c.font = "bold 13px monospace"; c.fillText("AGL " + alt, cx + W * 0.25, cy + 34);
-  const vs = Math.round(v.vel.y * 196.85); c.fillText("VS " + vs, cx + W * 0.25, cy - 26);
+  c.fillText("G " + v.gPull.toFixed(1), cx - W * 0.25, by + 56);
+  c.textAlign = "left"; c.strokeRect(cx + W * 0.25 - 4, by - 16, 96, 32); c.font = "bold 20px monospace"; c.fillText(String(msl), cx + W * 0.25 + 4, by + 7);
+  c.font = "bold 13px monospace"; c.fillText("AGL " + alt, cx + W * 0.25, by + 34);
+  const vs = Math.round(v.vel.y * 196.85);
+  c.fillStyle = v.altMode === "DIVE" ? "rgba(56,189,248,.96)" : v.altMode === "CLIMB" ? "rgba(163,230,53,.96)" : col;
+  c.fillText("VS " + (vs >= 0 ? "+" : "") + vs, cx + W * 0.25, by - 26);
+  if (v.altMode === "DIVE" || v.altMode === "CLIMB") {
+    c.font = "bold 12px monospace";
+    c.fillText(v.altMode === "DIVE" ? "▼ DIVE [CTRL]" : "▲ CLIMB [SPC]", cx + W * 0.25, by - 44);
+    c.font = "bold 13px monospace";
+  }
+  c.fillStyle = col;
   // throttle bar
   const tx = cx - W * 0.3, ty = cy + H * 0.12; c.strokeRect(tx - 6, ty, 12, 110); c.fillRect(tx - 5, ty + 110 - v.throttle * 108, 10, v.throttle * 108);
   c.textAlign = "center"; c.fillText(v.scramjet ? "SCRAM" : v.abOn ? (isSuper ? "AB" : "WEP") : "THR", tx, ty + 128);
@@ -2398,7 +2471,8 @@ function drawFlightHud(W, H, v) {
         : ((v === jet ? "MSL " + v.ammoMsl : "RKT " + v.ammoRkt + "  BMB " + v.ammoBomb) + "   GUN " + v.ammoGun);
   c.fillText(armText, cx + W * 0.25 - 4, cy + H * 0.2);
   if (v.stall && Math.sin(hudT * 12) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 24px monospace"; c.fillText("LOW SPEED · ADD THRUST", cx, cy - H * 0.21); }
-  if (!v.onGround && v.gearT < 0.45 && alt < 100 && v.vel.y < -4 && Math.sin(hudT * 10) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 22px monospace"; c.fillText("PULL UP · [G] GEAR / [L] AUTO-LAND", cx, cy - H * 0.17); }
+  if (v.gcas) { c.fillStyle = "rgba(251,146,60,.98)"; c.textAlign = "center"; c.font = "bold 20px monospace"; c.fillText("▲ AUTO-GCAS · TERRAIN PULLOUT ▲", cx, cy - H * 0.17); }
+  else if (!v.onGround && v.gearT < 0.45 && alt < 100 && v.vel.y < -4 && Math.sin(hudT * 10) > 0) { c.fillStyle = "rgba(255,80,60,.95)"; c.textAlign = "center"; c.font = "bold 22px monospace"; c.fillText("PULL UP · [G] GEAR / [L] AUTO-LAND", cx, cy - H * 0.17); }
   if (v.lock) { const [lx, ly, vis] = proj(v.lock.x, (v.lock.y || 0) + 1, v.lock.z); if (vis) { const lc = v.lock.lockCol || "rgba(255,90,70,.95)"; c.strokeStyle = lc; c.lineWidth = 2.2; c.save(); c.translate(lx, ly); c.rotate(Math.PI / 4); c.strokeRect(-15, -15, 30, 30); c.restore(); c.fillStyle = lc; c.textAlign = "center"; c.font = "bold 13px monospace"; c.fillText(v.lock.lockLabel || "LOCK", lx, ly - 26); } }
 }
 
@@ -3049,13 +3123,13 @@ function milTick(dt) {
     } else if (v.wreckT <= 0) {
       D.x = v.x; D.y = v.y + 1.5; D.z = v.z; D.h = v.h; D.vx = v.vel.x; D.vz = v.vel.z; D.vy = 0;
       cam = airCamera(v, dt);
-      C.showPrompt(v === f14 ? `🛩️ F-14D TOMCAT · SWEEP ${Math.round(lerp(20, 68, v.sweepT || 0))}° · [W/S] Thr · [Shift] AB/Catapult · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [R] AIM-54 · [LMB] Vulcan · [C] Cam · [E] Exit`
-        : v === jet ? `🛩️ DW-1 · [W/S] Thr · [Shift] AB · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] Gun · [R] Msl · [C] Cam · [E] Exit`
-        : v === gunship ? (gunship.gunner ? `🦅 GHOSTPICKLE FLIR GUNNER · [Mouse/WASD] Aim · [1] 25mm · [2] 40mm · [3] 105mm · [LMB/Space] Fire · [Z/RMB] Zoom · [V] WHOT/BHOT · [X] Angel Flares · [C] Chase · [O] Pilot`
-          : `🦅 GP-4 GHOSTPICKLE · [O] Airborne Orbit + FLIR · [C] Gunner Cam · [W/S] Thr · [A/D] Bank · [L] Auto-Land · [G] Gear · [X] Angel Flares · [E] Exit`)
-        : v === sr71 ? `🖤 BPX-3 BLACKPICKLE · [W/S] Thr · [Shift] Ramjet AB (Mach 3.3+) · [B] Brake/Drag Chute · [A/D] Bank · [↑↓/Space] Pitch · [LMB/F] Recon Scan · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
-        : v === darkstar ? `⚡ HX-10 BRINE COMET · [W/S] Thr · [Shift] Scramjet Plasma (Mach 10+) · [B] Airbrake · [A/D] Bank · [↑↓/Space] Pitch · [LMB] Pulse Gun · [L] Auto-Land · [G] Gear · [C] Cam · [E] Exit`
-        : `🐗 HOG-7 · [W/S] Thr · [B] Brake · [A/D] Bank · [↑↓/Space] Pitch · [L] Auto-Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
+      C.showPrompt(v === f14 ? `🛩️ F-14D · SWEEP ${Math.round(lerp(20, 68, v.sweepT || 0))}° · [W/S] Thr · [Shift] AB · [A/D] Bank · [Space/Ctrl] Climb/Dive · [B] Brake · [L] Land · [R] AIM-54 · [LMB] Gun · [C] Cam · [E] Exit`
+        : v === jet ? `🛩️ DW-1 · [W/S] Thr · [Shift] AB · [A/D] Bank · [Space/Ctrl] Climb/Dive · [B] Brake · [L] Land · [G] Gear · [LMB] Gun · [R] Msl · [C] Cam · [E] Exit`
+        : v === gunship ? (gunship.gunner ? `🦅 GHOSTPICKLE FLIR · [Mouse/WASD] Aim · [1] 25mm · [2] 40mm · [3] 105mm · [LMB/Space] Fire · [Z/RMB] Zoom · [V] FLIR · [X] Flares · [C] Chase · [O] Pilot`
+          : `🦅 GP-4 GHOSTPICKLE · [O] Orbit+FLIR · [C] Gunner · [W/S] Thr · [A/D] Bank · [Space/Ctrl] Climb/Dive · [L] Land · [G] Gear · [X] Flares · [E] Exit`)
+        : v === sr71 ? `🖤 BPX-3 · [W/S] Thr · [Shift] Ramjet AB · [A/D] Bank · [Space/Ctrl] Climb/Dive · [B] Brake/Chute · [LMB/F] Recon · [L] Land · [G] Gear · [C] Cam · [E] Exit`
+        : v === darkstar ? `⚡ HX-10 · [W/S] Thr · [Shift] Scramjet · [A/D] Bank · [Space/Ctrl] Climb/Dive · [B] Brake · [LMB] Gun · [L] Land · [G] Gear · [C] Cam · [E] Exit`
+        : `🐗 HOG-7 · [W/S] Thr · [A/D] Bank · [Space/Ctrl] Climb/Dive · [B] Brake · [L] Land · [G] Gear · [LMB] BRRRT · [R] Rkt · [Q] Bomb · [C] Cam · [E] Exit`);
     }
     if (cam && !window.__dgmStoryTrailerActive) {
       const sh = Math.min(camState.shake, 1.2) * 0.35; camState.shake *= Math.exp(-dt * 4.5);
