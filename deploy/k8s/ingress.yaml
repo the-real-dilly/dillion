@@ -69,6 +69,13 @@ spec:
                 name: dilly-exchange-server
                 port:
                   number: 8087
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: dilly-auth-server
+                port:
+                  number: 8088
           - path: /
             pathType: Prefix
             backend:

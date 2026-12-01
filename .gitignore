@@ -10,3 +10,5 @@ dilly-exchange/app/node_modules/
 dilly-exchange/server/target/
 rome-royale/app/node_modules/
 rome-royale/server/target/
+dilly-auth/target/
+dilly-auth/data/

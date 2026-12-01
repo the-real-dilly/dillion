@@ -1,22 +1,23 @@
 # Dilly Gaming — Raspberry Pi & Hardened Kubernetes Deployment Suite
 
-Deploy **ALL 7** or any **SINGLE** Rust WebSocket backend to a **Raspberry Pi** (native `systemd` or ARM64 Docker) or a **CIS-Hardened Kubernetes Cluster** (K3s on Raspberry Pi / VPS or upstream `kubeadm`).
+Deploy **ALL 8** or any **SINGLE** backend (7 Rust WebSocket servers + 1 Spring Boot Dilly ID Auth & Cloud Save server) to a **Raspberry Pi** (native `systemd` or ARM64 Docker) or a **CIS-Hardened Kubernetes Cluster** (K3s on Raspberry Pi / VPS or upstream `kubeadm`).
 
 ---
 
 ## Backend Service Catalog (`deploy/scripts/deploy-pi.sh list`)
 
-| Key | Rust Binary / K8s Service | Port | Health Probe | Ingress / Caddy Path | Dependencies |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| `dillyverse` | `dillyverse-server` | `8080` | `/healthz` (`/readyz`) | `/` | PostgreSQL 16 + Redis 7 (HA) |
-| `dilly-strike` | `dilly-strike-server` | `8081` | `/healthz` (`/readyz`) | `/strike` (+ `/strike/ranked`) | PostgreSQL 16 + Redis 7 (HA) |
-| `dilly-gone-mad` | `dilly-gone-mad-server` | `8082` | `/healthz` (`/readyz`) | `/mad` | PostgreSQL 16 + Redis 7 (HA) |
-| `dilly-hub` | `dilly-hub-server` | `8083` | `/healthz` (`/readyz`) | `/api` | PostgreSQL 16 + Redis 7 (HA) |
-| `rome-royale` | `rome-royale-server` | `8085` | `/health` | `/rome` | Zero-Dep (In-Memory 20Hz PvP) |
-| `empire-tycoon` | `empire-tycoon-server` | `8086` | `/health` | `/tycoon` | Zero-Dep (In-Memory Syndicates) |
-| `dilly-exchange` | `dilly-exchange-server` | `8087` | `/health` | `/dx` | Zero-Dep (Stocks + DillyCast) |
+| Key | Binary / K8s Service | Runtime | Port | Health Probe | Ingress / Caddy Path | Dependencies |
+| :--- | :--- | :--- | :---: | :--- | :--- | :--- |
+| `dillyverse` | `dillyverse-server` | Rust | `8080` | `/healthz` (`/readyz`) | `/` | PostgreSQL 16 + Redis 7 (HA) |
+| `dilly-strike` | `dilly-strike-server` | Rust | `8081` | `/healthz` (`/readyz`) | `/strike` (+ `/strike/ranked`) | PostgreSQL 16 + Redis 7 (HA) |
+| `dilly-gone-mad` | `dilly-gone-mad-server` | Rust | `8082` | `/healthz` (`/readyz`) | `/mad` | PostgreSQL 16 + Redis 7 (HA) |
+| `dilly-hub` | `dilly-hub-server` | Rust | `8083` | `/healthz` (`/readyz`) | `/api` | PostgreSQL 16 + Redis 7 (HA) |
+| `rome-royale` | `rome-royale-server` | Rust | `8085` | `/health` | `/rome` | Zero-Dep (In-Memory 20Hz PvP) |
+| `empire-tycoon` | `empire-tycoon-server` | Rust | `8086` | `/health` | `/tycoon` | Zero-Dep (In-Memory Syndicates) |
+| `dilly-exchange` | `dilly-exchange-server` | Rust | `8087` | `/health` | `/dx` | Zero-Dep (Stocks + DillyCast) |
+| `dilly-auth` | `dilly-auth-server` | **Spring Boot (Java 21)** | `8088` | `/healthz` (`/readyz`) | `/auth` | PostgreSQL 16 (or embedded H2) |
 
-> **Groups**: Pass `all` (all 7), `zero-dep` (`rome-royale`, `empire-tycoon`, `dilly-exchange`), `ha` (the 4 Postgres/Redis backends), or any single/comma-separated list of keys!
+> **Groups**: Pass `all` (all 8), `zero-dep` (`rome-royale`, `empire-tycoon`, `dilly-exchange`), `ha` (Postgres-backed services including `dilly-auth`), `auth` (`dilly-auth` only), or any single/comma-separated list of keys!
 
 ---
 

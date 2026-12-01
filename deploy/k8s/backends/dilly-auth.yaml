@@ -1,0 +1,153 @@
+# ============================================================================
+# Dilly ID Auth & Multi-Device Cloud Save Spring Boot Backend (:8088)
+# Hardened HA Deployment + Service + HPA + PDB (Java 21 + PostgreSQL 16)
+# Active Cloud Sync: Empire Tycoon & Dilly Exchange | Other games: Coming Soon
+# ============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dilly-auth-server
+  namespace: dilly-gaming
+  labels:
+    app: dilly-auth-server
+    dilly.role: game-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dilly-auth-server
+  template:
+    metadata:
+      labels:
+        app: dilly-auth-server
+        dilly.role: game-backend
+        dilly.datastore-access: "true"
+    spec:
+      serviceAccountName: dilly-backend-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: dilly-auth-server
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: dilly-auth-server
+          image: ghcr.io/the-real-dilly/dilly-auth-server:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8088
+          env:
+            - name: PORT
+              value: "8088"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://postgres-ha:5432/dillygaming"
+            - name: SPRING_DATASOURCE_DRIVER
+              value: "org.postgresql.Driver"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: POSTGRES_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DILLY_AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DILLY_SESSION_SECRET
+            - name: JAVA_OPTS
+              value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=72.0 -Djava.io.tmpdir=/tmp"
+          volumeMounts:
+            - name: tmp-vol
+              mountPath: /tmp
+            - name: data-vol
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8088
+            initialDelaySeconds: 12
+            periodSeconds: 8
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8088
+            initialDelaySeconds: 20
+            periodSeconds: 12
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+      volumes:
+        - name: tmp-vol
+          emptyDir: {}
+        - name: data-vol
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dilly-auth-server
+  namespace: dilly-gaming
+spec:
+  selector:
+    app: dilly-auth-server
+  ports:
+    - name: http
+      port: 8088
+      targetPort: 8088
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dilly-auth-server-hpa
+  namespace: dilly-gaming
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dilly-auth-server
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dilly-auth-server-pdb
+  namespace: dilly-gaming
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: dilly-auth-server

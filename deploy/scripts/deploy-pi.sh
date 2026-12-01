@@ -190,6 +190,7 @@ REDIS_PASSWORD=${redis_pass}
 DATABASE_URL=postgres://dilly:${pg_pass}@127.0.0.1:5432/dillygaming
 REDIS_URL=redis://:${redis_pass}@127.0.0.1:6379
 DILLY_SESSION_SECRET=${sess_secret}
+DILLY_AUTH_JWT_SECRET=${sess_secret}
 DILLYVERSE_SEED=DILLYVERSE-MP-01
 RANKED_TRUST_PROXY=1
 EOF
@@ -226,6 +227,15 @@ ensure_rust_toolchain() {
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
     export PATH="/root/.cargo/bin:${PATH}"
   fi
+}
+
+ensure_java_toolchain() {
+  if command -v java >/dev/null 2>&1 && command -v mvn >/dev/null 2>&1; then
+    return 0
+  fi
+  step "Installing OpenJDK 21 + Maven for Spring Boot (dilly-auth)"
+  run_cmd env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  run_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openjdk-21-jdk-headless maven
 }
 
 ensure_docker() {
@@ -278,7 +288,7 @@ configure_caddy() {
   step "Installing & configuring Caddy HTTPS/WSS Reverse Proxy"
   local site_addr="${DOMAIN:-:80}"
   if [[ "${DRY_RUN}" == "1" ]]; then
-    info "[DRY-RUN] Would install Caddy and route ${site_addr} (/api, /strike, /mad, /rome, /tycoon, /dx, /)"
+    info "[DRY-RUN] Would install Caddy and route ${site_addr} (/api, /strike, /mad, /rome, /tycoon, /dx, /auth, /)"
     return 0
   fi
   if ! command -v caddy >/dev/null 2>&1; then
@@ -319,6 +329,9 @@ ${site_addr} {
     handle /dx* {
         reverse_proxy 127.0.0.1:8087
     }
+    handle /auth* {
+        reverse_proxy 127.0.0.1:8088
+    }
     handle {
         reverse_proxy 127.0.0.1:8080
     }
@@ -342,19 +355,93 @@ deploy_systemd() {
   fi
 
   if [[ "${SKIP_BUILD}" -eq 0 ]]; then
-    ensure_rust_toolchain
+    if any_uses_runtime rust "${RESOLVED_SERVICES[@]}"; then
+      ensure_rust_toolchain
+    fi
+    if any_uses_runtime spring-boot "${RESOLVED_SERVICES[@]}"; then
+      ensure_java_toolchain
+    fi
   fi
 
   run_cmd mkdir -p "${BIN_DIR}"
 
-  local s bin sdir port unit_file
+  local s bin sdir port runtime unit_file
   for s in "${RESOLVED_SERVICES[@]}"; do
     bin="$(svc_binary "$s")"
     sdir="${ROOT_DIR}/$(svc_dir "$s")"
     port="$(svc_port "$s")"
+    runtime="$(svc_runtime "$s")"
     unit_file="/etc/systemd/system/dilly-${s}.service"
 
-    step "Deploying ${s} (${bin} on :${port}) via hardened systemd"
+    step "Deploying ${s} (${bin} on :${port}, runtime=${runtime}) via hardened systemd"
+    if [[ "${runtime}" == "spring-boot" ]]; then
+      if [[ "${SKIP_BUILD}" -eq 0 ]]; then
+        info "Packaging Spring Boot JAR for $(detect_arch)..."
+        run_cmd mvn -B -f "${sdir}/pom.xml" -DskipTests package
+        run_cmd install -m 0644 -o root -g root "${sdir}/target/${bin}.jar" "${BIN_DIR}/${bin}.jar"
+      fi
+      if [[ "${DRY_RUN}" != "1" ]]; then
+        mkdir -p /var/lib/dilly-auth
+        chown dilly:dilly /var/lib/dilly-auth
+        chmod 750 /var/lib/dilly-auth
+        # shellcheck source=/dev/null
+        source "${ENV_FILE}"
+        cat > "${unit_file}" <<EOF
+[Unit]
+Description=Dilly Gaming Spring Boot Auth & Cloud Save Server - ${bin} (:${port})
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dilly
+Group=dilly
+WorkingDirectory=/var/lib/dilly-auth
+EnvironmentFile=-${ENV_FILE}
+Environment=PORT=${port}
+Environment=SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/${POSTGRES_DB}
+Environment=SPRING_DATASOURCE_DRIVER=org.postgresql.Driver
+Environment=SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}
+Environment=SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=65.0 -jar ${BIN_DIR}/${bin}.jar
+Restart=always
+RestartSec=4
+LimitNOFILE=65535
+MemoryMax=512M
+CPUQuota=85%
+
+# Hardened Systemd Sandbox (JVM-safe)
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/dilly-auth
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        systemctl daemon-reload
+        systemctl enable "dilly-${s}.service"
+        systemctl restart "dilly-${s}.service"
+        ok "Started hardened Spring Boot systemd service: dilly-${s}.service (:${port})"
+      else
+        info "[DRY-RUN] Would install Spring Boot unit ${unit_file} and restart dilly-${s}.service"
+      fi
+      continue
+    fi
+
     if [[ "${SKIP_BUILD}" -eq 0 ]]; then
       info "Compiling release binary for $(detect_arch)..."
       run_cmd cargo build --release --manifest-path "${sdir}/Cargo.toml"

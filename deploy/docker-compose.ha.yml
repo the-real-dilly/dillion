@@ -147,6 +147,30 @@ services:
     ports:
       - "8087:8087"
 
+  dilly-auth-server:
+    build: ../dilly-auth
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8088"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-dillygaming}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-dilly}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dilly_dev_pass}
+      DILLY_AUTH_JWT_SECRET: ${DILLY_AUTH_JWT_SECRET:-${DILLY_SESSION_SECRET:-change-me-in-production-min-32-chars}}
+    volumes:
+      - auth_data:/data
+    ports:
+      - "8088:8088"
+
 volumes:
   pg_data:
   redis_data:
+  auth_data:

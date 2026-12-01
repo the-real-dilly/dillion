@@ -11,9 +11,11 @@ import {
   Sparkles,
   Check,
   AlertTriangle,
+  Cloud,
 } from 'lucide-react';
 import { formatDuration, formatMoney } from '../engine/decimal';
 import { computeGlobalModifiers } from '../engine/economy';
+import { useAuthStore } from '../net/useAuthStore';
 import { useGameStore } from '../store/useGameStore';
 
 export const OfflineModal: React.FC = () => {
@@ -164,6 +166,31 @@ export const SaveSettingsModal: React.FC = () => {
           ))}
         </div>
 
+        {/* Multi-Device Cloud Account (Dilly ID) */}
+        <div className="panel-card rounded-xl p-3.5 border border-sky-500/25 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-white flex items-center gap-1.5">
+              <Cloud className="w-4 h-4 text-sky-400 shrink-0" />
+              <span>Multi-Device Cloud Account (Dilly ID)</span>
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              {useAuthStore.getState().user
+                ? `Signed in as @${useAuthStore.getState().user?.username} · Live on Empire Tycoon & Dilly Exchange`
+                : 'Sign in to play across phones & desktop · Other games coming soon'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              useAuthStore.getState().setModalOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-200 cursor-pointer shrink-0"
+          >
+            {useAuthStore.getState().user ? 'Manage' : 'Sign In'}
+          </button>
+        </div>
+
         {/* Save Management */}
         <div className="panel-card rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between text-xs">
@@ -179,7 +206,12 @@ export const SaveSettingsModal: React.FC = () => {
             <button
               type="button"
               id="btn-manual-save"
-              onClick={() => manualSave()}
+              onClick={() => {
+                void manualSave();
+                if (useAuthStore.getState().token) {
+                  void useAuthStore.getState().pushCloudSave(true);
+                }
+              }}
               className="btn-emerald py-2 px-3 rounded-xl text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
