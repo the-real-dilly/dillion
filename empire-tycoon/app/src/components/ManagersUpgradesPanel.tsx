@@ -7,6 +7,7 @@ import { D, formatMoney } from '../engine/decimal';
 import { getManagerUpgradeCost } from '../engine/economy';
 import type { ManagerTier } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
+import { emitFxFromElement } from './FxLayer';
 
 const TIER_META: Record<ManagerTier, { label: string; badgeClass: string }> = {
   basic: { label: 'Basic', badgeClass: 'bg-slate-800 text-slate-300 border-slate-700' },
@@ -138,7 +139,15 @@ export const ManagersUpgradesPanel: React.FC = () => {
                         type="button"
                         id={`hire-${m.id}`}
                         disabled={!canHire}
-                        onClick={() => hireManager(m.id)}
+                        onClick={(e) => {
+                          if (hireManager(m.id)) {
+                            emitFxFromElement(e.currentTarget, {
+                              label: 'HIRED!',
+                              tone: 'emerald',
+                              count: 12,
+                            });
+                          }
+                        }}
                         className="btn-emerald px-3 py-1.5 rounded-lg text-xs font-mono-num shrink-0 cursor-pointer"
                       >
                         Hire {formatMoney(hireCost)}
@@ -147,7 +156,15 @@ export const ManagersUpgradesPanel: React.FC = () => {
                       <button
                         type="button"
                         disabled={!canUpg}
-                        onClick={() => upgradeManager(m.id)}
+                        onClick={(e) => {
+                          if (upgradeManager(m.id)) {
+                            emitFxFromElement(e.currentTarget, {
+                              label: `Lv.${level + 1}!`,
+                              tone: 'gold',
+                              count: 10,
+                            });
+                          }
+                        }}
                         className="btn-gold px-2.5 py-1.5 rounded-lg text-[11px] font-mono-num inline-flex items-center gap-1 shrink-0 cursor-pointer"
                       >
                         <ArrowUpCircle className="w-3.5 h-3.5" />
@@ -226,7 +243,15 @@ export const ManagersUpgradesPanel: React.FC = () => {
                     type="button"
                     id={`upgrade-${u.id}`}
                     disabled={!canBuy}
-                    onClick={() => buyUpgrade(u.id)}
+                    onClick={(e) => {
+                      if (buyUpgrade(u.id)) {
+                        emitFxFromElement(e.currentTarget, {
+                          label: 'UPGRADED!',
+                          tone: 'gold',
+                          count: 14,
+                        });
+                      }
+                    }}
                     className="btn-gold px-3 py-1.5 rounded-lg text-xs font-mono-num shrink-0 cursor-pointer"
                   >
                     {formatMoney(cost)}

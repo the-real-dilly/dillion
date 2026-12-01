@@ -171,20 +171,24 @@ export function migrateAndSanitizeSave(raw: unknown, now = Date.now()): SaveFile
           : [],
         competitors: { ...base.corporate.competitors },
       };
+      const needsV2EconomyRebalance = !src.version || src.version < 2;
       if (src.corporate.competitors && typeof src.corporate.competitors === 'object') {
         for (const cid of Object.keys(base.corporate.competitors)) {
           const sc = src.corporate.competitors[cid];
           if (sc && typeof sc === 'object') {
+            const resetPrices = needsV2EconomyRebalance && !sc.acquired;
             out.corporate.competitors[cid] = {
               ...base.corporate.competitors[cid],
               ...sc,
-              currentValuation: D(sc.currentValuation ?? base.corporate.competitors[cid].currentValuation).toString(),
-              currentRevenuePerSec: D(
-                sc.currentRevenuePerSec ?? base.corporate.competitors[cid].currentRevenuePerSec,
-              ).toString(),
-              currentExpensesPerSec: D(
-                sc.currentExpensesPerSec ?? base.corporate.competitors[cid].currentExpensesPerSec,
-              ).toString(),
+              currentValuation: resetPrices
+                ? base.corporate.competitors[cid].currentValuation
+                : D(sc.currentValuation ?? base.corporate.competitors[cid].currentValuation).toString(),
+              currentRevenuePerSec: resetPrices
+                ? base.corporate.competitors[cid].currentRevenuePerSec
+                : D(sc.currentRevenuePerSec ?? base.corporate.competitors[cid].currentRevenuePerSec).toString(),
+              currentExpensesPerSec: resetPrices
+                ? base.corporate.competitors[cid].currentExpensesPerSec
+                : D(sc.currentExpensesPerSec ?? base.corporate.competitors[cid].currentExpensesPerSec).toString(),
               sharesOwnedPct: Math.max(0, Math.min(100, Number(sc.sharesOwnedPct) || 0)),
               acquired: !!sc.acquired,
             };

@@ -34,7 +34,7 @@ import type {
   SaveFile,
 } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function todayDateKey(now = Date.now()): string {
   return new Date(now).toISOString().slice(0, 10);
@@ -676,7 +676,7 @@ export function getCompetitorAskPrice(state: SaveFile, competitorId: string): De
 }
 
 export function getHqUpgradeCost(hqLevel: number): Decimal {
-  return new Decimal(250000).mul(Decimal.pow(4.2, hqLevel));
+  return new Decimal(150000).mul(Decimal.pow(3.2, Math.max(0, hqLevel - 1)));
 }
 
 export function getRealEstateCost(id: string, owned: number): Decimal {

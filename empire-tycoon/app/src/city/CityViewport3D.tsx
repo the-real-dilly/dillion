@@ -535,6 +535,23 @@ export const CityViewport3D: React.FC = () => {
     };
     window.addEventListener('resize', onResize);
 
+    // Floating 3D golden/emerald revenue orbs rising from active buildings
+    const revOrbs: { mesh: THREE.Mesh; speed: number; phase: number; bizIdx: number }[] = [];
+    const orbGeo = new THREE.SphereGeometry(0.28, 8, 8);
+    const orbGoldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 });
+    const orbGreenMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 24; i++) {
+      const m = new THREE.Mesh(orbGeo, i % 2 === 0 ? orbGoldMat : orbGreenMat);
+      m.visible = false;
+      scene.add(m);
+      revOrbs.push({ mesh: m, speed: 3.2 + (i % 5) * 0.7, phase: i * 0.65, bizIdx: i });
+    }
+
+    // Smooth camera interpolation state
+    const camCurTarget = cameraCtrlRef.current.target.clone();
+    let camCurZoom = cameraCtrlRef.current.zoom;
+    let camCurAngle = cameraCtrlRef.current.angle;
+
     // Animation loop
     let rafId = 0;
     let prevT = performance.now();
@@ -544,15 +561,20 @@ export const CityViewport3D: React.FC = () => {
       prevT = now;
       const tSec = now / 1000;
 
-      // Camera isometric placement
+      // Smoothly glide camera isometric placement toward target/zoom/angle
       const ctrl = cameraCtrlRef.current;
-      const dist = 62 * ctrl.zoom;
+      const smooth = 1 - Math.exp(-8 * dt);
+      camCurTarget.lerp(ctrl.target, smooth);
+      camCurZoom += (ctrl.zoom - camCurZoom) * smooth;
+      camCurAngle += (ctrl.angle - camCurAngle) * smooth;
+
+      const dist = 62 * camCurZoom;
       camera.position.set(
-        ctrl.target.x + Math.cos(ctrl.angle) * dist,
-        44 * ctrl.zoom,
-        ctrl.target.z + Math.sin(ctrl.angle) * dist,
+        camCurTarget.x + Math.cos(camCurAngle) * dist,
+        44 * camCurZoom,
+        camCurTarget.z + Math.sin(camCurAngle) * dist,
       );
-      camera.lookAt(ctrl.target);
+      camera.lookAt(camCurTarget);
 
       // Day / Sunset / Night dynamic lighting cycle
       const mode = dayModeRef.current;
@@ -629,28 +651,55 @@ export const CityViewport3D: React.FC = () => {
         );
       }
 
-      // Construction rise animation for recently purchased buildings!
+      // Construction elastic rise animation for recently purchased buildings!
       const wallNow = Date.now();
+      const activeBuildingList: THREE.Group[] = [];
       for (const [bid, grp] of sceneRefs.current.buildingGroups.entries()) {
+        if (grp.userData.owned) activeBuildingList.push(grp);
         const builtAt = latestBuiltRef.current[bid] || 0;
         const age = (wallNow - builtAt) / 1000;
         if (age >= 0 && age < 1.2) {
           const ease = 1 - Math.pow(1 - age / 1.2, 3);
-          grp.scale.y = Math.max(0.15, ease);
+          const overshoot = age > 0.7 ? Math.sin(((age - 0.7) / 0.5) * Math.PI) * 0.08 : 0;
+          grp.scale.y = Math.max(0.15, ease + overshoot);
         } else if (grp.scale.y !== 1) {
           grp.scale.y = 1;
         }
       }
 
-      // HQ beacon spin + Spaceport rocket periodic launch animation
+      // Animate rising gold/emerald revenue orbs floating above active skyscrapers
+      if (activeBuildingList.length > 0) {
+        for (const o of revOrbs) {
+          const grp = activeBuildingList[o.bizIdx % activeBuildingList.length];
+          const progress = (tSec * 0.42 + o.phase) % 1;
+          const swirl = tSec * 2.2 + o.phase * 3;
+          o.mesh.visible = true;
+          o.mesh.position.set(
+            grp.position.x + Math.cos(swirl) * 1.1,
+            2.5 + progress * 14.5,
+            grp.position.z + Math.sin(swirl) * 1.1,
+          );
+          const sc = Math.sin(progress * Math.PI) * 1.15;
+          o.mesh.scale.setScalar(Math.max(0.05, sc));
+        }
+      }
+
+      // HQ beacon spin + pulse + Spaceport rocket periodic launch animation
       if (sceneRefs.current.hqBeacon) {
-        sceneRefs.current.hqBeacon.rotation.y = tSec * 1.4;
+        sceneRefs.current.hqBeacon.rotation.y = tSec * 1.5;
+        const pulse = 1 + Math.sin(tSec * 3.5) * 0.07;
+        sceneRefs.current.hqBeacon.scale.set(pulse, pulse, pulse);
       }
       if (sceneRefs.current.rocket) {
         const cycle = tSec % 10;
-        const alt = cycle > 6 ? Math.pow(cycle - 6, 2.2) * 3.8 : 0;
+        const alt = cycle > 5.5 ? Math.pow(cycle - 5.5, 2.25) * 3.6 : 0;
         sceneRefs.current.rocket.position.y = 0.25 + alt;
-        sceneRefs.current.rocket.visible = cycle < 9.6;
+        sceneRefs.current.rocket.visible = cycle < 9.5;
+        const flame = sceneRefs.current.rocket.children[2];
+        if (flame) {
+          const fScale = cycle > 5.2 ? 0.9 + Math.sin(tSec * 38) * 0.35 : 0.25;
+          flame.scale.set(1, fScale, 1);
+        }
       }
 
       renderer.render(scene, camera);
@@ -755,6 +804,7 @@ export const CityViewport3D: React.FC = () => {
       if (!distUnlocked && owned === 0) continue;
       const tier = ownershipTier(owned);
       const mesh = buildBusinessMesh(b.id, tier, sceneRefs.current.windowMats);
+      mesh.userData.owned = owned > 0;
       mesh.position.set(lot.x, 0.22, lot.z);
       dyn.add(mesh);
       sceneRefs.current.buildingGroups.set(b.id, mesh);

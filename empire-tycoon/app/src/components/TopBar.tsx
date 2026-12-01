@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Crown,
   Save,
@@ -9,7 +9,7 @@ import {
   Building2,
   ArrowLeft,
 } from 'lucide-react';
-import { formatMoney, formatNumber, formatRate } from '../engine/decimal';
+import { D, formatMoney, formatNumber, formatRate } from '../engine/decimal';
 import {
   calculatePendingEmpirePoints,
   computeGlobalModifiers,
@@ -18,11 +18,45 @@ import {
 } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
 
+interface CashDeltaPill {
+  id: number;
+  text: string;
+  positive: boolean;
+}
+
+let pillSeq = 1;
+
 export const TopBar: React.FC = () => {
   const game = useGameStore((s) => s.game);
   const setSaveModalOpen = useGameStore((s) => s.setSaveModalOpen);
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const updateSettings = useGameStore((s) => s.updateSettings);
+
+  const prevCashRef = useRef(game.cash);
+  const lastPillAtRef = useRef(0);
+  const [popKey, setPopKey] = useState(0);
+  const [deltas, setDeltas] = useState<CashDeltaPill[]>([]);
+
+  useEffect(() => {
+    const prev = D(prevCashRef.current);
+    const cur = D(game.cash);
+    prevCashRef.current = game.cash;
+    if (cur.eq(prev)) return;
+    const diff = cur.minus(prev);
+    const now = performance.now();
+    // Show floating +/- cash delta pills smoothly (throttled cleanly for automated streams, instant for big spends)
+    if (diff.isNegative() || now - lastPillAtRef.current > 520) {
+      lastPillAtRef.current = now;
+      const positive = diff.gt(0);
+      const id = pillSeq++;
+      const text = `${positive ? '+' : '-'}${formatMoney(diff.abs())}`;
+      setPopKey((k) => k + 1);
+      setDeltas([{ id, text, positive }]);
+      window.setTimeout(() => {
+        setDeltas((list) => list.filter((p) => p.id !== id));
+      }, 880);
+    }
+  }, [game.cash]);
 
   const mods = computeGlobalModifiers(game);
   const revPerSec = getTotalRevenuePerSec(game, mods);
@@ -61,13 +95,28 @@ export const TopBar: React.FC = () => {
 
         {/* Live Financial Ticker */}
         <div className="order-3 lg:order-2 w-full lg:w-auto flex items-center gap-2 sm:gap-3 lg:flex-1 justify-between lg:justify-start lg:ml-4">
-          <div className="flex-1 sm:flex-initial px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#0d1628] border border-emerald-500/25 min-w-0 sm:min-w-[140px]">
-            <div className="text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold text-slate-400 truncate">
-              Liquid Treasury
+          <div className="relative flex-1 sm:flex-initial px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#0d1628] border border-emerald-500/25 min-w-0 sm:min-w-[156px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold text-slate-400 truncate">
+                Liquid Treasury
+              </span>
+              {deltas.map((d) => (
+                <span
+                  key={d.id}
+                  className={`font-mono-num text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none shrink-0 ${
+                    d.positive
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-amber-500/20 text-amber-300'
+                  }`}
+                >
+                  {d.text}
+                </span>
+              ))}
             </div>
             <div
+              key={popKey}
               id="hud-cash"
-              className="font-mono-num text-sm sm:text-xl font-bold text-emerald-400 leading-tight truncate"
+              className="anim-ticker-pop font-mono-num text-sm sm:text-xl font-bold text-emerald-400 leading-tight truncate origin-left"
             >
               {formatMoney(game.cash)}
             </div>
