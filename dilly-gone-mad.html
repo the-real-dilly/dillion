@@ -398,7 +398,7 @@
     <img class="dglogo" src="assets/brand/dg-logo.png" alt="DG" onerror="this.remove()"><div class="logo">Dilly<span class="l2">Gone Mad</span></div>
     <div class="badge">Story Mode · Free Roam</div>
     <p>Dilly just got the keys to a cherry-red convertible. Now the coastal metropolis of <b>Los Pepinos</b> is one big playground: deliver crates, hit stunt ramps, hunt golden pickles and shake off the cops. Cartoon chaos only: pies, banana peels, bubble guns and a confetti bazooka knock people over, but everyone gets back up seeing stars.</p>
-    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button><button class="btn ghost" id="storyTrailerBtn" style="border-color:#facc15;color:#fde047;">☢️ Piss Nuke Trailer</button><button class="btn ghost" id="redemptionTrailerBtn" style="border-color:#ef4444;color:#fca5a5;">🎬 Redemption Trailer</button></div>
+    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button><button class="btn ghost" id="storyTrailerBtn" style="border-color:#facc15;color:#fde047;">☢️ Red Giant Trailer</button><button class="btn ghost" id="redemptionTrailerBtn" style="border-color:#ef4444;color:#fca5a5;">🎬 Redemption Trailer</button></div>
     <div class="stats" id="stats" hidden></div>
     <p class="keys" id="titleKeys" hidden><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> drift · <kbd>Shift</kbd> boost · <kbd>E</kbd> get out / in · <kbd>P</kbd> phone · <kbd>M</kbd> map · <kbd>Tab</kbd> weapons · <kbd>F</kbd> / click fire · <kbd>Esc</kbd> pause</p>
     <p id="msg"></p>
@@ -4515,7 +4515,7 @@ function sfxThunk() { const c = AU.ctx; if (!c) return; const t = c.currentTime;
 function sfxSplat() { const c = AU.ctx; if (!c) return; const t = c.currentTime; noiseHit(t, 0.22, 0.45, "bandpass", 700, AU.sfx, 1.5); tone(t, 320, 0.18, "sine", 0.2, 1200, AU.sfx, 110); }
 function sfxWhistle() { const c = AU.ctx; if (!c) return; const t = c.currentTime; tone(t, 1900, 1.4, "sine", 0.06, 6000, AU.sfx, 380); }
 function sfxNukeBoom() { const c = AU.ctx; if (!c) return; const t = c.currentTime;
-  tone(t, 60, 2.6, "sine", 0.9, 300, AU.sfx, 24); noiseHit(t, 2.2, 0.9, "lowpass", 900, AU.sfx); noiseHit(t + 0.1, 2.8, 0.5, "bandpass", 1400, AU.sfx, 0.6);
+  tone(t, 60, 2.6, "sine", 0.9, 300, AU.sfx, 24); tone(t + 0.15, 34, 5.5, "sine", 0.7, 160, AU.sfx, 22); noiseHit(t + 0.25, 5.2, 0.75, "lowpass", 180, AU.sfx); noiseHit(t + 1.6, 3.6, 0.35, "lowpass", 420, AU.sfx); noiseHit(t, 2.2, 0.9, "lowpass", 900, AU.sfx); noiseHit(t + 0.1, 2.8, 0.5, "bandpass", 1400, AU.sfx, 0.6);
   [233, 220, 208, 185].forEach((f, i) => { tone(t + 0.9 + i * 0.42, f, i === 3 ? 1.1 : 0.36, "sawtooth", 0.12, 1400, AU.sfx, i === 3 ? f * 0.9 : null); }); }
 function sfxFart() { const c = AU.ctx; if (!c) return; const t = c.currentTime; try { const o = c.createOscillator(), lf = c.createOscillator(), lg = c.createGain(), g = c.createGain(), f = c.createBiquadFilter(); o.type = "sawtooth"; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.9); lf.frequency.value = 28; lg.gain.value = 30; lf.connect(lg); lg.connect(o.frequency); f.type = "lowpass"; f.frequency.value = 520; f.Q.value = 6; o.connect(f); f.connect(g); g.connect(AU.sfx); env(g, t, 0.03, 0.35, 0.9); o.start(t); lf.start(t); o.stop(t + 1.05); lf.stop(t + 1.05); } catch (e) { /* ignore */ } noiseHit(t, 0.8, 0.12, "lowpass", 300, AU.sfx); }
 function sfxPie() { const c = AU.ctx; if (!c) return; const t = c.currentTime; noiseHit(t, 0.3, 0.5, "lowpass", 1400, AU.sfx); tone(t, 260, 0.2, "sine", 0.25, 900, AU.sfx, 90); }
@@ -4722,7 +4722,7 @@ function updateMission(dt) {
   }
   if (d < 7) {
     if (mission.stage === "pickup") { toast("CRATE LOADED", "gold"); startDeliver(); }
-    else { const bonus = Math.round(mission.timer) * 5; save.missions++; missionPassed(mission.reward + bonus, bonus ? "incl. speed bonus " + fmt$(bonus) : ""); if ((save.missions + 1) % 2 === 0 && save.wep.nukes < 1 && WEP.nukeCd <= 0) { save.wep.nukes = 1; setTimeout(() => toast("PISS NUKE EARNED! PRESS 4", "gold"), 1800); } addCash(mission.reward + bonus); sfxStinger(true); mission = null; crateMesh.visible = false; missionWait = 3; saveDirty = true; }
+    else { const bonus = Math.round(mission.timer) * 5; save.missions++; missionPassed(mission.reward + bonus, bonus ? "incl. speed bonus " + fmt$(bonus) : ""); if ((save.missions + 1) % 2 === 0 && save.wep.nukes < 1 && WEP.nukeCd <= 0) { save.wep.nukes = 1; setTimeout(() => toast("BIG DILL EARNED! PRESS 4", "gold"), 1800); } addCash(mission.reward + bonus); sfxStinger(true); mission = null; crateMesh.visible = false; missionWait = 3; saveDirty = true; }
   }
 }
 function updateMarker(t) {
@@ -5138,7 +5138,7 @@ function updatePeds(dt, t) {
 }
 
 /* =====================================================================
-   cartoon weapons: lacrosse stick, squirt gun, potato cannon, piss nuke
+   cartoon weapons: lacrosse stick, squirt gun, potato cannon, the Big Dill (cartoon nuke)
    slapstick only: people tumble, slip, see stars, get up and run
    ===================================================================== */
 const WEAPONS = [
@@ -5152,7 +5152,7 @@ const WEAPONS = [
   { id: "stick", name: "Lacrosse Stick", color: "#7af0ff" },
   { id: "squirt", name: "Squirt Gun", color: "#58d6ff" },
   { id: "potato", name: "Potato Cannon", color: "#e2b06a" },
-  { id: "nuke", name: "Piss Nuke", color: "#ffe14d" },
+  { id: "nuke", name: "Big Dill", color: "#ff8a3d" },
   { id: "chucks", name: "Rubber-Chicken Nunchucks", short: "Chicken Chucks", color: "#ffd84a" },
   { id: "pie", name: "Pie Launcher", color: "#fff1d6" },
   { id: "tennis", name: "Tennis-Ball Blaster", short: "Ball Blaster", color: "#d8ff3a" },
@@ -5191,7 +5191,7 @@ const ICONS = {
   stick: '<svg viewBox="0 0 40 40"><path d="M6 34 L26 14" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="30" cy="10" rx="7" ry="9" transform="rotate(45 30 10)" fill="none" stroke="#fff" stroke-width="3"/><path d="M26 6 L34 14 M24 10 L30 16 M28 4 L36 12" stroke="#fff" stroke-width="1.2" opacity=".7"/></svg>',
   squirt: '<svg viewBox="0 0 40 40"><rect x="6" y="15" width="24" height="9" rx="4" fill="#ff7a45"/><rect x="29" y="17" width="7" height="4" rx="2" fill="#fff"/><rect x="10" y="22" width="7" height="12" rx="3" fill="#ff7a45"/><circle cx="16" cy="11" r="6" fill="#3ef0ff"/><path d="M37 19 q3 0 3 3" stroke="#58d6ff" stroke-width="2" fill="none"/></svg>',
   potato: '<svg viewBox="0 0 40 40"><rect x="3" y="17" width="30" height="7" rx="3" fill="#cfd4dc" transform="rotate(-18 18 20)"/><ellipse cx="33" cy="10" rx="6" ry="4.5" fill="#c9954f"/><circle cx="31" cy="9" r="1" fill="#7a5a2a"/><circle cx="35" cy="11" r="1" fill="#7a5a2a"/></svg>',
-  nuke: '<svg viewBox="0 0 40 40"><circle cx="18" cy="23" r="12" fill="#ffd21a" stroke="#000" stroke-width="2"/><path d="M10 17 L26 29 M8 23 L22 33" stroke="#000" stroke-width="2.5"/><path d="M26 12 q6 -6 10 -2" stroke="#7a5a2a" stroke-width="2.5" fill="none"/><circle cx="36" cy="10" r="2.5" fill="#ff7a45"/></svg>',
+  nuke: '<svg viewBox="0 0 40 40"><circle cx="18" cy="23" r="12" fill="#4b5a34" stroke="#000" stroke-width="2"/><circle cx="18" cy="23" r="5.5" fill="#f2c230"/><path d="M18 23 L18 17.5 M18 23 L22.8 25.8 M18 23 L13.2 25.8" stroke="#111" stroke-width="2.6"/><path d="M26 12 q6 -6 10 -2" stroke="#7a5a2a" stroke-width="2.5" fill="none"/><circle cx="36" cy="10" r="2.5" fill="#ff7a45"/></svg>',
   chucks: '<svg viewBox="0 0 40 40"><path d="M14 20 q6 -4 12 0" stroke="#bbb" stroke-width="1.6" fill="none" stroke-dasharray="2 1.5"/><ellipse cx="9" cy="24" rx="4" ry="11" transform="rotate(-25 9 24)" fill="#ffd84a"/><ellipse cx="31" cy="24" rx="4" ry="11" transform="rotate(25 31 24)" fill="#ffd84a"/><path d="M5 13 l2-3 2 3 2-3 1 3" fill="#ff4a3d"/><path d="M29 13 l2-3 2 3 2-3 1 3" fill="#ff4a3d"/><circle cx="7" cy="16" r="1" fill="#000"/><circle cx="33" cy="16" r="1" fill="#000"/></svg>',
   pie: '<svg viewBox="0 0 40 40"><path d="M4 24 h32 l-4 8 h-24 z" fill="#c98a4a"/><ellipse cx="20" cy="22" rx="16" ry="6" fill="#fff6e4"/><circle cx="12" cy="18" r="4" fill="#fff"/><circle cx="20" cy="15" r="5" fill="#fff"/><circle cx="28" cy="18" r="4" fill="#fff"/><circle cx="20" cy="11" r="2.4" fill="#ff3b5c"/></svg>',
   tennis: '<svg viewBox="0 0 40 40"><rect x="4" y="16" width="22" height="10" rx="3" fill="#3a8dff"/><rect x="10" y="24" width="6" height="11" rx="2" fill="#3a8dff"/><rect x="6" y="9" width="12" height="8" rx="2" fill="#9cd0ff"/><circle cx="32" cy="21" r="6" fill="#d8ff3a"/><path d="M27 18 q5 3 10 0 M27 24 q5 -3 10 0" stroke="#fff" stroke-width="1.4" fill="none"/></svg>',
@@ -5221,7 +5221,7 @@ function useAmmo(id, n = 1) { const a = AMMO[id]; if (!a) return true; if (save.
 function selectWeapon(i) {
   if (i < 0 || i >= WEAPONS.length) return;
   if (i === WEP.cur) { WEP.cur = -1; toast("HOLSTERED", "gold"); updateWeaponMesh(); return; }
-  if (WEAPONS[i].id === "nuke" && save.wep.nukes <= 0) { toast(WEP.nukeCd > 0 ? "PISS NUKE COOLING DOWN" : "NO PISS NUKE: FIND ONE OR FINISH JOBS", "red"); return; }
+  if (WEAPONS[i].id === "nuke" && save.wep.nukes <= 0) { toast(WEP.nukeCd > 0 ? "BIG DILL COOLING DOWN" : "NO BIG DILL: FIND ONE OR FINISH JOBS", "red"); return; }
   WEP.cur = i; WEP.combo = 0; toast(WEAPONS[i].name.toUpperCase(), "gold"); updateWeaponMesh(); sfxEquip();
 }
 function cycleWeapon(d) { let i = WEP.cur; for (let k = 0; k < WEAPONS.length; k++) { const M = WEAPONS.length + 1; i = ((i + 1 + d) % M + M) % M - 1; if (i < 0) continue; if (WEAPONS[i].id !== "nuke" || save.wep.nukes > 0) break; } if (i >= 0 && i !== WEP.cur) selectWeapon(i); }
@@ -5295,7 +5295,7 @@ const WMESH = (() => {
   pc.add(new THREE.Mesh(merge([[G.cyl, MX(0, -0.25, 0.08, 0, 0, 0, 0.055, 1.05, 0.055), 0xd8dde4], [G.cyl, MX(0, 0.3, 0.08, 0, 0, 0, 0.085, 0.3, 0.085), 0xc8ccd4], [G.cyl, MX(0, 0.46, 0.08, 0, 0, 0, 0.09, 0.04, 0.09), 0xff7a45], [G.box, MX(0, 0.05, 0.0, 0, 0, 0, 0.04, 0.14, 0.05), 0x2a2d31]]), detailMat));
   pc.userData.muzzle = new THREE.Vector3(0, -0.78, 0.08); m.potato = pc;
   const nk = new THREE.Group();
-  nk.add(new THREE.Mesh(merge([[G.sph, MX(0, -0.12, 0.04, 0, 0, 0, 0.13, 0.13, 0.13), 0xffd21a], [G.box, MX(0, -0.12, 0.04, 0, 0, 0.7, 0.27, 0.035, 0.27), 0x111111], [G.cyl, MX(0, 0.03, 0.04, 0, 0, 0.3, 0.012, 0.09, 0.012), 0x7a5a2a]]), detailMat));
+  nk.add(new THREE.Mesh(merge([[G.sph, MX(0, -0.12, 0.04, 0, 0, 0, 0.13, 0.13, 0.13), 0x4b5a34], [G.box, MX(0, -0.12, 0.04, 0, 0, 0.7, 0.27, 0.035, 0.27), 0xf2c230], [G.cyl, MX(0, 0.03, 0.04, 0, 0, 0.3, 0.012, 0.09, 0.012), 0x7a5a2a]]), detailMat));
   m.nuke = nk;
   m.chucks = gun([[G.cyl, MX(0, -0.04, 0.02, 0, 0, 0, 0.025, 0.1, 0.025), 0x7a7a80], [G.sph, MX(0, -0.24, 0.02, 0, 0, 0, 0.06, 0.2, 0.06), 0xffd84a], [G.sph, MX(0, -0.45, 0.04, 0, 0, 0, 0.05, 0.06, 0.05), 0xffd84a],
     [G.box, MX(0, -0.5, 0.0, 0, 0, 0, 0.012, 0.05, 0.06), 0xff3b2e], [G.box, MX(0, -0.45, 0.1, 0.3, 0, 0, 0.02, 0.02, 0.05), 0xff9a1a]]);
@@ -5430,7 +5430,7 @@ function weaponFire(held) {
     for (let i = 0; i < 6; i++) emitSmoke(o.x, o.y, o.z, 0.4, 0.9, 0.15, 0.9);
     sfxThunk(); camState.shake += 0.15;
   } else if (id === "nuke") {
-    if (save.wep.nukes <= 0 || WEP.nukeCd > 0) { toast(WEP.nukeCd > 0 ? "PISS NUKE COOLING DOWN" : "NO PISS NUKE", "red"); return; }
+    if (save.wep.nukes <= 0 || WEP.nukeCd > 0) { toast(WEP.nukeCd > 0 ? "BIG DILL COOLING DOWN" : "NO BIG DILL", "red"); return; }
     save.wep.nukes = 0; saveDirty = true; WEP.nukeCd = 90; WEP.fireCd = 1; WEP.throwT = 0.5;
     launchProj("nuke", o.x, o.y, o.z, d.x * (D.onFoot ? 15 : 22) + svx, 9.5, d.z * (D.onFoot ? 15 : 22) + svz);
     toast("FIRE IN THE HOLE!", "gold"); sfxWhistle();
@@ -5659,7 +5659,7 @@ function updateProj(dt) {
     if (p.kind === "bullet" || p.kind === "sniper" || p.kind === "copBullet") bulletHit(p, y, hit, n);
     else if (p.kind === "rpg") realExplosion(p.x - p.vx * 0.02, y, p.z - p.vz * 0.02, 1.25);
     else if (p.kind === "potato") potatoSplat(p.x, y, p.z, hit, p.vx, p.vz);
-    else if (p.kind === "nuke") pissNuke(p.x, g, p.z);
+    else if (p.kind === "nuke") bigDillNuke(p.x, g, p.z);
     else if (p.kind === "pie" || p.kind === "copPie") pieSplat(p, y, hit, n);
     else if (p.kind === "paint") paintSplat(p, y, hit, n);
     else if (p.kind === "bubble") { if (hit && hit.look) trapPed(hit); else if (hit && hit.mesh) trapCar(hit); else popFx(p.x, y, p.z, 0.4); }
@@ -5922,59 +5922,82 @@ function potatoSplat(x, y, z, hit, vx, vz) {
   for (const pr of PROPS) { const dx = pr.x - x, dz = pr.z - z, d = Math.hypot(dx, dz); if (d < R) hitProp(pr, dx / (d || 1) * 6, 6, dz / (d || 1) * 6); }
   addWet(x, z, 0.9);
 }
-/* the big one */
+/* the big one: the "Big Dill" — a cartoon-scale nuclear blast (flash, fireball, mushroom cloud, shock ring, dust wall) */
 const NUKES = [];
-const domeMat = new THREE.ShaderMaterial({
-  uniforms: { t: { value: 0 }, a: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  vertexShader: "varying vec3 vN; varying vec3 vP; varying vec3 vW; void main(){ vN = normalize(normalMatrix * normal); vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mv = viewMatrix * w; gl_Position = projectionMatrix * mv; }",
-  fragmentShader: `uniform float t, a; varying vec3 vN; varying vec3 vP; varying vec3 vW;
-    void main(){ vec3 V = normalize(cameraPosition - vW); float fr = pow(1.0 - abs(dot(normalize(vN), V)), 2.2);
-      float bands = 0.5 + 0.5 * sin(vP.y * 22.0 - t * 9.0 + sin(atan(vP.z, vP.x) * 6.0 + t * 3.0) * 1.5);
-      vec3 c = mix(vec3(1.0, 0.82, 0.12), vec3(1.0, 0.95, 0.55), bands * 0.6) * (1.2 + fr * 2.5);
-      gl_FragColor = vec4(c, (0.38 + fr * 0.55 + bands * 0.12) * a); }`
-});
-const puddleTexY = (() => { const [c, x] = mkCanvas(256, 256); x.clearRect(0, 0, 256, 256); x.fillStyle = "#fff"; x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = 80 + (i % 2 ? 30 : 0) * Math.random() + Math.sin(a * 5) * 14; x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } x.closePath(); x.fill(); for (let i = 0; i < 14; i++) { x.beginPath(); x.arc(128 + rnd(-115, 115), 128 + rnd(-115, 115), rnd(4, 12), 0, 7); x.fill(); } return tex(c, false, false); })();
-function pissNuke(x, y, z) {
+const NUKE_NOISE = "float nH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n" +
+  "float nN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(nH(i), nH(i + vec3(1,0,0)), f.x), mix(nH(i + vec3(0,1,0)), nH(i + vec3(1,1,0)), f.x), f.y), mix(mix(nH(i + vec3(0,0,1)), nH(i + vec3(1,0,1)), f.x), mix(nH(i + vec3(0,1,1)), nH(i + vec3(1,1,1)), f.x), f.y), f.z); }\n";
+// billowing cloud shader: lumpy vertex displacement, sun-lit top / dark underside, white-hot -> orange -> smoke as uHeat decays
+function nukeCloudMat(seed) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uSeed: { value: seed }, uAmp: { value: 0.32 }, uHeat: { value: 1 }, uA: { value: 1 }, uLit: { value: 1 }, uDark: { value: new THREE.Color(0.32, 0.28, 0.26) }, uLight: { value: new THREE.Color(0.92, 0.88, 0.82) }, uFogC: { value: new THREE.Color() }, uFogD: { value: 0.001 } },
+    transparent: true, depthWrite: true,
+    vertexShader: NUKE_NOISE + "uniform float uT, uSeed, uAmp; varying vec3 vWN; varying vec3 vW; varying float vH;\n" +
+      "void main(){ vec3 nrm = normalize(normal); float n = nN(nrm * 2.6 + position * 0.9 + vec3(0.0, -uT * 0.55, uSeed)) * 0.62 + nN(nrm * 7.0 + vec3(uSeed, uT * 0.8, 0.0)) * 0.38;\n" +
+      "  vec3 d = position + nrm * (n - 0.45) * uAmp; vec4 w = modelMatrix * vec4(d, 1.0); vW = w.xyz; vWN = normalize(mat3(modelMatrix) * nrm); vH = n; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: "uniform float uHeat, uA, uLit; uniform vec3 uDark, uLight, uFogC; uniform float uFogD; varying vec3 vWN; varying vec3 vW; varying float vH;\n" +
+      "void main(){ float up = clamp(vWN.y * 0.5 + 0.5, 0.0, 1.0); vec3 col = mix(uDark, uLight, clamp(up * 0.75 + vH * 0.45 - 0.1, 0.0, 1.0)) * uLit;\n" +
+      "  vec3 hot = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.92, 0.62), clamp(vH * 1.3 + uHeat * 0.4 - 0.25, 0.0, 1.0));\n" +
+      "  float hk = clamp(uHeat * (0.6 + 0.6 * (1.0 - up)) - (1.0 - vH) * (1.0 - uHeat) * 0.6, 0.0, 1.0); col = mix(col, hot * (1.4 + uHeat * 2.2), hk);\n" +
+      "  float d = length(vW - cameraPosition); col = mix(col, uFogC, (1.0 - exp(-pow(d * uFogD, 2.0))) * 0.85); gl_FragColor = vec4(col, uA); }"
+  });
+}
+const NUKE_GEO = { sph: new THREE.IcosahedronGeometry(1, 4), tor: new THREE.TorusGeometry(1, 0.42, 14, 40), stem: new THREE.CylinderGeometry(0.55, 1, 1, 24, 6, true), wall: new THREE.CylinderGeometry(1, 1.04, 1, 48, 3, true), ring: new THREE.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2) };
+function nukeFx(x, y, z, scale = 1) {
   const grp = new THREE.Group(); grp.position.set(x, y, z); scene.add(grp);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), domeMat.clone()); grp.add(dome);
-  const ym = new THREE.MeshStandardMaterial({ color: 0xffd21a, emissive: 0xffc400, emissiveIntensity: 1.6, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.95 });
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.4, 1, 20, 1, true), ym); const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), ym);
-  grp.add(stem, cap);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 0.6), transparent: true, depthWrite: false, side: THREE.DoubleSide })); ring.position.y = 0.2; grp.add(ring);
-  const pud = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf5c814, alphaMap: puddleTexY, transparent: true, roughness: 0.05, metalness: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
-  pud.position.set(x, groundH(x, z) + 0.05, z); pud.scale.setScalar(0.1); pud.rotation.y = rnd(0, 6); scene.add(pud);
-  NUKES.push({ x, y, z, t: 0, grp, dome, stem, cap, ring, pud, ym });
-  // effects on everyone in range
+  const mk = (geo, seed) => { const m = new THREE.Mesh(geo, nukeCloudMat(seed)); m.frustumCulled = false; grp.add(m); return m; };
+  const ball = mk(NUKE_GEO.sph, 1.3), cap2 = mk(NUKE_GEO.sph, 7.1), roll = mk(NUKE_GEO.tor, 3.7), stem = mk(NUKE_GEO.stem, 5.2), base = mk(NUKE_GEO.sph, 9.4), wall = mk(NUKE_GEO.wall, 2.9);
+  roll.rotation.x = Math.PI / 2; wall.material.uniforms.uAmp.value = 0.18; wall.material.uniforms.uDark.value.setRGB(0.36, 0.31, 0.26); wall.material.uniforms.uLight.value.setRGB(0.72, 0.64, 0.54); wall.material.depthWrite = false;
+  base.material.uniforms.uDark.value.setRGB(0.38, 0.33, 0.28); base.material.uniforms.uLight.value.setRGB(0.78, 0.7, 0.6);
+  const shock = new THREE.Mesh(NUKE_GEO.ring, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.2, 1.6), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
+  shock.position.y = 0.4; grp.add(shock);
+  const conden = new THREE.Mesh(NUKE_GEO.tor, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+  conden.rotation.x = Math.PI / 2; grp.add(conden);
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1b1714, transparent: true, opacity: 0.7, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+  scorch.position.set(x, groundH(x, z) + 0.05, z); scorch.scale.setScalar(0.1); scene.add(scorch);
+  const n = { x, y, z, t: 0, s: scale, grp, ball, cap2, roll, stem, base, wall, shock, conden, scorch, clouds: [ball, cap2, roll, stem, base, wall] };
+  NUKES.push(n); NUKE_FLASH.t = 1; sfxNukeBoom();
+  camState.shake += clamp(2.2 - Math.hypot(camera.position.x - x, camera.position.z - z) / (90 * scale), 0.3, 2.0);
+  return n;
+}
+function bigDillNuke(x, y, z) {
+  nukeFx(x, y, z, 1);
+  // slapstick blast: everyone within range gets launched (no harm, just flying lessons)
   const R = 32;
-  for (const p of peds) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < R) { const k = 1 - d / R; knockPed(p, dx / (d || 1) * (8 + 10 * k), dz / (d || 1) * (8 + 10 * k), 6 + 8 * k, Math.random() < 0.4 ? "slip" : "tumble"); } }
-  for (const c of traffic) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d < R + 4) { c.vx = dx / (d || 1) * 10; c.vz = dz / (d || 1) * 10; knockTraffic(c, 14); c.spin = rnd(-5, 5); } }
+  for (const p of peds) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < R) { const k = 1 - d / R; knockPed(p, dx / (d || 1) * (10 + 12 * k), dz / (d || 1) * (10 + 12 * k), 8 + 10 * k, "tumble"); } }
+  for (const c of traffic) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d < R + 4) { c.vx = dx / (d || 1) * 12; c.vz = dz / (d || 1) * 12; knockTraffic(c, 16); c.spin = rnd(-6, 6); } }
   for (const c of cops) { const d = Math.hypot(c.x - x, c.z - z); if (d < R + 4) dizzyCop(c, 7, 3); }
-  for (const pr of PROPS) { const dx = pr.x - x, dz = pr.z - z, d = Math.hypot(dx, dz); if (d < R) hitProp(pr, dx / (d || 1) * 10, 9 + rnd(0, 6), dz / (d || 1) * 10); }
-  for (let i = 0; i < 260; i++) { const a = rnd(0, Math.PI * 2), s = rnd(4, 22); WATER.push({ x, y: y + 1, z, vx: Math.cos(a) * s, vy: rnd(6, 22), vz: Math.sin(a) * s, life: 0, max: rnd(1.2, 2.4), yellow: true }); }
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; addWet(x + Math.cos(a) * rnd(8, 20), z + Math.sin(a) * rnd(8, 20), rnd(1.5, 3)); }
-  const meD = Math.hypot((D.onFoot ? D.x : P.x) - x, (D.onFoot ? D.z : P.z) - z);
-  camState.shake += clamp(1.6 - meD / 60, 0.3, 1.6);
-  NUKE_FLASH.t = 1;
-  if (mode === "game") { splash("PISS NUKE!", "everybody slips", "nuke", 1.7); weaponHeat(60, null, "nuke"); addFeed("nuke"); }
-  sfxNukeBoom();
+  for (const pr of PROPS) { const dx = pr.x - x, dz = pr.z - z, d = Math.hypot(dx, dz); if (d < R) hitProp(pr, dx / (d || 1) * 12, 10 + rnd(0, 6), dz / (d || 1) * 12); }
+  for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2); particles.push({ t: "c", x: x + Math.cos(a) * 3, y: y + 0.5, z: z + Math.sin(a) * 3, vx: Math.cos(a) * rnd(8, 20), vy: rnd(4, 14), vz: Math.sin(a) * rnd(8, 20), life: 0, max: rnd(0.8, 1.6) }); }
+  if (mode === "game") { splash("BIG DILL!", "everybody goes flying", "nuke", 1.7); weaponHeat(60, null, "nuke"); addFeed("nuke"); }
 }
 const NUKE_FLASH = { t: 0 };
 function updateNukes(dt) {
+  const lit = 0.25 + 0.75 * clamp(TOD.sunI / 3.4, 0, 1);
   for (let i = NUKES.length - 1; i >= 0; i--) {
-    const n = NUKES[i]; n.t += dt; const t = n.t;
-    const e = 1 - Math.pow(1 - clamp(t / 1.3, 0, 1), 3), R = 30 * e;
-    n.dome.scale.set(R + 0.01, R * 0.62 + 0.01, R + 0.01); n.dome.material.uniforms.t.value = t; n.dome.material.uniforms.a.value = clamp(1 - (t - 1.6) / 1.6, 0, 1);
-    const st = clamp(t / 0.9, 0, 1), fall = clamp((t - 2.2) / 1.4, 0, 1);
-    n.stem.scale.set(2.2 * (1 - fall), 16 * st * (1 - fall) + 0.01, 2.2 * (1 - fall)); n.stem.position.y = 8 * st * (1 - fall);
-    n.cap.scale.set(7 * st * (1 - fall) + 0.01, 4.2 * st * (1 - fall) + 0.01, 7 * st * (1 - fall) + 0.01); n.cap.position.y = 16 * st * (1 - fall) + 1;
-    n.ym.opacity = 0.92 * (1 - fall);
-    n.ring.scale.setScalar(2 + t * 34); n.ring.material.opacity = clamp(1 - t / 1.4, 0, 1);
-    n.pud.scale.setScalar(Math.min(26, 2 + t * 22)); n.pud.material.opacity = clamp(1 - (t - 40) / 20, 0, 0.85);
-    if (t < 2) { dynGlow.add(n.x, n.y + 8, n.z, 1, 0.85, 0.25, 60 * (1 - t / 2), 0.5); }
-    if (t > 3.8 && n.grp.parent) scene.remove(n.grp);
-    if (t > 60) { scene.remove(n.pud); NUKES.splice(i, 1); }
+    const n = NUKES[i]; n.t += dt; const t = n.t, S = n.s;
+    const heat = Math.exp(-t * 0.75), fade = clamp(1 - (t - 11) / 5, 0, 1);
+    // fireball -> rising cap
+    const rise = 1 - Math.exp(-t * 0.42), capY = (6 + 58 * rise) * S, capR = (4 + 10 * (1 - Math.exp(-t * 3)) + 10 * rise) * S;
+    n.ball.position.y = capY; n.ball.scale.set(capR, capR * (0.95 - 0.3 * rise), capR);
+    n.cap2.position.y = capY + capR * 0.35; n.cap2.scale.set(capR * 0.72, capR * 0.5, capR * 0.72);
+    n.roll.position.y = capY - capR * 0.18; n.roll.scale.setScalar(capR * (0.62 + 0.4 * rise));
+    const stemH = Math.max(0.1, capY - capR * 0.3); n.stem.scale.set(capR * 0.26 * (0.6 + rise * 0.5), stemH, capR * 0.26 * (0.6 + rise * 0.5)); n.stem.position.y = stemH / 2;
+    // base surge & dust wall rolling outward
+    const surge = 1 - Math.exp(-t * 0.9); n.base.scale.set((6 + 30 * surge) * S, (3 + 6 * surge) * S, (6 + 30 * surge) * S); n.base.position.y = 1 * S;
+    const wr = (4 + 70 * surge) * S; n.wall.scale.set(wr, (3 + 6 * surge) * S, wr); n.wall.position.y = (1.5 + 3 * surge) * S;
+    n.wall.material.uniforms.uA.value = clamp(0.85 - surge * 0.7, 0, 1) * fade;
+    for (const m of n.clouds) { const u = m.material.uniforms; u.uT.value = t; u.uLit.value = lit; u.uFogC.value.copy(scene.fog.color); u.uFogD.value = scene.fog.density * 0.75; if (m !== n.wall) u.uA.value = fade; }
+    n.ball.material.uniforms.uHeat.value = heat; n.cap2.material.uniforms.uHeat.value = heat * 0.7; n.roll.material.uniforms.uHeat.value = heat * 0.85;
+    n.stem.material.uniforms.uHeat.value = heat * 0.55; n.base.material.uniforms.uHeat.value = heat * 0.35; n.wall.material.uniforms.uHeat.value = heat * 0.15;
+    // ground shock ring + condensation ring
+    n.shock.scale.setScalar((3 + t * 90) * S); n.shock.material.opacity = clamp(1 - t / 1.6, 0, 1);
+    n.conden.position.y = capY * 0.75; n.conden.scale.set(capR * (1.4 + t * 0.6), capR * (1.4 + t * 0.6), capR * 0.25); n.conden.material.opacity = t > 0.8 && t < 3.6 ? 0.45 * Math.sin((t - 0.8) / 2.8 * Math.PI) : 0;
+    n.scorch.scale.setScalar(Math.min(26 * S, (2 + t * 40) * S)); n.scorch.material.opacity = 0.7 * clamp(1 - (t - 40) / 20, 0, 1);
+    if (t < 3) { dynGlow.add(n.x, n.y + capY, n.z, 1, 0.7, 0.35, 90 * S * (1 - t / 3), 0.6); dynGlow.add(n.x, n.y + 2, n.z, 1, 0.55, 0.2, 60 * S * heat, 0.5); }
+    if (t > 16 && n.grp.parent) { scene.remove(n.grp); n.clouds.forEach((m) => m.material.dispose()); }
+    if (t > 60) { scene.remove(n.scorch); NUKES.splice(i, 1); }
   }
-  if (NUKE_FLASH.t > 0) { NUKE_FLASH.t -= dt * 1.2; flashEl.style.background = "#ffe14d"; flashEl.style.opacity = (clamp(NUKE_FLASH.t, 0, 1) * 0.75).toFixed(3); if (NUKE_FLASH.t <= 0) { flashEl.style.opacity = 0; flashEl.style.background = ""; } }
+  if (NUKE_FLASH.t > 0) { NUKE_FLASH.t -= dt * 1.1; const f = clamp(NUKE_FLASH.t, 0, 1); flashEl.style.background = f > 0.7 ? "#ffffff" : "#ffd9a8"; flashEl.style.opacity = (Math.pow(f, 1.6) * 0.92).toFixed(3); if (NUKE_FLASH.t <= 0) { flashEl.style.opacity = 0; flashEl.style.background = ""; } }
 }
 /* water stream */
 function updateWater(dt) {
@@ -6070,7 +6093,7 @@ function weaponPose() {
     else if (WEP.trigger || keys.f || WEP.fireCd > 0.3 || WEP.scripted || WEP.throwT > 0) { sh.rotation.set(-1.45, 0.25, 0.5); el.rotation.set(-0.05, 0, 0); A.torso.rotation.z = 0.12; }
   }
 }
-/* pickups: military ammo crates, water jugs, potato sacks, party crates and one glowing piss nuke */
+/* pickups: military ammo crates, water jugs, potato sacks, party crates and one glowing Big Dill nuke */
 const PICKUPS = [];
 {
   const jug = merge([[G.cyl, MX(0, 0.35, 0, 0, 0, 0, 0.22, 0.6, 0.22), 0x6fd0ff], [G.cyl, MX(0, 0.72, 0, 0, 0, 0, 0.08, 0.14, 0.08), 0x2f6fe0], [G.box, MX(0, 0.35, 0.21, 0, 0, 0, 0.2, 0.2, 0.02), 0xffffff]]);
@@ -6089,7 +6112,7 @@ const PICKUPS = [];
     const mesh = new THREE.Mesh(crate, detailMat); mesh.castShadow = true; mesh.position.set(x, CURB, z); scene.add(mesh);
     PICKUPS.push({ kind: "party", x, z, mesh, cd: 0 });
   }
-  const bomb = new THREE.Mesh(merge([[G.sph, MX(0, 0.6, 0, 0, 0, 0, 0.45, 0.45, 0.45), 0xffd21a], [G.box, MX(0, 0.6, 0, 0, 0, 0.7, 0.95, 0.12, 0.95), 0x111111], [G.cyl, MX(0.1, 1.12, 0, 0, 0, 0.3, 0.04, 0.25, 0.04), 0x7a5a2a]]), detailMat); bomb.castShadow = true; scene.add(bomb);
+  const bomb = new THREE.Mesh(merge([[G.sph, MX(0, 0.6, 0, 0, 0, 0, 0.45, 0.45, 0.45), 0x4b5a34], [G.box, MX(0, 0.6, 0, 0, 0, 0.7, 0.95, 0.12, 0.95), 0xf2c230], [G.cyl, MX(0.1, 1.12, 0, 0, 0, 0.3, 0.04, 0.25, 0.04), 0x7a5a2a]]), detailMat); bomb.castShadow = true; scene.add(bomb);
   PICKUPS.push({ kind: "nuke", x: 0, z: 0, mesh: bomb, cd: 0 }); placeNukePickup();
 }
 function placeNukePickup() { const p = PICKUPS[PICKUPS.length - 1]; const bi = Math.floor(rnd(0, N)), bj = Math.floor(rnd(0, N)); p.x = roadC(bi) + 12 + rnd(0, CELL - 24); p.z = roadC(bj) + 12; p.mesh.position.set(p.x, CURB, p.z); }
@@ -6098,7 +6121,7 @@ function updatePickups(t, dt) {
   for (const p of PICKUPS) {
     if (p.cd > 0) { p.cd -= dt; p.mesh.visible = false; if (p.cd <= 0 && p.kind === "nuke") placeNukePickup(); continue; }
     p.mesh.visible = true; p.mesh.rotation.y = t * 1.6; p.mesh.position.y = CURB + 0.15 + Math.sin(t * 2.4 + p.x) * 0.12;
-    if (p.kind === "nuke") { dynGlow.add(p.x, CURB + 1.6, p.z, 1, 0.85, 0.2, 7, 0.6); for (let k = 0; k < 4; k++) dynGlow.add(p.x, CURB + 4 + k * 4, p.z, 1, 0.8, 0.2, 3, 0.25); }
+    if (p.kind === "nuke") { dynGlow.add(p.x, CURB + 1.6, p.z, 1, 0.55, 0.15, 7, 0.6); for (let k = 0; k < 4; k++) dynGlow.add(p.x, CURB + 4 + k * 4, p.z, 1, 0.5, 0.15, 3, 0.25); }
     else if (p.kind === "ammo") { dynGlow.add(p.x, CURB + 0.65, p.z, 0.95, 0.78, 0.22, 2.8, 0.5); }
     else if (p.kind === "party") { dynGlow.add(p.x, CURB + 0.7, p.z, 1, 0.4, 0.85, 3.2, 0.5); if (Math.random() < 0.3) spawnQ(2, p.x, CURB + 1.2, p.z, rnd(-1, 1), rnd(1, 3), rnd(-1, 1), 1.2, 0.15); }
     else dynGlow.add(p.x, CURB + 0.6, p.z, p.kind === "water" ? 0.4 : 1, p.kind === "water" ? 0.8 : 0.7, p.kind === "water" ? 1 : 0.35, 2.6, 0.45);
@@ -6111,7 +6134,7 @@ function updatePickups(t, dt) {
       else if (p.kind === "water") { w.water = Math.min(100, w.water + 50); toast("WATER +50%", "gold"); p.cd = 45; }
       else if (p.kind === "potato") { w.potatoes = Math.min(30, w.potatoes + 6); toast("POTATOES +6", "gold"); p.cd = 45; }
       else if (p.kind === "party") { const ids = Object.keys(AMMO).filter((id) => id !== "squirt" && id !== "potato").sort(() => Math.random() - 0.5).slice(0, 3), got = []; for (const id of ids) { const a = AMMO[id], add = Math.max(1, Math.round(a[1] * (id === "glitter" || id === "confetti" || id === "rpg" ? 0.34 : 0.4))); w[a[0]] = Math.min(a[1], w[a[0]] + add); got.push((WEAPONS[WI[id]].short || WEAPONS[WI[id]].name).toUpperCase()); } toast("SUPPLY CRATE: " + got.join(" · "), "gold"); p.cd = 50; spawnQ(2, p.x, CURB + 1, p.z, 0, 4, 0, 1.5, 0.2); }
-      else if (w.nukes < 1 && WEP.nukeCd <= 0) { w.nukes = 1; p.cd = 240; splash("PISS NUKE", "equip from weapon wheel (Tab)", "nuke", 2.6); sfxStinger(true); }
+      else if (w.nukes < 1 && WEP.nukeCd <= 0) { w.nukes = 1; p.cd = 240; splash("BIG DILL", "equip from weapon wheel (Tab)", "nuke", 2.6); sfxStinger(true); }
       else continue;
       saveDirty = true; sfxCash();
     }
@@ -6133,7 +6156,7 @@ const WDESC = {
   sniper: "Armor-piercing Heavy Sniper. Extreme range & vehicle stopping power.",
   rpg: "Shoulder-fired RPG-7 rocket launcher. Massive anti-vehicle explosion.",
   grenade: "M67 Frag Grenade. Bounces off walls and detonates on a 2s fuse.",
-  stick: "Bonk. Classic.", squirt: "Soak 'em. Hold to spray.", potato: "Starchy artillery.", nuke: "Everybody slips. One charge.", chucks: "Click fast for a 3-hit combo.", pie: "Cream faces & windshields. Blinds for a bit.", tennis: "Hold for a bouncy barrage.", paint: "Colourful splats that stick around.", bubble: "Traps people and cop cars in a floating bubble.", blower: "Hold to gust people, props and small cars.", banana: "Drop behind you. Pursuers spin out.", whoopee: "Place a cushion. Stink cloud on contact.", glitter: "Dazzles cops and knocks a star off your heat.", confetti: "Big party blast. Knocks everyone flat.", pickle: "Throw it. It ricochets and comes back."
+  stick: "Bonk. Classic.", squirt: "Soak 'em. Hold to spray.", potato: "Starchy artillery.", nuke: "Cartoon nuke. Everybody goes flying. One charge.", chucks: "Click fast for a 3-hit combo.", pie: "Cream faces & windshields. Blinds for a bit.", tennis: "Hold for a bouncy barrage.", paint: "Colourful splats that stick around.", bubble: "Traps people and cop cars in a floating bubble.", blower: "Hold to gust people, props and small cars.", banana: "Drop behind you. Pursuers spin out.", whoopee: "Place a cushion. Stink cloud on contact.", glitter: "Dazzles cops and knocks a star off your heat.", confetti: "Big party blast. Knocks everyone flat.", pickle: "Throw it. It ricochets and comes back."
 };
 function wheelOpen(on) {
   WEP.wheel = on; $("wheel").classList.toggle("on", on);
@@ -7000,7 +7023,7 @@ const CARDS = [
   [43.6, 45.7, "THE WAY OUT IS UP.", 1, "CHOPPER EXTRACTION"],
   [46.3, 48.0, "NEW TOYS.", 1, "ARSENAL"],
   [48.5, 50.1, "SPLASH ZONE.", 1, "BOULEVARD CHAOS"],
-  [51.6, 53.5, "PISS NUKE!", 0, "TOTAL MAYHEM"],
+  [51.6, 53.5, "BIG DILL!", 0, "TOTAL MAYHEM"],
   [54.2, 56.0, "OPEN WATER.", 1, "BRINE RUNNER"],
   [56.6, 58.8, "MAKE WAVES.", 1, "HARBOR PURSUIT"],
   [59.2, 60.9, "AFTER DARK.", 1, "VCPD PURSUIT"],
@@ -7201,7 +7224,7 @@ const SHOTS = [
   { t0: 48.2, enter() { trailerCops(0); avatarInCar(); WEP.cur = WI.squirt; updateWeaponMesh(); WEP.scripted = true; WEP.trigger = false; WEP.scriptDir = new THREE.Vector3(0.28, 0.12, -1).normalize(); trailerPeds([[22, 73.6], [27, 73.2], [31, 73.8], [36, 73.4], [40, 73.6], [45, 73.3]]); },
     update(lt) { scriptCar(P, -6 + 21 * lt, 86.25, Math.PI / 2, 0, 21); WEP.trigger = lt > 0.6; },
     cam(lt) { setCam(P.x + 11.5, 1.65, P.z + 5.2, P.x - 3, 1.0, P.z - 7, 46); } },
-  // the piss nuke
+  // the Big Dill
   { t0: 50.4, enter() { WEP.trigger = false; WEP.scripted = false; WEP.cur = -1; updateWeaponMesh(); scriptCar(P, 0, -2000, 0, 0, 0); trailerPeds([[74, 72], [78, 96], [96, 74], [92, 97], [70, 82], [99, 88], [86, 70], [80, 99], [73, 92], [97, 79]]); TR.fired = false; },
     update(lt) { if (lt > 0.1 && !TR.fired) { TR.fired = true; launchProj("nuke", 40, 3, 120, 31.4, 9.3, -25.7); sfxWhistle(); } },
     cam(lt) { setCam(150 - lt * 2, 13 + lt * 0.8, 84.5, 84, 5, 84, 50); } },
@@ -7567,7 +7590,7 @@ const FEEDT = {
   mission: ["Crate guy delivered my pickles EARLY. Five stars.", "Auntie Brine's courier is fast and slightly unhinged. Love that.", "Pickle delivery arrived with skid marks. Still crunchy."],
   busted: ["Cops finally caught the convertible. They looked so proud.", "Busted on Relish Ave. Bail was paid in pickles, allegedly.", "Police 1, Dilly 0. Rematch tomorrow?"],
   totalled: ["That convertible has seen things. Mostly walls.", "RIP the bumper. It fought bravely."],
-  nuke: ["Why is the whole block yellow. Why is everyone slipping. Why.", "Not the yellow dome again. I just washed my car.", "Today's weather: scattered showers. Very localized. Very yellow."],
+  nuke: ["A mushroom cloud downtown. My hat landed three streets over.", "Somebody set off the Big Dill again. My car is on the bus shelter.", "Today's weather: one very small, very loud mushroom cloud."],
   confetti: ["Surprise party on Main St! Nobody was ready. Everybody got confetti'd.", "I'm finding confetti in places confetti should not be."],
   glitter: ["The cops are SPARKLING. Where did they go?", "Glitter bomb downtown. The police lost the plot and the suspect."],
   pie: ["Got pied on my lunch break. Banana cream. Honestly fine.", "Someone is launching pies from a moving car. Lemon meringue, by the smell."],
@@ -7601,7 +7624,7 @@ function strokeRoute(ctx, pts, cols) { ctx.lineJoin = "round"; ctx.lineCap = "ro
 /* ---------- blip colours (with a colour-blind friendly set) ---------- */
 function blipCol(kind) {
   const cb = S.cbBlips;
-  return ({ pickle: cb ? "#ffe14d" : "#9dff4d", nuke: "#ffe14d", water: cb ? "#56b4e9" : "#58d6ff", potato: cb ? "#e69f00" : "#c9954f", party: cb ? "#cc79a7" : "#ff4fa8", copA: cb ? "#ff9f00" : "#ff2a3a", copB: cb ? "#0072b2" : "#3a6bff", car: cb ? "#d55e00" : "#e0201c", pickup: cb ? "#f0e442" : "#f2c94c", drop: cb ? "#56b4e9" : "#5cb4ff", wp: cb ? "#cc79a7" : "#ff3d8b" })[kind];
+  return ({ pickle: cb ? "#ffe14d" : "#9dff4d", nuke: "#ff8a3d", water: cb ? "#56b4e9" : "#58d6ff", potato: cb ? "#e69f00" : "#c9954f", party: cb ? "#cc79a7" : "#ff4fa8", copA: cb ? "#ff9f00" : "#ff2a3a", copB: cb ? "#0072b2" : "#3a6bff", car: cb ? "#d55e00" : "#e0201c", pickup: cb ? "#f0e442" : "#f2c94c", drop: cb ? "#56b4e9" : "#5cb4ff", wp: cb ? "#cc79a7" : "#ff3d8b" })[kind];
 }
 /* ---------- the big pause map ---------- */
 const MAPV = { cx: 0, cz: 0, zoom: 1.2, drag: null, t: 0 };
@@ -8042,7 +8065,7 @@ const QUIPS = {
   busted: ["Okay, okay, I'll come quietly. Mostly.", "Can I at least keep the crate?", "This is a big misunderstanding involving pickles."],
   wanted: ["Uh oh. Blue lights.", "Act natural. Act pickled.", "They'll never catch a pickle with places to be."],
   clear: ["And they're gone. Like brine in the sun.", "Lost 'em. Easy peasy, lemon squeezy.", "Heat's off. Time for a snack."],
-  nuke: ["Fire in the hole!", "Everybody, mind the puddle!", "That one's for science."],
+  nuke: ["Fire in the hole!", "Everybody, duck and roll!", "That one's for science."],
   pie: ["Dessert's served!", "Banana cream, special delivery!"],
   confetti: ["Surprise party!", "Happy un-birthday!"],
   glitter: ["Sparkle sparkle, officers!", "Now you see me!"],
@@ -8067,7 +8090,7 @@ const BARKS = {
   near: ["Whoa! Slow down!", "Are you nuts?", "Missed me!", "Learn to drive!", "That was close!", "My life flashed before my eyes!"],
   soaked: ["I'm soaked!", "That's cold!", "My hair!", "Not the suede!", "Ugh, water!", "Who does that?"],
   bonked: ["Ow!", "Bonk!", "Hey, I felt that!", "Not cool!", "Seeing stars here!", "Why me?"],
-  nuked: ["Why is it yellow?!", "Ew, ew, ew!", "My poor shoes!", "I'm never coming downtown again!"],
+  nuked: ["I can fly?!", "Wheeeee!", "My hat! Where's my hat?!", "I'm never coming downtown again!"],
   cheer: ["Woo!", "Do it again!", "Sick jump!", "Legend!", "Ten out of ten!", "Encore!"],
   photo: ["I'm posting this!", "Say pickle!", "Getting this on Pickl!", "Nobody's gonna believe this!"],
   greet: ["Hey, nice car!", "Morning!", "Love the convertible!", "Lovely evening, huh?", "Hey there!", "Nice jacket!"]
@@ -9724,7 +9747,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   hudBar.innerHTML = `
     <button class="dgm-pill" id="dgm-btn-extras">✨ Vehicles &amp; Interiors</button>
     <button class="dgm-pill" id="dgm-btn-wardrobe">👕 Wardrobe (B)</button>
-    <button class="dgm-pill" id="dgm-btn-story" style="border-color:rgba(250,204,21,0.7);color:#fde047;">☢️ Piss Nuke Story</button>
+    <button class="dgm-pill" id="dgm-btn-story" style="border-color:rgba(250,204,21,0.7);color:#fde047;">☢️ Red Giant Story</button>
     <button class="dgm-pill" id="dgm-btn-battle">⚔️ Invasion Battle</button>
   `;
   document.body.appendChild(hudBar);
@@ -10510,7 +10533,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     THREE, scene, camera, renderer, canvas, EXP, keys, D, P, AVA, traffic, cops, peds, PROPS, PROJ, camState, W, AU, WEP, SEA, dillTop,
     groundH, oceanSurfaceY, beachSandY, isRoad, solidAt, collideCircle, near, toast, splash, subtitle, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
     knockPed, knockTraffic, explodeCar, dizzyCop, removeCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, audioInit, avatarOnFoot, avatarPose, syncAvatar, boardVehicle, exitVehicle, toggleMenu, startGame, showTitle,
-    MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar, clamp, lerp, wrapA,
+    nukeFx, MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar, clamp, lerp, wrapA,
     worldLoad() { updateWorld(true); },
     hidePrompt() { promptEl.style.display = "none"; },
     step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) tick(dt, false); }, // headless test helper: advance the sim without rendering

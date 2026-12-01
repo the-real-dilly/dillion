@@ -1,6 +1,6 @@
 // =====================================================================
 // DILLY GONE MAD — Carrier Steam Catapult, Tailhook Arresting Wires,
-// LSO "Call the Ball" Optical Landing HUD & Orbiting KC-135 Mid-Air Refueling!
+// LSO "Call the Ball" Optical Landing HUD & Orbiting PKC-35 Mid-Air Refueling!
 // Exposes: window.DGM_CARRIER_OPS
 // =====================================================================
 const EK_MOD = await import("./dgm-enemy-models.js" + new URL(import.meta.url).search);
@@ -53,7 +53,7 @@ function initCarrierOps() {
   const $opsBtn = opsHud.querySelector("#dgm-ops-btn");
 
   // -------------------------------------------------------------------
-  // 2. ORBITING KC-135 STRATOTANKER ("TEXACO-1") OVER PACIFIC & COAST
+  // 2. ORBITING PKC-35 STRATOBRINER ("BRINECO-1") OVER PACIFIC & COAST
   // -------------------------------------------------------------------
   const tankerMesh = EK.kc135Model();
   scene.add(tankerMesh);
@@ -92,7 +92,7 @@ function initCarrierOps() {
     const v = EXP.veh;
     if (!cv || cv.sunk || !isJetVeh(v)) return false;
     if (Math.hypot(v.x - cv.x, v.z - cv.z) > 135) {
-      toast("⚓ TAXI ONTO USS GHERKIN CVN-69 FLIGHT DECK TO LAUNCH CATAPULT!", "gold");
+      toast("⚓ TAXI ONTO DNS GHERKIN PCV-69 FLIGHT DECK TO LAUNCH CATAPULT!", "gold");
       return false;
     }
     OPS.catActive = true;
@@ -114,7 +114,7 @@ function initCarrierOps() {
       tone(95, t, 1.4, 0.20, "sawtooth", AU.sfx);
     }
     toast("🔥⚓ STEAM CATAPULT 1 LAUNCH! SHOOTER SALUTES — HANG ON!!", "gold");
-    if (window.DGM_COMMS) window.DGM_COMMS.say("CVN-69 SHOOTER", "Catapult 1 pressurized — SALUTE! Launching Dilly off the bow at 165 knots!", "navy", 4.2);
+    if (window.DGM_COMMS) window.DGM_COMMS.say("PCV-69 SHOOTER", "Catapult 1 pressurized — SALUTE! Launching Dilly off the bow at 165 knots!", "navy", 4.2);
     return true;
   }
   $opsBtn.onclick = (e) => { e.stopPropagation(); triggerCatapultLaunch(); };
@@ -131,8 +131,8 @@ function initCarrierOps() {
     } else {
       v.x = px; v.y = py; v.z = pz; v.h = TANKER.h; v.speed = TANKER.speed + 2;
     }
-    toast("⛽ ON APPROACH TO KC-135 STRATOTANKER (TEXACO-1) — HOLD BEHIND GREEN BOOM!", "gold");
-    if (window.DGM_COMMS) window.DGM_COMMS.say("TEXACO-1 (KC-135)", "Visual on Dilly! Ease forward into the green director bar for fuel & missile rearm!", "gold", 4.5);
+    toast("⛽ ON APPROACH TO PKC-35 STRATOBRINER (BRINECO-1) — HOLD BEHIND GREEN BOOM!", "gold");
+    if (window.DGM_COMMS) window.DGM_COMMS.say("BRINECO-1 (PKC-35)", "Visual on Dilly! Ease forward into the green director bar for fuel & missile rearm!", "gold", 4.5);
     return true;
   }
 
@@ -149,8 +149,8 @@ function initCarrierOps() {
     } else {
       v.x = ax; v.y = ay; v.z = az; v.h = Math.PI / 2; v.speed = 46;
     }
-    toast("⚓ FINAL APPROACH TO USS GHERKIN CVN-69 — CALL THE BALL & CATCH WIRE #3!", "gold");
-    if (window.DGM_COMMS) window.DGM_COMMS.say("CVN-69 LSO", "Pickle-One, 3/4 mile — call the ball! Tailhook down, keep the meatball centered!", "navy", 4.5);
+    toast("⚓ FINAL APPROACH TO DNS GHERKIN PCV-69 — CALL THE BALL & CATCH WIRE #3!", "gold");
+    if (window.DGM_COMMS) window.DGM_COMMS.say("PCV-69 LSO", "Pickle-One, 3/4 mile — call the ball! Tailhook down, keep the meatball centered!", "navy", 4.5);
     return true;
   }
 
@@ -187,17 +187,17 @@ function initCarrierOps() {
       grid.appendChild(b);
     };
     mk("⚓ Carrier Final Approach (LSO)", () => setupCarrierApproach());
-    mk("⛽ Intercept KC-135 Tanker", () => interceptTanker());
+    mk("⛽ Intercept PKC-35 Tanker", () => interceptTanker());
   })();
 
   // -------------------------------------------------------------------
-  // 3. PER-FRAME CARRIER CATAPULT, ARRESTING WIRES & KC-135 TANKER LOOP
+  // 3. PER-FRAME CARRIER CATAPULT, ARRESTING WIRES & PKC-35 TANKER LOOP
   // -------------------------------------------------------------------
   const prevTick = window.__dgmUpdateExp;
   window.__dgmUpdateExp = function (dt) {
     if (prevTick) prevTick(dt);
 
-    // 1. Orbit KC-135 Stratotanker smoothly over the Pacific!
+    // 1. Orbit PKC-35 Stratobriner smoothly over the Pacific!
     TANKER.ang += (TANKER.speed / TANKER.R) * dt;
     TANKER.x = TANKER.cx + Math.cos(TANKER.ang) * TANKER.R;
     TANKER.z = TANKER.cz + Math.sin(TANKER.ang) * TANKER.R;
@@ -279,7 +279,7 @@ function initCarrierOps() {
       return;
     }
 
-    // 4. Check KC-135 Mid-Air Refueling Proximity!
+    // 4. Check PKC-35 Mid-Air Refueling Proximity!
     const fxT = Math.sin(TANKER.h), fzT = Math.cos(TANKER.h);
     const boomX = TANKER.x - fxT * 26, boomY = TANKER.y - 6.8, boomZ = TANKER.z - fzT * 26;
     const dTanker = Math.hypot(v.x - boomX, v.y - boomY, v.z - boomZ);
@@ -287,7 +287,7 @@ function initCarrierOps() {
       OPS.tankContact = dTanker < 34;
       OPS.lsoActive = false;
       opsHud.style.display = "flex";
-      $opsTitle.textContent = "⛽ KC-135 TEXACO-1 REFUEL";
+      $opsTitle.textContent = "⛽ PKC-35 BRINECO-1 REFUEL";
       $olsBox.style.display = "none";
       $barWrap.style.display = "block";
       $opsBtn.style.display = "none";
@@ -303,8 +303,8 @@ function initCarrierOps() {
           TANKER.refuels++;
           rearmJet(v);
           addCash(750, "MID-AIR REFUEL & REARM");
-          toast("⛽🏆 KC-135 MID-AIR REFUEL COMPLETE! MISSILES & HP 100% REARMED! +$750", "gold");
-          if (window.DGM_COMMS) window.DGM_COMMS.say("TEXACO-1 (KC-135)", "Disconnect! Full tanks and fresh ordnance loaded — give 'em hell, Dilly!", "gold", 4.5);
+          toast("⛽🏆 PKC-35 MID-AIR REFUEL COMPLETE! MISSILES & HP 100% REARMED! +$750", "gold");
+          if (window.DGM_COMMS) window.DGM_COMMS.say("BRINECO-1 (PKC-35)", "Disconnect! Full tanks and fresh ordnance loaded — give 'em hell, Dilly!", "gold", 4.5);
         }
       } else {
         TANKER.refuelT = Math.max(0, TANKER.refuelT - dt * 0.5);
@@ -316,14 +316,14 @@ function initCarrierOps() {
       OPS.tankContact = false;
     }
 
-    // 5. Check USS Gherkin CVN-69 Deck Catapult / LSO Optical Landing Meatball & Wire Catch!
+    // 5. Check DNS Gherkin PCV-69 Deck Catapult / LSO Optical Landing Meatball & Wire Catch!
     if (cv && !cv.sunk) {
       const spd = getSpeed(v);
       const onDeck = Math.abs(v.x - cv.x) < 120 && Math.abs(v.z - cv.z) < 28 && Math.abs(v.y - cv.deckY) < 4.5;
       if (onDeck && spd < 14 && !OPS.catActive && !OPS.trapActive) {
         OPS.lsoActive = false;
         opsHud.style.display = "flex";
-        $opsTitle.textContent = "⚓ USS GHERKIN · CAT-1";
+        $opsTitle.textContent = "⚓ DNS GHERKIN · CAT-1";
         $olsBox.style.display = "none";
         $barWrap.style.display = "none";
         $opsBtn.style.display = "block";
@@ -364,15 +364,15 @@ function initCarrierOps() {
           rearmJet(v);
           const grades = {
             3: ["🏆 OK 3-WIRE! TEXTBOOK PICKLE TRAP!", 1500, "Outstanding 3-wire trap, Pickle-One! Deck crew is cheering!"],
-            2: ["✅ FAIR 2-WIRE! SOLID HOOK!", 1000, "Fair 2-wire catch! Welcome back aboard USS Gherkin!"],
+            2: ["✅ FAIR 2-WIRE! SOLID HOOK!", 1000, "Fair 2-wire catch! Welcome back aboard DNS Gherkin!"],
             4: ["⚠️ FAIR 4-WIRE — A LITTLE LONG!", 800, "4-wire grab! Thought you were gonna bolter for a second!"],
-            1: ["😅 NO-GRADE 1-WIRE — WATCH THE RAMP!", 500, "1-wire! You practically shaved the stern paint off USS Gherkin!"]
+            1: ["😅 NO-GRADE 1-WIRE — WATCH THE RAMP!", 500, "1-wire! You practically shaved the stern paint off DNS Gherkin!"]
           };
           const [title, cash, msg] = grades[wIdx];
           OPS.lastGrade = title;
           addCash(cash, `CARRIER WIRE #${wIdx} TRAP`);
           toast(`${title} +$${cash}`, "gold");
-          if (window.DGM_COMMS) window.DGM_COMMS.say("CVN-69 LSO", msg, "navy", 4.8);
+          if (window.DGM_COMMS) window.DGM_COMMS.say("PCV-69 LSO", msg, "navy", 4.8);
         }
         return;
       }
@@ -404,7 +404,7 @@ function initCarrierOps() {
       };
     }
   };
-  console.info("[dgm-carrier-ops] USS Gherkin Steam Catapult, Tailhook Arresting Wires + LSO Meatball HUD & Orbiting KC-135 Tanker ready!");
+  console.info("[dgm-carrier-ops] DNS Gherkin Steam Catapult, Tailhook Arresting Wires + LSO Meatball HUD & Orbiting PKC-35 Tanker ready!");
 }
 
 if (window.DGM_CORE) initCarrierOps();
