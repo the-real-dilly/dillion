@@ -6,6 +6,21 @@ is a separate project that ports the same game design, not the same code.
 
 Status: planning. Nothing below is built yet.
 
+## Decisions made (Dec 2026)
+
+| Question | Answer | What it means |
+|---|---|---|
+| 1.0 map size | **Full web map** | Every district, airport, Fort Brinewater, harbor. Biggest single driver of schedule. |
+| Dev PC | **Windows, RTX 2060–3060 class** | Workable at medium editor settings. Lumen in the editor will be slow at Epic quality; develop at "High"/"Medium" scalability, use Nanite + Virtual Shadow Maps, profile often. 32 GB RAM strongly recommended (upgrade if 16 GB). |
+| Source control | **Perforce / Diversion** | Recommended: **Diversion** (cloud-hosted, built for Unreal, free tier for small teams; check its current limits). Perforce Helix Core is the alternative but needs a server you host. Either way it runs on your PC; this session reaches it through Remote Control. |
+| Art budget | **Free assets only** | Fab free content, Quixel Megascans, MetaHuman, Poly Haven/ambientCG, City Sample buildings/vehicles where its licence allows (Unreal projects only), plus Blender work. Cars are the weak spot: plan on modelling a small set of original car bodies and reusing them with colour/trim variants. |
+| Online | **Co-op at launch** | 2–4 players, one player hosts (listen server), no servers to pay for. Built with Unreal replication from day one; every system (vehicles, weapons, wanted level, missions, aircraft) must be designed networked. Matchmaking/invites/NAT relay through Epic Online Services (free, works without Steam). |
+| Store | **Own website only** | Download link on dillion.dillonmay.com. GitHub Pages can't host it (100 MB file / ~1 GB site limits; the game will be 5–20 GB), so the build goes on separate download storage (e.g. Cloudflare R2 or similar object storage, a few dollars a month) with a small launcher/patcher later. Windows code signing is strongly recommended so SmartScreen doesn't scare players away. |
+
+**Revised timeline:** full map + co-op roughly doubles the work in section 4. Realistic
+estimate for 1.0: **18–30 months** part-time. The Phase 1 vertical slice stays small (one
+block) and must include 2-player co-op, so networking problems show up early.
+
 ---
 
 ## 1. What carries over and what doesn't
