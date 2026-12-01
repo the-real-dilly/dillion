@@ -1,6 +1,6 @@
 // =====================================================================
 // DILLY GONE MAD — Storyline #2 + Dedicated 24s Cinematic Trailer:
-// "HUNT FOR THE RED OCTOMATO" (Naval, Sonar Buoy & Submarine Warfare!)
+// "CHASE OF THE RED OCTOMATO" (Naval, Sonar Buoy & Submarine Warfare!)
 // Exposes: window.DGM_OCTOMATO
 // =====================================================================
 const EK_MOD = await import("./dgm-enemy-models.js" + new URL(import.meta.url).search);
@@ -34,12 +34,12 @@ function initRedOctomato() {
         <span style="background:#0284c7;color:#fff;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:1.2px;">STORYLINE #2 · NAVAL WARFARE</span>
         <button id="dgm-octo-close" style="cursor:pointer;background:transparent;border:none;color:#94a3b8;font-size:20px;font-weight:800;">✕</button>
       </div>
-      <h2 style="margin:10px 0 6px;font-size:32px;letter-spacing:1px;color:#7dd3fc;">🌊 HUNT FOR THE RED OCTOMATO</h2>
+      <h2 style="margin:10px 0 6px;font-size:32px;letter-spacing:1px;color:#7dd3fc;">🌊 CHASE OF THE RED OCTOMATO</h2>
       <p style="margin:0 0 14px;font-size:15px;line-height:1.4;color:#cbd5e1;font-family:system-ui,sans-serif;">
-        <b>Admiral Brine's Intel:</b> The Tomato Navy's rogue ballistic-missile super-sub, <b>TK-208 "RED OCTOMATO"</b>, is prowling beneath the Pacific off Naval Station Brine Point.<br><br>
-        1. Sortie in <b>USS Dill Burke (DDG-42)</b>, <b>AH-64D Apache</b>, or <b>F-14D Tomcat</b>.<br>
-        2. Drop <b>3 Sonar Buoys</b> (<i>"One ping only!"</i>) to flush the Red Octomato to the surface.<br>
-        3. Dodge torpedoes &amp; SLBMs, sink the super-sub, and finish off <b>Admiral Ketchupov (CV-063)</b> for <b>+$25,000</b>!
+        <b>Admiral Brine's Intel:</b> The Tomato Navy's rogue ballistic-missile super-sub, <b>TMK-28 "RED OCTOMATO"</b>, is prowling beneath the Pacific off Naval Station Brine Point.<br><br>
+        1. Sortie in <b>DNS Dill Burke (PD-42)</b>, <b>AH-64D Picklehawk</b>, or <b>PK-14D Dillcat</b>.<br>
+        2. Drop <b>3 Sonar Buoys</b> (<i>"Ping! Ping! PING!"</i>) to flush the Red Octomato to the surface.<br>
+        3. Dodge torpedoes &amp; SLBMs, sink the super-sub, and finish off <b>Admiral Ketchupov (TCV-063)</b> for <b>+$25,000</b>!
       </p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button id="dgm-octo-play" style="flex:1;cursor:pointer;background:linear-gradient(90deg,#0284c7,#38bdf8);color:#082f49;border:none;border-radius:10px;padding:11px 16px;font:900 16px inherit;letter-spacing:0.8px;">🚢 PLAY MISSION</button>
@@ -61,8 +61,8 @@ function initRedOctomato() {
     <span style="color:#38bdf8;font-weight:900;">🌊 RED OCTOMATO</span>
     <span id="dgm-octo-obj" style="color:#fef08a;">ACT 1 · DEPLOY SONAR BUOYS (0/3)</span>
     <button id="dgm-octo-buoy" style="cursor:pointer;background:#0284c7;color:#fff;border:1px solid #7dd3fc;border-radius:7px;padding:3px 9px;font:700 11.5px inherit;">📡 Drop Buoy [G]</button>
-    <button id="dgm-octo-ship" style="cursor:pointer;background:#1e3a5f;color:#7dd3fc;border:1px solid #38bdf8;border-radius:7px;padding:3px 8px;font:700 11px inherit;">🚢 DDG-42</button>
-    <button id="dgm-octo-heli" style="cursor:pointer;background:#14532d;color:#86efac;border:1px solid #4ade80;border-radius:7px;padding:3px 8px;font:700 11px inherit;">🚁 Apache</button>
+    <button id="dgm-octo-ship" style="cursor:pointer;background:#1e3a5f;color:#7dd3fc;border:1px solid #38bdf8;border-radius:7px;padding:3px 8px;font:700 11px inherit;">🚢 PD-42</button>
+    <button id="dgm-octo-heli" style="cursor:pointer;background:#14532d;color:#86efac;border:1px solid #4ade80;border-radius:7px;padding:3px 8px;font:700 11px inherit;">🚁 Picklehawk</button>
     <button id="dgm-octo-end" style="cursor:pointer;background:#991b1b;color:#fff;border:1px solid #f87171;border-radius:7px;padding:3px 8px;font:700 11px inherit;">✕ Exit</button>
   `;
   document.body.appendChild(hud);
@@ -160,8 +160,8 @@ function initRedOctomato() {
     hud.style.display = "flex";
     const doneB = S.zones.filter((z) => z.done).length;
     if (S.act === 1) $obj.textContent = `ACT 1–2 · DROP SONAR BUOYS (${doneB}/3) · SAIL/FLY TO CYAN RINGS & PRESS [G]`;
-    else if (S.act === 3 && S.sub) $obj.textContent = `ACT 3 · SINK TK-208 "RED OCTOMATO" TYPHOON SUB (${Math.max(0, Math.round(S.sub.hp))} HP)`;
-    else if (S.act === 4 && S.carrier) $obj.textContent = `ACT 4 · SINK ADMIRAL KETCHUPOV CV-063 (${Math.max(0, Math.round(S.carrier.hp))} HP)`;
+    else if (S.act === 3 && S.sub) $obj.textContent = `ACT 3 · SINK TMK-28 "RED OCTOMATO" OCTOMATO-CLASS SUB (${Math.max(0, Math.round(S.sub.hp))} HP)`;
+    else if (S.act === 4 && S.carrier) $obj.textContent = `ACT 4 · SINK ADMIRAL KETCHUPOV TCV-063 (${Math.max(0, Math.round(S.carrier.hp))} HP)`;
     else $obj.textContent = "🏆 MISSION COMPLETE · GRAND ADMIRAL OF THE BRINE!";
   }
 
@@ -172,18 +172,18 @@ function initRedOctomato() {
     subMesh.rotation.set(0, Math.PI * 0.62, 0, "YXZ");
     scene.add(subMesh);
     S.sub = {
-      id: "red_octomato", name: 'TK-208 "RED OCTOMATO"', kind: "sub",
+      id: "red_octomato", name: 'TMK-28 "RED OCTOMATO"', kind: "sub",
       mesh: subMesh, x: -490, y: -14, z: 920, h: Math.PI * 0.62,
       hp: 360, maxHp: 360, radius: 44, dead: false, sinking: false, sinkT: 0,
       surfaceT: 0, torpCd: 3.5, slbmCd: 5.5
     };
-    // Escort Ka-52 Naval Helicopter!
+    // Escort Kt-52 Naval Helicopter!
     const hm = EK.ka52();
     hm.position.set(-440, 32, 950); scene.add(hm);
-    S.helis.push({ kind: "heli", name: "RED OCTOMATO KA-52 ESCORT", mesh: hm, x: -440, y: 32, z: 950, h: 0, hp: 160, dead: false, ang: 0 });
+    S.helis.push({ kind: "heli", name: "RED OCTOMATO KT-52 ESCORT", mesh: hm, x: -440, y: 32, z: 950, h: 0, hp: 160, dead: false, ang: 0 });
     playSonarPing();
-    toast('🚨 SONAR LOCK! TK-208 "RED OCTOMATO" SURFACING OFF BRINE BAY! DODGE TORPEDOES & SINK IT!', "red");
-    if (window.DGM_COMMS) window.DGM_COMMS.say("SONAR STATION", 'Contact bearing 215! TK-208 "RED OCTOMATO" blowing ballast — surfacing right in front of USS Dill Burke!', "navy", 5.2);
+    toast('🚨 SONAR LOCK! TMK-28 "RED OCTOMATO" SURFACING OFF BRINE BAY! DODGE TORPEDOES & SINK IT!', "red");
+    if (window.DGM_COMMS) window.DGM_COMMS.say("SONAR STATION", 'Contact bearing 215! TMK-28 "RED OCTOMATO" blowing ballast — surfacing right in front of DNS Dill Burke!', "navy", 5.2);
     updateMissionHud();
   }
 
@@ -194,7 +194,7 @@ function initRedOctomato() {
     cvMesh.rotation.set(0, -Math.PI * 0.45, 0, "YXZ");
     scene.add(cvMesh);
     S.carrier = {
-      id: "octo_cv", name: "ADMIRAL KETCHUPOV (CV-063)", kind: "carrier",
+      id: "octo_cv", name: "ADMIRAL KETCHUPOV (TCV-063)", kind: "carrier",
       mesh: cvMesh, x: -220, y: 0, z: 1080, h: -Math.PI * 0.45,
       hp: 440, maxHp: 440, radius: 54, dead: false, sinking: false, sinkT: 0, fireCd: 4.0
     };
@@ -203,11 +203,11 @@ function initRedOctomato() {
     ddMesh.rotation.set(0, -Math.PI * 0.5, 0, "YXZ");
     scene.add(ddMesh);
     S.escort = {
-      id: "octo_ddg", name: "SOVREMENNY DDG-618", kind: "ship",
+      id: "octo_ddg", name: "SAUCEPAN PD-618", kind: "ship",
       mesh: ddMesh, x: -360, y: 0, z: 1020, h: -Math.PI * 0.5,
       hp: 220, maxHp: 220, radius: 34, dead: false, sinking: false, sinkT: 0, fireCd: 4.8
     };
-    toast("🚨 ACT 4: ADMIRAL KETCHUPOV (CV-063) & SOVREMENNY ESCORT INBOUND — SINK THE FLAGSHIP!", "red");
+    toast("🚨 ACT 4: ADMIRAL KETCHUPOV (TCV-063) & SAUCEPAN ESCORT INBOUND — SINK THE FLAGSHIP!", "red");
     if (window.DGM_COMMS) window.DGM_COMMS.say("KETCHUP COMMAND", "They sank the Red Octomato! Admiral Ketchupov, full steam ahead — avenge our marinara!", "enemy", 5.0);
     updateMissionHud();
   }
@@ -227,8 +227,8 @@ function initRedOctomato() {
     S.buoys.push(buildSonarBuoy(targetZone.x, targetZone.z));
     playSonarPing();
     const doneCount = S.zones.filter((z) => z.done).length;
-    toast(`📡 SONAR BUOY #${doneCount}/3 DEPLOYED — "ONE PING ONLY!"`, "gold");
-    if (window.DGM_COMMS) window.DGM_COMMS.say("USS DILL BURKE", `Sonar Buoy ${doneCount} wet! Picking up heavy propeller cavitation & faint marinara bubbling!`, "navy", 4.0);
+    toast(`📡 SONAR BUOY #${doneCount}/3 DEPLOYED — "PING! PING! PING!"`, "gold");
+    if (window.DGM_COMMS) window.DGM_COMMS.say("DNS DILL BURKE", `Sonar Buoy ${doneCount} wet! Picking up heavy propeller cavitation & faint marinara bubbling!`, "navy", 4.0);
     if (doneCount >= 3) surfaceRedOctomato();
     updateMissionHud();
     return true;
@@ -244,15 +244,15 @@ function initRedOctomato() {
     W.noHeat = true; W.stars = 0; W.heat = 0;
     // Place 3 cyan ocean sonar search zones off Naval Station Brine Point!
     for (const [zx, zz] of [[-620, 740], [-540, 825], [-470, 885]]) S.zones.push(spawnZoneMarker(zx, zz));
-    // Put Dilly right at the helm of USS Dill Burke (DDG-42) ready to hunt!
+    // Put Dilly right at the helm of DNS Dill Burke (PD-42) ready to hunt!
     if (window.DGM_WARSHIPS && window.DGM_WARSHIPS.vehs.destroyer) {
       const ddg = window.DGM_WARSHIPS.vehs.destroyer;
       ddg.x = -690; ddg.z = 650; ddg.h = 0.45; ddg.speed = 18;
       C.boardVehicle("destroyer");
     }
     updateMissionHud();
-    if (window.DGM_COMMS) window.DGM_COMMS.say("ADMIRAL BRINE", "Hunt for the Red Octomato is live! Sail or fly to the 3 cyan search rings and press [G] to drop Sonar Buoys!", "gold", 5.5);
-    toast("🌊 HUNT FOR THE RED OCTOMATO — DROP 3 SONAR BUOYS [G] TO FLUSH THE TYPHOON SUB!", "gold");
+    if (window.DGM_COMMS) window.DGM_COMMS.say("ADMIRAL BRINE", "Chase of the Red Octomato is live! Sail or fly to the 3 cyan search rings and press [G] to drop Sonar Buoys!", "gold", 5.5);
+    toast("🌊 CHASE OF THE RED OCTOMATO — DROP 3 SONAR BUOYS [G] TO FLUSH THE OCTOMATO-CLASS SUB!", "gold");
   }
 
   function stopMission() {
@@ -260,7 +260,7 @@ function initRedOctomato() {
     S.active = false; S.act = 0;
     clearMission();
     hud.style.display = "none";
-    toast("🏳️ HUNT FOR THE RED OCTOMATO ENDED", "gold");
+    toast("🏳️ CHASE OF THE RED OCTOMATO ENDED", "gold");
   }
 
   function damageOctoEntity(ent, dmg) {
@@ -272,7 +272,7 @@ function initRedOctomato() {
     fxBoom(ent.x, Math.max(4, ent.y + 6), ent.z, 2.4);
     if (ent === S.sub) {
       addCash(5000, "RED OCTOMATO SUNK");
-      toast('💥🌊 TK-208 "RED OCTOMATO" SUNK! +$5,000 — ADMIRAL KETCHUPOV APPROACHING!', "gold");
+      toast('💥🌊 TMK-28 "RED OCTOMATO" SUNK! +$5,000 — ADMIRAL KETCHUPOV APPROACHING!', "gold");
       spawnAdmiralKetchupov();
     } else if (ent === S.carrier) {
       S.act = 5;
@@ -280,15 +280,15 @@ function initRedOctomato() {
       if (splash) splash("🏆 GRAND ADMIRAL OF THE BRINE!", "RED OCTOMATO & ADMIRAL KETCHUPOV SUNK · +$25,000", "DILLY'S NAVY RULES THE PACIFIC!", 4.5);
       if (window.DGM_COMMS) window.DGM_COMMS.say("ADMIRAL BRINE", "Textbook naval victory! Both the Red Octomato and Admiral Ketchupov are fish food! +$25,000!", "gold", 5.5);
     } else if (ent === S.escort) {
-      addCash(2500, "SOVREMENNY ESCORT SUNK");
-      toast("⚓💥 SOVREMENNY DDG-618 SUNK! +$2,500", "gold");
+      addCash(2500, "SAUCEPAN ESCORT SUNK");
+      toast("⚓💥 SAUCEPAN PD-618 SUNK! +$2,500", "gold");
     } else {
       ent.dead = true; scene.remove(ent.mesh);
     }
     updateMissionHud();
   }
 
-  // Expose weapon hooks so Destroyer, Apache, B-2, F-14D, F-22, A-10 all damage Red Octomato targets!
+  // Expose weapon hooks so Destroyer, Picklehawk, PB-2, PK-14D, PK-22, A-10 all damage Red Octomato targets!
   window.__dgmOctoHitPoint = (x, y, z, r, dmg) => {
     if (!S.active) return false;
     for (const ent of [S.sub, S.carrier, S.escort]) {
@@ -312,7 +312,7 @@ function initRedOctomato() {
   };
 
   // -------------------------------------------------------------------
-  // 3. DEDICATED 24-SECOND CINEMATIC STORY TRAILER ("HUNT FOR THE RED OCTOMATO")
+  // 3. DEDICATED 24-SECOND CINEMATIC STORY TRAILER ("CHASE OF THE RED OCTOMATO")
   // -------------------------------------------------------------------
   function clearTrailerActors() {
     if (!S.trActors) return;
@@ -372,7 +372,7 @@ function initRedOctomato() {
       b.ring.material.opacity = (1 - p) * 0.85;
     }
     if (t < 5.0) {
-      // Shot 1: USS Dill Burke steaming out of Naval Station Brine Point!
+      // Shot 1: DNS Dill Burke steaming out of Naval Station Brine Point!
       const u = t / 5.0;
       const dn = window.DGM_BATTLE && window.DGM_BATTLE.dillyNavy && window.DGM_BATTLE.dillyNavy[0];
       const dx = dn ? dn.x : -720, dz = dn ? dn.z : 600;
@@ -380,15 +380,15 @@ function initRedOctomato() {
       $trT1.textContent = "SOMETHING IS LURKING"; $trT2.textContent = "BENEATH BRINE BAY...";
       $trSub.textContent = "NAVAL STATION BRINE POINT · DILLY'S NAVY ON HIGH ALERT";
     } else if (t < 10.0) {
-      // Shot 2: Sonar Buoys pinging as TK-208 Red Octomato breaches!
+      // Shot 2: Sonar Buoys pinging as TMK-28 Red Octomato breaches!
       const u = (t - 5.0) / 5.0;
       A.subM.position.y = lerp(-9.5, 0.3, Math.min(1, u * 1.2));
       if (Math.random() < 0.45) spawnQ(0, -520 + rnd(-22, 22), 0.3, 880 + rnd(-10, 10), rnd(-3, 3), rnd(1.5, 4), rnd(-3, 3), 1.8, 5.2, 0.94, 0.98, 1, 0, 1.3);
       C.camOverride = [lerp(-605, -578, u), lerp(16, 12, u), lerp(788, 822, u), -520, 4, 880, 50];
-      $trT1.textContent = "ONE PING ONLY."; $trT2.textContent = 'TK-208 "RED OCTOMATO" SURFACING';
+      $trT1.textContent = "PING. PING. PING."; $trT2.textContent = 'TMK-28 "RED OCTOMATO" SURFACING';
       $trSub.textContent = "SONAR BUOYS DEPLOYED · BALLISTIC MARINARA SUB DETECTED";
     } else if (t < 15.0) {
-      // Shot 3: Red Octomato launching vertical SLBMs as Apache & F-14D swoop past!
+      // Shot 3: Red Octomato launching vertical SLBMs as Picklehawk & PK-14D swoop past!
       const u = (t - 10.0) / 5.0;
       A.subM.position.y = 0.2;
       A.apM.position.set(lerp(-590, -490, u), 24 + Math.sin(u * 3) * 3, lerp(805, 865, u));
@@ -401,16 +401,16 @@ function initRedOctomato() {
         if (lu > 0.05 && lu < 0.95) spawnQ(0, m.position.x, m.position.y - 3, m.position.z, 0, -2, 0, 1.4, 2.4, 1, 0.82, 0.55, 0, 0.9);
       });
       C.camOverride = [-452, lerp(22, 34, u), 812, -520, lerp(16, 36, u), 880, 54];
-      $trT1.textContent = "20 BALLISTIC MISSILES"; $trT2.textContent = "VS. APACHE · F-14D · USS DILL BURKE";
+      $trT1.textContent = "20 BALLISTIC MISSILES"; $trT2.textContent = "VS. PICKLEHAWK · PK-14D · DNS DILL BURKE";
       $trSub.textContent = "RED OCTOMATO SLBM HATCHES OPEN — INTERCEPTORS SCRAMBLING!";
     } else if (t < 20.0) {
-      // Shot 4: Admiral Ketchupov & Sovremenny steaming under Tomahawk assault!
+      // Shot 4: Admiral Ketchupov & Saucepan steaming under Dillahawk assault!
       const u = (t - 15.0) / 5.0;
       A.cvM.position.set(-240, 0, 1020);
       A.cvM.rotation.set(0, -Math.PI * 0.45, 0, "YXZ");
       C.camOverride = [lerp(-430, -355, u), lerp(28, 36, u), lerp(890, 935, u), -265, 12, 1005, 52];
-      $trT1.textContent = "SURFACE. STRIKE. SINK."; $trT2.textContent = "FINISH ADMIRAL KETCHUPOV (CV-063)";
-      $trSub.textContent = "USS DILL BURKE VLS TOMAHAWK BARRAGE INBOUND!";
+      $trT1.textContent = "SURFACE. STRIKE. SINK."; $trT2.textContent = "FINISH ADMIRAL KETCHUPOV (TCV-063)";
+      $trSub.textContent = "DNS DILL BURKE VLS DILLAHAWK BARRAGE INBOUND!";
     } else {
       // Shot 5: Listing fiery Admiral Ketchupov + Hero Blockbuster Title Card!
       const u = (t - 20.0) / 4.0;
@@ -418,7 +418,7 @@ function initRedOctomato() {
       A.cvM.rotation.set(lerp(0, 0.22, u), -Math.PI * 0.45, lerp(0, -0.12, u), "YXZ");
       if (Math.random() < 0.6) emitSmoke(-240 + rnd(-45, 45), 14, 1020 + rnd(-15, 15), 1.6, 5.4, 1.5, 0.45);
       C.camOverride = [-350, 26, 920, -240, 10, 1020, 48];
-      $trT1.textContent = "HUNT FOR THE RED OCTOMATO"; $trT2.textContent = "STORYLINE #2 · PLAY NOW IN DILLY GONE MAD";
+      $trT1.textContent = "CHASE OF THE RED OCTOMATO"; $trT2.textContent = "STORYLINE #2 · PLAY NOW IN DILLY GONE MAD";
       $trSub.textContent = "AVAILABLE NOW — CLICK STORY #2 IN THE MILITARY MENU";
     }
   }
@@ -452,7 +452,7 @@ function initRedOctomato() {
       b.onclick = (e) => { e.stopPropagation(); C.toggleMenu(false); fn(); };
       grid.appendChild(b);
     };
-    mk("🌊 Story #2: Hunt for Red Octomato", "#7dd3fc", () => { modal.style.display = "flex"; });
+    mk("🌊 Story #2: Chase of the Red Octomato", "#7dd3fc", () => { modal.style.display = "flex"; });
     mk("🎬 Trailer: Red Octomato (24s)", "#fde047", () => startTrailer());
   })();
 
@@ -485,7 +485,7 @@ function initRedOctomato() {
       b.ring.material.opacity = (1 - b.pulseT) * 0.85;
     }
 
-    // Step Red Octomato Typhoon Sub surfacing, firing torpedoes/SLBMs, or sinking!
+    // Step Red Octomato Octomato-class Sub surfacing, firing torpedoes/SLBMs, or sinking!
     if (S.sub && !S.sub.dead) {
       const sub = S.sub;
       if (sub.sinking) {
@@ -528,7 +528,7 @@ function initRedOctomato() {
       }
     }
 
-    // Step Admiral Ketchupov & Sovremenny Escort sinking / funnel smoke
+    // Step Admiral Ketchupov & Saucepan Escort sinking / funnel smoke
     for (const sh of [S.carrier, S.escort]) {
       if (!sh || sh.dead) continue;
       if (sh.sinking) {
@@ -543,7 +543,7 @@ function initRedOctomato() {
       }
     }
 
-    // Step escort Ka-52 helicopter
+    // Step escort Kt-52 helicopter
     for (const h of S.helis) {
       if (h.dead) continue;
       h.ang += dt * 0.42;
@@ -581,7 +581,7 @@ function initRedOctomato() {
       };
     }
   };
-  console.info('[dgm-red-octomato] Storyline #2 + 24s Trailer "Hunt for the Red Octomato" ready!');
+  console.info('[dgm-red-octomato] Storyline #2 + 24s Trailer "Chase of the Red Octomato" ready!');
 }
 
 if (window.DGM_CORE) initRedOctomato();
