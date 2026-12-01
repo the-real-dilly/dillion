@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261128195900";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261201000606";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dilly Gone Mad</title>
 <meta name="description" content="Dilly Gone Mad: a cinematic 3D open-world driving romp through the sunset city of Los Pepinos. Out now: play free in your browser." />
@@ -398,7 +398,7 @@
     <img class="dglogo" src="assets/brand/dg-logo.png" alt="DG" onerror="this.remove()"><div class="logo">Dilly<span class="l2">Gone Mad</span></div>
     <div class="badge">Story Mode · Free Roam</div>
     <p>Dilly just got the keys to a cherry-red convertible. Now the coastal metropolis of <b>Los Pepinos</b> is one big playground: deliver crates, hit stunt ramps, hunt golden pickles and shake off the cops. Cartoon chaos only: pies, banana peels, bubble guns and a confetti bazooka knock people over, but everyone gets back up seeing stars.</p>
-    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button></div>
+    <div class="btns"><button class="btn" id="playBtn">Play Story</button><button class="btn ghost" id="trailerBtn">▶ Watch Trailer</button><button class="btn ghost" id="storyTrailerBtn" style="border-color:#facc15;color:#fde047;">☢️ Piss Nuke Trailer</button></div>
     <div class="stats" id="stats" hidden></div>
     <p class="keys" id="titleKeys" hidden><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> drift · <kbd>Shift</kbd> boost · <kbd>E</kbd> get out / in · <kbd>P</kbd> phone · <kbd>M</kbd> map · <kbd>Tab</kbd> weapons · <kbd>F</kbd> / click fire · <kbd>Esc</kbd> pause</p>
     <p id="msg"></p>
@@ -1257,13 +1257,14 @@ function near(x, z, r = 4) {
   if (Math.abs(x) + r > HALF - 30 || Math.abs(z) + r > HALF - 30) nearOuter(x, z, r, _near);
   return _near;
 }
-function solidAt(x, z) { const L = near(x, z, 0.5); for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.ya != null) continue; if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) return true; } return false; }
+function solidAt(x, z) { const L = near(x, z, 0.5); const onDeck = window.__dgmDeckH && window.__dgmDeckH(x, z, 20) != null; for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.ya != null && !s.sea) continue; if (s.sea && onDeck) continue; if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) return true; } return false; }
 function los(x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 5); for (let i = 1; i < n; i++) { const t = i / n; if (solidAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)) return false; } return true; }
 let lastNX = 0, lastNZ = 0;
 function collideCircle(c, px, pz, r, rest) {
+  if (window.__dgmDeckH) { const dh = window.__dgmDeckH(px, pz, c.y); if (dh != null && (c.y || 0) >= dh - 0.8) return 0; }
   let imp = 0; const L = near(px, pz, r + 1);
   for (let i = 0; i < L.length; i++) {
-    const b = L[i]; if (b.ya != null && ((c.y || 0) > b.yb || (c.y || 0) + 1.6 < b.ya)) continue; const cx = clamp(px, b.x0, b.x1), cz = clamp(pz, b.z0, b.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz;
+    const b = L[i]; if (c === D && b.sea) continue; if (b.ya != null && ((c.y || 0) > b.yb || (c.y || 0) + 1.6 < b.ya)) continue; const cx = clamp(px, b.x0, b.x1), cz = clamp(pz, b.z0, b.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz;
     if (d2 >= r * r) continue;
     let nx, nz, pen;
     if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; pen = r - d; }
@@ -1313,7 +1314,15 @@ const INLET = { x: -862, w: 52, zTop: -1250 };
 const RIDGE = { x: 700, z: -900, r: 105, h: 44 };
 const HSIGN = { x: 0, z: -1655 };
 // flattened building pads for add-on locations (dgm-locations.js: airport + military base)
-const TMODS = [{ x0: 900, x1: 1760, z0: -1050, z1: -640, h: 3.4, m: 40 }, { x0: 1135, x1: 1490, z0: -1480, z1: -1135, h: 4.6, m: 28 }];
+const TMODS = [
+  { x0: 900, x1: 1760, z0: -1050, z1: -640, h: 3.4, m: 40 },
+  { x0: 1135, x1: 1490, z0: -1480, z1: -1135, h: 4.6, m: 28 },
+  // Coffin Canyon Corridor & Tomato Piss Nuke Plant Crater Bowl (Top Dill Storyline!)
+  { x0: -1360, x1: -1120, z0: -1610, z1: -1365, h: 24.0, m: 78 },
+  { x0: -1290, x1: -1190, z0: -1385, z1: -1180, h: 26.0, m: 55 },
+  { x0: -1185, x1: -1085, z0: -1220, z1: -980, h: 22.0, m: 55 },
+  { x0: -1120, x1: -1010, z0: -1020, z1: -760, h: 14.0, m: 55 }
+];
 function tmodW(x, z, pad = 0) { let w = 0; for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz) - pad; if (d <= 0) return [1, t]; if (d < t.m) w = Math.max(w, 1 - d / t.m); } return [w, null]; }
 function terrainMod(h, x, z) { for (const t of TMODS) { const dx = Math.max(t.x0 - x, 0, x - t.x1), dz = Math.max(t.z0 - z, 0, z - t.z1), d = Math.hypot(dx, dz); if (d < t.m) { const u = 1 - d / t.m; h = lerp(h, t.h, u * u * (3 - 2 * u)); } } return h; }
 function terrainRaw(x, z) { return terrainMod(terrainRaw0(x, z), x, z); }
@@ -1441,7 +1450,7 @@ function nearOuter(x, z, r, out) {
 }
 // tunnel walls, bridge and viaduct rails (height-banded so traffic underneath is unaffected)
 addOuterSolid(686, 689, -1000, -800); addOuterSolid(711, 714, -1000, -800);
-for (const s of WORLD_STATIC_SOLIDS()) addOuterSolid(...s);
+for (const s of WORLD_STATIC_SOLIDS()) { const o = addOuterSolid(...s); if (s[2] === SEA + 2 && s[3] === SEA + 40) o.sea = true; }
 function WORLD_STATIC_SOLIDS() {
   return [[-918, -806, -11.5, -9.5, null, 5, 11], [-918, -806, 9.5, 11.5, null, 5, 11],
     [-104, 104, -712.5, -711, null, 6, 12], [-104, 104, -689, -687.5, null, 6, 12],
@@ -1468,11 +1477,28 @@ function isRoad(x, z) {
   const u = ((x + HALF) % CELL + CELL) % CELL, v = ((z + HALF) % CELL + CELL) % CELL;
   return u < HR || u > CELL - HR || v < HR || v > CELL - HR;
 }
+function beachSandY(x, z) {
+  const dz = clamp(z - SEA, 0, 100);
+  return 0.24 - (dz / 100) * 4.4 + Math.sin(x * 0.045) * 0.06;
+}
+function oceanSurfaceY(x, z, t = gameTime) {
+  const k1 = z * 0.048 + t * 1.35;
+  const k2 = x * 0.032 + z * 0.024 + t * 0.95;
+  const k3 = -x * 0.055 + z * 0.042 + t * 1.65;
+  const damp = clamp((z - (SEA + 18)) / 42, 0.14, 1.0);
+  return -0.95 + (Math.sin(k1) * 0.42 + Math.sin(k2) * 0.26 + Math.sin(k3) * 0.12) * damp;
+}
 function groundH(x, z, y) {
-  const r = rampAt(x, z); if (r >= 0) return r;
-  if (!inCore(x, z) || ((Math.abs(x) > EDGE || z < -EDGE) && !isRoad(x, z) && false)) return outerGround(x, z, y);
-  if (Math.abs(x) > EDGE || z < -EDGE) { roadQuery(x, z, y); if (RQ.on) return RQ.y; }
-  return isRoad(x, z) ? 0 : CURB;
+  let h;
+  const r = rampAt(x, z);
+  if (r >= 0) h = r;
+  else if (z >= SEA - 0.5 && z <= 548 && Math.abs(x - 150) <= 6.3 && (y == null || y >= -0.25)) h = CURB;
+  else if (z >= SEA - 0.5 && z <= SEA + 100 && Math.abs(x) < 760) h = beachSandY(x, z);
+  else if (!inCore(x, z)) h = outerGround(x, z, y);
+  else if (Math.abs(x) > EDGE || z < -EDGE) { roadQuery(x, z, y); h = RQ.on ? RQ.y : (isRoad(x, z) ? 0 : CURB); }
+  else h = isRoad(x, z) ? 0 : CURB;
+  if (window.__dgmDeckH) { const dh = window.__dgmDeckH(x, z, y); if (dh != null && dh > h) return dh; }
+  return h;
 }
 
 /* =====================================================================
@@ -1591,12 +1617,21 @@ function building(x0, x1, z0, z1, h, style, roadFaces) {
   if (top > 70) blinkers.push([cx, top + 0.6, cz]);
   if (top > 95 && srnd() < 0.6) { roofAcc.box(cx, cz, 0.5, 0.5, top, 14); blinkers.push([cx, top + 14.3, cz]); }
   for (const f of roadFaces) { const hsh = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233 + f * 3.1) * 43758.5453) % 1; if (h >= 7 && hsh < 0.55) storefronts.push({ cx, cz, w, d, f }); }
-  // neon storefront sign on a road-facing face
-  if (roadFaces.length && h >= 8 && h < 70 && srnd() < 0.62) {
-    const f = spick(roadFaces), slot = Math.floor(sr(0, SIGNS.length)), y = sr(4.2, 6.8), sw = Math.min(8, (f % 2 ? d : w) - 2);
+  // neon storefront sign & GTA-style striped shop awnings on road-facing ground floors
+  if (roadFaces.length && h >= 8 && h < 70 && srnd() < 0.68) {
+    const f = spick(roadFaces), slot = Math.floor(sr(0, SIGNS.length)), y = sr(4.4, 6.8), sw = Math.min(8, (f % 2 ? d : w) - 2);
     if (sw > 4) {
       const p = [[cx, cz + d / 2 + 0.12], [cx + w / 2 + 0.12, cz], [cx, cz - d / 2 - 0.12], [cx - w / 2 - 0.12, cz]][f];
       addSign(slot, p[0], y, p[1], f, sw, sw / 2);
+    }
+  }
+  if (roadFaces.length && h >= 7 && h < 52 && srnd() < 0.55) {
+    const f = spick(roadFaces), aw = Math.min(9.5, (f % 2 ? d : w) - 3.2);
+    if (aw > 3.5) {
+      const ac = spick([0xc83737, 0x1d6a8a, 0x2a7b4f, 0xd97706, 0x7c3aed, 0xbe185d]);
+      const p = [[cx, cz + d / 2 + 0.95, 0], [cx + w / 2 + 0.95, cz, Math.PI / 2], [cx, cz - d / 2 - 0.95, Math.PI], [cx - w / 2 - 0.95, cz, -Math.PI / 2]][f];
+      clutter.push([G.box, MX(p[0], CURB + 3.45, p[1], 0.28, p[2], 0, aw, 0.14, 1.9), ac]);
+      clutter.push([G.box, MX(p[0], CURB + 3.12, p[1], 0, p[2], 0, aw, 0.24, 0.1), 0xf8fafc]);
     }
   }
   if (h < 34 && srnd() < 0.3) {
@@ -1604,7 +1639,7 @@ function building(x0, x1, z0, z1, h, style, roadFaces) {
     neonStrip(cx, y, cz + d / 2 + 0.32, w + 0.7, 0.22, 0.22, nc); neonStrip(cx, y, cz - d / 2 - 0.32, w + 0.7, 0.22, 0.22, nc);
     neonStrip(cx + w / 2 + 0.32, y, cz, 0.22, 0.22, d + 0.7, nc); neonStrip(cx - w / 2 - 0.32, y, cz, 0.22, 0.22, d + 0.7, nc);
   }
-  if (roadFaces.length && h < 30 && h > 8 && srnd() < 0.16) {
+  if (roadFaces.length && h < 30 && h > 8 && srnd() < 0.2) {
     const f = spick(roadFaces); const p = [[cx, cz + d / 2 - 3], [cx + w / 2 - 3, cz], [cx, cz - d / 2 + 3], [cx - w / 2 + 3, cz]][f];
     addBillboard(p[0], p[1], f, h + 3.2);
   }
@@ -1624,17 +1659,59 @@ for (let bi = 0; bi < N; bi++) for (let bj = 0; bj < N; bj++) {
     grassAcc.top(cx, cz, ix1 - ix0, iz1 - iz0, CURB + 0.02, 5);
     mapRect(ix0, iz0, ix1, iz1, "#2f6a3a");
     if (kind === "park") {
-      const nt = 14 + Math.floor(sr(0, 8));
-      for (let i = 0; i < nt; i++) { const tx = sr(ix0 + 3, ix1 - 3), tz = sr(iz0 + 3, iz1 - 3); treeList.push([tx, tz, sr(0.8, 1.35)]); addSolid(tx - 0.45, tx + 0.45, tz - 0.45, tz + 0.45); }
-      slab(cx - 1.6, cx + 1.6, iz0, iz1, slabAcc, CURB + 0.04); slab(ix0, ix1, cz - 1.6, cz + 1.6, slabAcc, CURB + 0.04);
+      const nt = 16 + Math.floor(sr(0, 8));
+      for (let i = 0; i < nt; i++) {
+        const tx = sr(ix0 + 3, ix1 - 3), tz = sr(iz0 + 3, iz1 - 3);
+        if (Math.hypot(tx - cx, tz - cz) < 8.5 || (tx > cx + 4 && tz > cz + 4)) continue;
+        treeList.push([tx, tz, sr(0.85, 1.4)]); addSolid(tx - 0.45, tx + 0.45, tz - 0.45, tz + 0.45);
+      }
+      slab(cx - 1.8, cx + 1.8, iz0, iz1, slabAcc, CURB + 0.04); slab(ix0, ix1, cz - 1.8, cz + 1.8, slabAcc, CURB + 0.04);
+      slab(cx - 6.8, cx + 6.8, cz - 6.8, cz + 6.8, slabAcc, CURB + 0.05);
+      // GTA V Legion Square style centerpiece stone fountain + glowing turquoise basin
+      clutter.push([G.cyl, MX(cx, CURB + 0.48, cz, 0, 0, 0, 4.4, 0.85, 4.4), 0xcbc4b8]);
+      clutter.push([G.cyl, MX(cx, CURB + 0.78, cz, 0, 0, 0, 3.85, 0.28, 3.85), 0x26b6d8]);
+      clutter.push([G.cyl, MX(cx, CURB + 1.45, cz, 0, 0, 0, 1.35, 1.35, 1.35), 0xd4cec2]);
+      clutter.push([G.cyl, MX(cx, CURB + 2.1, cz, 0, 0, 0, 2.0, 0.22, 2.0), 0xcbc4b8]);
+      clutter.push([G.cyl, MX(cx, CURB + 2.7, cz, 0, 0, 0, 0.52, 1.1, 0.52), 0xdad4c8]);
+      clutter.push([G.sph, MX(cx, CURB + 3.45, cz, 0, 0, 0, 0.45, 0.65, 0.45), 0x8be9fd]);
+      addSolid(cx - 4.2, cx + 4.2, cz - 4.2, cz + 4.2);
+      // 4 park benches + colorful flower beds around the central fountain
+      for (let a = 0; a < 4; a++) {
+        const ang = a * Math.PI / 2 + Math.PI / 4, bx = cx + Math.cos(ang) * 5.9, bz = cz + Math.sin(ang) * 5.9;
+        clutter.push([G.box, MX(bx, CURB + 0.48, bz, 0, -ang + Math.PI / 2, 0, 2.1, 0.1, 0.55), 0x8a5a36]);
+        clutter.push([G.box, MX(bx, CURB + 0.78, bz, 0, -ang + Math.PI / 2, 0, 2.1, 0.35, 0.08), 0x7c4e2e]);
+        const fx = cx + Math.cos(a * Math.PI / 2) * 8.6 + (a % 2 ? 0 : 4.2), fz = cz + Math.sin(a * Math.PI / 2) * 8.6 + (a % 2 ? 4.2 : 0);
+        clutter.push([G.box, MX(fx, CURB + 0.22, fz, 0, 0, 0, 3.6, 0.35, 1.6), 0x6b5c4d]);
+        clutter.push([G.box, MX(fx, CURB + 0.44, fz, 0, 0, 0, 3.2, 0.22, 1.2), [0xff5e94, 0xffd166, 0xa855f7, 0xff7a45][a]]);
+      }
+      // Street basketball court in SE quadrant of the park (GTA V Vespucci/Chamberlain vibe!)
+      const bkx = cx + 12.5, bkz = cz + 12.5;
+      clutter.push([G.box, MX(bkx, CURB + 0.05, bkz, 0, 0, 0, 15.5, 0.08, 10.5), 0x3b4e63]);
+      clutter.push([G.box, MX(bkx, CURB + 0.1, bkz, 0, 0, 0, 14.2, 0.03, 9.2), 0x2c6b74]);
+      clutter.push([G.box, MX(bkx, CURB + 0.12, bkz, 0, 0, 0, 0.14, 0.03, 9.2), 0xf8fafc]);
+      for (const s of [-1, 1]) {
+        clutter.push([G.cyl, MX(bkx + s * 7.2, CURB + 1.85, bkz, 0, 0, 0, 0.1, 3.6, 0.1), 0x26292e]);
+        clutter.push([G.box, MX(bkx + s * 6.85, CURB + 3.45, bkz, 0, 0, 0, 0.1, 1.15, 1.65), 0xf8fafc]);
+        clutter.push([G.box, MX(bkx + s * 6.55, CURB + 3.15, bkz, 0, 0, 0, 0.48, 0.06, 0.48), 0xf97316]);
+      }
     } else {
-      // plaza with a giant golden Dilly statue
-      slab(cx - 2.5, cx + 2.5, iz0, iz1, slabAcc, CURB + 0.04); slab(ix0, ix1, cz - 2.5, cz + 2.5, slabAcc, CURB + 0.04);
-      slab(cx - 9, cx + 9, cz - 9, cz + 9, slabAcc, CURB + 0.06);
-      roofAcc.box(cx, cz, 7, 7, CURB, 3.2, 3);
-      addSolid(cx - 4, cx + 4, cz - 4, cz + 4);
+      // plaza with a giant golden Dilly statue, tiered fountain planters & cafe umbrellas
+      slab(cx - 2.8, cx + 2.8, iz0, iz1, slabAcc, CURB + 0.04); slab(ix0, ix1, cz - 2.8, cz + 2.8, slabAcc, CURB + 0.04);
+      slab(cx - 10.5, cx + 10.5, cz - 10.5, cz + 10.5, slabAcc, CURB + 0.06);
+      roofAcc.box(cx, cz, 7.6, 7.6, CURB, 3.2, 3);
+      clutter.push([G.box, MX(cx, CURB + 0.35, cz, 0, 0, 0, 10.2, 0.55, 10.2), 0xdad4c8]);
+      addSolid(cx - 4.2, cx + 4.2, cz - 4.2, cz + 4.2);
       mapRect(cx - 4, cz - 4, cx + 4, cz + 4, "#ffd166");
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; palmList.push([cx + Math.cos(a) * 17, cz + Math.sin(a) * 17, sr(0.9, 1.2), a]); }
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        palmList.push([cx + Math.cos(a) * 17, cz + Math.sin(a) * 17, sr(0.9, 1.25), a]);
+        clutter.push([G.cyl, MX(cx + Math.cos(a) * 17, CURB + 0.35, cz + Math.sin(a) * 17, 0, 0, 0, 1.35, 0.6, 1.35), 0xb8b1a4]);
+      }
+      for (const [ox, oz, col] of [[-12, -12, 0xff5e7e], [12, -12, 0x38bdf8], [-12, 12, 0xfacc15], [12, 12, 0x34d399]]) {
+        clutter.push([G.cyl, MX(cx + ox, CURB + 0.85, cz + oz, 0, 0, 0, 0.72, 0.08, 0.72), 0xf4f1ea]);
+        clutter.push([G.cyl, MX(cx + ox, CURB + 1.35, cz + oz, 0, 0, 0, 0.05, 2.55, 0.05), 0x33373d]);
+        clutter.push([G.cone, MX(cx + ox, CURB + 2.7, cz + oz, 0, 0, 0, 1.85, 0.62, 1.85), col]);
+      }
       var statuePos = [cx, cz];
     }
     continue;
@@ -1688,7 +1765,7 @@ for (let bi = 0; bi < N; bi++) for (let bj = 0; bj < N; bj++) {
 slab(-WALLD, WALLD, -WALLD, -EDGE); slab(-WALLD, -EDGE, -EDGE, EDGE); slab(EDGE, WALLD, -EDGE, EDGE);
 slab(-WALLD - 40, WALLD + 40, EDGE, SEA, woodAcc, CURB);
 woodAcc.sides(0, SEA + 0.5, 2 * WALLD + 80, 1, -2, 2 + CURB, "world");
-addSolid(-CORE - 40, 143.6, SEA - 0.6, 900); addSolid(156.4, CORE + 40, SEA - 0.6, 900); addSolid(143.6, 156.4, 548, 900);
+for (const s of [addSolid(-CORE - 40, 143.6, SEA - 0.6, 900), addSolid(156.4, CORE + 40, SEA - 0.6, 900), addSolid(143.6, 156.4, 548, 900)]) { s.sea = true; s.ya = -20; s.yb = 8; }
 for (let side = 0; side < 3; side++) {
   let t = -WALLD - 30;
   while (t < WALLD + 30) {
@@ -1863,9 +1940,23 @@ if (typeof statuePos !== "undefined") {
   MAT.pools = pools.material;
   signGlows.forEach((g) => neonGlow.add(g[0], g[1], g[2], g[3], g[4], g[5], g[6], 0.55));
   neonGlow.flush();
-  // boardwalk railing
-  const rail = [[G.box, MX(0, CURB + 1.05, SEA - 0.4, 0, 0, 0, 2 * WALLD + 80, 0.12, 0.12), 0xe8e0d0]];
-  for (let x = -WALLD - 40; x <= WALLD + 40; x += 3) rail.push([G.box, MX(x, CURB + 0.5, SEA - 0.4, 0, 0, 0, 0.12, 1.1, 0.12), 0xe8e0d0]);
+  // boardwalk railing with wide sandy beach access openings & boardwalk stairs
+  const rail = [];
+  const gaps = [[-285, -245], [-145, -100], [-25, 25], [138, 162], [250, 290]];
+  const inGap = (x) => gaps.some(([a, b]) => x > a && x < b);
+  let rx0 = -WALLD - 40;
+  for (const [ga, gb] of [...gaps, [WALLD + 40, WALLD + 40]]) {
+    const segEnd = Math.min(ga, WALLD + 40);
+    if (segEnd - rx0 > 1.5) rail.push([G.box, MX((rx0 + segEnd) / 2, CURB + 1.05, SEA - 0.4, 0, 0, 0, segEnd - rx0, 0.12, 0.12), 0xe8e0d0]);
+    rx0 = Math.max(rx0, gb);
+  }
+  for (let x = -WALLD - 40; x <= WALLD + 40; x += 3) if (!inGap(x)) rail.push([G.box, MX(x, CURB + 0.5, SEA - 0.4, 0, 0, 0, 0.12, 1.1, 0.12), 0xe8e0d0]);
+  // Wooden beach access ramps leading smoothly from boardwalk down onto golden sand
+  for (const [ga, gb] of gaps) {
+    if (ga === 138) continue; // Pier entrance
+    const cx = (ga + gb) / 2, gw = gb - ga;
+    rail.push([G.box, MX(cx, CURB - 0.12, SEA + 1.8, 0.07, 0, 0, gw, 0.16, 4.2), 0x9c7b56]);
+  }
   addMesh(merge(rail), MAT.detail, false, true);
 }
 // ramps
@@ -2035,25 +2126,86 @@ const ocean = { t: { value: 0 } }, OCEANREFL = { value: 0 };
 const PIER = { x: 150, z0: SEA - 0.6, z1: 548, w: 12 };
 const ferris = new THREE.Group();
 {
-  const W2 = 1600, g = new THREE.PlaneGeometry(W2, 90, 80, 6); g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + 45; p.setY(i, -0.35 - z / 90 * 1.6 + Math.sin(p.getX(i) * 0.05) * 0.08); } g.translate(0, 0, SEA + 45); g.computeVertexNormals();
-  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W2 / 10, uv.getY(i) * 9);
-  addMesh(g, new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.95 }), false, true);
-  const og = new THREE.PlaneGeometry(4200, 2000, 170, 70); og.rotateX(-Math.PI / 2); og.translate(0, -0.95, SEA + 1000);
-  const om = new THREE.MeshStandardMaterial({ color: 0x0a3244, roughness: 0.05, metalness: 0.78, normalMap: waterNormal, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 1.5 });
+  const W2 = 1600, g = new THREE.PlaneGeometry(W2, 100, 96, 12); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const wx = p.getX(i), wz = p.getZ(i) + 50 + SEA; p.setY(i, beachSandY(wx, wz)); } g.translate(0, 0, SEA + 50); g.computeVertexNormals();
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W2 / 10, uv.getY(i) * 10);
+  const sandMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.94 });
+  sandMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = "varying vec3 vSandW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vSandW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = "varying vec3 vSandW;\n" + sh.fragmentShader.replace("#include <output_fragment>", "{ float wetS = smoothstep(" + (SEA + 19.0).toFixed(1) + ", " + (SEA + 30.0).toFixed(1) + ", vSandW.z); outgoingLight *= mix(1.0, 0.56, wetS); }\n#include <output_fragment>");
+  };
+  addMesh(g, sandMat, false, true);
+  const og = new THREE.PlaneGeometry(4200, 2000, 180, 90); og.rotateX(-Math.PI / 2); og.translate(0, -0.95, SEA + 1000);
+  const om = new THREE.MeshStandardMaterial({ color: 0x06293d, roughness: 0.14, metalness: 0.12, normalMap: waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.65, transparent: true, opacity: 0.96 });
   om.onBeforeCompile = (sh) => {
     sh.uniforms.oT = ocean.t; sh.uniforms.tReflect = REFL.tReflect; sh.uniforms.reflectMat = REFL.reflectMat; sh.uniforms.oRefl = OCEANREFL; sh.uniforms.uSunDir = skyU.sunDir; sh.uniforms.uSunCol = skyU.sunCol;
-    sh.vertexShader = "uniform float oT;\nuniform mat4 reflectMat;\nvarying vec4 vReflUv2;\nvarying float vFoam;\nvarying float vShallow;\nvarying vec3 vOceanW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vec4 owp = modelMatrix * vec4(transformed, 1.0); vOceanW = owp.xyz; vReflUv2 = reflectMat * owp;")
+    sh.vertexShader = "uniform float oT;\nuniform mat4 reflectMat;\nvarying vec4 vReflUv2;\nvarying float vFoam;\nvarying float vShallow;\nvarying float vCrest;\nvarying vec3 vOceanW;\nvarying vec3 vOceanN;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vec4 owp = modelMatrix * vec4(transformed, 1.0); vOceanW = owp.xyz; vReflUv2 = reflectMat * owp;")
       .replace("#include <beginnormal_vertex>", `
         vec3 wp0 = (modelMatrix * vec4(position, 1.0)).xyz;
-        float k1 = wp0.z * 0.045 + oT * 1.1, k2 = wp0.x * 0.03 + wp0.z * 0.02 + oT * 0.8;
-        float dz = cos(k1) * 0.045 * 0.55 + cos(k2) * 0.02 * 0.35, dx = cos(k2) * 0.03 * 0.35;
+        float wDamp = clamp((wp0.z - SHORE_IN) / 42.0, 0.14, 1.0);
+        float k1 = wp0.z * 0.048 + oT * 1.35;
+        float k2 = wp0.x * 0.032 + wp0.z * 0.024 + oT * 0.95;
+        float k3 = -wp0.x * 0.055 + wp0.z * 0.042 + oT * 1.65;
+        float dz = (cos(k1) * 0.048 * 0.42 + cos(k2) * 0.024 * 0.26 + cos(k3) * 0.042 * 0.12) * wDamp;
+        float dx = (cos(k2) * 0.032 * 0.26 - cos(k3) * 0.055 * 0.12) * wDamp;
         vec3 objectNormal = normalize(vec3(-dx, 1.0, -dz));
+        vOceanN = objectNormal;
         #ifdef USE_TANGENT
           vec3 objectTangent = vec3( tangent.xyz );
-        #endif`)
-      .replace("#include <begin_vertex>", `vec3 transformed = vec3(position); transformed.y += sin(k1) * 0.55 + sin(k2) * 0.35; vFoam = smoothstep(SHORE + 28.0, SHORE, wp0.z) * (0.55 + 0.45 * sin(k1 * 2.2)); vShallow = smoothstep(SHORE + 140.0, SHORE + 8.0, wp0.z);`.replace(/SHORE/g, (SEA + 30).toFixed(1)));
-    sh.fragmentShader = "uniform sampler2D tReflect;\nuniform float oRefl;\nuniform vec3 uSunDir;\nuniform vec3 uSunCol;\nvarying vec4 vReflUv2;\nvarying float vFoam;\nvarying float vShallow;\nvarying vec3 vOceanW;\n" + sh.fragmentShader.replace("#include <output_fragment>", "{ vec3 Vw = normalize(cameraPosition - vOceanW); vec3 Nw = normalize(vec3(normal.x * 0.35, 1.0, normal.z * 0.35)); float frO = 0.04 + 0.96 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0); outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.75, 1.38, 1.32) + vec3(0.015, 0.055, 0.058), vShallow * (1.0 - frO * 0.7)); vec3 rfO = texture2D(tReflect, vReflUv2.xy / vReflUv2.w + normal.xz * 0.035).rgb; outgoingLight = mix(outgoingLight, rfO, clamp(frO * 1.45, 0.0, 0.86) * oRefl); vec3 Rw = reflect(-Vw, Nw); float glint = pow(max(dot(Rw, normalize(uSunDir)), 0.0), 110.0) * max(uSunDir.y * 3.0, 0.0); outgoingLight += uSunCol * glint * 2.2; }\noutgoingLight = mix(outgoingLight, vec3(0.86, 0.91, 0.93) * (0.35 + 0.65 * totalDiffuse.r + 0.2), clamp(vFoam, 0.0, 1.0) * 0.62);\n#include <output_fragment>");
+        #endif`.replace(/SHORE_IN/g, (SEA + 18).toFixed(1)))
+      .replace("#include <begin_vertex>", `
+        vec3 transformed = vec3(position);
+        float wH = (sin(k1) * 0.42 + sin(k2) * 0.26 + sin(k3) * 0.12) * wDamp;
+        transformed.y += wH;
+        float surfWave = 0.5 + 0.5 * sin(wp0.z * 0.24 + oT * 2.1 + sin(wp0.x * 0.037) * 2.2 + cos(wp0.x * 0.019) * 1.4);
+        float surfBand = smoothstep(SHORE + 18.0, SHORE + 1.0, wp0.z) * surfWave;
+        float edgeWash = smoothstep(SHORE + 5.5, SHORE - 3.5, wp0.z);
+        vFoam = clamp(surfBand * 0.72 + edgeWash * 0.88, 0.0, 1.0);
+        vShallow = smoothstep(SHORE + 115.0, SHORE - 2.0, wp0.z);
+        vCrest = smoothstep(0.46, 0.78, wH);`.replace(/SHORE/g, (SEA + 27).toFixed(1)));
+    sh.fragmentShader = "uniform float oT;\nuniform sampler2D tReflect;\nuniform float oRefl;\nuniform vec3 uSunDir;\nuniform vec3 uSunCol;\nvarying vec4 vReflUv2;\nvarying float vFoam;\nvarying float vShallow;\nvarying float vCrest;\nvarying vec3 vOceanW;\nvarying vec3 vOceanN;\n" + sh.fragmentShader.replace("#include <output_fragment>", `
+      {
+        vec3 toCam = cameraPosition - vOceanW;
+        float camDist = length(toCam);
+        vec3 Vw = toCam / max(camDist, 0.001);
+        float distFade = clamp(1.0 - camDist / 520.0, 0.0, 1.0);
+        // Multi-angle non-harmonic capillary ripples with distance fade (zero striping from altitude!)
+        float p1 = vOceanW.x * 0.17 + vOceanW.z * 0.11 + oT * 1.55;
+        float p2 = -vOceanW.x * 0.23 + vOceanW.z * 0.19 + oT * 1.95;
+        float p3 = vOceanW.x * 0.37 - vOceanW.z * 0.29 + oT * 2.45;
+        float p4 = -vOceanW.x * 0.51 - vOceanW.z * 0.43 + oT * 3.05;
+        float ripX = (cos(p1) * 0.036 - cos(p2) * 0.028 + cos(p3) * 0.018 - cos(p4) * 0.011) * distFade;
+        float ripZ = (cos(p1) * 0.024 + cos(p2) * 0.026 - cos(p3) * 0.015 - cos(p4) * 0.010) * distFade;
+        vec3 Nw = normalize(vec3(vOceanN.x * 1.25 + ripX, 1.0, vOceanN.z * 1.25 + ripZ));
+        float ndv = clamp(dot(Nw, Vw), 0.0, 1.0);
+        float frO = 0.03 + 0.97 * pow(1.0 - ndv, 4.8);
+        float sunLit = clamp(uSunDir.y * 1.55, 0.18, 1.0);
+        // Deep Pacific sapphire -> vivid sunlit turquoise-cerulean coastal shallows + animated sandy caustics
+        vec3 deepCol = vec3(0.010, 0.105, 0.255);
+        vec3 crestSss = vec3(0.018, 0.25, 0.34) * vCrest * sunLit;
+        vec3 shallowCol = vec3(0.018, 0.36, 0.50);
+        float caust = pow(0.5 + 0.5 * sin(p2 * 1.8) * sin(p3 * 1.6), 3.0) * distFade;
+        vec3 waterBody = mix(deepCol + crestSss, shallowCol + vec3(0.04, 0.18, 0.19) * caust, vShallow) * (0.45 + 0.65 * sunLit);
+        // Crisp azure sky + planar scene reflection blended strictly by physical world-space Fresnel
+        vec3 skyRefl = mix(vec3(0.18, 0.45, 0.78), vec3(0.48, 0.74, 0.96), clamp(uSunDir.y * 1.7, 0.0, 1.0)) * (0.35 + 0.72 * sunLit);
+        vec3 rfO = texture2D(tReflect, vReflUv2.xy / vReflUv2.w + Nw.xz * 0.045).rgb;
+        vec3 envRefl = mix(skyRefl, rfO, oRefl);
+        outgoingLight = mix(waterBody + outgoingLight * 0.14, envRefl, clamp(frO * 0.85, 0.04, 0.72));
+        // Sharp dual-lobe solar specular glitter path dancing across wavelets
+        vec3 Ls = normalize(uSunDir);
+        vec3 Hw = normalize(Vw + Ls);
+        float ndh = max(dot(Nw, Hw), 0.0);
+        float glintTight = pow(ndh, 280.0) * 3.8;
+        float glintSoft = pow(ndh, 36.0) * 0.32;
+        outgoingLight += uSunCol * (glintTight + glintSoft) * max(uSunDir.y * 2.5, 0.0);
+        // Lacy broken-up coastal shore-break surf foam + rare open-ocean whitecaps
+        float fNoise = 0.5 + 0.25 * sin(p2 * 2.1 + sin(p1 * 1.7)) + 0.25 * cos(p3 * 2.3);
+        float foamAmt = clamp((vFoam * 0.92 + vCrest * 0.18 * smoothstep(0.60, 0.90, fNoise)) * smoothstep(0.14, 0.78, fNoise), 0.0, 0.92);
+        vec3 foamCol = vec3(0.95, 0.98, 1.0) * (0.48 + 0.58 * sunLit);
+        outgoingLight = mix(outgoingLight, foamCol, foamAmt);
+        diffuseColor.a = mix(0.97, 0.68, smoothstep(0.76, 1.0, vShallow) * (1.0 - foamAmt * 0.85));
+      }
+      #include <output_fragment>`);
   };
   MAT.ocean = om; reflHide.push(addMesh(og, om, false, false));
   // pier deck, pilings, rails, lamps
@@ -3126,7 +3278,7 @@ function updateFace(dt, t) {
 }
 
 const AVA = buildAvatar(); window.__humanReady = true;
-const D = { x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, v: 0, hp: 100, air: false, onFoot: false };
+const D = { x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, v: 0, hp: 100, air: false, onFoot: false, swim: 0, swimPitch: 0 };
 let ME = null;
 function avatarPose(kind, t, opts = {}) {
   const A = AVA, k = opts.k == null ? 1 : opts.k;
@@ -3136,6 +3288,30 @@ function avatarPose(kind, t, opts = {}) {
     for (let i = 0; i < 2; i++) { const sg = i ? -1 : 1; set(A.legs[i], -1.45, 0, sg * 0.08); set(A.knees[i], 1.35); set(A.shoulders[i], -1.05 + st * sg * 0.18, 0, sg * 0.2 + st * 0.16); set(A.elbows[i], -0.75 - st * sg * 0.25, 0, 0); }
     set(A.head, 0, opts.look || 0, 0); set(A.torso, -0.05, 0, 0); set(A.hips, 0, 0, 0);
     A.body.position.set(0, Math.sin(t * 7.5) * 0.008 * (opts.bob || 0), 0); A.torso.scale.y = 1;
+    return;
+  }
+  if (kind === "swim") {
+    const sp = opts.speed || 0, ph = A.phase, move = clamp(sp / 2.2, 0, 1);
+    for (let i = 0; i < 2; i++) {
+      const sg = i ? -1 : 1, p = ph * (move > 0.2 ? 1.35 : 0.75) + i * Math.PI;
+      if (move > 0.2) {
+        // Freestyle crawl stroke + rapid flutter kick!
+        set(A.shoulders[i], -1.55 + Math.sin(p) * 1.15, 0, sg * (0.28 + Math.max(0, Math.cos(p)) * 0.45));
+        set(A.elbows[i], -0.45 - Math.max(0, -Math.sin(p)) * 0.65, 0, 0);
+        set(A.legs[i], Math.sin(p * 2.1) * 0.42, 0, sg * 0.08);
+        set(A.knees[i], 0.28 + Math.max(0, -Math.sin(p * 2.1)) * 0.45, 0, 0);
+      } else {
+        // Upright treading water
+        set(A.shoulders[i], -0.55 + Math.sin(p) * 0.25, 0, sg * (0.55 + Math.cos(p) * 0.35));
+        set(A.elbows[i], -0.65, 0, 0);
+        set(A.legs[i], -0.35 + Math.sin(p) * 0.32, 0, sg * 0.12);
+        set(A.knees[i], 0.65 + Math.cos(p) * 0.28, 0, 0);
+      }
+    }
+    set(A.head, move > 0.2 ? -0.82 : 0.05, Math.sin(ph) * 0.14 * move, 0);
+    set(A.torso, 0.05, Math.sin(ph) * 0.16 * move, 0);
+    set(A.hips, 0, -Math.sin(ph) * 0.12 * move, 0);
+    A.body.position.set(0, Math.sin(t * 3.2) * 0.04, 0); A.torso.scale.y = 1;
     return;
   }
   const sp = opts.speed || 0, ph = A.phase, run = clamp((sp - 4) / 4, 0, 1), walk = clamp(sp / 2, 0, 1);
@@ -3175,13 +3351,13 @@ function avatarInCar() {
   P.mesh.add(AVA.root);
   const seatY = P.kind === "dilly" ? 1.06 : P.kind === "van" || P.kind === "pickup" ? 0.84 : 0.54;
   AVA.root.position.set(0.45, seatY, -0.4); AVA.root.rotation.set(0, 0, 0);
-  D.onFoot = false; D.air = false; D.vy = 0; ME = P; avatarPose("seat", 0); if (window.__wepReady) updateWeaponMesh();
+  D.onFoot = false; D.air = false; D.vy = 0; D.swim = 0; D.swimPitch = 0; ME = P; avatarPose("seat", 0); if (window.__wepReady) updateWeaponMesh();
 }
 function avatarOnFoot(x, z, h) {
-  scene.add(AVA.root); D.onFoot = true; D.x = x; D.z = z; D.h = h; D.vx = D.vz = D.vy = D.v = 0; D.air = false; D.y = groundH(x, z); ME = D;
+  scene.add(AVA.root); D.onFoot = true; D.x = x; D.z = z; D.h = h; D.vx = D.vz = D.vy = D.v = 0; D.air = false; D.swim = 0; D.swimPitch = 0; D.y = groundH(x, z); ME = D;
   AVA.root.position.set(x, D.y + 0.98, z); AVA.root.rotation.set(0, h, 0); avatarPose("stand", 0); if (window.__wepReady) updateWeaponMesh();
 }
-function syncAvatar() { if (D.onFoot) { AVA.root.position.set(D.x, D.y + 0.93, D.z); AVA.root.rotation.set(0, D.h, 0); } syncSkeleton(); if (EXT.active) retargetExternal(); }
+function syncAvatar() { if (D.onFoot) { AVA.root.position.set(D.x, D.y + (D.swim === 2 ? 0.72 : 0.93), D.z); AVA.root.rotation.set(D.swimPitch || 0, D.h, 0, "YXZ"); } syncSkeleton(); if (EXT.active) retargetExternal(); }
 
 /* =====================================================================
    optional authored model: assets/characters/dilly.glb (MetaHuman / CC4
@@ -4493,6 +4669,9 @@ function drawMinimap() {
   }
   for (const c of cops) if (!c.blown) blip(c.x, c.z, Math.floor(gameTime * 6) % 2 ? blipCol("copA") : blipCol("copB"), 4.8, true, S.cbBlips ? "sq" : null);
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, Math.floor(gameTime * 5) % 2 ? "#ef4444" : "#facc15", a.kind === "jet" ? 6.2 : 5.4, true, "star");
+  if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 5.6 : 3.2, i === 0, "sq"); } }
+  if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), b.r || (b.kind === "air" ? 5.6 : b.kind === "tank" ? 5.0 : 3.4), b.side === "enemy" && b.kind !== "troop", b.shape || (b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null)); }
+  if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", s.r || 5.8, !!s.pulse, s.shape || "star"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 4, false);
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 5.5, true);
   if (window.__ambReady && EVT.cur && EVT.cur.x != null) blip(EVT.cur.x, EVT.cur.z, "#3888d8", 5.5, true, "sq");
@@ -4748,28 +4927,58 @@ function robNearestPed() {
   if (window.__voxReady) pedBark(p, "bumped");
 }
 function updateOnFoot(dt) {
+  if (window.__dgmSkydiveActive && window.__dgmSkydiveActive()) return;
   const k = keys, f = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0), st = (k.a || k.arrowleft ? 1 : 0) - (k.d || k.arrowright ? 1 : 0);
   const cy = camState.yaw, fx = Math.sin(cy), fz = Math.cos(cy);
-  let mx = fx * f + fz * st, mz = fz * f - fx * st; const m = Math.hypot(mx, mz), spd = k.shift ? 8.5 : 4.2;
+  const inWaterZone = D.z > SEA + 18 || (Math.abs(D.x + 862) < 52 && D.z > -1200 && D.z < SEA + 20);
+  const surfY = inWaterZone ? oceanSurfaceY(D.x, D.z, gameTime) : -99;
+  const baseSpd = D.swim === 2 ? (k.shift ? 8.6 : 4.8) : D.swim === 1 ? (k.shift ? 6.8 : 3.5) : (k.shift ? 8.5 : 4.2);
+  let mx = fx * f + fz * st, mz = fz * f - fx * st; const m = Math.hypot(mx, mz);
   let tvx = 0, tvz = 0;
-  if (m > 0.01) { mx /= m; mz /= m; tvx = mx * spd; tvz = mz * spd; D.h += wrapA(Math.atan2(mx, mz) - D.h) * Math.min(1, dt * 10); }
-  const a = Math.min(1, dt * 9); D.vx += (tvx - D.vx) * a; D.vz += (tvz - D.vz) * a;
-  D.x += D.vx * dt; D.z += D.vz * dt;
+  if (m > 0.01) { mx /= m; mz /= m; tvx = mx * baseSpd; tvz = mz * baseSpd; D.h += wrapA(Math.atan2(mx, mz) - D.h) * Math.min(1, dt * (D.swim === 2 ? 6.5 : 10)); }
+  const a = Math.min(1, dt * (D.swim === 2 ? 4.5 : 9)); D.vx += (tvx - D.vx) * a; D.vz += (tvz - D.vz) * a;
+  D.x = clamp(D.x + D.vx * dt, -1780, 1780);
+  D.z = clamp(D.z + D.vz * dt, -1880, SEA + 980);
   collideCircle(D, D.x, D.z, 0.45, 0);
   for (const c of [P, ...traffic, ...cops]) { if (c.off) continue; const dx = D.x - c.x, dz = D.z - c.z, d = Math.hypot(dx, dz); if (d < 2.3 && d > 1e-3 && D.y < (c.y || 0) + 1.35) { D.x = c.x + dx / d * 2.3; D.z = c.z + dz / d * 2.3; const cv = Math.hypot(c.vx, c.vz); if (c !== P && cv > 6 && !D.stumble) { D.stumble = 0.8; D.vx += dx / d * 6; D.vz += dz / d * 6; toast(pick(["HEY!", "WATCH IT!", "BEEP BEEP!"]), "red"); camState.shake += 0.3; } } }
   if (D.stumble) { D.stumble -= dt; if (D.stumble <= 0) D.stumble = 0; }
   D.v = Math.hypot(D.vx, D.vz);
   const gh = groundH(D.x, D.z, D.y + 0.5);
-  if (D.air || D.y > gh + 0.05) {
-    D.vy -= 20 * dt; D.y += D.vy * dt;
-    if (D.y <= gh) { D.y = gh; D.vy = 0; D.air = false; }
+  const onElevated = gh > surfY + 0.35;
+  const depth = inWaterZone && !onElevated ? surfY - gh : -10;
+
+  if (depth > 0.92 && D.y <= surfY + 0.55) {
+    // Full ocean swimming — bob smoothly with every 3D wave!
+    const wasSwim = D.swim;
+    D.swim = 2; D.air = false; D.vy = 0;
+    const targetY = surfY - 0.82;
+    D.y = lerp(D.y, targetY, Math.min(1, dt * 8.5));
+    D.swimPitch = lerp(D.swimPitch || 0, D.v > 0.7 ? 1.05 : 0.08, Math.min(1, dt * 6));
+    if (wasSwim < 2 && AU && AU.ctx) noiseHit(AU.ctx.currentTime, 0.22, 0.25, "bandpass", 900, AU.sfx);
+    // Frothy water splash droplets & wake foam while swimming!
+    if (Math.random() < dt * (D.v > 0.8 ? 22 : 5)) {
+      spawnQ(0, D.x + rnd(-0.45, 0.45), surfY + 0.08, D.z + rnd(-0.45, 0.45), -D.vx * 0.25 + rnd(-0.9, 0.9), rnd(1.0, 2.4), -D.vz * 0.25 + rnd(-0.9, 0.9), 0.75, 0.35, 0.9, 0.97, 1, 0, 0);
+    }
+    if (window.DGM_CORE && !window.DGM_CORE.EXP.veh) window.DGM_CORE.showPrompt(`🏊 SWIMMING · [WASD] Swim · [Shift] Freestyle Sprint · [E] Board Boat / Carrier Dock`);
   } else {
-    D.y = lerp(D.y, gh, Math.min(1, dt * 12)); D.vy = 0;
+    D.swim = depth > 0.06 && D.y <= surfY + 0.3 ? 1 : 0;
+    D.swimPitch = lerp(D.swimPitch || 0, 0, Math.min(1, dt * 9));
+    if (D.air || D.y > gh + 0.05) {
+      D.vy -= 20 * dt; D.y += D.vy * dt;
+      if (D.y <= gh) { D.y = gh; D.vy = 0; D.air = false; }
+    } else {
+      D.y = lerp(D.y, gh, Math.min(1, dt * 12)); D.vy = 0;
+    }
+    // Ankle/knee-deep shoreline surf splash droplets while wading!
+    if (D.swim === 1 && D.v > 0.6 && Math.random() < dt * 16) {
+      spawnQ(0, D.x + rnd(-0.35, 0.35), surfY + 0.06, D.z + rnd(-0.35, 0.35), rnd(-0.8, 0.8), rnd(1.2, 2.5), rnd(-0.8, 0.8), 0.55, 0.28, 0.92, 0.97, 1, 0, 0);
+    }
   }
   AVA.phase += dt * (3 + D.v * 1.5);
-  if (WEP.cur >= 0 && WEP.locked) D.h = camState.yaw;
-  avatarPose("walk", gameTime, { speed: D.v, air: D.air, k: Math.min(1, dt * 12) }); weaponPose();
-  if (D.stumble) AVA.torso.rotation.x = 0.4 * D.stumble;
+  if (WEP.cur >= 0 && WEP.locked && D.swim < 2) D.h = camState.yaw;
+  avatarPose(D.swim === 2 ? "swim" : "walk", gameTime, { speed: D.v, air: D.air, k: Math.min(1, dt * 12) });
+  if (D.swim < 2) weaponPose();
+  if (D.stumble && D.swim < 2) AVA.torso.rotation.x = 0.4 * D.stumble;
 }
 function toggleCar() {
   if (window.__dgmTryInteract && window.__dgmTryInteract()) return;
@@ -4789,8 +4998,9 @@ function updateFootCam(dt) {
   if (sp > 0.5 && !WEP.locked) camState.yaw += wrapA(D.h - camState.yaw) * (1 - Math.exp(-dt * 2.2));
   const aimOn = WEP.locked && WEP.cur >= 0, rgx = -Math.cos(camState.yaw), rgz = Math.sin(camState.yaw), sh2 = aimOn ? 0.85 : 0;
   const cy = Math.sin(camState.yaw), cz = Math.cos(camState.yaw);
-  let d = 5.4; for (let k = 1; k <= 5; k++) { const t = k / 5 * 5.4; if (solidAt(D.x - cy * t, D.z - cz * t)) { d = Math.max(1.6, t - 0.8); break; } }
-  _v3.set(D.x - cy * d + rgx * sh2, D.y + 2.3 - WEP.pitch * 1.6, D.z - cz * d + rgz * sh2);
+  let d = D.swim === 2 ? 6.2 : 5.4; for (let k = 1; k <= 5; k++) { const t = k / 5 * d; if (solidAt(D.x - cy * t, D.z - cz * t)) { d = Math.max(1.6, t - 0.8); break; } }
+  _v3.set(D.x - cy * d + rgx * sh2, D.y + (D.swim === 2 ? 2.65 : 2.3) - WEP.pitch * 1.6, D.z - cz * d + rgz * sh2);
+  if (D.swim >= 1) _v3.y = Math.max(_v3.y, oceanSurfaceY(_v3.x, _v3.z, gameTime) + 1.65);
   if (!camState.init) { camState.pos.copy(_v3); camState.init = true; }
   camState.pos.lerp(_v3, 1 - Math.exp(-dt * 8));
   camState.shake *= Math.exp(-dt * 5); const s = Math.min(camState.shake, 1) * 0.2 * UIS.shake;
@@ -5983,20 +6193,34 @@ const WMAT = {
   tunnel: new THREE.MeshStandardMaterial({ map: ROOF.map, normalMap: ROOF.normal, normalScale: new THREE.Vector2(0.7, 0.7), color: 0x86827b, roughness: 0.9, side: THREE.DoubleSide }),
   glow: new THREE.MeshBasicMaterial({ color: 0xfff1c8, toneMapped: false })
 };
+// World-space procedural terrain micro-grain & rock strata so hills, desert, lawns & cliffs look organic up close
+WMAT.terrain.onBeforeCompile = (sh) => {
+  sh.vertexShader = "varying vec3 vTerW;\nvarying vec3 vTerN;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vTerW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vTerN = normalize(mat3(modelMatrix) * objectNormal);");
+  sh.fragmentShader = "varying vec3 vTerW;\nvarying vec3 vTerN;\n" + sh.fragmentShader.replace("#include <color_fragment>", `
+    #include <color_fragment>
+    float g1 = sin(vTerW.x * 0.14 + cos(vTerW.z * 0.11) * 2.2) * cos(vTerW.z * 0.16 - sin(vTerW.x * 0.09) * 1.8);
+    float g2 = sin(vTerW.x * 0.65) * sin(vTerW.z * 0.65) * 0.5 + cos((vTerW.x - vTerW.z) * 1.45) * 0.5;
+    float strata = sin(vTerW.y * 1.35 + g1 * 1.5) * (1.0 - clamp(vTerN.y, 0.0, 1.0));
+    diffuseColor.rgb *= clamp(0.91 + g1 * 0.085 + g2 * 0.045 + strata * 0.14, 0.72, 1.18);`);
+};
 const WSTAT = { built: 0, disposed: 0, buildMs: 0, maxMs: 0, queue: 0 };
 const WCH = new Map();
 const chunkKey = (cx, cz) => cx * 1000 + cz;
 const TER_N = 24;
 const _tc = new THREE.Color();
 function terrainColor(x, z, h, slope) {
-  const b = biome(x, z), n = fbm(x / 23, z / 23);
-  if (h < -0.4) return _tc.setRGB(0.42, 0.38, 0.28);
-  if (z > SEA - 34 || (b === "bay" && h < 2)) return _tc.setRGB(0.86, 0.76, 0.55).multiplyScalar(0.9 + n * 0.15);
-  if (b === "desert") return slope > 0.5 ? _tc.setRGB(0.7, 0.42, 0.28) : _tc.setRGB(0.86, 0.68, 0.45).multiplyScalar(0.88 + n * 0.2);
-  if (b === "port") return _tc.setRGB(0.5, 0.5, 0.49).multiplyScalar(0.85 + n * 0.25);
-  if (slope > 0.55) return _tc.setRGB(0.52, 0.46, 0.38).multiplyScalar(0.9 + n * 0.2);
-  if (b === "hills") return _tc.setRGB(0.55, 0.56, 0.27).lerp(_tc.clone().setRGB(0.35, 0.47, 0.22), n).multiplyScalar(0.95);
-  return _tc.setRGB(0.33, 0.52, 0.22).multiplyScalar(0.8 + n * 0.35);
+  const b = biome(x, z), n = fbm(x / 23, z / 23), n2 = fbm(x / 71 + 7, z / 71 - 3);
+  if (h < -0.4) _tc.setRGB(0.38, 0.34, 0.25);
+  else if (z > SEA - 34 || (b === "bay" && h < 2.2)) _tc.setRGB(0.84, 0.73, 0.52).multiplyScalar(0.92 + n * 0.14);
+  else if (b === "desert") {
+    if (slope > 0.45) _tc.setRGB(0.62, 0.36, 0.23).multiplyScalar(0.9 + n * 0.16);
+    else _tc.setRGB(0.79, 0.61, 0.39).lerp(_tc.clone().setRGB(0.68, 0.49, 0.30), n2).multiplyScalar(0.9 + n * 0.16);
+  } else if (b === "port") _tc.setRGB(0.36, 0.37, 0.39).multiplyScalar(0.88 + n * 0.2);
+  else if (slope > 0.5) _tc.setRGB(0.46, 0.41, 0.34).multiplyScalar(0.88 + n * 0.2);
+  else if (b === "hills") _tc.setRGB(0.46, 0.48, 0.24).lerp(_tc.clone().setRGB(0.26, 0.39, 0.18), clamp(n * 0.65 + n2 * 0.45, 0, 1)).multiplyScalar(0.95);
+  else if (b === "suburb") _tc.setRGB(0.27, 0.48, 0.20).lerp(_tc.clone().setRGB(0.34, 0.52, 0.24), n2).multiplyScalar(0.88 + n * 0.2);
+  else _tc.setRGB(0.30, 0.47, 0.21).multiplyScalar(0.84 + n * 0.26);
+  return _tc.convertSRGBToLinear();
 }
 function buildTerrain(ch) {
   const S = WORLD.CH, N1 = TER_N + 1, step = S / TER_N, x0 = ch.x0, z0 = ch.z0;
@@ -6037,6 +6261,29 @@ function buildRoads(ch, parts, solids) {
       if ((i & 1) === 0 && e.kind !== "culdesac") { const lw = 0.13; if (e.kind === "fwy") { ribbon(my, p, q, na, nb, lw, lw, ya + 0.03, yb + 0.03, 0, 1); for (const o of [-hw / 2, hw / 2]) { const pa = [p[0] + na[0] * o, p[1] + na[1] * o], qa = [q[0] + nb[0] * o, q[1] + nb[1] * o]; ribbon(mw, pa, [pa[0] + (qa[0] - pa[0]) * 0.5, pa[1] + (qa[1] - pa[1]) * 0.5], na, nb, lw, lw, ya + 0.03, (ya + yb) / 2 + 0.03, 0, 1); } } else ribbon(e.kind === "street" ? mw : my, p, [p[0] + (q[0] - p[0]) * 0.55, p[1] + (q[1] - p[1]) * 0.55], na, nb, lw, lw, ya + 0.03, lerp(ya, yb, 0.55) + 0.03, 0, 1); }
       // edge lines
       for (const s of [-1, 1]) { const o = s * (hw - 0.6); ribbon(mw, [p[0] + na[0] * o, p[1] + na[1] * o], [q[0] + nb[0] * o, q[1] + nb[1] * o], na, nb, 0.1, 0.1, ya + 0.025, yb + 0.025, 0, 1); }
+      // GTA V Highway concrete jersey shoulders & twin-arm Cobra streetlamps along freeways, arterials & bridges
+      if ((e.kind === "fwy" || e.kind === "bridge") && i % 6 === 0 && i > 1 && i < e.pts.length - 3) {
+        const yaw = Math.atan2(q[0] - p[0], q[1] - p[1]);
+        const sSide = (i % 12 === 0 ? 1 : -1) * (hw + 0.75);
+        const lx = p[0] + na[0] * sSide, lz = p[1] + na[1] * sSide, ly = ya;
+        parts.push([G.cyl, MX(lx, ly + 4.4, lz, 0, 0, 0, 0.14, 8.8, 0.14), 0x4b525c]);
+        parts.push([G.box, MX(lx - na[0] * Math.sign(sSide) * 1.4, ly + 8.65, lz - na[1] * Math.sign(sSide) * 1.4, 0, yaw, 0, 2.9, 0.14, 0.14), 0x5c6470]);
+        glow.box(lx - na[0] * Math.sign(sSide) * 2.6, lz - na[1] * Math.sign(sSide) * 2.6, 0.6, 0.9, ly + 8.48, 0.16);
+      } else if ((e.kind === "art" || e.kind === "street") && i % 8 === 0 && i > 1 && i < e.pts.length - 3 && p[2] < 2.0) {
+        const sSide = (i % 16 === 0 ? 1 : -1) * (hw + 1.15);
+        const lx = p[0] + na[0] * sSide, lz = p[1] + na[1] * sSide, ly = ya;
+        parts.push([G.cyl, MX(lx, ly + 3.4, lz, 0, 0, 0, 0.11, 6.8, 0.11), 0x3b4048]);
+        glow.box(lx - na[0] * Math.sign(sSide) * 0.9, lz - na[1] * Math.sign(sSide) * 0.9, 0.45, 0.45, ly + 6.7, 0.14);
+      }
+      // Dill Bridge dramatic steel suspension towers & hanger cables
+      if (e.kind === "bridge" && (i === 11 || i === 25) && p[2] > 5) {
+        const yaw = Math.atan2(q[0] - p[0], q[1] - p[1]);
+        for (const s of [-1, 1]) {
+          parts.push([G.box, MX(p[0] + na[0] * s * (hw + 0.6), ya + 13, p[1] + na[1] * s * (hw + 0.6), 0, yaw, 0, 1.4, 28, 1.4), 0xb8382c]);
+        }
+        parts.push([G.box, MX(p[0], ya + 23.5, p[1], 0, yaw, 0, hw * 2 + 2.4, 1.4, 1.2), 0xb8382c]);
+        parts.push([G.box, MX(p[0], ya + 14.5, p[1], 0, yaw, 0, hw * 2 + 2.2, 1.0, 1.0), 0xb8382c]);
+      }
       // elevated deck: sides, underside, pillars, rails
       if (p[2] > 0.6 || q[2] > 0.6) {
         for (const s of [-1, 1]) {
@@ -6065,69 +6312,251 @@ function buildRoads(ch, parts, solids) {
 }
 /* district content */
 const PALM_SRC = {};
+const G_ROOF = new THREE.ConeGeometry(0.75, 1, 4).rotateY(Math.PI / 4);
+const G_HEX = new THREE.CylinderGeometry(0.86, 1.0, 1, 6);
+const G_OCT = new THREE.CylinderGeometry(0.78, 1.0, 1, 8);
+const CAR_COLS = [0xd63638, 0x2563eb, 0xe5e7eb, 0x1f2937, 0xd97706, 0x059669, 0x7c3aed, 0x9ca3af];
 function treeParts(parts, x, y, z, s, r, kind) {
-  if (kind === "pine") { parts.push([G.cyl, MX(x, y + 1.6 * s, z, 0, 0, 0, 0.25 * s, 3.2 * s, 0.25 * s), 0x5a3b26]); parts.push([G.cone, MX(x, y + 5.2 * s, z, 0, r, 0, 2.2 * s, 5.5 * s, 2.2 * s), 0x2f5a2a]); return; }
-  if (kind === "cactus") { parts.push([G.cyl, MX(x, y + 1.8 * s, z, 0, 0, 0, 0.35 * s, 3.6 * s, 0.35 * s), 0x4f8a3a]); parts.push([G.cyl, MX(x + 0.6 * s, y + 2.2 * s, z, 0, 0, 0, 0.22 * s, 1.4 * s, 0.22 * s), 0x4f8a3a]); parts.push([G.cyl, MX(x - 0.6 * s, y + 1.6 * s, z, 0, 0, 0, 0.22 * s, 1.2 * s, 0.22 * s), 0x4f8a3a]); return; }
-  parts.push([G.cyl, MX(x, y + 1.6 * s, z, 0, 0, 0, 0.28 * s, 3.2 * s, 0.28 * s), 0x5a3b26]); parts.push([G.sph, MX(x, y + 4.2 * s, z, 0, r, 0, 2.4 * s, 2.1 * s, 2.4 * s), kind === "dry" ? 0x7a8a3a : 0x3f7a2e]);
+  if (kind === "pine") {
+    // 3-tier layered California pine (GTA V Chiliad / Vinewood Hills look)
+    parts.push([G.cyl, MX(x, y + 1.5 * s, z, 0, 0, 0, 0.24 * s, 3.0 * s, 0.24 * s), 0x523622]);
+    parts.push([G.cone, MX(x, y + 3.8 * s, z, 0, r, 0, 2.35 * s, 3.2 * s, 2.35 * s), 0x274d24]);
+    parts.push([G.cone, MX(x, y + 5.6 * s, z, 0, r + 1.1, 0, 1.85 * s, 2.8 * s, 1.85 * s), 0x2f5c2b]);
+    parts.push([G.cone, MX(x, y + 7.1 * s, z, 0, r + 2.2, 0, 1.25 * s, 2.2 * s, 1.25 * s), 0x396b32]);
+    return;
+  }
+  if (kind === "cypress") {
+    // Tall slender Italian Vinewood cypress
+    parts.push([G.cyl, MX(x, y + 0.9 * s, z, 0, 0, 0, 0.16 * s, 1.8 * s, 0.16 * s), 0x4e3522]);
+    parts.push([G.cone, MX(x, y + 4.9 * s, z, 0, r, 0, 0.85 * s, 7.6 * s, 0.85 * s), 0x234722]);
+    return;
+  }
+  if (kind === "palm") {
+    const lean = 0.08 + (r % 0.08);
+    parts.push([G.cyl, MX(x + Math.sin(r) * 0.4 * s, y + 3.9 * s, z + Math.cos(r) * 0.4 * s, Math.cos(r) * lean, 0, -Math.sin(r) * lean, 0.22 * s, 7.8 * s, 0.22 * s), 0x745a40]);
+    const tx = x + Math.sin(r) * 0.8 * s, ty = y + 7.7 * s, tz = z + Math.cos(r) * 0.8 * s;
+    for (let k = 0; k < 6; k++) {
+      const a = r + k * Math.PI / 3;
+      parts.push([G.box, MX(tx + Math.cos(a) * 1.35 * s, ty - 0.15 * s, tz + Math.sin(a) * 1.35 * s, 0, -a, -0.32, 2.7 * s, 0.14 * s, 0.62 * s), k % 2 ? 0x3b6e2f : 0x4b7d36]);
+    }
+    return;
+  }
+  if (kind === "cactus") {
+    parts.push([G.cyl, MX(x, y + 1.9 * s, z, 0, 0, 0, 0.32 * s, 3.8 * s, 0.32 * s), 0x498237]);
+    parts.push([G.cyl, MX(x + 0.62 * s, y + 2.3 * s, z, 0, 0, 0, 0.2 * s, 1.5 * s, 0.2 * s), 0x498237]);
+    parts.push([G.box, MX(x + 0.34 * s, y + 1.75 * s, z, 0, 0, 0, 0.56 * s, 0.22 * s, 0.22 * s), 0x498237]);
+    parts.push([G.cyl, MX(x - 0.58 * s, y + 1.7 * s, z, 0, 0, 0, 0.18 * s, 1.25 * s, 0.18 * s), 0x498237]);
+    parts.push([G.box, MX(x - 0.32 * s, y + 1.25 * s, z, 0, 0, 0, 0.52 * s, 0.2 * s, 0.2 * s), 0x498237]);
+    return;
+  }
+  if (kind === "rock") {
+    parts.push([G_HEX, MX(x, y + 0.7 * s, z, 0.18, r, 0.12, 2.1 * s, 1.5 * s, 1.8 * s), 0x9b7656]);
+    parts.push([G_HEX, MX(x + 1.2 * s, y + 0.45 * s, z + 0.7 * s, -0.15, r + 1.3, 0.2, 1.3 * s, 1.0 * s, 1.1 * s), 0x86664b]);
+    return;
+  }
+  if (kind === "bush") {
+    parts.push([G.sph, MX(x, y + 0.65 * s, z, 0, r, 0, 1.35 * s, 0.9 * s, 1.25 * s), 0x5d7234]);
+    parts.push([G.sph, MX(x + 0.75 * s, y + 0.5 * s, z + 0.4 * s, 0, r, 0, 0.95 * s, 0.72 * s, 0.95 * s), 0x4a632c]);
+    return;
+  }
+  // Multi-lobe deciduous California oak / shade tree
+  parts.push([G.cyl, MX(x, y + 1.65 * s, z, 0, 0, 0, 0.28 * s, 3.3 * s, 0.28 * s), 0x563925]);
+  const c1 = kind === "dry" ? 0x768538 : 0x3b722c, c2 = kind === "dry" ? 0x65732f : 0x2f5e24;
+  parts.push([G.sph, MX(x, y + 4.35 * s, z, 0, r, 0, 2.25 * s, 1.95 * s, 2.25 * s), c1]);
+  parts.push([G.sph, MX(x + 1.15 * s, y + 3.7 * s, z + 0.65 * s, 0, r, 0, 1.45 * s, 1.25 * s, 1.45 * s), c2]);
+  parts.push([G.sph, MX(x - 1.05 * s, y + 3.8 * s, z - 0.55 * s, 0, r, 0, 1.4 * s, 1.2 * s, 1.4 * s), c1]);
 }
-const PASTEL = [0xf4d6c6, 0xcfe6e2, 0xf6e9b8, 0xe4d2f0, 0xd8eccd, 0xf3c9b0, 0xffffff, 0xc9dbf2];
+const PASTEL = [0xf4d6c6, 0xcfe6e2, 0xf6e9b8, 0xe4d2f0, 0xd8eccd, 0xf3c9b0, 0xf7f5ef, 0xc9dbf2];
 const CONT = [0xc0392b, 0x2e86c1, 0x27ae60, 0xf39c12, 0x8e44ad, 0xd35400, 0x16a085, 0x7f8c8d];
-function freeSpot(x, z, clear) { if (inCore(x, z) || tmodW(x, z, -12)[0] > 0) return false; roadQuery(x, z); if (RQ.nd < clear || RQ.on) return false; const h = terrainRaw(x, z); return h > -0.3 && z < SEA - 36; }
+function freeSpot(x, z, clear) { if (inCore(x, z) || tmodW(x, z, -12)[0] > 0 || Math.hypot(x + 260, z + 1460) < 58 || (window.__dgmNearRail && window.__dgmNearRail(x, z))) return false; roadQuery(x, z); if (RQ.nd < clear || RQ.on) return false; const h = terrainRaw(x, z); return h > -0.3 && z < SEA - 36; }
 function buildDistrict(ch, parts, accs, solids, near) {
   const r = mkRng(ch.cx * 7919 + ch.cz * 104729 + 99), S = WORLD.CH;
   const solid = (x0, x1, z0, z1) => addOuterSolid(x0, x1, z0, z1, solids);
   const bAt = (x, z) => biome(x, z);
-  for (let gx = 0; gx < S; gx += 34) for (let gz = 0; gz < S; gz += 34) {
-    const x = ch.x0 + gx + 17 + (r() - 0.5) * 10, z = ch.z0 + gz + 17 + (r() - 0.5) * 10, b = bAt(x, z), y = terrainH(x, z);
+  for (let gx = 0; gx < S; gx += 32) for (let gz = 0; gz < S; gz += 32) {
+    const x = ch.x0 + gx + 16 + (r() - 0.5) * 9, z = ch.z0 + gz + 16 + (r() - 0.5) * 9, b = bAt(x, z), y = terrainH(x, z);
     if (b === "suburb") {
-      if (!freeSpot(x, z, 13)) { if (freeSpot(x, z, 7) && r() < 0.5) treeParts(near, x, y, z, 0.8 + r() * 0.5, r() * 6); continue; }
-      const w = 10 + r() * 5, d = 9 + r() * 4, h = 3.6 + r() * 2.6, c = PASTEL[Math.floor(r() * PASTEL.length)], ry = Math.round(r() * 3) * Math.PI / 2;
-      parts.push([G.box, MX(x, y + h / 2, z, 0, ry, 0, w, h, d), c]);
-      parts.push([new THREE.CylinderGeometry(1, 1, 1, 3), MX(x, y + h + 1.4, z, Math.PI / 2, ry + Math.PI / 2, 0, (Math.max(w, d) * 0.6), Math.min(w, d) * 1.08, 2.8), [0x8a4a3a, 0x4a5a6a, 0x6a4a3a][Math.floor(r() * 3)]]);
-      parts.push([G.box, MX(x + (r() - 0.5) * 4, y + 1.1, z + d / 2 + 0.05, 0, ry, 0, 1.4, 2.2, 0.1), 0x6a4a3a]);
-      solid(x - Math.max(w, d) / 2, x + Math.max(w, d) / 2, z - Math.max(w, d) / 2, z + Math.max(w, d) / 2);
-      if (r() < 0.4) near.push([G.box, MX(x + 9, y + 0.05, z + 7, 0, 0, 0, 6, 0.15, 4), 0x3fb6e6]);
-      if (r() < 0.6) treeParts(near, x - 9, y, z + 8, 0.9 + r() * 0.4, r() * 6);
-      for (const s of [-1, 1]) near.push([G.box, MX(x + s * 11, y + 0.5, z + 2, 0, 0, 0, 0.12, 1, 16), 0xf2efe8]);
+      if (!freeSpot(x, z, 13)) { if (freeSpot(x, z, 7) && r() < 0.65) treeParts(near, x, y, z, 0.85 + r() * 0.5, r() * 6, r() < 0.3 ? "palm" : "tree"); continue; }
+      const w = 10.5 + r() * 4.5, d = 9.0 + r() * 3.8, h = 3.8 + r() * 2.4, c = PASTEL[Math.floor(r() * PASTEL.length)], rc = [0x6e3a2c, 0x3b4754, 0x5c4336, 0x4b423c][Math.floor(r() * 4)];
+      // Main house body + overhanging hip roof + brick chimney
+      parts.push([G.box, MX(x, y + h / 2, z, 0, 0, 0, w, h, d), c]);
+      parts.push([G_ROOF, MX(x, y + h + 1.35, z, 0, 0, 0, w * 1.1, 2.7, d * 1.1), rc]);
+      parts.push([G.box, MX(x, y + h + 0.08, z, 0, 0, 0, w + 0.7, 0.22, d + 0.7), 0xeeebe4]); // roof eaves trim
+      parts.push([G.box, MX(x + w * 0.32, y + h + 2.1, z - d * 0.15, 0, 0, 0, 0.9, 2.2, 0.9), 0x7c3f2e]); // brick chimney
+      // Attached garage wing + white panelled garage door + concrete driveway
+      const gx2 = x - w * 0.3, gz2 = z + d * 0.5 + 0.06;
+      parts.push([G.box, MX(gx2, y + 1.35, gz2, 0, 0, 0, 3.8, 2.4, 0.12), 0xe9e6df]); // garage door
+      near.push([G.box, MX(gx2, y + 0.06, z + d * 0.5 + 4.4, 0, 0, 0, 4.4, 0.1, 8.6), 0xb8b4ac]); // driveway apron
+      // Front porch canopy + twin white columns + front door + framed windows
+      parts.push([G.box, MX(x + w * 0.18, y + 1.15, gz2, 0, 0, 0, 1.35, 2.25, 0.12), 0x5a3926]); // door
+      parts.push([G.box, MX(x + w * 0.18, y + 2.85, z + d * 0.5 + 1.1, 0, 0, 0, 3.6, 0.16, 2.2), rc]); // porch roof
+      for (const px of [-1.45, 1.45]) parts.push([G.box, MX(x + w * 0.18 + px, y + 1.4, z + d * 0.5 + 2.0, 0, 0, 0, 0.18, 2.8, 0.18), 0xf8fafc]);
+      for (const wx of [x + w * 0.36, x - w * 0.02]) {
+        parts.push([G.box, MX(wx, y + 2.2, gz2, 0, 0, 0, 1.5, 1.25, 0.12), 0x26394d]);
+        parts.push([G.box, MX(wx, y + 1.55, gz2 + 0.04, 0, 0, 0, 1.65, 0.12, 0.16), 0xf4f1ea]);
+      }
+      if (h > 5.0) for (const wx of [-w * 0.25, w * 0.25]) parts.push([G.box, MX(x + wx, y + 4.4, gz2, 0, 0, 0, 1.6, 1.2, 0.12), 0x26394d]);
+      // Parked suburban car in driveway (55% of homes!)
+      if (r() < 0.55) {
+        const cc = CAR_COLS[Math.floor(r() * CAR_COLS.length)];
+        near.push([G.box, MX(gx2, y + 0.62, z + d * 0.5 + 4.6, 0, 0, 0, 1.95, 0.72, 4.3), cc]);
+        near.push([G.box, MX(gx2, y + 1.22, z + d * 0.5 + 4.4, 0, 0, 0, 1.68, 0.58, 2.25), 0x1e293b]);
+      }
+      // Backyard tiled turquoise pool with white stone coping + colorful umbrella OR hedged patio
+      if (r() < 0.52) {
+        const px2 = x + 2.5, pz2 = z - d * 0.5 - 5.2;
+        near.push([G.box, MX(px2, y + 0.08, pz2, 0, 0, 0, 7.6, 0.16, 5.2), 0xded9ce]);
+        near.push([G.box, MX(px2, y + 0.14, pz2, 0, 0, 0, 6.4, 0.14, 4.0), 0x28b8e5]);
+        near.push([G.cyl, MX(px2 - 4.6, y + 1.1, pz2, 0, 0, 0, 0.06, 2.2, 0.06), 0x333840]);
+        near.push([G.cone, MX(px2 - 4.6, y + 2.25, pz2, 0, 0, 0, 1.6, 0.5, 1.6), [0xff5e7e, 0xfacc15, 0x38bdf8][Math.floor(r() * 3)]]);
+      }
+      if (r() < 0.75) treeParts(near, x + w * 0.55 + 2.4, y, z + 3.2, 0.85 + r() * 0.45, r() * 6, r() < 0.35 ? "palm" : "tree");
+      // White picket/wooden yard fences + front lawn mailbox
+      for (const s of [-1, 1]) near.push([G.box, MX(x + s * (w * 0.5 + 4.2), y + 0.65, z - 1.5, 0, 0, 0, 0.14, 1.25, 18), 0xebe6db]);
+      near.push([G.box, MX(x + w * 0.35, y + 0.55, z + d * 0.5 + 7.4, 0, 0, 0, 0.14, 1.1, 0.14), 0x3b3f45]);
+      near.push([G.box, MX(x + w * 0.35, y + 1.12, z + d * 0.5 + 7.4, 0, 0, 0, 0.36, 0.24, 0.52), 0xdc2626]);
+      solid(x - w / 2 - 0.4, x + w / 2 + 0.4, z - d / 2 - 0.4, z + d / 2 + 0.4);
     } else if (b === "city") {
       if (!freeSpot(x, z, 18)) continue;
-      if (r() < 0.25) { treeParts(near, x, y, z, 1 + r() * 0.4, r() * 6); treeParts(near, x + 7, y, z + 5, 1, r() * 6); continue; }
-      const w = 16 + r() * 12, d = 16 + r() * 12, h = 8 + r() * (Math.abs(x) < 800 && z > -600 ? 34 : 14), st = [0, 1, 2, 5, 6, 7][Math.floor(r() * 6)];
+      if (r() < 0.22) { treeParts(near, x, y, z, 1 + r() * 0.4, r() * 6, r() < 0.45 ? "palm" : "tree"); treeParts(near, x + 7, y, z + 5, 0.95, r() * 6, "tree"); treeParts(near, x - 6, y, z + 4, 0.9, r() * 6, "bush"); continue; }
+      const w = 15 + r() * 12, d = 15 + r() * 12, h = 9 + r() * (Math.abs(x) < 820 && z > -620 ? 38 : 16), st = [0, 1, 2, 5, 6, 7][Math.floor(r() * 6)];
       accs.facade[st].sides(x, z, w, d, y, h, "facade", r() * 4); accs.roof.top(x, z, w, d, y + h);
+      // Roof parapet rim + optional upper stepped tier
+      parts.push([G.box, MX(x, y + h + 0.45, z, 0, 0, 0, w + 0.5, 0.85, d + 0.5), 0x8e939c]);
+      let top = y + h + 0.85;
+      if (h > 22 && r() < 0.6) {
+        const w2 = w * 0.64, d2 = d * 0.64, h2 = 6 + r() * 11;
+        accs.facade[st].sides(x, z, w2, d2, y + h, h2, "facade", r() * 4); accs.roof.top(x, z, w2, d2, y + h + h2);
+        top = y + h + h2;
+      }
+      // Rooftop HVAC chillers, stair penthouse & antennas (GTA V Los Santos skyline density!)
+      parts.push([G.box, MX(x - w * 0.2, top + 0.8, z - d * 0.15, 0, 0, 0, 3.2, 1.6, 2.6), 0x9aa0a8]);
+      parts.push([G.box, MX(x + w * 0.18, top + 0.55, z + d * 0.18, 0, 0, 0, 2.1, 1.1, 1.8), 0x7c828a]);
+      if (r() < 0.45) parts.push([G.cyl, MX(x + w * 0.25, top + 3.2, z - d * 0.2, 0, 0, 0, 0.08, 6.4, 0.08), 0x3b3f46]);
+      // Ground-floor storefront awning + sidewalk tree
+      const ac = [0xc83737, 0x1d6a8a, 0x2a7b4f, 0xd97706, 0x7c3aed][Math.floor(r() * 5)];
+      near.push([G.box, MX(x, y + 3.5, z + d / 2 + 0.9, 0.26, 0, 0, Math.min(w - 2, 10), 0.16, 1.8), ac]);
+      if (r() < 0.5) treeParts(near, x + w / 2 + 2.6, y, z + d / 2 + 1.8, 0.9, r() * 6, "palm");
       solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
     } else if (b === "hills") {
-      if (r() < 0.55) { if (freeSpot(x, z, 8)) treeParts(near, x, y, z, 1 + r() * 0.6, r() * 6, r() < 0.6 ? "pine" : "dry"); continue; }
-      if (!freeSpot(x, z, 14) || r() < 0.5) continue;
-      const w = 14 + r() * 8, d = 10 + r() * 6;
-      parts.push([G.box, MX(x, y + 2.2, z, 0, 0, 0, w, 4.4, d), 0xf4f1ea]); parts.push([G.box, MX(x + 2, y + 6, z, 0, 0, 0, w * 0.7, 3.4, d * 0.8), 0xf4f1ea]);
-      parts.push([G.box, MX(x, y + 2.4, z + d / 2 + 0.05, 0, 0, 0, w * 0.8, 1.6, 0.1), 0x2a4a6a]); parts.push([G.box, MX(x, y + 0.1, z + d / 2 + 4, 0, 0, 0, w * 0.6, 0.2, 4), 0x3fb6e6]);
+      if (r() < 0.58) {
+        if (freeSpot(x, z, 7.5)) {
+          const tk = r();
+          treeParts(near, x, y, z, 0.95 + r() * 0.65, r() * 6, tk < 0.42 ? "pine" : tk < 0.64 ? "cypress" : tk < 0.8 ? "dry" : tk < 0.92 ? "bush" : "rock");
+        }
+        continue;
+      }
+      if (!freeSpot(x, z, 14) || r() < 0.42) continue;
+      // GTA V Vinewood Hills cantilevered modern glass mansion!
+      const w = 15 + r() * 8, d = 10.5 + r() * 5.5, modern = r() < 0.68;
+      if (modern) {
+        parts.push([G.box, MX(x, y + 2.3, z, 0, 0, 0, w, 4.6, d), 0xf4f1ea]); // lower white stucco volume
+        parts.push([G.box, MX(x + 2.2, y + 6.1, z + 0.8, 0, 0, 0, w * 0.78, 3.4, d * 0.88), 0xf8f6f0]); // cantilevered upper floor
+        parts.push([G.box, MX(x - w * 0.34, y + 4.2, z + d * 0.1, 0, 0, 0, 2.8, 8.2, d * 0.72), 0x8f603c]); // warm cedar architectural wall
+        parts.push([G.box, MX(x, y + 2.4, z + d / 2 + 0.06, 0, 0, 0, w * 0.82, 2.6, 0.12), 0x1b364d]); // lower panoramic glass
+        parts.push([G.box, MX(x + 2.2, y + 6.1, z + d * 0.44 + 0.86, 0, 0, 0, w * 0.72, 2.2, 0.12), 0x1b364d]); // upper glass wall
+        // Cantilevered infinity pool terrace overlooking the valley!
+        parts.push([G.box, MX(x, y + 0.35, z + d / 2 + 3.6, 0, 0, 0, w * 0.86, 0.7, 6.2), 0xd8d2c6]);
+        parts.push([G.box, MX(x, y + 0.72, z + d / 2 + 4.1, 0, 0, 0, w * 0.68, 0.16, 4.4), 0x26bae8]);
+      } else {
+        // Mediterranean terracotta Vinewood villa with crisp 4-sided hip roof
+        parts.push([G.box, MX(x, y + 2.8, z, 0, 0, 0, w, 5.6, d), 0xefe1c8]);
+        parts.push([G_ROOF, MX(x, y + 7.1, z, 0, 0, 0, w * 1.1, 3.0, d * 1.1), 0xa84b30]);
+        parts.push([G.box, MX(x, y + 2.4, z + d / 2 + 0.06, 0, 0, 0, w * 0.65, 2.2, 0.12), 0x263b4d]);
+        parts.push([G.box, MX(x, y + 0.2, z + d / 2 + 4.2, 0, 0, 0, w * 0.58, 0.22, 4.0), 0x29b6e5]);
+      }
+      treeParts(near, x - w * 0.5 - 2.6, y, z + 2, 1.05, r() * 6, "cypress");
+      treeParts(near, x + w * 0.5 + 2.6, y, z + 2, 1.15, r() * 6, "palm");
       solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
     } else if (b === "desert") {
-      if (freeSpot(x, z, 9) && r() < 0.45) treeParts(near, x, y, z, 0.8 + r() * 0.6, r() * 6, "cactus");
-      if (r() < 0.06 && freeSpot(x, z, 40)) { const w = 30 + r() * 40, d = 30 + r() * 40, h = 18 + r() * 30; parts.push([G.box, MX(x, y + h / 2 - 2, z, 0, r(), 0, w, h, d), 0xb5764a]); parts.push([G.box, MX(x, y + h + 1, z, 0, r(), 0, w * 0.8, 4, d * 0.8), 0xc98a5a]); solid(x - w * 0.45, x + w * 0.45, z - d * 0.45, z + d * 0.45); }
+      if (freeSpot(x, z, 9) && r() < 0.58) {
+        const dk = r();
+        treeParts(near, x, y, z, 0.85 + r() * 0.65, r() * 6, dk < 0.44 ? "cactus" : dk < 0.72 ? "rock" : "bush");
+      }
+      // Sandy Shores style desert trailer homes & shacks (safely clear of airport & fort!)
+      if (r() < 0.09 && freeSpot(x, z, 18)) {
+        const tw = 11.5, td = 3.8, th = 2.9, ry = Math.round(r() * 3) * Math.PI / 2;
+        parts.push([G.box, MX(x, y + th / 2 + 0.35, z, 0, ry, 0, tw, th, td), [0xdcd5c6, 0xb8c8c6, 0xd9c2a3, 0xc7d1b8][Math.floor(r() * 4)]]);
+        parts.push([G.box, MX(x, y + th + 0.42, z, 0, ry, 0, tw + 0.3, 0.22, td + 0.3), 0x7c7972]); // corrugated metal roof
+        parts.push([G.box, MX(x, y + th * 0.58, z, 0, ry, 0, tw + 0.06, 0.34, td + 0.06), [0xa84632, 0x2f6b78, 0xb88628][Math.floor(r() * 3)]]); // retro stripe
+        parts.push([G.box, MX(x + 2.2, y + th + 0.85, z, 0, ry, 0, 1.4, 0.65, 1.2), 0x9aa0a6]); // rooftop AC
+        near.push([G.box, MX(x, y + 2.55, z + 3.2, 0.14, 0, 0, 7.5, 0.1, 2.8), 0x8a5b3c]); // rusted shade awning
+        near.push([G.cyl, MX(x - 6.8, y + 0.7, z, 0, 0, Math.PI / 2, 0.55, 2.1, 0.55), 0xe6e4de]); // propane tank
+        solid(x - 6.2, x + 6.2, z - 3.2, z + 3.2);
+      } else if (r() < 0.08 && freeSpot(x, z, 42)) {
+        // Stratified hexagonal red-rock Grand Senora Desert butte / mesa!
+        const rad = 16 + r() * 18, h = 16 + r() * 26, rot = r() * 6;
+        parts.push([G_HEX, MX(x, y + h * 0.25 - 2, z, 0, rot, 0, rad * 1.15, h * 0.52, rad * 1.05), 0xa6633c]);
+        parts.push([G_HEX, MX(x, y + h * 0.65 - 1, z, 0, rot + 0.3, 0, rad * 0.88, h * 0.44, rad * 0.84), 0xbc7548]);
+        parts.push([G_HEX, MX(x, y + h * 0.92, z, 0, rot + 0.5, 0, rad * 0.72, h * 0.2, rad * 0.68), 0xcf8c5b]);
+        solid(x - rad * 0.85, x + rad * 0.85, z - rad * 0.85, z + rad * 0.85);
+      }
     } else if (b === "port") {
       if (!freeSpot(x, z, 12)) continue;
-      if (r() < 0.25) { const w = 30 + r() * 10, d = 20 + r() * 8, h = 9 + r() * 5; accs.facade[7].sides(x, z, w, d, y, h, "facade", 0); accs.roof.top(x, z, w, d, y + h); solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2); continue; }
+      const pr = r();
+      if (pr < 0.22) {
+        // Corrugated port warehouse with loading bay trim & roof vents
+        const w = 28 + r() * 10, d = 18 + r() * 8, h = 9.5 + r() * 4.5;
+        accs.facade[7].sides(x, z, w, d, y, h, "facade", 0); accs.roof.top(x, z, w, d, y + h);
+        parts.push([G.box, MX(x, y + h + 0.35, z, 0, 0, 0, w + 0.6, 0.7, d + 0.6), [0x1d4ed8, 0xd97706, 0x374151][Math.floor(r() * 3)]]);
+        for (const ox of [-7, 0, 7]) parts.push([G.box, MX(x + ox, y + 2.1, z + d / 2 + 0.08, 0, 0, 0, 3.8, 4.1, 0.14), 0x333942]); // roll-up loading bays
+        solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2); continue;
+      } else if (pr < 0.34) {
+        // Port of Los Santos industrial refinery storage silos + connecting catwalk
+        for (const ox of [-5.2, 5.2]) {
+          parts.push([G.cyl, MX(x + ox, y + 6.5, z, 0, 0, 0, 4.2, 13, 4.2), 0xd4d8de]);
+          parts.push([G.cyl, MX(x + ox, y + 10.5, z, 0, 0, 0, 4.32, 0.9, 4.32), 0xd97706]);
+        }
+        parts.push([G.box, MX(x, y + 12.6, z, 0, 0, 0, 11.2, 0.5, 1.4), 0x4b5563]);
+        solid(x - 9.6, x + 9.6, z - 4.4, z + 4.4); continue;
+      }
       const rows = 2 + Math.floor(r() * 2), stack = 1 + Math.floor(r() * 3);
       for (let k = 0; k < rows; k++) for (let l = 0; l < stack; l++) parts.push([G.box, MX(x, y + 1.3 + l * 2.6, z - 4 + k * 2.7, 0, 0, 0, 12, 2.55, 2.5), CONT[Math.floor(r() * CONT.length)]]);
+      if (r() < 0.25) {
+        // Dockside high-mast floodlight tower
+        parts.push([G.cyl, MX(x + 8.5, y + 9, z, 0, 0, 0, 0.22, 18, 0.22), 0x6b7280]);
+        parts.push([G.box, MX(x + 8.5, y + 18.2, z, 0, 0, 0, 3.2, 0.7, 0.6), 0xfef3c7]);
+      }
       solid(x - 6, x + 6, z - 5.5, z - 5.5 + rows * 2.7);
+    } else if (b === "bay") {
+      if (freeSpot(x, z, 9) && y > 0.4) {
+        if (r() < 0.42) treeParts(near, x, y, z, 0.9 + r() * 0.45, r() * 6, r() < 0.55 ? "palm" : "rock");
+      }
     }
   }
   // landmarks
   const has = (x, z) => x >= ch.x0 && x < ch.x0 + S && z >= ch.z0 && z < ch.z0 + S;
   for (const cr of CRANES) if (has(cr.x, cr.z)) {
     const y = 0; for (const [ox, oz] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) parts.push([G.box, MX(cr.x + ox, y + 18, cr.z + oz, 0, 0, 0, 1.2, 36, 1.2), 0xe0a020]);
+    parts.push([G.box, MX(cr.x, y + 14, cr.z, 0, 0, 0, 13.5, 1.2, 11.5), 0xc88a18]); // cross-brace portal
     parts.push([G.box, MX(cr.x, y + 36, cr.z + 12, 0, 0, 0, 3, 2.4, 70), 0xe0a020]); parts.push([G.box, MX(cr.x, y + 31, cr.z, 0, 0, 0, 14, 4, 12), 0xc0392b]);
     parts.push([G.box, MX(cr.x, y + 26, cr.z + 30, 0, 0, 0, 0.3, 18, 0.3), 0x333333]); parts.push([G.box, MX(cr.x, y + 17, cr.z + 30, 0, 0, 0, 12, 2.5, 2.5), CONT[cr.c]]);
     for (const [ox, oz] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) solid(cr.x + ox - 1, cr.x + ox + 1, cr.z + oz - 1, cr.z + oz + 1);
   }
   if (has(GAS.x, GAS.z)) {
+    // Upgraded GTA V Route 68 Gas Station, Convenience Store & Truck Stop
     const { x, z } = GAS, y = terrainH(x, z);
-    parts.push([G.box, MX(x, y + 6, z, 0, 0, 0, 24, 0.8, 14), 0xf4f1ea]); parts.push([G.box, MX(x, y + 6.6, z, 0, 0, 0, 24.4, 0.6, 14.4), 0x2fa84f]);
-    for (const ox of [-8, 8]) { parts.push([G.box, MX(x + ox, y + 3, z, 0, 0, 0, 0.6, 6, 0.6), 0xdddddd]); for (const oz of [-3, 3]) parts.push([G.box, MX(x + ox * 0.5, y + 0.9, z + oz, 0, 0, 0, 1, 1.8, 0.6), 0xd93a3a]); }
-    parts.push([G.box, MX(x, y + 2.5, z - 18, 0, 0, 0, 20, 5, 10), 0xe8d7b7]); parts.push([G.box, MX(x, y + 5.6, z - 18, 0, 0, 0, 21, 1.2, 11), 0x2fa84f]);
-    parts.push([G.box, MX(x + 16, y + 12, z - 8, 0, 0, 0, 0.6, 24, 0.6), 0x888888]); parts.push([G.box, MX(x + 16, y + 22, z - 8, 0, 0, 0, 7, 5, 0.6), 0x2fa84f]);
-    solid(x - 10, x + 10, z - 23, z - 13);
+    parts.push([G.box, MX(x, y + 0.08, z - 6, 0, 0, 0, 36, 0.16, 36), 0x4b5058]); // paved forecourt
+    parts.push([G.box, MX(x, y + 6, z, 0, 0, 0, 26, 0.9, 15), 0xf4f1ea]); parts.push([G.box, MX(x, y + 6.7, z, 0, 0, 0, 26.5, 0.7, 15.5), 0x229944]);
+    parts.push([G.box, MX(x, y + 7.15, z, 0, 0, 0, 26.8, 0.22, 15.8), 0xfacc15]); // bright accent stripe
+    for (const ox of [-8, 0, 8]) {
+      parts.push([G.box, MX(x + ox, y + 3, z, 0, 0, 0, 0.65, 6, 0.65), 0xdddddd]);
+      parts.push([G.box, MX(x + ox, y + 0.2, z, 0, 0, 0, 1.8, 0.35, 9.2), 0xb8bcc2]); // pump island curb
+      for (const oz of [-2.8, 2.8]) {
+        parts.push([G.box, MX(x + ox, y + 1.05, z + oz, 0, 0, 0, 1.05, 1.85, 0.7), 0xd93a3a]);
+        parts.push([G.box, MX(x + ox, y + 1.45, z + oz + 0.36, 0, 0, 0, 0.68, 0.42, 0.06), 0x1e293b]); // pump screen
+      }
+    }
+    // Convenience mart + glass storefront + ice chest + garage bay
+    parts.push([G.box, MX(x, y + 2.6, z - 18, 0, 0, 0, 24, 5.2, 11), 0xe8d7b7]);
+    parts.push([G.box, MX(x, y + 5.75, z - 18, 0, 0, 0, 25, 1.3, 12), 0x229944]);
+    parts.push([G.box, MX(x - 3, y + 2.1, z - 12.45, 0, 0, 0, 10.5, 2.8, 0.14), 0x264653]); // store windows
+    parts.push([G.box, MX(x + 7.5, y + 1.9, z - 12.45, 0, 0, 0, 4.6, 3.6, 0.14), 0x6b7280]); // service bay roll-up door
+    parts.push([G.box, MX(x - 10, y + 0.85, z - 12.1, 0, 0, 0, 2.2, 1.4, 0.9), 0x38bdf8]); // ice chest
+    parts.push([G.box, MX(x + 17, y + 12.5, z - 6, 0, 0, 0, 0.65, 25, 0.65), 0x888888]); // tall highway pylon
+    parts.push([G.box, MX(x + 17, y + 22.5, z - 6, 0, 0, 0, 7.6, 5.4, 0.7), 0x229944]);
+    parts.push([G.box, MX(x + 17, y + 22.5, z - 6, 0, 0, 0, 6.4, 3.8, 0.82), 0xfef3c7]);
+    solid(x - 12, x + 12, z - 23.5, z - 12.5);
   }
 }
 const CRANES = []; for (let x = 820, k = 0; x < 1560; x += 125, k++) CRANES.push({ x, z: 316, c: k % CONT.length });
@@ -6173,26 +6602,34 @@ function updateWorld(force) {
     if (ch.nearG) ch.nearG.visible = d < STREAM.near;
   }
 }
-// static water of Brine Bay and a far mountain / skyline ring past the streamed area
+// static water of Brine Bay and craggy San Gabriel / Mount Chiliad horizon range past the streamed area
 {
   const g = new THREE.PlaneGeometry(INLET.w * 2 + 70, SEA - INLET.zTop + 60); g.rotateX(-Math.PI / 2); g.translate(INLET.x, -0.7, (SEA + INLET.zTop) / 2 + 20);
   const m = new THREE.Mesh(g, WMAT.water); m.receiveShadow = true; scene.add(m);
-  const mGeo = new THREE.ConeGeometry(1, 1, 16, 4);
-  const mp = mGeo.attributes.position;
+  const mGeo = new THREE.ConeGeometry(1, 1, 20, 6);
+  const mp = mGeo.attributes.position, mc = new Float32Array(mp.count * 3);
   for (let i = 0; i < mp.count; i++) {
     const vx = mp.getX(i), vy = mp.getY(i), vz = mp.getZ(i), r = Math.hypot(vx, vz), a = Math.atan2(vz, vx);
-    const ridge = 1 + 0.16 * Math.sin(a * 3) + 0.1 * Math.cos(a * 5 + vy * 3);
-    mp.setXYZ(i, vx * ridge, vy * (1 - 0.12 * r * r), vz * ridge);
+    const ridge = 1 + 0.24 * Math.sin(a * 3 + 0.4) + 0.14 * Math.cos(a * 5 + vy * 4.5) + 0.08 * Math.sin(a * 9 - vy * 6);
+    const yNew = vy * (1 - 0.1 * r * r) + 0.04 * Math.sin(a * 4) * (0.5 - Math.abs(vy));
+    mp.setXYZ(i, vx * ridge, yNew, vz * ridge);
+    // Natural elevation banding: olive chaparral foothills -> warm granite rock -> pale sunlit peaks
+    const u = clamp(vy + 0.5, 0, 1);
+    const rr2 = lerp(0.36, 0.72, sstep(0.15, 0.92, u)), gg2 = lerp(0.41, 0.73, sstep(0.15, 0.92, u)), bb2 = lerp(0.30, 0.77, sstep(0.2, 0.92, u));
+    mc[i * 3] = rr2; mc[i * 3 + 1] = gg2; mc[i * 3 + 2] = bb2;
   }
+  mGeo.setAttribute("color", new THREE.BufferAttribute(mc, 3));
   mGeo.computeVertexNormals();
   const ring = [], rr = mkRng(4242);
-  for (let i = 0; i < 64; i++) {
-    const a = i / 64 * Math.PI * 2, R = 2350 + rr() * 300, x = Math.cos(a) * R, z = Math.sin(a) * R * 0.85 - 600;
-    if (z > SEA + 200) continue;
-    const h = z < -1200 ? 180 + rr() * 260 : 90 + rr() * 140;
-    ring.push([mGeo, MX(x, h / 2 - 12, z, 0, rr() * 6, 0, 290 + rr() * 220, h, 290 + rr() * 220), z < -1500 ? 0x5c6876 : 0x677078]);
+  const mCols = [0x6b675c, 0x5c6658, 0x776c5b, 0x5f686d, 0x736958];
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2, R = 2320 + rr() * 320, x = Math.cos(a) * R, z = Math.sin(a) * R * 0.85 - 600;
+    if (z > SEA + 180) continue;
+    const h = z < -1200 ? 195 + rr() * 280 : 95 + rr() * 150;
+    const mc2 = z < -1500 ? 0x626b73 : mCols[i % mCols.length];
+    ring.push([mGeo, MX(x, h / 2 - 14, z, 0, rr() * 6, 0, 320 + rr() * 240, h, 280 + rr() * 220), mc2]);
   }
-  const mm = new THREE.Mesh(merge(ring), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 }));
+  const mm = new THREE.Mesh(merge(ring), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }));
   mm.matrixAutoUpdate = false; scene.add(mm);
 }
 
@@ -7286,6 +7723,9 @@ function drawBigMap() {
   for (const p of PICKUPS) if (p.cd <= 0) blip(p.x, p.z, blipCol(p.kind), p.kind === "nuke" ? 7 : 4.5, p.kind === "party" ? "sq" : null);
   const cbl = Math.floor(performance.now() / 300) % 2; for (const c of cops) if (!c.blown) blip(c.x, c.z, cbl ? blipCol("copA") : blipCol("copB"), 6, S.cbBlips ? "sq" : null);
   if (window.__dgmArmyBlips) for (const a of window.__dgmArmyBlips) if (!a.dead) blip(a.x, a.z, cbl ? "#ef4444" : "#facc15", a.kind === "jet" ? 8 : 7, "star");
+  if (window.__dgmTrainBlips) { for (let i = window.__dgmTrainBlips.length - 1; i >= 0; i--) { const tc = window.__dgmTrainBlips[i]; blip(tc.x, tc.z, i === 0 ? "#facc15" : "#d97706", i === 0 ? 7.5 : 4.2, "sq"); } }
+  if (window.__dgmBattleBlips) { for (const b of window.__dgmBattleBlips) if (!b.dead) blip(b.x, b.z, b.col || (b.side === "ally" ? "#22c55e" : "#ef4444"), b.r ? b.r * 1.35 : (b.kind === "air" ? 7.5 : b.kind === "tank" ? 6.5 : 4.2), b.shape || (b.kind === "air" ? "star" : b.kind === "tank" ? "sq" : null)); }
+  if (window.__dgmStoryBlips) { for (const s of window.__dgmStoryBlips) if (!s.dead) blip(s.x, s.z, s.col || "#facc15", (s.r || 5.8) * 1.35, s.shape || "star"); }
   if (D.onFoot) blip(P.x, P.z, blipCol("car"), 5);
   if (mission) blip(mission.x, mission.z, mission.stage === "pickup" ? blipCol("pickup") : blipCol("drop"), 11, "star");
   if (WAYPOINT) blip(WAYPOINT.x, WAYPOINT.z, blipCol("wp"), 7, "pin");
@@ -7803,7 +8243,7 @@ function tick(dt, doRender) {
     const expOn = window.__dgmExpActive && window.__dgmExpActive();
     if (!expOn) {
       if (D.onFoot) updateOnFoot(dt); else updatePlayer(dt);
-      { const o = D.onFoot ? D : P; if ((o.y || 0) < -1.4 && !inCore(o.x, o.z)) { for (let i = 0; i < 30; i++) WATER.push({ x: o.x + rnd(-2, 2), y: 0, z: o.z + rnd(-2, 2), vx: rnd(-4, 4), vy: rnd(4, 10), vz: rnd(-4, 4), life: 0, max: 1.2 }); sfxSplat(); if (D.onFoot) avatarInCar(); resetToRoad("SPLASH! TOWED BACK TO THE ROAD"); camState.init = false; } }
+      { const o = D.onFoot ? D : P; if (!(D.onFoot && D.swim > 0) && (o.y || 0) < -1.4 && !inCore(o.x, o.z)) { for (let i = 0; i < 30; i++) WATER.push({ x: o.x + rnd(-2, 2), y: 0, z: o.z + rnd(-2, 2), vx: rnd(-4, 4), vy: rnd(4, 10), vz: rnd(-4, 4), life: 0, max: 1.2 }); sfxSplat(); if (D.onFoot) avatarInCar(); resetToRoad("SPLASH! TOWED BACK TO THE ROAD"); camState.init = false; } }
     }
     for (const c of traffic) updateTraffic(c, dt);
     for (const c of [...cops]) updateCop(c, dt);
@@ -8998,16 +9438,23 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     if (AVA && AVA.root) AVA.root.visible = true;
     let ex = v.x + Math.cos(v.h) * 3.5;
     let ez = v.z - Math.sin(v.h) * 3.5;
-    if (v.id === "boat" || v.id === "jetski") {
+    const eyGround = groundH(ex, ez, v.y);
+    const bailAir = !silent && v.y > eyGround + 10;
+    if (v.id === "boat" || v.id === "jetski" || v.id === "sub") {
       // Disembark cleanly onto the beach
       ex = clamp(v.x, -120, 120);
       ez = SEA - 6;
     }
-    const ey = groundH(ex, ez);
+    const ey = groundH(ex, ez, v.y);
     avatarOnFoot(ex, ez, v.h);
-    D.y = ey; D.vy = 0;
+    if (bailAir && window.__dgmStartSkydive) {
+      D.y = v.y; D.vy = -2; D.air = true;
+      window.__dgmStartSkydive(v.y, v.h);
+    } else {
+      D.y = ey; D.vy = 0;
+    }
     camState.init = false;
-    if (!silent) toast(`EXITED ${v.name}`, "gold");
+    if (!silent && !bailAir) toast(`EXITED ${v.name}`, "gold");
   }
 
   function enterInterior(id) {
@@ -9244,7 +9691,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     #dgm-exp-bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:950;display:none;gap:8px;align-items:center;font-family:system-ui,-apple-system,sans-serif;}
     .dgm-pill{background:rgba(12,14,18,.86);color:#f8fafc;border:1px solid rgba(250,204,21,.45);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;letter-spacing:.4px;cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 6px 20px rgba(0,0,0,.45);transition:.15s;}
     .dgm-pill:hover{background:#facc15;color:#09090b;transform:translateY(-1px);}
-    #dgm-exp-menu{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:960;display:none;background:rgba(12,14,18,.94);border:1px solid rgba(250,204,21,.4);border-radius:16px;padding:12px;width:320px;box-shadow:0 18px 48px rgba(0,0,0,.65);backdrop-filter:blur(14px);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;}
+    #dgm-exp-menu{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:960;display:none;background:rgba(12,14,18,.94);border:1px solid rgba(250,204,21,.4);border-radius:16px;padding:12px;width:360px;max-height:78vh;overflow-y:auto;box-shadow:0 18px 48px rgba(0,0,0,.65);backdrop-filter:blur(14px);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;}
     #dgm-exp-menu h4{margin:6px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#facc15;}
     .dgm-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;}
     .dgm-btn{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#f8fafc;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;text-align:left;transition:.14s;}
@@ -9268,23 +9715,33 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   hudBar.innerHTML = `
     <button class="dgm-pill" id="dgm-btn-extras">✨ Vehicles &amp; Interiors</button>
     <button class="dgm-pill" id="dgm-btn-wardrobe">👕 Wardrobe (B)</button>
+    <button class="dgm-pill" id="dgm-btn-story" style="border-color:rgba(250,204,21,0.7);color:#fde047;">☢️ Piss Nuke Story</button>
+    <button class="dgm-pill" id="dgm-btn-battle">⚔️ Invasion Battle</button>
   `;
   document.body.appendChild(hudBar);
 
   const expMenu = document.createElement("div");
   expMenu.id = "dgm-exp-menu";
   expMenu.innerHTML = `
-    <h4>Air &amp; Sea Vehicles</h4>
+    <h4>Air, Sea &amp; Off-Road Vehicles</h4>
     <div class="dgm-grid">
       <button class="dgm-btn" data-veh="heli">🚁 Brinebird Deluxe Heli</button>
       <button class="dgm-btn" data-veh="plane">✈️ Sourwing Stunt Plane</button>
       <button class="dgm-btn" data-veh="boat">🚤 Brinati Cetriolo</button>
       <button class="dgm-btn" data-veh="jetski">🌊 Sea Cuke Jet Ski</button>
-      <button class="dgm-btn" id="dgm-btn-exit-any" style="grid-column:1 / -1;text-align:center;">🚶 Exit Vehicle / On Foot</button>
+      <button class="dgm-btn" data-veh="monster">🚛 Brine Crusher Monster</button>
+      <button class="dgm-btn" data-veh="dirtbike">🏍️ Pepino Cross Bike</button>
+      <button class="dgm-btn" data-veh="sub">🤿 Pickle-Sub Mini-Sub</button>
+      <button class="dgm-btn" data-veh="train">🚂 Brine Rail Train</button>
+      <button class="dgm-btn" id="dgm-btn-exit-any">🚶 Exit Vehicle</button>
     </div>
-    <h4>Military · Fort Brinewater &amp; Gherkin Field</h4>
+    <h4>Military · Fort Brinewater, Gherkin Field &amp; CVN-69</h4>
     <div class="dgm-grid">
+      <button class="dgm-btn" data-veh="destroyer">🚢 USS Dill Burke (DDG-42)</button>
+      <button class="dgm-btn" data-veh="apache">🚁 AH-64D Pickle Apache</button>
+      <button class="dgm-btn" data-veh="b2">🖤 B-2 Spirit Stealth Bomber</button>
       <button class="dgm-btn" data-veh="tank">🪖 Brinebreaker MBT</button>
+      <button class="dgm-btn" data-veh="f14">🛩️ F-14D Tomcat (Carrier)</button>
       <button class="dgm-btn" data-veh="jet">🛩️ DW-1 Dillwing</button>
       <button class="dgm-btn" data-veh="hog">🐗 HOG-7 Brinehog</button>
       <button class="dgm-btn" data-veh="gunship">🦅 GP-4 Ghostpickle</button>
@@ -10041,10 +10498,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
   };
   // Live bridge to engine internals for add-on modules (dgm-military.js)
   window.DGM_CORE = {
-    THREE, scene, camera, renderer, canvas, EXP, keys, D, P, traffic, cops, peds, PROPS, camState, W, AU, WEP, SEA,
-    groundH, isRoad, solidAt, collideCircle, near, toast, splash, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
-    knockPed, knockTraffic, explodeCar, dizzyCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, avatarOnFoot, boardVehicle, exitVehicle, toggleMenu,
-    MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar,
+    THREE, scene, camera, renderer, canvas, EXP, keys, D, P, AVA, traffic, cops, peds, PROPS, PROJ, camState, W, AU, WEP, SEA, dillTop,
+    groundH, oceanSurfaceY, beachSandY, isRoad, solidAt, collideCircle, near, toast, splash, subtitle, showPrompt, addHeat, addCash, spawnQ, emitSmoke, emitSparks, dynGlow, smoke, flareGlow,
+    knockPed, knockTraffic, explodeCar, dizzyCop, removeCop, hitProp, addDecal, sfxBoom, sfxGun, sfxCrash, noiseHit, tone, audioInit, avatarOnFoot, avatarPose, syncAvatar, boardVehicle, exitVehicle, toggleMenu, startGame, showTitle,
+    MX, G, merge, WMAT, MAT, TOD, TMODS, MAP_POIS, WMAP, WMAPCV, addOuterSolid, terrainRaw, drawBigMap, setWaypoint, placePlayer, avatarInCar, clamp, lerp, wrapA,
+    worldLoad() { updateWorld(true); },
     hidePrompt() { promptEl.style.display = "none"; },
     step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) tick(dt, false); }, // headless test helper: advance the sim without rendering
     get mode() { return mode; }, get gameTime() { return gameTime; }, get ME() { return ME; },
@@ -10111,6 +10569,14 @@ window.addEventListener("hashchange", () => { if (location.hash === "#trailer" &
 requestAnimationFrame((t) => { last = t; frame(t); });
 })();
 </script>
-<script type="module" src="dgm-military.js?v=20261128195900"></script>
+<script type="module" src="dgm-military.js?v=20261201000606"></script>
+<script type="module" src="dgm-world-detail.js?v=20261201000606"></script>
+<script type="module" src="dgm-setpieces.js?v=20261201000606"></script>
+<script type="module" src="dgm-battle.js?v=20261201000606"></script>
+<script type="module" src="dgm-piss-nuke.js?v=20261201000606"></script>
+<script type="module" src="dgm-comms-world.js?v=20261201000606"></script>
+<script type="module" src="dgm-warships-air.js?v=20261201000606"></script>
+<script type="module" src="dgm-carrier-ops.js?v=20261201000606"></script>
+<script type="module" src="dgm-red-octomato.js?v=20261201000606"></script>
 </body>
 </html>
