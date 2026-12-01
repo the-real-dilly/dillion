@@ -44,6 +44,8 @@ spec:
       labels:
         app: redis-ha
     spec:
+      serviceAccountName: dilly-data-sa
+      automountServiceAccountToken: false
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

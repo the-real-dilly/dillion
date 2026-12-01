@@ -1,0 +1,137 @@
+# ============================================================================
+# Dilly Strike Rust Backend (:8081) — Hardened HA Deployment + Service + HPA + PDB
+# ============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dilly-strike-server
+  namespace: dilly-gaming
+  labels:
+    app: dilly-strike-server
+    dilly.role: game-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: dilly-strike-server
+  template:
+    metadata:
+      labels:
+        app: dilly-strike-server
+        dilly.role: game-backend
+        dilly.datastore-access: "true"
+    spec:
+      serviceAccountName: dilly-backend-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: dilly-strike-server
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: dilly-strike-server
+          image: ghcr.io/the-real-dilly/dilly-strike-server:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8081
+          env:
+            - name: PORT
+              value: "8081"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DATABASE_URL
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: REDIS_URL
+            - name: DILLY_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DILLY_SESSION_SECRET
+            - name: RANKED_TRUST_PROXY
+              value: "1"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 48Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dilly-strike-server
+  namespace: dilly-gaming
+spec:
+  selector:
+    app: dilly-strike-server
+  ports:
+    - name: http
+      port: 8081
+      targetPort: 8081
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dilly-strike-server-hpa
+  namespace: dilly-gaming
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dilly-strike-server
+  minReplicas: 3
+  maxReplicas: 12
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dilly-strike-server-pdb
+  namespace: dilly-gaming
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: dilly-strike-server

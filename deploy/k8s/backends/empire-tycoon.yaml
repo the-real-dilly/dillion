@@ -1,0 +1,83 @@
+# ============================================================================
+# Empire Tycoon Syndicates Rust Backend (:8086) — Hardened Zero-Dep Server
+# Runs single authoritative instance (Recreate strategy) for unified Syndicate rooms.
+# ============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: empire-tycoon-server
+  namespace: dilly-gaming
+  labels:
+    app: empire-tycoon-server
+    dilly.role: game-backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: empire-tycoon-server
+  template:
+    metadata:
+      labels:
+        app: empire-tycoon-server
+        dilly.role: game-backend
+        dilly.datastore-access: "false"
+    spec:
+      serviceAccountName: dilly-backend-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: empire-tycoon-server
+          image: ghcr.io/the-real-dilly/empire-tycoon-server:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8086
+          env:
+            - name: PORT
+              value: "8086"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8086
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8086
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 24Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: empire-tycoon-server
+  namespace: dilly-gaming
+spec:
+  selector:
+    app: empire-tycoon-server
+  ports:
+    - name: http
+      port: 8086
+      targetPort: 8086

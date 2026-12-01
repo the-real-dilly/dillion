@@ -1,0 +1,40 @@
+# ============================================================================
+# Namespace Resource Guardrails (Protects Nodes & Raspberry Pi Clusters from OOM/DoS)
+# ============================================================================
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: dilly-container-limits
+  namespace: dilly-gaming
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 256Mi
+      defaultRequest:
+        cpu: 50m
+        memory: 32Mi
+      max:
+        cpu: "4"
+        memory: 4Gi
+      min:
+        cpu: 10m
+        memory: 8Mi
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: dilly-namespace-quota
+  namespace: dilly-gaming
+spec:
+  hard:
+    pods: "60"
+    requests.cpu: "16"
+    requests.memory: 16Gi
+    limits.cpu: "32"
+    limits.memory: 32Gi
+    persistentvolumeclaims: "12"
+    services.loadbalancers: "2"
+    services.nodeports: "4"
