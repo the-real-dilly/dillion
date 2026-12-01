@@ -16,6 +16,16 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
   const [hoverCandle, setHoverCandle] = useState<Candle | null>(null);
   const hoverIdxRef = useRef<number | null>(null);
 
+  const [resizeTick, setResizeTick] = useState(0);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setResizeTick((t) => t + 1));
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -34,16 +44,16 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     ctx.scale(dpr, dpr);
     drawCandles(ctx, w, h, stock, entryPrice, entryLabel, hoverIdxRef.current);
     ctx.restore();
-  }, [stock, entryPrice, entryLabel, hoverCandle]);
+  }, [stock, entryPrice, entryLabel, hoverCandle, resizeTick]);
 
-  const handleMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const inspectClientX = (clientX: number) => {
     const canvas = canvasRef.current;
     if (!canvas || stock.candles.length === 0) return;
     const rect = canvas.getBoundingClientRect();
     const padL = 12;
     const padR = 68;
     const plotW = Math.max(10, rect.width - padL - padR);
-    const x = e.clientX - rect.left - padL;
+    const x = clientX - rect.left - padL;
     if (x < 0 || x > plotW) {
       hoverIdxRef.current = null;
       setHoverCandle(null);
@@ -57,13 +67,28 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     setHoverCandle(stock.candles[idx]);
   };
 
+  const handleMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    inspectClientX(e.clientX);
+  };
+
+  const handleTouch = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length > 0) {
+      inspectClientX(e.touches[0].clientX);
+    }
+  };
+
+  const clearHover = () => {
+    hoverIdxRef.current = null;
+    setHoverCandle(null);
+  };
+
   const shown = hoverCandle ?? stock.candles[stock.candles.length - 1];
 
   return (
-    <div className="relative w-full h-[270px] sm:h-[310px] rounded-xl bg-[#060b16] border border-slate-800/90 overflow-hidden select-none">
+    <div className="relative w-full h-[215px] sm:h-[285px] lg:h-[310px] rounded-xl bg-[#060b16] border border-slate-800/90 overflow-hidden select-none">
       {/* OHLC Overlay Ribbon */}
       {shown && (
-        <div className="pointer-events-none absolute top-2 left-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono-num bg-[#060b16]/85 px-2 py-1 rounded-lg border border-slate-800/80">
+        <div className="pointer-events-none absolute top-1.5 left-2 sm:top-2 sm:left-3 z-10 flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-0.5 text-[10px] sm:text-[11px] font-mono-num bg-[#060b16]/88 px-2 py-0.5 sm:py-1 rounded-lg border border-slate-800/80 max-w-[calc(100%-1rem)]">
           <span className="font-bold text-slate-300">{stock.ticker} · 6s</span>
           <span className="text-slate-400">
             O <b className="text-slate-100">{shown.o.toFixed(2)}</b>
@@ -89,11 +114,12 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       <canvas
         ref={canvasRef}
         onMouseMove={handleMove}
-        onMouseLeave={() => {
-          hoverIdxRef.current = null;
-          setHoverCandle(null);
-        }}
-        className="w-full h-full block cursor-crosshair"
+        onMouseLeave={clearHover}
+        onTouchStart={handleTouch}
+        onTouchMove={handleTouch}
+        onTouchEnd={clearHover}
+        onTouchCancel={clearHover}
+        className="w-full h-full block cursor-crosshair touch-pan-y"
       />
     </div>
   );

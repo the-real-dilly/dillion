@@ -467,21 +467,48 @@ export const CityViewport3D: React.FC = () => {
     scene.add(dynamicGroup);
     sceneRefs.current.dynamicGroup = dynamicGroup;
 
-    // Pointer drag pan, wheel zoom & building raycast click
+    // Multi-touch pinch-zoom, 1-finger/mouse drag pan, wheel zoom & building raycast tap
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const activePointers = new Map<number, { x: number; y: number }>();
     let dragging = false;
     let moved = 0;
     let lastX = 0;
     let lastY = 0;
+    let lastPinchDist = 0;
+
+    const getPinchDist = () => {
+      const pts = Array.from(activePointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
 
     const onDown = (e: PointerEvent) => {
-      dragging = true;
-      moved = 0;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        dragging = true;
+        moved = 0;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      } else if (activePointers.size === 2) {
+        dragging = false;
+        moved = 999; // Suppress tap raycast during pinch
+        lastPinchDist = getPinchDist();
+      }
     };
     const onMove = (e: PointerEvent) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const dist = getPinchDist();
+        if (lastPinchDist > 10 && dist > 10) {
+          const ratio = lastPinchDist / dist;
+          const ctrl = cameraCtrlRef.current;
+          ctrl.zoom = Math.max(0.48, Math.min(1.85, ctrl.zoom * ratio));
+        }
+        lastPinchDist = dist;
+        return;
+      }
       if (!dragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
@@ -496,9 +523,19 @@ export const CityViewport3D: React.FC = () => {
       ctrl.target.z = Math.max(-28, Math.min(28, ctrl.target.z - (dx * sin + dy * cos) * panScale));
     };
     const onUp = (e: PointerEvent) => {
-      if (!dragging) return;
+      const wasSingle = activePointers.size === 1;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 1) {
+        const rem = Array.from(activePointers.values())[0];
+        lastX = rem.x;
+        lastY = rem.y;
+        dragging = true;
+        lastPinchDist = 0;
+        return;
+      }
+      if (!dragging && !wasSingle) return;
       dragging = false;
-      if (moved < 6) {
+      if (wasSingle && moved < 10) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -523,6 +560,7 @@ export const CityViewport3D: React.FC = () => {
     dom.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     dom.addEventListener('wheel', onWheel, { passive: false });
 
     const onResize = () => {
@@ -711,6 +749,7 @@ export const CityViewport3D: React.FC = () => {
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       dom.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
       renderer.forceContextLoss();
@@ -947,7 +986,7 @@ export const CityViewport3D: React.FC = () => {
             <span>Interactive 3D Metropolis</span>
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Drag to pan · Scroll to zoom · Click any building to inspect or expand · Watch towers rise as ownership scales!
+            Drag to pan · Pinch or scroll to zoom · Tap any building to inspect or expand!
           </p>
         </div>
 
@@ -1010,7 +1049,7 @@ export const CityViewport3D: React.FC = () => {
         <div
           ref={containerRef}
           id="city-3d-canvas"
-          className="w-full h-[380px] sm:h-[460px] lg:h-[520px] touch-none cursor-grab active:cursor-grabbing"
+          className="w-full h-[300px] sm:h-[440px] lg:h-[520px] touch-none cursor-grab active:cursor-grabbing"
         />
 
         {/* Floating Building Inspector Card */}

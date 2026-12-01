@@ -76,6 +76,7 @@ export default function App() {
   const [shareQty, setShareQty] = useState<number>(10);
   const [leverage, setLeverage] = useState<number>(1);
   const [kalshiStake, setKalshiStake] = useState<number>(500);
+  const [mobileBookTab, setMobileBookTab] = useState<'book' | 'tape'>('book');
 
   // Live Rust WebSocket state
   const [wsStatus, setWsStatus] = useState<'local' | 'connecting' | 'rust'>('local');
@@ -696,43 +697,79 @@ export default function App() {
         </div>
       </div>
 
-      {/* Institutional Header */}
+      {/* Institutional Header (Compact on Mobile, Full Terminal on Desktop) */}
       <header className="sticky top-0 z-30 bg-[#060a15]/95 backdrop-blur-md border-b border-slate-800/80">
-        <div className="max-w-[1560px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <a
-              href="../index.html"
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 inline-flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Studio</span>
-            </a>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-base sm:text-xl font-bold tracking-tight text-white">
-                  DILLY <span className="text-emerald-400">EXCHANGE</span>
-                </h1>
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 font-mono-num text-[10px] font-black text-emerald-300">
-                  DX
-                </span>
+        <div className="max-w-[1560px] mx-auto px-3 sm:px-5 py-2 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-3">
+          {/* Row 1 on Mobile: Brand + Connection + Sound */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <a
+                href="../index.html"
+                aria-label="Back to Dilly Gaming Studio"
+                className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 inline-flex items-center gap-1 shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Studio</span>
+              </a>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h1 className="font-display text-sm sm:text-xl font-bold tracking-tight text-white truncate">
+                    DILLY <span className="text-emerald-400">EXCHANGE</span>
+                  </h1>
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 font-mono-num text-[9px] sm:text-[10px] font-black text-emerald-300 shrink-0">
+                    DX
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-400 hidden sm:block">
+                  Global Stock Exchange · DillyCast Predictions · Live Empire Tycoon IPOs
+                </div>
               </div>
-              <div className="text-[10px] text-slate-400 hidden sm:block">
-                Global Stock Exchange · DillyCast Predictions · Live Empire Tycoon IPOs
-              </div>
+            </div>
+
+            {/* Mobile-only right utility cluster (keeps header slim on phones!) */}
+            <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setTab('pit')}
+                className={`px-2 py-1.5 rounded-xl border text-[11px] font-mono-num font-bold inline-flex items-center gap-1 cursor-pointer ${
+                  wsStatus === 'rust'
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-slate-900 border-slate-700 text-slate-300'
+                }`}
+              >
+                {wsStatus === 'rust' ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3 text-amber-400" />}
+                <span>{wsStatus === 'rust' ? `${pingMs ?? 1}ms` : 'Local'}</span>
+              </button>
+              <a
+                href="../empire-tycoon/index.html"
+                className="px-2 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-200 font-bold text-[11px] inline-flex items-center gap-0.5"
+                title="Open Empire Tycoon"
+              >
+                <span>🏛️</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </a>
+              <button
+                type="button"
+                aria-label={profile.muted ? 'Unmute audio' : 'Mute audio'}
+                onClick={() => setProfile((p) => ({ ...p, muted: !p.muted }))}
+                className="p-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white cursor-pointer"
+              >
+                {profile.muted ? <VolumeX className="w-4 h-4 text-amber-400" /> : <Volume2 className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
-          {/* Account Equity Strip */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-emerald-500/25">
+          {/* Account Equity Strip (Compact 2-col bar on Mobile, Inline on Desktop) */}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+            <div className="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-emerald-500/25 min-w-0">
               <div className="text-[9px] uppercase text-slate-400 font-bold">Buying Power</div>
-              <div id="dx-cash" className="font-mono-num text-sm font-extrabold text-emerald-400">
+              <div id="dx-cash" className="font-mono-num text-xs sm:text-sm font-extrabold text-emerald-400 truncate">
                 {formatUsd(profile.cash)}
               </div>
             </div>
-            <div className="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-amber-500/25">
+            <div className="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-amber-500/25 min-w-0">
               <div className="text-[9px] uppercase text-slate-400 font-bold">Total Net Worth</div>
-              <div id="dx-networth" className="font-mono-num text-sm font-extrabold text-amber-300">
+              <div id="dx-networth" className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-300 truncate">
                 {formatUsd(netWorth)}
               </div>
             </div>
@@ -746,7 +783,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setTab('pit')}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-mono-num font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`hidden lg:inline-flex px-2.5 py-1.5 rounded-xl border text-xs font-mono-num font-bold items-center gap-1.5 cursor-pointer ${
                 wsStatus === 'rust'
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                   : 'bg-slate-900 border-slate-700 text-slate-300'
@@ -758,7 +795,7 @@ export default function App() {
 
             <a
               href="../empire-tycoon/index.html"
-              className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold text-xs"
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold text-xs"
             >
               <span>Empire Tycoon</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -767,15 +804,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => setProfile((p) => ({ ...p, muted: !p.muted }))}
-              className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white cursor-pointer"
+              className="hidden lg:inline-flex p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white cursor-pointer"
             >
               {profile.muted ? <VolumeX className="w-4 h-4 text-amber-400" /> : <Volume2 className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <nav className="max-w-[1560px] mx-auto px-3 sm:px-5 pb-2 flex gap-1.5 overflow-x-auto">
+        {/* Desktop Navigation Tabs (Mobile uses Native Bottom Tab Bar below!) */}
+        <nav className="hidden lg:flex max-w-[1560px] mx-auto px-5 pb-2 gap-1.5 overflow-x-auto no-scrollbar">
           {(
             [
               ['stocks', '📈 Stock Market (10)', BarChart3],
@@ -801,8 +838,8 @@ export default function App() {
         </nav>
       </header>
 
-      {/* Main Content Workspace */}
-      <main className="flex-1 max-w-[1560px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+      {/* Main Content Workspace (Extra bottom clearance on mobile for Bottom Tab Bar) */}
+      <main className="flex-1 max-w-[1560px] w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 pb-24 lg:pb-6 space-y-3 sm:space-y-4">
         {/* DX-TV Live Fake Press Conference Stage (Always Visible Above Workspace!) */}
         <PressConferenceBanner
           press={snapshot.press}
@@ -818,16 +855,60 @@ export default function App() {
 
         {/* ==================== TAB 1: GLOBAL STOCK MARKET TERMINAL ==================== */}
         {tab === 'stocks' && activeStock && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Left Rail: World's Largest Corporations (#1 Dilly AI, #2 Dilly Gaming, #3 Dilly Deli) */}
-            <aside className="lg:col-span-3 dx-panel rounded-2xl p-3 space-y-2">
+          <div className="space-y-3 lg:space-y-0">
+            {/* Mobile-Only Horizontal Swipeable Quick-Ticker Bar (instant 1-tap switching above chart!) */}
+            <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-3 px-3">
+              {snapshot.stocks.map((st) => {
+                const selected = st.ticker === activeStock.ticker;
+                const up = st.changePct >= 0;
+                const held = profile.longs[st.ticker]?.shares || 0;
+                const shorted = profile.shorts[st.ticker]?.shares || 0;
+                return (
+                  <button
+                    key={`mchip-${st.ticker}`}
+                    type="button"
+                    onClick={() => setSelectedTicker(st.ticker)}
+                    className={`shrink-0 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
+                      selected
+                        ? 'bg-emerald-500/20 border-emerald-400/75 shadow-sm'
+                        : st.worldRank <= 3
+                          ? 'bg-amber-950/20 border-amber-500/30'
+                          : 'bg-slate-900/90 border-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1 font-mono-num text-[11px] font-black">
+                      {st.worldRank <= 3 && (
+                        <span className="px-1 rounded bg-amber-400 text-slate-950 text-[9px]">
+                          #{st.worldRank}
+                        </span>
+                      )}
+                      <span className="text-white">${st.ticker}</span>
+                      {(held > 0 || shorted > 0) && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 font-mono-num text-[10px] mt-0.5">
+                      <span className="text-slate-200 font-bold">${st.price.toFixed(0)}</span>
+                      <span className={up ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                        {up ? '+' : ''}
+                        {st.changePct.toFixed(1)}%
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+            {/* Left Rail on Desktop / Order 3 on Mobile: Full World Market Cap Rank */}
+            <aside className="order-3 lg:order-1 lg:col-span-3 dx-panel rounded-2xl p-3 space-y-2">
               <div className="flex items-center justify-between px-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
                   World Market Cap Rank
                 </span>
                 <span className="text-[10px] text-slate-400">Live 1Hz</span>
               </div>
-              <div className="space-y-1.5 max-h-[540px] overflow-y-auto pr-0.5">
+              <div className="space-y-1.5 max-h-[380px] lg:max-h-[540px] overflow-y-auto pr-0.5">
                 {snapshot.stocks.map((st) => {
                   const selected = st.ticker === activeStock.ticker;
                   const up = st.changePct >= 0;
@@ -838,8 +919,13 @@ export default function App() {
                       key={st.ticker}
                       id={`stock-row-${st.ticker}`}
                       type="button"
-                      onClick={() => setSelectedTicker(st.ticker)}
-                      className={`w-full text-left px-2.5 py-2 rounded-xl border transition cursor-pointer ${
+                      onClick={() => {
+                        setSelectedTicker(st.ticker);
+                        if (window.innerWidth < 1024) {
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                      }}
+                      className={`w-full text-left px-2.5 py-2.5 sm:py-2 rounded-xl border transition cursor-pointer ${
                         selected
                           ? 'bg-emerald-500/15 border-emerald-400/60'
                           : st.worldRank <= 3
@@ -893,39 +979,41 @@ export default function App() {
               </div>
             </aside>
 
-            {/* Center: Interactive Candlestick Chart + Level-2 Order Book + Trade Tape */}
-            <section className="lg:col-span-6 space-y-4">
-              <div className="dx-panel rounded-2xl p-4 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-2xl">{activeStock.ceoAvatar}</span>
-                      <h2 className="font-display text-xl sm:text-2xl font-black text-white">
+            {/* Center on Desktop / Order 1 on Mobile: Interactive Candlestick Chart + Level-2 Order Book + Trade Tape */}
+            <section className="order-1 lg:order-2 lg:col-span-6 space-y-3 sm:space-y-4">
+              <div className="dx-panel rounded-2xl p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+                <div className="flex items-start justify-between gap-2 sm:gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span className="text-xl sm:text-2xl">{activeStock.ceoAvatar}</span>
+                      <h2 className="font-display text-base sm:text-2xl font-black text-white leading-tight">
                         {activeStock.name}{' '}
                         <span className="font-mono-num text-emerald-400">${activeStock.ticker}</span>
                       </h2>
                       {activeStock.worldRank <= 3 && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono-num text-[10px] font-black">
-                          WORLD #{activeStock.worldRank} TITAN
+                        <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono-num text-[9px] sm:text-[10px] font-black">
+                          #{activeStock.worldRank} TITAN
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-400 mt-0.5">
-                      CEO {activeStock.ceo} · {activeStock.sector} · Market Cap{' '}
+                    <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+                      CEO {activeStock.ceo} · Cap{' '}
                       <b className="text-amber-300 font-mono-num">
                         {activeStock.marketCapB >= 1000
-                          ? `$${(activeStock.marketCapB / 1000).toFixed(2)} Trillion`
-                          : `$${activeStock.marketCapB.toFixed(0)} Billion`}
+                          ? `$${(activeStock.marketCapB / 1000).toFixed(2)}T`
+                          : `$${activeStock.marketCapB.toFixed(0)}B`}
                       </b>{' '}
-                      · Div {(activeStock.dividendYield * 100).toFixed(2)}%/90s
+                      <span className="hidden sm:inline">
+                        · {activeStock.sector} · Div {(activeStock.dividendYield * 100).toFixed(2)}%/90s
+                      </span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div id="dx-active-price" className="font-mono-num text-2xl sm:text-3xl font-black text-white">
+                  <div className="text-right shrink-0">
+                    <div id="dx-active-price" className="font-mono-num text-xl sm:text-3xl font-black text-white">
                       ${activeStock.price.toFixed(2)}
                     </div>
                     <div
-                      className={`font-mono-num text-xs font-extrabold inline-flex items-center gap-1 ${
+                      className={`font-mono-num text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 ${
                         activeStock.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
                       }`}
                     >
@@ -935,7 +1023,7 @@ export default function App() {
                         <TrendingDown className="w-3.5 h-3.5" />
                       )}
                       {activeStock.changePct >= 0 ? '+' : ''}
-                      {activeStock.changePct.toFixed(2)}% Session
+                      {activeStock.changePct.toFixed(2)}%
                     </div>
                   </div>
                 </div>
@@ -947,9 +1035,31 @@ export default function App() {
                 />
               </div>
 
+              {/* Mobile Toggle for Order Book / Live Tape (saves vertical scroll on phones) */}
+              <div className="sm:hidden grid grid-cols-2 gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-xs font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => setMobileBookTab('book')}
+                  className={`py-2 rounded-lg cursor-pointer ${
+                    mobileBookTab === 'book' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                  }`}
+                >
+                  Level-2 Book
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileBookTab('tape')}
+                  className={`py-2 rounded-lg cursor-pointer ${
+                    mobileBookTab === 'tape' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                  }`}
+                >
+                  Live Tape ({snapshot.tape.length})
+                </button>
+              </div>
+
               {/* Level-2 Order Book + Live Trade Tape */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="dx-panel rounded-2xl p-3.5 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div className={`${mobileBookTab === 'book' ? 'block' : 'hidden'} sm:block dx-panel rounded-2xl p-3.5 space-y-2`}>
                   <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
                     Level-2 Order Book · ${activeStock.ticker}
                   </div>
@@ -980,7 +1090,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="dx-panel rounded-2xl p-3.5 space-y-2">
+                <div className={`${mobileBookTab === 'tape' ? 'block' : 'hidden'} sm:block dx-panel rounded-2xl p-3.5 space-y-2`}>
                   <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
                     Live Exchange Tape
                   </div>
@@ -1013,21 +1123,21 @@ export default function App() {
               </div>
             </section>
 
-            {/* Right Desk: Institutional Order Ticket (Long, Sell, Short, Leverage) */}
-            <aside className="lg:col-span-3 dx-panel rounded-2xl p-4 space-y-4">
+            {/* Right Desk on Desktop / Order 2 on Mobile: Institutional Order Ticket */}
+            <aside className="order-2 lg:order-3 lg:col-span-3 dx-panel rounded-2xl p-3.5 sm:p-4 space-y-3.5 sm:space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-base text-white">Order Ticket</h3>
                 <span className="font-mono-num text-xs text-emerald-400 font-bold">${activeStock.ticker}</span>
               </div>
 
-              <div className="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[11px] font-black">
+              <div className="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs sm:text-[11px] font-black">
                 {(['BUY', 'SELL', 'SHORT', 'COVER'] as OrderMode[]).map((m) => (
                   <button
                     key={m}
                     id={`order-mode-${m}`}
                     type="button"
                     onClick={() => setOrderMode(m)}
-                    className={`py-1.5 rounded-lg cursor-pointer transition ${
+                    className={`py-2.5 sm:py-1.5 rounded-lg cursor-pointer transition ${
                       orderMode === m
                         ? m === 'BUY' || m === 'COVER'
                           ? 'bg-emerald-500 text-slate-950'
@@ -1040,28 +1150,53 @@ export default function App() {
                 ))}
               </div>
 
-              {/* Share Quantity */}
-              <div className="space-y-1.5">
+              {/* Share Quantity (16px font on mobile prevents iOS Safari auto-zoom!) */}
+              <div className="space-y-2">
                 <label className="block text-[10px] uppercase font-bold text-slate-400">Shares</label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={5000}
                   value={shareQty}
                   onChange={(e) => setShareQty(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-sm font-bold text-white"
+                  className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-base sm:text-sm font-bold text-white"
                 />
-                <div className="grid grid-cols-4 gap-1.5 text-[11px] font-mono-num">
+                <div className="grid grid-cols-5 gap-1.5 text-xs sm:text-[11px] font-mono-num">
                   {[1, 10, 50, 100].map((q) => (
                     <button
                       key={q}
                       type="button"
                       onClick={() => setShareQty(q)}
-                      className="py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold cursor-pointer"
+                      className="py-2 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold cursor-pointer"
                     >
                       {q}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (orderMode === 'SELL') {
+                        setShareQty(Math.max(1, myLong?.shares || 1));
+                      } else if (orderMode === 'COVER') {
+                        setShareQty(Math.max(1, myShort?.shares || 1));
+                      } else if (orderMode === 'SHORT') {
+                        setShareQty(
+                          Math.max(
+                            1,
+                            Math.min(5000, Math.floor((profile.cash * leverage) / Math.max(0.01, activeStock.price))),
+                          ),
+                        );
+                      } else {
+                        setShareQty(
+                          Math.max(1, Math.min(5000, Math.floor(profile.cash / Math.max(0.01, activeStock.price)))),
+                        );
+                      }
+                    }}
+                    className="py-2 sm:py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-300 font-black cursor-pointer"
+                  >
+                    MAX
+                  </button>
                 </div>
               </div>
 
@@ -1078,7 +1213,7 @@ export default function App() {
                         key={lv}
                         type="button"
                         onClick={() => setLeverage(lv)}
-                        className={`py-1.5 rounded-lg font-extrabold cursor-pointer ${
+                        className={`py-2.5 sm:py-1.5 rounded-lg font-extrabold cursor-pointer ${
                           leverage === lv
                             ? 'bg-amber-400 text-slate-950'
                             : 'bg-slate-900 border border-slate-700 text-slate-300'
@@ -1125,7 +1260,7 @@ export default function App() {
                 type="button"
                 id="btn-submit-order"
                 onClick={() => executeStockOrder(activeStock.ticker, orderMode, shareQty, leverage)}
-                className={`w-full py-3 rounded-xl font-display font-black text-sm tracking-wide cursor-pointer transition ${
+                className={`w-full py-3.5 sm:py-3 rounded-xl font-display font-black text-sm tracking-wide cursor-pointer transition min-h-[48px] ${
                   orderMode === 'BUY' || orderMode === 'COVER'
                     ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 hover:brightness-110'
                     : 'bg-gradient-to-r from-rose-600 to-pink-500 text-white hover:brightness-110'
@@ -1173,6 +1308,7 @@ export default function App() {
                 </div>
               )}
             </aside>
+            </div>
           </div>
         )}
 
@@ -1509,7 +1645,7 @@ export default function App() {
                       type="text"
                       value={profile.name}
                       onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value.slice(0, 26) }))}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                      className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950 border border-slate-700 text-base sm:text-sm text-white"
                     />
                   </div>
                   <div className="sm:col-span-5">
@@ -1520,7 +1656,7 @@ export default function App() {
                       type="text"
                       value={profile.serverUrl}
                       onChange={(e) => setProfile((p) => ({ ...p, serverUrl: e.target.value }))}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-sm text-white"
+                      className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-base sm:text-sm text-white"
                     />
                   </div>
                   <div className="sm:col-span-3 flex items-end">
@@ -1528,7 +1664,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={disconnectRust}
-                        className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer"
+                        className="w-full py-2.5 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer min-h-[42px]"
                       >
                         Disconnect
                       </button>
@@ -1537,7 +1673,7 @@ export default function App() {
                         type="button"
                         id="btn-dx-connect"
                         onClick={() => connectRust()}
-                        className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black cursor-pointer"
+                        className="w-full py-2.5 sm:py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black cursor-pointer min-h-[42px]"
                       >
                         Connect Rust WS
                       </button>
@@ -1552,7 +1688,7 @@ cargo run --release -- 8087`}
               </div>
 
               {/* Account Portfolio Summary */}
-              <div className="dx-panel rounded-2xl p-5 space-y-3">
+              <div className="dx-panel rounded-2xl p-4 sm:p-5 space-y-3">
                 <h3 className="font-display font-bold text-base text-white">Account Statement</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono-num">
                   <div className="dx-card rounded-xl p-3">
@@ -1594,14 +1730,14 @@ cargo run --release -- 8087`}
                   {leaderboard.slice(0, 7).map((r, i) => (
                     <div
                       key={`${r.name}-${i}`}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-xs"
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-xs"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-num font-black text-amber-400 w-5">#{i + 1}</span>
-                        <span className="font-bold text-white">{r.name}</span>
-                        <span className="text-[10px] text-slate-400">{r.rankTitle}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono-num font-black text-amber-400 w-5 shrink-0">#{i + 1}</span>
+                        <span className="font-bold text-white truncate">{r.name}</span>
+                        <span className="text-[10px] text-slate-400 hidden sm:inline truncate">{r.rankTitle}</span>
                       </div>
-                      <span className="font-mono-num font-extrabold text-emerald-300">
+                      <span className="font-mono-num font-extrabold text-emerald-300 shrink-0">
                         {formatUsd(r.netWorth)}
                       </span>
                     </div>
@@ -1641,13 +1777,14 @@ cargo run --release -- 8087`}
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Shout to the trading pit…"
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                    className="flex-1 px-3 py-2 sm:py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-base sm:text-xs text-white min-w-0"
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 cursor-pointer"
+                    aria-label="Send message"
+                    className="px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-400 text-slate-950 cursor-pointer shrink-0"
                   >
-                    <Send className="w-3.5 h-3.5" />
+                    <Send className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   </button>
                 </form>
               </div>
@@ -1656,12 +1793,62 @@ cargo run --release -- 8087`}
         )}
       </main>
 
-      {/* Floating Notification Toasts */}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none">
+      {/* Native-Style Fixed Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-800/90 bg-[#050914]/96 backdrop-blur-xl px-2 pt-1.5 pb-safe"
+      >
+        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+          {(
+            [
+              ['stocks', 'Market', BarChart3, null],
+              ['kalshi', 'DillyCast', Sparkles, snapshot.predictions.length],
+              ['ventures', 'IPOs', Building2, snapshot.ventures.some((v) => v.isLivePlayer) ? 'LIVE' : snapshot.ventures.length],
+              ['pit', 'Pit', Trophy, null],
+            ] as const
+          ).map(([id, label, Icon, badge]) => {
+            const active = tab === id;
+            return (
+              <button
+                key={`mob-${id}`}
+                id={`dx-mob-tab-${id}`}
+                type="button"
+                onClick={() => {
+                  setTab(id);
+                  window.scrollTo(0, 0);
+                }}
+                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-extrabold transition cursor-pointer min-h-[48px] ${
+                  active
+                    ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-400/35'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Icon className={`w-4 h-4 mb-0.5 ${active ? 'text-emerald-400' : 'text-slate-400'}`} />
+                <span>{label}</span>
+                {badge !== null && (
+                  <span
+                    className={`absolute top-1 right-2 px-1 rounded-full font-mono-num text-[8px] font-black leading-tight ${
+                      badge === 'LIVE'
+                        ? 'bg-emerald-400 text-slate-950'
+                        : 'bg-slate-800 text-amber-300 border border-slate-700'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Floating Notification Toasts (Positioned cleanly above mobile bottom bar, tap to dismiss) */}
+      <div className="fixed bottom-20 inset-x-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 flex flex-col gap-2 sm:max-w-xs sm:w-full pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`px-3.5 py-2.5 rounded-xl border shadow-2xl backdrop-blur-md text-xs ${
+            onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+            className={`pointer-events-auto cursor-pointer px-3.5 py-2.5 rounded-xl border shadow-2xl backdrop-blur-md text-xs ${
               t.tone === 'gold'
                 ? 'bg-[#1c1404]/95 border-amber-400/60 text-amber-100'
                 : t.tone === 'rose'

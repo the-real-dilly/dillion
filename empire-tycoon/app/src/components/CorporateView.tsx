@@ -87,7 +87,7 @@ export const CorporateView: React.FC = () => {
                 onChange={(e) => setCorpNameInput(e.target.value)}
                 placeholder="Holding Company Name"
                 maxLength={40}
-                className="bg-[#070b14] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400 min-w-[220px]"
+                className="w-full sm:w-auto bg-[#070b14] border border-slate-700 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-emerald-400 sm:min-w-[220px]"
               />
               <button
                 type="button"
