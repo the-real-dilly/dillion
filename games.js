@@ -9,15 +9,15 @@ const bestOf = (H, k) => H.store.get("games", {})[k];
 /* ---------- hub ---------- */
 V.games = H => {
   const g = [
-    ["dillyexchange", "Dilly Exchange (DX)", "Live Global Stock Exchange & DillyCast Prediction Arena — Trade #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) & #3 Dilly Deli ($DELI), watch DX-TV Fake Press Conferences, bet YES/NO contracts & buy shares in live Empire Tycoon players on a dedicated Rust backend.", "📈", "dilly-exchange/index.html"],
+    ["dillyexchange", "Dilly Exchange (DX) — Stock Market", "FLAGSHIP · Live Global Stock Exchange & DillyCast Prediction Arena — Trade #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) & #3 Dilly Deli ($DELI), watch DX-TV Fake Press Conferences, bet YES/NO contracts & buy shares in live Empire Tycoon players.", "📈", "dilly-exchange/index.html", "FLAGSHIP"],
+    ["dgm", "Dilly Gone Mad", "FLAGSHIP · Cinematic 3D open-world action across Los Pepinos & Tomato Island — supercars, jets, aircraft carrier, war train, submarine, story campaign & Rust multiplayer.", "🎬", "dilly-gone-mad.html#play", "FLAGSHIP"],
+    ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Rust Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html", "CLOUD"],
     ["imperiumroyale", "Imperium Royale", "Clash Royale of Rome — 16 illustrated Roman Face Cards, twin-bridge Colosseum arena, tactical AI Legates & authoritative Rust WebSocket 1v1 PvP.", "⚔️", "rome-royale/index.html"],
-    ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Rust Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html"],
     ["lastzone", "Dillion: Last Zone", "3D Battle Royale (Solo & Trios) — 12 guns, vehicles, Buy Stations, Contracts, UAVs, Airstrikes & The Pit 1v1.", "🪂", "last-zone.html"],
     ["dillystrike", "Dilly Strike", "CS:GO + Valorant-style 3D tactical FPS with buy menu, abilities, tactical bots & Rust WebSocket multiplayer.", "🎯", "dilly-strike/index.html"],
     ["dillyverse", "DillyVerse", "Build. Explore. Survive. — 3D voxel sandbox survival, crafting, biomes, caves, creatures & multiplayer.", "🧊", "dillyverse/index.html"],
     ["dillyfortress", "Dilly Fortress", "Tactical tower defense — 3 maps, 6 upgradeable turrets, commander abilities, boss waves & endless mode.", "🏰", "dilly-fortress/index.html"],
-    ["dgm", "Dilly Gone Mad", "Out now · cinematic 3D open-world driving through Los Pepinos.", "🎬", "dilly-gone-mad.html?v=20261201234445#play"],
-    ["dilly", "Dilly Goes Wild", "Steal cars, bonk for cash, outrun the cops. A top-down city romp starring Dilly the pickle.", "🥒", "dilly-goes-wild.html?v=20261201234445"],
+    ["dilly", "Dilly Goes Wild", "Steal cars, bonk for cash, outrun the cops. A top-down city romp starring Dilly the pickle.", "🥒", "dilly-goes-wild.html#play"],
     ["crossword", "Mini Crossword", "A 5×5 cosmic crossword. A new grid each day.", "✚"],
     ["scramble", "Orbit Scramble", "Unjumble five space words before the clock runs out.", "🌀"],
     ["rescue", "Rover Rescue", "Guess the word before the rover runs out of oxygen.", "🤖"],
@@ -25,7 +25,7 @@ V.games = H => {
     ["hilo", "Higher or Lower", "Which world is bigger? Which sits farther from the Sun?", "⚖"],
     ["party", "Rocket Relay", "Name answers fast — don't let the rocket blow up.", "🚀"]
   ];
-  H.app.innerHTML = `<h1>Games</h1><p class="sub">more ways to spend a Sol</p>${g.map(([id, n, d, ic, href]) => `<a class="card pack link" href="${href || "#/" + id}"><div><h3><span class="ic">${ic}</span> ${n}${href ? ' <span class="tag">NEW</span>' : ""}</h3><p>${d}</p></div><b class="t-dillion">${bestOf(H, id) != null ? "best " + bestOf(H, id) : "play"}</b></a>`).join("")}`;
+  H.app.innerHTML = `<h1>Games</h1><p class="sub">Flagships: Dilly Exchange (Stock Market) &amp; Dilly Gone Mad · plus the full Dilly Gaming arcade</p>${g.map(([id, n, d, ic, href, badge]) => `<a class="card pack link" href="${href || "#/" + id}"><div><h3><span class="ic">${ic}</span> ${n}${badge ? ` <span class="tag">${badge}</span>` : ""}</h3><p>${d}</p></div><b class="t-dillion">${bestOf(H, id) != null ? "best " + bestOf(H, id) : "play"}</b></a>`).join("")}`;
 };
 
 /* ---------- crossword ---------- */

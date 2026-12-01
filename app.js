@@ -59,21 +59,66 @@ views.home = () => {
   <section class="dg-hero">
     <div class="dg-hero-glow" aria-hidden="true"></div>
     <img class="dg-hero-logo" src="img/dilly-gaming-logo.png" alt="Dilly Gaming">
-    <div class="dg-pill">INDEPENDENT BROWSER GAME STUDIO</div>
+    <div class="dg-pill">★ FLAGSHIPS: DILLY EXCHANGE STOCK MARKET &amp; DILLY GONE MAD</div>
     <h1>Next-Gen Browser Games.<br><em>Zero Downloads.</em></h1>
-    <p class="dg-lede">Dilly Gaming builds fast, original 3D open-world, voxel sandbox, and tycoon experiences that launch instantaneously in any desktop browser.</p>
+    <p class="dg-lede">Home of our two flagship experiences — <strong>Dilly Exchange (DX)</strong>, our live global stock market &amp; DillyCast arena, and <strong>Dilly Gone Mad</strong>, our 3D open-world action epic across Los Pepinos &amp; Tomato Island — plus 7 more instant-play worlds.</p>
     <div class="dg-hero-actions">
-      <a class="btn big" href="#dg-catalog">▶ Explore Games</a>
-      <a class="btn ghost" href="dilly-exchange/index.html">📈 Launch Dilly Exchange (DX)</a>
+      <a class="btn big" href="dilly-exchange/index.html">📈 Play Dilly Exchange (Stock Market)</a>
+      <a class="btn big" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#090c12;border-color:#fca5a5" href="dilly-gone-mad.html#play">🎬 Play Dilly Gone Mad</a>
+      <a class="btn ghost" href="#dg-catalog">▼ More Games</a>
     </div>
     <div class="dg-stats">
-      <div><strong>9</strong><span>Flagship Titles</span></div>
-      <div><strong>0 MB</strong><span>Instant Play</span></div>
+      <div><strong>2</strong><span>Flagship Titles</span></div>
+      <div><strong>9</strong><span>Total Studio Worlds</span></div>
       <div><strong>Dilly ID</strong><span>Multi-Device Cloud</span></div>
-      <div><strong>100%</strong><span>Free to Play</span></div>
+      <div><strong>0 MB</strong><span>Instant Play</span></div>
     </div>
     <div style="margin-top:16px;padding:10px 14px;border-radius:12px;background:rgba(16,185,129,0.10);border:1px solid rgba(52,211,153,0.32);font-size:13px;line-height:1.45;max-width:760px;margin-inline:auto;color:#d1fae5">
       <strong>☁️ Dilly ID Multi-Device Accounts (Spring Boot Cloud):</strong> Sign in once to sync your <strong>Empire Tycoon</strong> empire &amp; <strong>Dilly Exchange (DX)</strong> portfolio across phones, tablets &amp; desktop. <span style="color:#fcd34d;font-weight:700">Other Dilly Gaming titles — Coming Soon!</span>
+    </div>
+  </section>
+
+  <section id="dg-flagships" class="dg-section">
+    <div class="dg-sec-head">
+      <div>
+        <p class="dg-kicker">★ STUDIO SPOTLIGHT</p>
+        <h2>Our Two Flagship Titles</h2>
+      </div>
+      <a class="btn small ghost" href="#dg-catalog">Explore All 9 Worlds ↓</a>
+    </div>
+
+    <div class="dg-flagship-grid">
+      <article class="dg-game featured">
+        <a class="dg-shot" href="dilly-exchange/index.html">
+          <img src="img/dilly-exchange.jpg" width="1280" height="720" alt="Dilly Exchange live stock market, DillyCast prediction arena, and DX-TV press conferences">
+          <span class="dg-badge gold">★ FLAGSHIP #1 · STOCK MARKET · DILLYCAST · MULTI-DEVICE CLOUD</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">FLAGSHIP STOCK MARKET · #1 Dilly AI ($DLAI) · #2 Dilly Gaming ($DLYG) · #3 Dilly Deli ($DELI) · DillyCast</div>
+          <h3>DILLY EXCHANGE (DX)</h3>
+          <p>Our flagship real-time stock exchange &amp; prediction market. Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO contracts, buy into live Empire Tycoon IPOs, and sync your portfolio across mobile &amp; desktop with Dilly ID.</p>
+          <div class="dg-actions">
+            <a class="btn big" href="dilly-exchange/index.html">📈 Launch Stock Market</a>
+            <a class="btn ghost small" href="empire-tycoon/index.html">🏛️ Open Empire Tycoon</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game featured">
+        <a class="dg-shot" href="dilly-gone-mad.html#play">
+          <img src="img/dilly-gone-mad.jpg" width="960" height="430" alt="Dilly Gone Mad flagship 3D open-world action across Los Pepinos and Tomato Island">
+          <span class="dg-badge gold">★ FLAGSHIP #2 · 3D OPEN-WORLD ACTION · STORY + MULTIPLAYER</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">FLAGSHIP 3D OPEN WORLD · Los Pepinos &amp; Tomato Island · Jets, Carrier, War Train &amp; Rust MP</div>
+          <h3>DILLY GONE MAD</h3>
+          <p>Our flagship cinematic 3D open-world sandbox across sunset-lit Los Pepinos and fortified Tomato Island. Steal supercars, launch F-14s &amp; F-22s off the aircraft carrier, commandeer the armored war train and stealth submarine, survive the Tomato Island nuclear story campaign, and play live with friends via the Rust multiplayer server.</p>
+          <div class="dg-actions">
+            <a class="btn big" href="dilly-gone-mad.html#play">▶ Play Dilly Gone Mad</a>
+            <a class="btn ghost small" href="dilly-gone-mad.html#trailer">🎬 Watch Trailer</a>
+          </div>
+        </div>
+      </article>
     </div>
   </section>
 
@@ -81,35 +126,19 @@ views.home = () => {
     <div class="dg-sec-head">
       <div>
         <p class="dg-kicker">STUDIO CATALOG</p>
-        <h2>Flagship Worlds</h2>
+        <h2>More Dilly Gaming Worlds</h2>
       </div>
       <a class="btn small ghost" href="#/games">View Full Arcade →</a>
     </div>
 
     <div class="dg-grid">
-      <article class="dg-game featured">
-        <a class="dg-shot" href="dilly-exchange/index.html">
-          <img src="img/dilly-exchange.jpg" width="1280" height="720" alt="Dilly Exchange live stock market, DillyCast prediction arena, and DX-TV press conferences">
-          <span class="dg-badge gold">STOCK EXCHANGE · DILLYCAST · MULTI-DEVICE CLOUD</span>
-        </a>
-        <div class="dg-body">
-          <div class="dg-meta">#1 Dilly AI ($DLAI) · #2 Dilly Gaming ($DLYG) · #3 Dilly Deli ($DELI) · DillyCast · Dilly ID Cloud Sync</div>
-          <h3>DILLY EXCHANGE (DX)</h3>
-          <p>Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO contracts, buy into live Empire Tycoon IPOs, and sync your portfolio across phone &amp; desktop with Dilly ID.</p>
-          <div class="dg-actions">
-            <a class="btn big" href="dilly-exchange/index.html">📈 Launch Terminal</a>
-            <a class="btn ghost small" href="empire-tycoon/index.html">🏛️ Open Empire Tycoon</a>
-          </div>
-        </div>
-      </article>
-
       <article class="dg-game">
         <a class="dg-shot" href="empire-tycoon/index.html">
           <img src="img/empire-tycoon.jpg" width="1280" height="720" loading="lazy" alt="Empire Tycoon 3D idle business simulator">
-          <span class="dg-badge gold">3D IDLE BUSINESS SIM · MULTI-DEVICE CLOUD</span>
+          <span class="dg-badge">3D IDLE BUSINESS SIM · DILLY ID CLOUD</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Dilly Exchange IPOs · Dilly ID Cloud Save</div>
+          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Dilly Exchange IPOs · Multi-Device Sync</div>
           <h3>EMPIRE TYCOON</h3>
           <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a Three.js 3D metropolis rise across 8 districts, gild franchises ×7.77 in the Empire Points Vault, auto-IPO live onto Dilly Exchange, and seamlessly continue your empire across mobile &amp; desktop with Dilly ID.</p>
           <div class="dg-actions">
@@ -121,7 +150,7 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="rome-royale/index.html">
           <img src="img/rome-royale.jpg" width="1280" height="720" loading="lazy" alt="Imperium Royale Roman Clash card arena game">
-          <span class="dg-badge gold">CLASH OF ROME · RUST PvP</span>
+          <span class="dg-badge">CLASH OF ROME · RUST PvP</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">16 Illustrated Roman Face Cards · Single-Player AI &amp; Authoritative Rust WebSocket 1v1</div>
@@ -136,7 +165,7 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="dilly-strike/index.html">
           <img src="img/dilly-strike.png" width="1280" height="800" loading="lazy" alt="Dilly Strike 3D tactical FPS">
-          <span class="dg-badge gold">3D TACTICAL FPS</span>
+          <span class="dg-badge">3D TACTICAL FPS</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">CS:GO + Valorant Style · Rust WebSocket Multiplayer</div>
@@ -152,7 +181,7 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="dillyverse/index.html">
           <img src="img/dillyverse.png" width="1280" height="800" loading="lazy" alt="DillyVerse 3D voxel sandbox survival world">
-          <span class="dg-badge gold">3D SANDBOX</span>
+          <span class="dg-badge">3D SANDBOX</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">Voxel Survival · Creative · Rust Multiplayer</div>
@@ -167,7 +196,7 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="dilly-fortress/index.html">
           <img src="img/dilly-fortress.png" width="1280" height="800" loading="lazy" alt="Dilly Fortress tactical tower defense">
-          <span class="dg-badge gold">NEW · TOWER DEFENSE</span>
+          <span class="dg-badge">TOWER DEFENSE</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">Tactical Strategy · 3 Maps · Boss Waves</div>
@@ -180,17 +209,17 @@ views.home = () => {
       </article>
 
       <article class="dg-game">
-        <a class="dg-shot" href="dilly-gone-mad.html#play">
-          <img src="img/dilly-gone-mad.jpg" width="960" height="430" loading="lazy" alt="Dilly Gone Mad open-world 3D city driving">
-          <span class="dg-badge">OUT NOW · 3D OPEN WORLD</span>
+        <a class="dg-shot" href="last-zone.html">
+          <img src="img/last-zone/01_title.jpg" width="1280" height="720" loading="lazy" alt="DILLION: LAST ZONE Battle Royale">
+          <span class="dg-badge">3D BATTLE ROYALE</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">3D Open-World Action · Los Pepinos</div>
-          <h3>Dilly Gone Mad</h3>
-          <p>Cinematic 3D open-world driving through sunset-lit Los Pepinos. Steal any car, outrun police pursuits, hit stunt ramps, and explore the full interactive map.</p>
+          <div class="dg-meta">3D Battle Royale · Solo &amp; Trios Squads</div>
+          <h3>Dillion: Last Zone</h3>
+          <p>Drop over Zone Nine off Los Pepinos with 12 weapons, drivable vehicles, Buy Stations, Contracts, UAVs, Precision Airstrikes, and The Pit 1v1 second-chance arena.</p>
           <div class="dg-actions">
-            <a class="btn" href="dilly-gone-mad.html#play">▶ Play Now</a>
-            <a class="btn ghost small" href="dilly-gone-mad.html#trailer">Trailer</a>
+            <a class="btn" href="last-zone.html">▶ Play Now</a>
+            <a class="btn ghost small" href="last-zone-preview.html">Showcase</a>
           </div>
         </div>
       </article>
@@ -207,22 +236,6 @@ views.home = () => {
           <div class="dg-actions">
             <a class="btn" href="dilly-goes-wild.html#play">▶ Play Now</a>
             <a class="btn ghost small" href="dilly-goes-wild.html#trailer">Trailer</a>
-          </div>
-        </div>
-      </article>
-
-      <article class="dg-game">
-        <a class="dg-shot" href="last-zone.html">
-          <img src="img/last-zone/01_title.jpg" width="1280" height="720" loading="lazy" alt="DILLION: LAST ZONE Battle Royale">
-          <span class="dg-badge">OUT NOW</span>
-        </a>
-        <div class="dg-body">
-          <div class="dg-meta">3D Battle Royale · Solo &amp; Trios Squads</div>
-          <h3>Dillion: Last Zone</h3>
-          <p>Drop over Zone Nine off Los Pepinos with 12 weapons, drivable vehicles, Buy Stations, Contracts, UAVs, Precision Airstrikes, and The Pit 1v1 second-chance arena.</p>
-          <div class="dg-actions">
-            <a class="btn" href="last-zone.html">▶ Play Now</a>
-            <a class="btn ghost small" href="last-zone-preview.html">Showcase</a>
           </div>
         </div>
       </article>
