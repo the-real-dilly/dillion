@@ -11,6 +11,7 @@ import { ResearchView } from './components/ResearchView';
 import { AchievementsView } from './components/AchievementsView';
 import { PrestigeView } from './components/PrestigeView';
 import { OfflineModal, SaveSettingsModal, ToastStack } from './components/ModalsAndToasts';
+import { FxLayer } from './components/FxLayer';
 import { useGameStore } from './store/useGameStore';
 
 // Lazy-load 3D Three.js Metropolis and Space Solar System chunks for crisp initial load
@@ -111,6 +112,7 @@ export const App: React.FC = () => {
       <OfflineModal />
       <SaveSettingsModal />
       <ToastStack />
+      <FxLayer />
     </div>
   );
 };

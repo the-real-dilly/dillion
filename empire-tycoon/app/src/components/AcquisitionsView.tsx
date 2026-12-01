@@ -4,6 +4,7 @@ import { COMPETITORS } from '../data/corporations';
 import { D, Decimal, formatMoney, formatPercent, formatRate } from '../engine/decimal';
 import { getCompetitorAskPrice } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
+import { emitFxFromElement } from './FxLayer';
 
 export const AcquisitionsView: React.FC = () => {
   const game = useGameStore((s) => s.game);
@@ -124,7 +125,11 @@ export const AcquisitionsView: React.FC = () => {
                     <button
                       type="button"
                       disabled={!canNegotiate}
-                      onClick={() => negotiateCompetitor(c.id)}
+                      onClick={(e) => {
+                        if (negotiateCompetitor(c.id)) {
+                          emitFxFromElement(e.currentTarget, { label: '-5% DEAL', tone: 'sky', count: 8 });
+                        }
+                      }}
                       className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-45 text-xs font-semibold text-sky-300 inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Scale className="w-3.5 h-3.5" />
@@ -140,7 +145,11 @@ export const AcquisitionsView: React.FC = () => {
                     <button
                       type="button"
                       disabled={cash.lt(share10Cost)}
-                      onClick={() => buyCompetitorShares(c.id, 10)}
+                      onClick={(e) => {
+                        if (buyCompetitorShares(c.id, 10)) {
+                          emitFxFromElement(e.currentTarget, { label: '+10% STAKE', tone: 'emerald', count: 10 });
+                        }
+                      }}
                       className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-45 text-xs font-mono-num font-semibold text-emerald-300 inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Percent className="w-3 h-3" />
@@ -152,7 +161,11 @@ export const AcquisitionsView: React.FC = () => {
                     type="button"
                     id={`acquire-${c.id}`}
                     disabled={cash.lt(askPrice)}
-                    onClick={() => acquireCompetitor(c.id)}
+                    onClick={(e) => {
+                      if (acquireCompetitor(c.id)) {
+                        emitFxFromElement(e.currentTarget, { label: 'ACQUIRED!', tone: 'gold', count: 18 });
+                      }
+                    }}
                     className="btn-gold w-full py-2 rounded-xl text-xs font-mono-num cursor-pointer"
                   >
                     Acquire {remaining}% Full Control — {formatMoney(askPrice)}

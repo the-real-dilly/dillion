@@ -5,6 +5,7 @@ import { D, formatDuration, formatMoney } from '../engine/decimal';
 import { computeGlobalModifiers } from '../engine/economy';
 import type { ResearchCategory } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
+import { emitFxFromElement } from './FxLayer';
 
 export const ResearchView: React.FC = () => {
   const [catFilter, setCatFilter] = useState<ResearchCategory | 'all'>('all');
@@ -150,7 +151,7 @@ export const ResearchView: React.FC = () => {
                           </div>
                           <div className="h-2 rounded-full bg-slate-900 overflow-hidden">
                             <div
-                              className="h-full bg-sky-400 rounded-full transition-all duration-150"
+                              className="h-full bg-gradient-to-r from-sky-500 to-cyan-300 progress-sheen rounded-full transition-all duration-150"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -160,7 +161,15 @@ export const ResearchView: React.FC = () => {
                           type="button"
                           id={`research-${tech.id}`}
                           disabled={!canStart}
-                          onClick={() => startResearch(tech.id)}
+                          onClick={(e) => {
+                            if (startResearch(tech.id)) {
+                              emitFxFromElement(e.currentTarget, {
+                                label: 'R&D STARTED',
+                                tone: 'sky',
+                                count: 10,
+                              });
+                            }
+                          }}
                           className="btn-emerald w-full py-2 rounded-lg text-xs font-mono-num cursor-pointer"
                         >
                           {!slotFree && prereqsMet

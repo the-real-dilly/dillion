@@ -58,9 +58,9 @@ export const GlobalMapView: React.FC = () => {
             <path d="M61,9 L87,11 L90,23 L78,28 L66,25 L62,17 Z" fill="#132238" stroke="#233754" strokeWidth="0.35" />
             <path d="M77,31 L89,31 L91,39 L81,41 L76,36 Z" fill="#132238" stroke="#233754" strokeWidth="0.35" />
 
-            {/* Trade corridor arcs between unlocked regions */}
+            {/* Trade corridor arcs + animated trade packets between unlocked regions */}
             {REGIONS.map((a, i) =>
-              REGIONS.slice(i + 1).map((b) => {
+              REGIONS.slice(i + 1).map((b, j) => {
                 const both = game.regions[a.id]?.unlocked && game.regions[b.id]?.unlocked;
                 if (!both) return null;
                 const ax = a.mapX;
@@ -69,21 +69,27 @@ export const GlobalMapView: React.FC = () => {
                 const by = (b.mapY / 100) * 48;
                 const mx = (ax + bx) / 2;
                 const my = Math.min(ay, by) - 4;
+                const pathD = `M${ax},${ay} Q${mx},${my} ${bx},${by}`;
+                const dur = `${3.4 + ((i + j) % 4) * 0.7}s`;
                 return (
-                  <path
-                    key={`${a.id}-${b.id}`}
-                    d={`M${ax},${ay} Q${mx},${my} ${bx},${by}`}
-                    fill="none"
-                    stroke="#10b981"
-                    strokeOpacity="0.45"
-                    strokeWidth="0.35"
-                    strokeDasharray="1.2 1"
-                  />
+                  <g key={`${a.id}-${b.id}`}>
+                    <path
+                      d={pathD}
+                      fill="none"
+                      stroke="#10b981"
+                      strokeOpacity="0.45"
+                      strokeWidth="0.35"
+                      strokeDasharray="1.2 1"
+                    />
+                    <circle r="0.65" fill="#facc15" opacity="0.9">
+                      <animateMotion dur={dur} repeatCount="indefinite" path={pathD} />
+                    </circle>
+                  </g>
                 );
               }),
             )}
 
-            {/* Interactive Region Markers */}
+            {/* Interactive Region Markers with Animated Radar Pulses */}
             {REGIONS.map((r) => {
               const rt = game.regions[r.id];
               const unlocked = !!rt?.unlocked;
@@ -97,13 +103,26 @@ export const GlobalMapView: React.FC = () => {
                   className="cursor-pointer"
                 >
                   {unlocked && (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={sel ? 3.2 : 2.3}
-                      fill={r.accent}
-                      fillOpacity="0.22"
-                    />
+                    <>
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={sel ? 3.2 : 2.3}
+                        fill={r.accent}
+                        fillOpacity="0.2"
+                      />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r="1.5"
+                        fill="none"
+                        stroke={r.accent}
+                        strokeWidth="0.28"
+                      >
+                        <animate attributeName="r" from="1.5" to="5.2" dur="2.4s" repeatCount="indefinite" />
+                        <animate attributeName="opacity" from="0.75" to="0" dur="2.4s" repeatCount="indefinite" />
+                      </circle>
+                    </>
                   )}
                   <circle
                     cx={cx}
