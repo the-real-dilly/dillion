@@ -1,6 +1,6 @@
 // =====================================================================
 // DILLY GONE MAD — HIGH-DETAIL ENEMY FORCE MODELS (shared kit)
-//  Used by dgm-battle.js (Invasion Mode) and dgm-piss-nuke.js (Operation Last Light storyline).
+//  Used by dgm-battle.js (Invasion Mode) and dgm-piss-nuke.js (Operation Red Giant storyline).
 //  Lofted/extruded silhouettes + procedural camo, hull & deck textures:
 //   TR-90 Pomodoro, TBR-82, Rattomato infantry, Salsa landing craft,
 //   Tk-35 Flankenstein, Tk-57 Phantomato, Saucepan DDG, Octomato-class TMK-28,

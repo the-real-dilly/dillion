@@ -1,28 +1,30 @@
 // =====================================================================
-// DILLY GONE MAD — TOMATO ISLAND ("ISLA TOMATOGRAD"), CHERNOBYL-STYLE
-// TOMATOBYL REACTOR #4 & PLAYABLE AMPHIBIOUS ISLAND INVASION MODE
-//  - Permanent 3D fortified city-island out across the Pacific Ocean
+// DILLY GONE MAD — TOMATO ISLAND ("ISLA TOMATOGRAD"), RED VINE POWER
+// STATION & PLAYABLE AMPHIBIOUS ISLAND INVASION MODE
+//  - Permanent 3D fortified city-island out across the ocean
 //    (center x=760, z=1420), clearly visible in the distance from
 //    Pepino Beach, Pepino Pier & USS Gherkin CVN-69!
 //  - Walkable, swimmable, drivable & flyable island terrain hooked into
-//    groundH (__dgmDeckH), Big Map (WMAPCV), Minimap & POIs.
-//  - Tomatograd City: North Invasion Beachhead, Harbor Piers & Cranes,
-//    Red Ketchup Square w/ Golden Tomato Statue, 88m Ministry of
-//    Marinara Stalinist Skyscraper, 8 Soviet-Tomato Brutalist Apartment
-//    Blocks, Pripyat-inspired Ferris Wheel, Island Airstrip & Billboards.
-//  - Tomatobyl Nuclear Power Plant (Chernobyl Unit 3 & Unit 4):
-//    96m Iconic Red-and-White Striped VT-2 Chimney Stack, Long Turbine
-//    Hall, Breached Unit 4 Sarcophagus w/ Open Graphite Core & 190m
-//    Blue-Cyan Cherenkov Ionization Sky Beam, Unfinished Unit 5 Cooling
-//    Tower, "3.6 Roentgen" Dosimeter Billboard, Live Geiger Counter HUD
-//    + Audio Crackle & Destructible Reactor #4 Super-Meltdown!
-//  - Southern Volcanic Crater plateau (x=785, z=1565, y=12) hosting the
-//    Tomato Piss Nuke Plant (dgm-piss-nuke.js)!
+//    groundH (__dgmDeckH), Big Map (WMAPCV), Minimap & POIs; rocky cliff
+//    coast, a gentle north beachhead and rolling volcanic hills.
+//  - Tomatograd City: North Invasion Beachhead, Naval Harbour Piers &
+//    Portal Cranes, Red Ketchup Square w/ Golden Tomato Statue, Ministry
+//    of Marinara tower, panel apartment blocks (abandoned west quarter),
+//    abandoned fairground wheel, Island Air Base & propaganda billboards.
+//  - Red Vine Power Station (fictional): striped ventilation stack, long
+//    turbine hall, cooling towers, a leaky "Block 2" reactor hall with an
+//    open core, a sky-high blue glow beam, a dosimeter HUD + audio
+//    crackle & a destructible Block 2 Super-Meltdown!
+//  - Southern volcanic crater plateau (x=785, z=1565, y=12) hosting the
+//    Tomato Nuke Works & its "Red Giant" warhead (dgm-piss-nuke.js)!
 //  - Playable "Invade Tomato Island!" 4-Sector Amphibious Assault Mode!
+//  - Visual detail pass (terrain splatting, buildings, props, vegetation,
+//    lights, atmosphere): dgm-island-detail.js
 // Exposes: window.DGM_TOMATO_ISLAND
 // =====================================================================
 
 const EK_MOD = await import("./dgm-enemy-models.js" + new URL(import.meta.url).search);
+const DETAIL_MOD = await import("./dgm-island-detail.js" + new URL(import.meta.url).search);
 
 function initTomatoIsland() {
   const C = window.DGM_CORE;
@@ -57,19 +59,59 @@ function initTomatoIsland() {
     const nx = (x - CENTER.x) / 365;
     const nz = (z - CENTER.z) / 315;
     const ang = Math.atan2(nz, nx);
-    // Organic volcanic island coastline with a clean northern invasion bay!
-    const wobble = 0.055 * Math.sin(ang * 3 + 0.7) + 0.032 * Math.cos(ang * 5 - 0.35);
+    // Organic volcanic coastline (headlands & coves) with a clean northern invasion bay
+    const wobble = 0.055 * Math.sin(ang * 3 + 0.7) + 0.032 * Math.cos(ang * 5 - 0.35) +
+      0.014 * Math.sin(ang * 11 + 1.9) + 0.008 * Math.sin(ang * 23 - 0.6);
     const northBay = (z < 1200 && Math.abs(x - 650) < 130) ? 0.065 * (1 - Math.abs(x - 650) / 130) : 0;
-    return Math.hypot(nx, nz) - wobble + northBay;
+    // Air base promontory: keeps the whole runway, helipad & apron on solid ground
+    const prom = 0.1 * (1 - sstep(0, 45, Math.hypot(Math.max(440 - x, 0, x - 505), Math.max(1188 - z, 0, z - 1470))));
+    return Math.hypot(nx, nz) - wobble + northBay - prom;
   }
+
+  // Sculpted volcanic crater-rim peaks wrapping west, south & east of the crater bowl
+  const RIM_PEAKS = [
+    [565, 1525, 86, 26], [608, 1618, 82, 31],
+    [698, 1678, 84, 34], [790, 1692, 92, 36], [888, 1672, 84, 34],
+    [965, 1598, 82, 30], [992, 1505, 76, 24]
+  ];
+  // Soft rectangle weight: 1 inside [x0,x1]x[z0,z1], fading to 0 over `m` metres outside.
+  const rectW = (x, z, x0, x1, z0, z1, m) => 1 - sstep(0, m, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)));
+  // Cheap deterministic fbm-ish hill field (about -2..2)
+  const hillN = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017 - 0.4) +
+    0.6 * Math.sin((x * 0.6 + z) * 0.033 + 2.1) * Math.cos((x - z * 0.7) * 0.029) +
+    0.35 * Math.sin(x * 0.071 - z * 0.053 + 0.7) + 0.18 * Math.sin(x * 0.13 + z * 0.11);
+  // Zones that must stay flat for gameplay (city pad, airbase apron, cooling-tower pad, crater, canyon ramp)
+  function flatW(x, z) {
+    return Math.max(
+      rectW(x, z, 445, 1030, 1190, 1425, 38),
+      rectW(x, z, 438, 565, 1418, 1482, 26),   // air base apron & hangars
+      rectW(x, z, 895, 1022, 1402, 1468, 26),  // cooling-tower pad
+      rectW(x, z, 650, 780, 1400, 1492, 22),   // canyon ramp
+      rectW(x, z, 688, 882, 1478, 1652, 30)    // crater floor
+    );
+  }
+  // 1 = gentle beach / harbour profile, 0 = rocky cliff coast
+  const beachW = (x, z) => rectW(x, z, 508, 835, 1030, 1212, 50);
 
   function islandHeight(x, z) {
     if (x < 330 || x > 1190 || z < 1055 || z > 1785) return null;
     const d = islandMaskDist(x, z);
     if (d >= 1.12) return null;
 
-    // Smooth underwater shelf -> beach -> flat concrete city plateau (y = 2.6)
-    let h = lerp(CITY_Y, -4.4, sstep(0.84, 1.09, d));
+    // Land: flat city plateau + rolling volcanic hills away from the flat gameplay zones
+    const fw = flatW(x, z);
+    const ang = Math.atan2((z - CENTER.z) / 315, (x - CENTER.x) / 365);
+    let peakK = 0;
+    for (const [rx, rz, rr] of RIM_PEAKS) peakK = Math.max(peakK, 1 - Math.hypot(x - rx, z - rz) / rr);
+    const hills = Math.max(0, 5.5 + 4.2 * hillN(x, z)) * (1 - fw) * (1 - 0.85 * sstep(0, 0.6, peakK));
+    const landH = CITY_Y + hills;
+    // Gentle beach shelf (north harbour) vs. steep rocky cliffs everywhere else
+    const hBeach = lerp(landH, -4.4, sstep(0.84, 1.09, d));
+    const e0 = 0.952 + 0.012 * Math.sin(ang * 13 + 0.4) + 0.006 * Math.sin(ang * 31);
+    const lip = (2.2 + 1.6 * Math.sin(ang * 7 + 1.1)) * sstep(0.86, e0, d) * (1 - fw * 0.65);
+    const hCliff = lerp(landH + lip, -5.2, sstep(e0, e0 + 0.028, d)) - 2.6 * sstep(e0 + 0.03, 1.1, d);
+    const bw = beachW(x, z);
+    let h = lerp(hCliff, hBeach, bw);
 
     // Extra-smooth sandy North Invasion Beachhead ramp (x=540..765, z=1105..1185)
     if (x > 515 && x < 790 && z > 1090 && z < 1205) {
@@ -78,7 +120,7 @@ function initTomatoIsland() {
       h = lerp(h, beachSlope, bx * 0.85);
     }
 
-    // Southern Volcanic Crater Plateau hosting the Tomato Piss Nuke Plant (x=685..885, z=1475..1655, y=12.0)
+    // Southern Volcanic Crater Plateau hosting the Tomato Nuke Works (x=685..885, z=1475..1655, y=12.0)
     const pdx = Math.max(688 - x, 0, x - 882);
     const pdz = Math.max(1478 - z, 0, z - 1652);
     const pd = Math.hypot(pdx, pdz);
@@ -87,44 +129,34 @@ function initTomatoIsland() {
       h = lerp(h, PLANT.y, u);
     }
 
-    // Smooth drivable canyon ramp from Tomatograd South (z=1412, y=2.6) up to Piss Nuke Crater (z=1482, y=12.0)
+    // Smooth drivable canyon ramp from Tomatograd South (z=1412, y=2.6) up to the Nuke Works crater (z=1482, y=12.0)
     if (x > 640 && x < 795 && z > 1405 && z < 1490) {
       const rx = 1 - sstep(35, 72, Math.abs(x - 715));
       const rampH = lerp(CITY_Y, PLANT.y, sstep(1412, 1482, z));
       h = lerp(h, rampH, rx * 0.92);
     }
 
-    // Sculpted Volcanic Crater Rim Cliffs wrapping West, South & East of the Piss Nuke bowl!
-    const rimPeaks = [
-      [565, 1525, 86, 26], [608, 1618, 82, 31],
-      [698, 1678, 84, 34], [790, 1692, 92, 36], [888, 1672, 84, 34],
-      [965, 1598, 82, 30], [992, 1505, 76, 24]
-    ];
-    for (const [rx, rz, rr, rh] of rimPeaks) {
+    // Sculpted Volcanic Crater Rim Cliffs wrapping West, South & East of the crater bowl
+    const padCut = 1 - Math.max(rectW(x, z, 438, 565, 1418, 1482, 26), rectW(x, z, 895, 1022, 1402, 1468, 26));
+    for (const [rx, rz, rr, rh] of RIM_PEAKS) {
       const dd = Math.hypot(x - rx, z - rz);
       if (dd < rr) {
         const k = 1 - dd / rr;
-        // Keep crater floor & city flat
+        // Keep crater floor, city, air base apron & cooling-tower pad flat
         const floorCut = pd < 8 ? 0 : sstep(4, 36, pd);
         const cityCut = sstep(1405, 1465, z);
-        h += rh * k * k * (3 - 2 * k) * floorCut * cityCut;
+        h += rh * k * k * (3 - 2 * k) * floorCut * cityCut * padCut;
       }
-    }
-
-    // Gentle natural volcanic roughness away from flat city/airstrip/crater pads
-    const inFlatCity = x > 445 && x < 1030 && z > 1190 && z < 1425;
-    if (!inFlatCity && pd > 18 && d < 0.94) {
-      h += (Math.sin(x * 0.045) * Math.cos(z * 0.042) + Math.sin((x + z) * 0.025)) * 0.85 * (1 - sstep(0.75, 0.94, d));
     }
     return h;
   }
 
   function districtAt(x, z) {
     if (islandHeight(x, z) == null) return null;
-    if (Math.hypot(x - PLANT.x, z - PLANT.z) < 125) return "Tomato Piss Nuke Crater";
-    if (Math.hypot(x - 915, z - 1315) < 125) return "Tomatobyl NPP (Reactor #4)";
+    if (Math.hypot(x - PLANT.x, z - PLANT.z) < 125) return "Tomato Nuke Works Crater";
+    if (Math.hypot(x - 915, z - 1315) < 125) return "Red Vine Power Station";
     if (z < 1195) return "Tomatograd Beachhead";
-    if (x < 515 && z < 1440) return "Tomato Island Airstrip";
+    if (x < 515 && z < 1490) return "Tomato Island Air Base";
     return "Tomatograd (Tomato City)";
   }
 
@@ -165,37 +197,11 @@ function initTomatoIsland() {
       ctx.fillText(txt, w / 2, 28 + step * (i + 0.5), w - 48);
     });
     const tx = new THREE.CanvasTexture(cv);
-    tx.colorSpace = THREE.SRGBColorSpace;
+    tx.encoding = THREE.sRGBEncoding;
     return tx;
   }
 
-  function makeSovietFacadeTex(baseCol = "#7a7d82", accentCol = "#991b1b") {
-    const cv = document.createElement("canvas"); cv.width = 256; cv.height = 512;
-    const ctx = cv.getContext("2d");
-    ctx.fillStyle = baseCol; ctx.fillRect(0, 0, 256, 512);
-    // Precast brutalist panel joints
-    ctx.strokeStyle = "rgba(18,22,28,0.45)"; ctx.lineWidth = 2;
-    for (let y = 0; y < 512; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
-    for (let x = 0; x < 256; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
-    // Crimson Soviet trim bands
-    ctx.fillStyle = accentCol; ctx.fillRect(0, 0, 256, 18); ctx.fillRect(0, 240, 256, 10);
-    // Apartment windows (some warm amber, some crimson, some dark)
-    for (let r = 0; r < 14; r++) {
-      for (let c = 0; c < 6; c++) {
-        const wx = 14 + c * 40, wy = 28 + r * 34;
-        const hash = ((r * 37 + c * 73) % 11);
-        ctx.fillStyle = hash < 3 ? "#f59e0b" : hash === 4 ? "#ef4444" : hash === 5 ? "#93c5fd" : "#1e293b";
-        ctx.fillRect(wx, wy, 24, 18);
-        ctx.strokeStyle = "#334155"; ctx.lineWidth = 2; ctx.strokeRect(wx, wy, 24, 18);
-      }
-    }
-    const tx = new THREE.CanvasTexture(cv);
-    tx.colorSpace = THREE.SRGBColorSpace;
-    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-    return tx;
-  }
-
-  function makeChernobylChimneyTex() {
+  function makeStripedStackTex() {
     const cv = document.createElement("canvas"); cv.width = 128; cv.height = 512;
     const ctx = cv.getContext("2d");
     const bands = 10;
@@ -208,99 +214,42 @@ function initTomatoIsland() {
       ctx.fillRect(0, i * bh, 128, 7);
     }
     const tx = new THREE.CanvasTexture(cv);
-    tx.colorSpace = THREE.SRGBColorSpace;
+    tx.encoding = THREE.sRGBEncoding;
     return tx;
   }
 
   // -------------------------------------------------------------------
-  // 3. SCULPTED 3D VOLCANIC ISLAND TERRAIN MESH + COASTAL SURF RING
+  // 3. VISUAL DETAIL MODULE (terrain splatting, surf, buildings, props,
+  //    vegetation, lights & atmosphere) — see dgm-island-detail.js
   // -------------------------------------------------------------------
-  {
-    const W2 = 840, D2 = 720, segX = 72, segZ = 64;
-    const geo = new THREE.PlaneGeometry(W2, D2, segX, segZ);
-    geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position;
-    const cols = new Float32Array(pos.count * 3);
-    const cTmp = new THREE.Color();
-
-    for (let i = 0; i < pos.count; i++) {
-      const wx = pos.getX(i) + CENTER.x;
-      const wz = pos.getZ(i) + CENTER.z;
-      const ih = islandHeight(wx, wz);
-      const y = ih != null ? ih : -5.6;
-      pos.setY(i, y);
-
-      const inCity = wx > 448 && wx < 1030 && wz > 1188 && wz < 1422 && y > 3.6 && y < 7.5;
-      const inBeach = wz < 1192 && wx > 515 && wx < 795 && y > -2.5 && y < 4.9;
-      if (y < -1.1) cTmp.setHex(0x1e4d5e);             // underwater coastal shelf
-      else if (inBeach || y < 1.8) cTmp.setHex(0xc4b08a); // golden-gray invasion beach sand
-      else if (inCity) cTmp.setHex(0x4b515c);          // dark Soviet concrete/asphalt city pad
-      else if (y > 24) cTmp.setHex(0x6b4536);          // high volcanic red-basalt cliffs
-      else if (y > 12.5) cTmp.setHex(0x524b47);        // volcanic crater floor & ash
-      else cTmp.setHex(0x5a634b);                      // scrubby radioactive coastal turf
-      cols[i * 3] = cTmp.r; cols[i * 3 + 1] = cTmp.g; cols[i * 3 + 2] = cTmp.b;
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
-    geo.translate(CENTER.x, 0, CENTER.z);
-    geo.computeVertexNormals();
-    const terrainMat = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.92, metalness: 0.04
-    });
-    const terrainMesh = new THREE.Mesh(geo, terrainMat);
-    terrainMesh.receiveShadow = true;
-    terrainMesh.matrixAutoUpdate = false; terrainMesh.updateMatrix();
-    islandGroup.add(terrainMesh);
-
-    // Animated white shoreline surf ring hugging the island coast!
-    const surfPts = [];
-    for (let i = 0; i < 96; i++) {
-      const a = (i / 96) * Math.PI * 2;
-      // Binary-search shoreline radius where islandHeight ≈ -0.65
-      let lo = 180, hi = 415;
-      for (let k = 0; k < 8; k++) {
-        const mid = (lo + hi) * 0.5;
-        const h = islandHeight(CENTER.x + Math.cos(a) * mid, CENTER.z + Math.sin(a) * mid);
-        if (h != null && h > -0.65) lo = mid; else hi = mid;
-      }
-      surfPts.push([CENTER.x + Math.cos(a) * (lo + 3), CENTER.z + Math.sin(a) * (lo + 3)]);
-    }
-    const outerPts = surfPts.map(([px, pz]) => {
-      const dx = px - CENTER.x, dz = pz - CENTER.z, L = Math.hypot(dx, dz) || 1;
-      return [px + dx / L * 10, pz + dz / L * 10];
-    });
-    const surfVerts = [], surfIdx = [];
-    for (let i = 0; i < surfPts.length; i++) {
-      surfVerts.push(surfPts[i][0], -0.45, surfPts[i][1]);
-      surfVerts.push(outerPts[i][0], -0.62, outerPts[i][1]);
-      const ni = (i + 1) % surfPts.length;
-      const a = i * 2, b = i * 2 + 1, c = ni * 2, d = ni * 2 + 1;
-      surfIdx.push(a, b, c, b, d, c);
-    }
-    const surfGeo = new THREE.BufferGeometry();
-    surfGeo.setAttribute("position", new THREE.Float32BufferAttribute(surfVerts, 3));
-    surfGeo.setIndex(surfIdx);
-    const surfMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
-    const surfMesh = new THREE.Mesh(surfGeo, surfMat);
-    islandGroup.add(surfMesh);
-    islandGroup.userData.surfMat = surfMat;
-  }
+  const DK = {
+    C, group: islandGroup, H: islandHeight, CITY_Y, CENTER, CHIMNEY, REACTOR, PLANT, SQUARE, BEACH, AIRSTRIP,
+    cityFlat: (x, z) => Math.max(rectW(x, z, 445, 1030, 1190, 1425, 6), rectW(x, z, 438, 565, 1418, 1482, 4), rectW(x, z, 895, 1022, 1402, 1468, 4)),
+    // landmark footprints [x0, x1, z0, z1, margin] kept clear of trees & props
+    footprints: [
+      [589, 681, 1266, 1344, 2], [605, 665, 1358, 1398, 3], [508, 544, 1345, 1360, 3],      // square, ministry, fairground wheel
+      [510, 530, 1090, 1186, 2], [765, 785, 1090, 1186, 2], [515, 790, 1090, 1200, 0],     // piers, landing beach
+      [568, 588, 1174, 1190, 3], [712, 732, 1174, 1190, 3], [618, 682, 1192, 1200, 2],     // pillboxes, harbour sign
+      [457, 483, 1192, 1218, 2], [800, 1012, 1212, 1406, 2], [990, 1042, 1360, 1412, 2],   // helipad, power station, unfinished tower
+      [670, 900, 1460, 1670, 6], [785, 795, 1225, 1239, 4], [811, 821, 1225, 1239, 4], [838, 848, 1225, 1239, 4],
+      [560, 580, 1508, 1528, 6], [615, 635, 1615, 1635, 6], [780, 800, 1672, 1692, 6], [935, 955, 1595, 1615, 6], [960, 980, 1485, 1505, 6]
+    ],
+    crags: [[608, 1496, 56, 44, 58], [592, 1595, 62, 54, 72], [666, 1684, 74, 60, 60], [785, 1702, 118, 66, 62], [906, 1682, 74, 58, 60], [964, 1590, 62, 52, 72], [974, 1490, 54, 42, 58]]
+  };
+  const DET = DETAIL_MOD.createIslandDetail(DK);
 
   // -------------------------------------------------------------------
-  // 4. TOMATOGRAD CITY (HARBOR, STREETS, MINISTRY TOWER, APARTMENTS,
-  //    PRIPYAT-STYLE FERRIS WHEEL, AIRSTRIP & PROPAGANDA BILLBOARDS)
+  // 4. TOMATOGRAD CITY (HARBOR, SQUARE, MINISTRY TOWER, ABANDONED
+  //    FAIRGROUND WHEEL & PROPAGANDA BILLBOARDS). Streets, apartment
+  //    blocks, air base & naval details live in dgm-island-detail.js.
   // -------------------------------------------------------------------
-  const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.18 });
-  const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.62 });
+  const solidMat = DET.mats.conc;   // tri-planar weathered concrete (vertex-colour tinted)
+  const metalMat = DET.mats.metal;  // tri-planar rusty steel (vertex-colour tinted)
   const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b, toneMapped: false });
-  const goldGlowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, toneMapped: false });
   const cherenkovGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false });
-  const facadeTexA = makeSovietFacadeTex("#787d85", "#991b1b");
-  const facadeTexB = makeSovietFacadeTex("#8c8378", "#b91c1c");
-  const facadeMatA = new THREE.MeshStandardMaterial({ map: facadeTexA, roughness: 0.8 });
-  const facadeMatB = new THREE.MeshStandardMaterial({ map: facadeTexB, roughness: 0.82 });
 
   const cityBeacons = [];
-  let pripyatWheel = null;
+  let fairWheel = null;
   let pickleFlagPole = null, pickleFlagMesh = null;
 
   {
@@ -313,47 +262,24 @@ function initTomatoIsland() {
 
     const cy = CITY_Y;
 
-    // A. Paved Asphalt Street Grid, Airstrip & Red Ketchup Square
-    pb(650, cy + 0.04, 1212, 300, 0.14, 18, 0x262b33); // North Harbor Blvd
-    pb(650, cy + 0.04, 1305, 340, 0.14, 18, 0x262b33); // Central Lenin-Tomato Ave -> Reactor Causeway
-    pb(582, cy + 0.04, 1305, 16, 0.14, 210, 0x262b33); // West Blvd
-    pb(695, cy + 0.04, 1305, 16, 0.14, 210, 0x262b33); // East Blvd
-    // Red Ketchup Square cobblestone plaza
+    // A. Red Ketchup Square paving (streets & runway are draped meshes in dgm-island-detail.js)
     pb(SQUARE.x, cy + 0.08, SQUARE.z, 92, 0.18, 78, 0x7f1d1d);
     pb(SQUARE.x, cy + 0.15, SQUARE.z, 76, 0.12, 62, 0x991b1b);
-    // Road yellow center dashes
-    for (let x = 515; x <= 815; x += 22) {
-      pb(x, cy + 0.12, 1212, 9, 0.04, 0.5, 0xfacc15);
-      if (x < 590 || x > 685) pb(x, cy + 0.12, 1305, 9, 0.04, 0.5, 0xfacc15);
-    }
 
-    // Island Airstrip & Helipad (x=470, z=1225..1420)
-    pb(AIRSTRIP.x, cy + 0.06, AIRSTRIP.z, 34, 0.16, 195, 0x1f242c);
-    for (let z = 1236; z <= 1406; z += 18) pb(AIRSTRIP.x, cy + 0.15, z, 1.4, 0.04, 9, 0xf8fafc);
-    for (const sx of [-11, -5, 5, 11]) {
-      pb(AIRSTRIP.x + sx, cy + 0.15, 1228, 2.2, 0.04, 10, 0xfacc15);
-      pb(AIRSTRIP.x + sx, cy + 0.15, 1412, 2.2, 0.04, 10, 0xfacc15);
-    }
-    // Helipad "H" at south end of apron
+    // Helipad "H" north of the runway
     pc(470, cy + 0.14, 1205, 13, 0.14, 0x334155);
     pb(465, cy + 0.22, 1205, 2.0, 0.05, 12, 0xfacc15);
     pb(475, cy + 0.22, 1205, 2.0, 0.05, 12, 0xfacc15);
     pb(470, cy + 0.22, 1205, 10, 0.05, 2.0, 0xfacc15);
 
-    // B. North Invasion Harbor Piers, Gantry Cranes & Beachhead Defenses
+    // B. North Invasion Harbour Piers & Beachhead Defences
     for (const px of [520, 775]) {
       pb(px, cy - 3.6, 1138, 18, 7.6, 92, 0x475569);
       pb(px, cy + 0.16, 1138, 19, 0.4, 93, 0x64748b);
       for (let z = 1098; z <= 1178; z += 18) pc(px, cy + 0.85, z, 0.6, 1.1, 0xfacc15);
-      // Crimson Soviet Harbor Gantry Crane
-      mb(px - 6.5, cy + 12, 1132, 1.2, 24, 1.2, 0xb91c1c);
-      mb(px + 6.5, cy + 12, 1132, 1.2, 24, 1.2, 0xb91c1c);
-      mb(px, cy + 24, 1132, 16, 2.0, 4.2, 0xdc2626);
-      mb(px, cy + 25.5, 1118, 2.2, 2.0, 34, 0xef4444);
-      mb(px, cy + 19, 1106, 0.35, 12, 0.35, 0xfacc15);
-      cityBeacons.push([px, cy + 27.5, 1132, 1, 0.22, 0.15]);
+      // (portal cranes, bollards, boats & containers: dgm-island-detail.js)
     }
-    // Beachhead Czech Anti-Tank Hedgehogs & Sandbag Emplacements (z=1168)
+    // Beachhead anti-tank hedgehogs (z=1168)
     for (let x = 562; x <= 740; x += 28) {
       if (Math.abs(x - 650) < 26) continue; // open center landing lane for Dilly tanks!
       mb(x, cy - 0.1, 1168, 2.8, 0.35, 0.35, 0x334155, 0.4, 0.7, 0.5);
@@ -387,35 +313,36 @@ function initTomatoIsland() {
     );
     pickleFlagPole.position.set(SQUARE.x + 14, cy + 12, SQUARE.z - 10);
     islandGroup.add(pickleFlagPole);
-    const tomatoFlagTex = makeSignTex([["🍅 TOMATO", "#fde047", 66], ["REPUBLIC", "#ffffff", 48]], "#991b1b", "#facc15", 256, 160);
+    // Original Tomato Republic flag (red field, gold & green bands, crowned tomato)
+    const tfCv = document.createElement("canvas"); tfCv.width = 256; tfCv.height = 160;
+    DK.drawTomatoFlag(tfCv.getContext("2d"), 256, 160);
+    const tomatoFlagTex = new THREE.CanvasTexture(tfCv); tomatoFlagTex.encoding = THREE.sRGBEncoding;
     const pickleFlagTex = makeSignTex([["🥒 DILLY", "#fde047", 68], ["LIBERATED!", "#ffffff", 44]], "#14532d", "#4ade80", 256, 160);
     pickleFlagMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(7.2, 4.4),
-      new THREE.MeshBasicMaterial({ map: tomatoFlagTex, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(7.2, 4.4, 12, 5).translate(3.6, 0, 0),
+      DK.flagWave(new THREE.MeshStandardMaterial({ map: tomatoFlagTex, side: THREE.DoubleSide, roughness: 0.8 }))
     );
-    pickleFlagMesh.position.set(SQUARE.x + 17.7, cy + 21.2, SQUARE.z - 10);
+    pickleFlagMesh.position.set(SQUARE.x + 14.1, cy + 21.2, SQUARE.z - 10);
     pickleFlagMesh.userData = { tomatoFlagTex, pickleFlagTex };
     islandGroup.add(pickleFlagMesh);
 
-    // D. MINISTRY OF MARINARA — 88m STALINIST-GOTHIC SKYSCRAPER (x=635, z=1378)!
+    // D. MINISTRY OF MARINARA — 88m STEPPED "WEDDING-CAKE" TOWER (x=635, z=1378)!
     const mx = 635, mz = 1378;
     // Wide colonnaded palace podium
     pb(mx, cy + 11, mz, 56, 22, 34, 0x6b2c2c);
     pb(mx, cy + 22.8, mz, 58, 1.6, 36, 0xd6d3d1);
     for (let kx = -22; kx <= 22; kx += 8.8) pb(mx + kx, cy + 11, mz - 17.4, 1.8, 21, 1.8, 0xe7e5e4);
     // Stepped Wedding-Cake Central Tower Tiers
-    const mTower1 = new THREE.Mesh(new THREE.BoxGeometry(34, 34, 26), facadeMatB);
-    mTower1.position.set(mx, cy + 39, mz); mTower1.castShadow = true; islandGroup.add(mTower1);
+    DK.ministryShell(mx, mz, 34, 34, 26, cy + 22, "#e9d6c8");
     pb(mx, cy + 56.8, mz, 36, 1.8, 28, 0xb91c1c);
-    const mTower2 = new THREE.Mesh(new THREE.BoxGeometry(22, 20, 18), facadeMatA);
-    mTower2.position.set(mx, cy + 67, mz); mTower2.castShadow = true; islandGroup.add(mTower2);
+    DK.ministryShell(mx, mz, 22, 20, 18, cy + 57, "#efe6d8");
     pb(mx, cy + 77.8, mz, 24, 1.6, 20, 0x991b1b);
     // Corner gothic pinnacles
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       pb(mx + sx * 16, cy + 62, mz + sz * 12, 3.6, 12, 3.6, 0xd6d3d1);
       pc(mx + sx * 16, cy + 71, mz + sz * 12, 1.4, 6, 0xb91c1c);
     }
-    // Tall spire + glowing crimson Soviet-Tomato Star at y = cy + 94!
+    // Tall spire + glowing crimson Tomato Star at y = cy + 101!
     pc(mx, cy + 84, mz, 4.2, 11, 0xe7e5e4);
     pc(mx, cy + 93, mz, 1.2, 14, 0xfacc15);
     const starMesh = new THREE.Mesh(new THREE.OctahedronGeometry(3.4, 0), redGlowMat);
@@ -424,30 +351,9 @@ function initTomatoIsland() {
     cityBeacons.push([mx, cy + 101.5, mz, 1.0, 0.16, 0.14]);
     addOuterSolid(mx - 28.5, mx + 28.5, mz - 17.5, mz + 17.5, null, cy, cy + 90);
 
-    // E. 8 BRUTALIST SOVIET-TOMATO APARTMENT BLOCKS ("KHRUSHCHYOVKAS")
-    const blocks = [
-      { x: 540, z: 1246, w: 32, h: 28, d: 18, mat: facadeMatA },
-      { x: 540, z: 1296, w: 30, h: 36, d: 18, mat: facadeMatB },
-      { x: 548, z: 1392, w: 36, h: 26, d: 18, mat: facadeMatA },
-      { x: 734, z: 1244, w: 34, h: 32, d: 18, mat: facadeMatB },
-      { x: 736, z: 1280, w: 28, h: 42, d: 18, mat: facadeMatA },
-      { x: 738, z: 1344, w: 34, h: 30, d: 18, mat: facadeMatB },
-      { x: 734, z: 1388, w: 30, h: 24, d: 16, mat: facadeMatA },
-      { x: 635, z: 1244, w: 46, h: 22, d: 16, mat: facadeMatB }
-    ];
-    for (const b of blocks) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), b.mat);
-      mesh.position.set(b.x, cy + b.h * 0.5, b.z);
-      mesh.castShadow = true; mesh.receiveShadow = true;
-      islandGroup.add(mesh);
-      // Parapet, rooftop HVAC & crimson warning light
-      pb(b.x, cy + b.h + 0.6, b.z, b.w + 0.8, 1.2, b.d + 0.8, 0x3f3f46);
-      pb(b.x - b.w * 0.2, cy + b.h + 2.2, b.z, 5.5, 2.6, 4.5, 0x52525b);
-      cityBeacons.push([b.x + b.w * 0.35, cy + b.h + 2.2, b.z, 1.0, 0.25, 0.18]);
-      addOuterSolid(b.x - b.w * 0.52, b.x + b.w * 0.52, b.z - b.d * 0.52, b.z + b.d * 0.52, null, cy, cy + b.h);
-    }
+    // E. Panel apartment blocks: built by dgm-island-detail.js (DET.blocks)
 
-    // F. PRIPYAT-INSPIRED ABANDONED TOMATO FERRIS WHEEL (x=526, z=1352)
+    // F. ABANDONED FAIRGROUND WHEEL (x=526, z=1352) — rusting in the overgrown west quarter
     const fx = 526, fz = 1352, fR = 15, fHubY = cy + 19;
     const fBase = new THREE.Group();
     fBase.position.set(fx, fHubY, fz);
@@ -455,8 +361,8 @@ function initTomatoIsland() {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       mb(fx + sx * 5.2, cy + 9.5, fz + sz * 2.2, 0.65, 20, 0.65, 0x6b7280, sz * 0.08, 0, sx * 0.28);
     }
-    pripyatWheel = new THREE.Group();
-    fBase.add(pripyatWheel);
+    fairWheel = new THREE.Group();
+    fBase.add(fairWheel);
     const wParts = [];
     for (const side of [-0.9, 0.9]) {
       const tr = new THREE.TorusGeometry(fR, 0.25, 6, 42); tr.translate(0, 0, side); wParts.push([tr, null, 0x9ca3af]);
@@ -466,7 +372,7 @@ function initTomatoIsland() {
         wParts.push([G.box, MX(Math.cos(a) * fR * 0.5, Math.sin(a) * fR * 0.5, side, 0, 0, a, fR, 0.16, 0.16), 0x71717a]);
       }
     }
-    pripyatWheel.add(new THREE.Mesh(merge(wParts), metalMat));
+    fairWheel.add(new THREE.Mesh(merge(wParts), metalMat));
     const gondMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.65, metalness: 0.2 });
     const gondGeo = new THREE.BoxGeometry(2.0, 1.7, 1.8);
     const gonds = [];
@@ -474,9 +380,9 @@ function initTomatoIsland() {
       const a = (k / 12) * Math.PI * 2;
       const g = new THREE.Mesh(gondGeo, gondMat);
       g.position.set(Math.cos(a) * fR, Math.sin(a) * fR - 0.9, 0);
-      pripyatWheel.add(g); gonds.push(g);
+      fairWheel.add(g); gonds.push(g);
     }
-    pripyatWheel.userData.gonds = gonds;
+    fairWheel.userData.gonds = gonds;
 
     // G. GIANT ILLUMINATED TOMATOGRAD PROPAGANDA BILLBOARDS!
     const harborSign = new THREE.Mesh(
@@ -520,23 +426,24 @@ function initTomatoIsland() {
   }
 
   // -------------------------------------------------------------------
-  // 5. TOMATOBYL NUCLEAR POWER PLANT — CHERNOBYL UNIT 3 & UNIT 4!!
-  //    - Iconic 96m Red-and-White Striped VT-2 Ventilation Chimney Stack
-  //    - Long Soviet Turbine Hall + "3.6 ROENTGEN" Dosimeter Billboard
-  //    - Breached Unit 4 Sarcophagus w/ Glowing Graphite Core & 190m
-  //      Blue-Cyan Cherenkov Ionization Sky Beam + Roof Graphite Debris
-  //    - Unfinished Unit 5 Cooling Tower w/ Soviet Yellow Tower Crane
-  //    - Destructible Super-Meltdown + Live Geiger Counter HUD & Audio!
+  // 5. RED VINE POWER STATION (fictional)
+  //    - 96m red-and-white striped ventilation stack with service rings
+  //    - Long turbine hall + "RED VINE POWER STATION" billboard
+  //    - Leaky Block 2 reactor hall with an open glowing core, steel roof
+  //      girders, peeled roof panels & a 190m blue glow beam
+  //    - Unfinished Block 3 cooling tower w/ yellow tower crane
+  //      (two finished cooling towers + steam: dgm-island-detail.js)
+  //    - Destructible Super-Meltdown + live dosimeter HUD & audio!
   // -------------------------------------------------------------------
-  const chernobylGroup = new THREE.Group();
-  islandGroup.add(chernobylGroup);
+  const plantGroup = new THREE.Group();
+  islandGroup.add(plantGroup);
 
   const REACTOR_STATE = {
     hp: 260,
     maxHp: 260,
     melted: false,
     hitCd: 0,
-    roentgen: 3.6,
+    roentgen: 0.4,
     geigerCd: 0
   };
   let cherenkovBeam = null, cherenkovBeamMat = null;
@@ -553,8 +460,8 @@ function initTomatoIsland() {
     // Reinforced Concrete Plant Apron & Perimeter Fence
     pb(905, cy + 0.14, 1315, 195, 0.3, 165, 0x3b4048);
 
-    // A. LONG SOVIET TURBINE HALL (Fronting the ocean at z=1266!)
-    pb(902, cy + 11.5, 1266, 134, 23, 28, 0xb8bec6); // iconic pale weathered Soviet concrete!
+    // A. LONG TURBINE HALL (fronting the ocean at z=1266)
+    pb(902, cy + 11.5, 1266, 134, 23, 28, 0xb8bec6); // pale weathered concrete
     pb(902, cy + 23.4, 1266, 136, 1.2, 30, 0x525a66);
     // Steel-blue horizontal ribbon clerestory windows along the entire Turbine Hall
     pb(902, cy + 17.5, 1251.7, 126, 4.2, 0.8, 0x3b6e8c);
@@ -563,43 +470,43 @@ function initTomatoIsland() {
     for (let x = 840; x <= 964; x += 15.5) pb(x, cy + 11.5, 1251.4, 1.8, 22.8, 1.4, 0x949ba6);
     addOuterSolid(834, 970, 1251, 1281, null, cy, cy + 25);
 
-    // B. UNIT 3 INTACT REACTOR BUILDING (West of VT-2 Stack, x=848, z=1322)
+    // B. BLOCK 1 REACTOR BUILDING (west of the stack, x=848, z=1322)
     pb(848, cy + 18, 1322, 42, 36, 42, 0x9ca3af);
     pb(848, cy + 37, 1322, 44, 2.2, 44, 0x4b5563);
     pb(848, cy + 28, 1300.6, 32, 6, 1.0, 0x374151); // ventilation louver grilles
-    pb(848, cy + 14, 1300.6, 34, 4, 1.0, 0x991b1b); // Soviet red stripe trim
+    pb(848, cy + 14, 1300.6, 34, 4, 1.0, 0x991b1b); // tomato-red stripe trim
     addOuterSolid(826, 870, 1300, 1344, null, cy, cy + 38);
 
-    // C. CENTRAL DEAERATOR & VT-2 RED-AND-WHITE STRIPED CHIMNEY STACK (x=888, z=1320, 96m TALL!)
+    // C. CENTRAL DEAERATOR BLOCK & RED-AND-WHITE STRIPED VENTILATION STACK (x=888, z=1320, 96m)
     pb(888, cy + 17, 1320, 26, 34, 34, 0x868d98);
-    // Iconic tapered red-and-white striped VT-2 Ventilation Chimney rising to y = cy + 96m!!
+    // Tapered red-and-white striped ventilation stack rising to y = cy + 96m
     const stackGeo = new THREE.CylinderGeometry(3.3, 5.2, 66, 20);
-    const stackMat = new THREE.MeshStandardMaterial({ map: makeChernobylChimneyTex(), roughness: 0.65, metalness: 0.18 });
+    const stackMat = new THREE.MeshStandardMaterial({ map: makeStripedStackTex(), roughness: 0.65, metalness: 0.18 });
     const stackMesh = new THREE.Mesh(stackGeo, stackMat);
     stackMesh.position.set(CHIMNEY.x, cy + 65, CHIMNEY.z);
     stackMesh.castShadow = true;
-    chernobylGroup.add(stackMesh);
-    // Steel external lattice cage & maintenance ring galleries wrapping the VT-2 chimney!
+    plantGroup.add(stackMesh);
+    // Steel lattice cage & maintenance ring galleries wrapping the stack
     for (const ry of [44, 58, 72, 86]) {
       const r = lerp(5.4, 3.9, (ry - 34) / 62);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.32, 6, 18), metalMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(CHIMNEY.x, cy + ry, CHIMNEY.z);
-      chernobylGroup.add(ring);
+      plantGroup.add(ring);
     }
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
       mb(CHIMNEY.x + Math.cos(a) * 4.8, cy + 63, CHIMNEY.z + Math.sin(a) * 4.8, 0.55, 62, 0.55, 0x475569);
     }
-    // Bright crimson aviation warning strobes atop VT-2 Chimney (visible across the ocean!)
+    // Crimson aviation warning light atop the stack (visible across the ocean)
     const capStrobe = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), redGlowMat);
     capStrobe.position.set(CHIMNEY.x, cy + 99, CHIMNEY.z);
-    chernobylGroup.add(capStrobe);
+    plantGroup.add(capStrobe);
     cityBeacons.push([CHIMNEY.x, cy + 99, CHIMNEY.z, 1.0, 0.16, 0.14]);
 
-    // D. UNIT 4 BREACHED RBMK-1000 REACTOR HALL & SARCOPHAGUS ("OBJECT SHELTER") (x=944, z=1324)
+    // D. BLOCK 2 REACTOR HALL — patched-up concrete containment shell (x=944, z=1324)
     const rx = REACTOR.x, rz = REACTOR.z;
-    // Iconic stepped concrete Sarcophagus buttress walls ("Cascade Wall" silhouette!)
+    // Stepped concrete containment walls
     pb(rx, cy + 12, rz, 56, 24, 52, 0x646a73);
     pb(rx - 4, cy + 28, rz, 46, 12, 44, 0x525861);
     // Stepped external blast buttresses along the north & east walls
@@ -607,15 +514,15 @@ function initTomatoIsland() {
       pb(rx + bx, cy + 10, rz - 28, 3.2, 20, 6, 0x737a84, 0, -0.22, 0);
       pb(rx + bx, cy + 18, rz + 27, 3.6, 32, 5, 0x5d646e);
     }
-    // Mammoth Steel Roof Support Girders ("Mammoth Beam") framing the jagged blown-open crater!
+    // Heavy steel roof girders framing the jagged open roof
     for (const sx of [-18, -10, 10, 18]) mb(rx + sx, cy + 35.2, rz, 2.4, 3.2, 46, 0x3f4650);
     for (const sz of [-17, 17]) mb(rx, cy + 35.6, rz + sz, 48, 2.8, 3.2, 0x334155);
-    // Jagged blasted roof panels peeled back around the Unit 4 explosion hole!
+    // Roof panels peeled back around the open core (sauce pressure incident)
     mb(rx - 15, cy + 37.5, rz - 8, 12, 1.2, 16, 0x27272a, 0.25, 0.15, 0.42);
     mb(rx + 16, cy + 37.2, rz + 9, 13, 1.2, 15, 0x27272a, -0.2, -0.18, -0.38);
     addOuterSolid(rx - 29, rx + 29, rz - 27, rz + 27, null, cy, cy + 38);
 
-    // EXPOSED GLOWING RBMK-1000 GRAPHITE CORE & MOLTEN URANIUM CHANNELS inside the crater!
+    // Exposed glowing core & fuel channels inside the hall
     const coreGroup = new THREE.Group();
     coreGroup.position.set(rx, cy + 34.4, rz);
     coreMesh = new THREE.Mesh(
@@ -623,15 +530,15 @@ function initTomatoIsland() {
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false })
     );
     coreGroup.add(coreMesh);
-    // Tilted "Elena" Upper Biological Shield lid blown sideways inside the core (iconic Chernobyl detail!)
-    const elenaLid = new THREE.Mesh(
+    // Tilted reactor shield lid knocked sideways inside the core
+    const shieldLid = new THREE.Mesh(
       new THREE.CylinderGeometry(8.2, 8.2, 1.8, 18),
       new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.7, metalness: 0.5 })
     );
-    elenaLid.position.set(3.2, 3.6, -1.5);
-    elenaLid.rotation.set(0.95, 0.4, 0.35);
-    coreGroup.add(elenaLid);
-    // Glowing graphite control rods & molten orange-cyan embers
+    shieldLid.position.set(3.2, 3.6, -1.5);
+    shieldLid.rotation.set(0.95, 0.4, 0.35);
+    coreGroup.add(shieldLid);
+    // Glowing control rods & orange-cyan embers
     for (let k = 0; k < 14; k++) {
       const a = (k / 14) * Math.PI * 2;
       const rad = 3.5 + (k % 3) * 2.8;
@@ -643,9 +550,9 @@ function initTomatoIsland() {
       rod.rotation.set(rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3));
       coreGroup.add(rod);
     }
-    chernobylGroup.add(coreGroup);
+    plantGroup.add(coreGroup);
 
-    // Scattered glowing black-and-amber graphite debris blocks on the Turbine Hall roof ("NOT THERE!")
+    // Scattered glowing debris blocks on the turbine hall roof
     for (const [gx, gz] of [[922, 1274], [935, 1270], [948, 1276], [958, 1268], [916, 1264]]) {
       const gb = new THREE.Mesh(
         new THREE.BoxGeometry(2.1, 1.3, 1.8),
@@ -653,10 +560,10 @@ function initTomatoIsland() {
       );
       gb.position.set(gx, cy + 24.4, gz);
       gb.rotation.y = (gx * 0.7) % 3;
-      chernobylGroup.add(gb);
+      plantGroup.add(gb);
     }
 
-    // 190m VERTICAL BLUE-CYAN CHERENKOV IONIZATION SKY BEAM (soft alpha-faded cylinder!)
+    // 190m vertical blue-cyan glow beam (soft alpha-faded cylinder)
     const beamCv = document.createElement("canvas"); beamCv.width = 64; beamCv.height = 256;
     const bctx = beamCv.getContext("2d");
     const bg = bctx.createLinearGradient(0, 256, 0, 0);
@@ -672,9 +579,9 @@ function initTomatoIsland() {
     });
     cherenkovBeam = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 9.5, 195, 18, 1, true), cherenkovBeamMat);
     cherenkovBeam.position.set(rx, cy + 132, rz);
-    chernobylGroup.add(cherenkovBeam);
+    plantGroup.add(cherenkovBeam);
 
-    // Extra molten meltdown ruins group (revealed when player blows Unit 4 wide open!)
+    // Extra molten meltdown ruins group (revealed when the player blows Block 2 wide open)
     sarcRoofDamage = new THREE.Group();
     sarcRoofDamage.visible = false;
     const meltGlow = new THREE.Mesh(
@@ -683,20 +590,20 @@ function initTomatoIsland() {
     );
     meltGlow.position.set(rx, cy + 35.5, rz);
     sarcRoofDamage.add(meltGlow);
-    chernobylGroup.add(sarcRoofDamage);
+    plantGroup.add(sarcRoofDamage);
 
-    // E. UNFINISHED UNIT 5 COOLING TOWER + SOVIET YELLOW TOWER CRANE (x=1016, z=1386)
+    // E. UNFINISHED BLOCK 3 COOLING TOWER + YELLOW TOWER CRANE (x=1016, z=1386)
     const tx = 1016, tz = 1386;
     pc(tx, cy + 9, tz, 20, 18, 0x7c7570);
     pc(tx, cy + 25, tz, 16.5, 16, 0x991b1b);
     pc(tx, cy + 38, tz, 15.2, 10, 0x6b7280); // half-built raw concrete rim!
-    // Yellow Soviet construction tower crane rising out of the unfinished cooling tower!
+    // Yellow construction tower crane rising out of the unfinished cooling tower
     mb(tx + 12, cy + 28, tz, 1.8, 56, 1.8, 0xeab308);
     mb(tx - 2, cy + 54, tz, 34, 2.2, 2.2, 0xfacc15);
     mb(tx - 15, cy + 44, tz, 0.3, 18, 0.3, 0x94a3b8);
     cityBeacons.push([tx + 12, cy + 57, tz, 1.0, 0.8, 0.15]);
 
-    // F. RADIOACTIVE COOLING CANAL & HIGH-VOLTAGE PYLONS (seated cleanly inside the plant apron!)
+    // F. GLOWING COOLING CANAL & HIGH-VOLTAGE PYLONS (inside the plant apron)
     pb(944, cy + 0.5, 1228, 56, 1.0, 26, 0x475569);
     const pond = new THREE.Mesh(
       new THREE.PlaneGeometry(50, 20),
@@ -704,40 +611,43 @@ function initTomatoIsland() {
     );
     pond.rotation.x = -Math.PI / 2;
     pond.position.set(944, cy + 1.05, 1228);
-    chernobylGroup.add(pond);
-    // 3 High-Voltage Lattice Transmission Towers linking Tomatobyl -> Tomatograd
+    plantGroup.add(pond);
+    // 3 high-voltage lattice transmission towers linking the power station -> Tomatograd
     for (const px of [792, 818, 845]) {
       mb(px, cy + 14, 1232, 2.4, 28, 2.4, 0x64748b);
       mb(px, cy + 22, 1232, 11, 0.9, 1.1, 0x94a3b8);
       mb(px, cy + 15, 1232, 14, 0.9, 1.1, 0x94a3b8);
     }
 
-    // G. GIANT "3.6 ROENTGEN" CHERNOBYL DOSIMETER BILLBOARD on North Turbine Wall!
-    const chernSign = new THREE.Mesh(
+    // G. GIANT POWER STATION BILLBOARD on the north turbine wall
+    const plantSign = new THREE.Mesh(
       new THREE.PlaneGeometry(64, 18),
       new THREE.MeshBasicMaterial({
         map: makeSignTex([
-          ["☢️ TOMATOBYL NPP · CHERNOBYL UNIT 4", "#38bdf8", 48],
-          ["3.6 ROENTGEN — NOT GREAT, NOT TERRIBLE", "#fde047", 44],
-          ["THERE IS NO GRAPHITE ON THE ROOF (DO NOT CHECK)", "#f87171", 29]
+          ["☢️ RED VINE POWER STATION · BLOCK 2", "#38bdf8", 48],
+          ["SAFETY FIRST · SAUCE SECOND", "#fde047", 44],
+          ["DAYS WITHOUT A SAUCE LEAK: 0 (SEE ROOF)", "#f87171", 29]
         ], "#07131f", "#38bdf8"),
         side: THREE.DoubleSide
       })
     );
-    chernSign.position.set(905, cy + 14, 1249.5);
-    chernSign.rotation.y = Math.PI;
-    chernobylGroup.add(chernSign);
+    plantSign.position.set(905, cy + 14, 1249.5);
+    plantSign.rotation.y = Math.PI;
+    plantGroup.add(plantSign);
 
     const chMesh = new THREE.Mesh(merge(parts), solidMat);
     chMesh.castShadow = true; chMesh.receiveShadow = true;
     chMesh.matrixAutoUpdate = false; chMesh.updateMatrix();
-    chernobylGroup.add(chMesh);
+    plantGroup.add(chMesh);
 
     const chMetal = new THREE.Mesh(merge(mParts), metalMat);
     chMetal.castShadow = true;
     chMetal.matrixAutoUpdate = false; chMetal.updateMatrix();
-    chernobylGroup.add(chMetal);
+    plantGroup.add(chMetal);
   }
+
+  // Vegetation, rocks, flags & per-material static merges (needs every landmark above)
+  DET.finalize();
 
   // Paint Tomato Island richly onto Big Map & Minimap (WMAPCV) + Register POIs!
   if (WMAPCV && WMAP) {
@@ -752,26 +662,27 @@ function initTomatoIsland() {
       for (let z = 1070; z <= 1760; z += step) {
         const h = islandHeight(x, z);
         if (h == null || h < -0.7) continue;
-        const isBeach = z < 1192 && x > 515 && x < 795 && h < 4.9;
-        const isCity = x > 450 && x < 1030 && z > 1190 && z < 1422 && h < 7.5;
-        ctx.fillStyle = isBeach ? "#d6c193" : isCity ? "#525866" : h > 18 ? "#784c3c" : h > 12 ? "#665b52" : "#5e6a4e";
+        const slope = Math.abs((islandHeight(x + 3, z) ?? h) - h) + Math.abs((islandHeight(x, z + 3) ?? h) - h);
+        const isBeach = h < 2.2 || (z < 1192 && x > 515 && x < 795 && h < 4.9);
+        const isCity = DK.cityFlat(x, z) > 0.5 && h < 7.5;
+        ctx.fillStyle = isBeach ? "#d6c193" : slope > 2.4 ? "#6f6258" : isCity ? "#5b5f66" : h > 30 ? "#6d4b3e" : h > 12 ? "#5d6247" : "#55663f";
         ctx.fillRect(wx(x) - 1, wz(z) - 1, step * k + 1.6, step * k + 1.6);
       }
     }
-    // Tomatograd crimson blocks & avenues
-    ctx.fillStyle = "#262b33";
-    ctx.fillRect(wx(453), wz(1222), 34 * k, 195 * k); // airstrip
-    ctx.fillRect(wx(500), wz(1204), 300 * k, 16 * k);
-    ctx.fillRect(wx(500), wz(1297), 340 * k, 16 * k);
+    // Tomatograd streets, runway & apartment blocks (from the detail module)
+    ctx.strokeStyle = "#2a2e35"; ctx.lineCap = "butt";
+    for (const r of DET.roads) { ctx.lineWidth = Math.max(1.5, r.w * k); ctx.beginPath(); ctx.moveTo(wx(r.x0), wz(r.z0)); ctx.lineTo(wx(r.x1), wz(r.z1)); ctx.stroke(); }
+    ctx.fillStyle = "#cbc3b4";
+    for (const b of DET.blocks) ctx.fillRect(wx(b.x0), wz(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
     ctx.fillStyle = "#991b1b";
     ctx.fillRect(wx(590), wz(1268), 90 * k, 74 * k); // Red Ketchup Square
-    // Tomatobyl Chernobyl NPP block & cyan radiation aura
+    // Red Vine Power Station block & cyan glow aura
     ctx.fillStyle = "#94a3b8";
     ctx.fillRect(wx(835), wz(1252), 134 * k, 28 * k);
     ctx.fillStyle = "rgba(56,189,248,0.48)";
     ctx.beginPath(); ctx.arc(wx(REACTOR.x), wz(REACTOR.z), 28 * k, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.stroke();
-    // Southern Piss Nuke Plant glow
+    // Southern Tomato Nuke Works glow
     ctx.fillStyle = "rgba(234,179,8,0.42)";
     ctx.beginPath(); ctx.arc(wx(PLANT.x), wz(PLANT.z), 44 * k, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2; ctx.stroke();
@@ -784,12 +695,13 @@ function initTomatoIsland() {
   if (Array.isArray(MAP_POIS)) {
     const addPoi = (ic, lbl, x, z, col) => { if (!MAP_POIS.some((p) => p[1] === lbl)) MAP_POIS.push([ic, lbl, x, z, col]); };
     addPoi("🍅", "Tomatograd (Tomato City)", SQUARE.x, SQUARE.z, "#ef4444");
-    addPoi("☢️", "Tomatobyl Reactor #4 (Chernobyl)", REACTOR.x, REACTOR.z, "#38bdf8");
+    addPoi("☢️", "Red Vine Power Station", REACTOR.x, REACTOR.z, "#38bdf8");
+    addPoi("🛩️", "Tomato Island Air Base", AIRSTRIP.x, AIRSTRIP.z, "#94a3b8");
     addPoi("🏖️", "Tomato Island Beachhead", BEACH.x, BEACH.z, "#facc15");
   }
 
   // -------------------------------------------------------------------
-  // 6. GEIGER COUNTER HUD + CHERNOBYL UNIT 4 SUPER-MELTDOWN
+  // 6. DOSIMETER HUD + BLOCK 2 SUPER-MELTDOWN
   // -------------------------------------------------------------------
   const geigerHud = document.createElement("div");
   geigerHud.id = "dgm-geiger-hud";
@@ -801,10 +713,10 @@ function initTomatoIsland() {
   `;
   geigerHud.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:11px;letter-spacing:1.2px;color:#7dd3fc;font-weight:800;">
-      <span>☢️ TOMATOBYL DOSIMETER</span><span id="dgm-g-stat" style="color:#4ade80;">NOMINAL</span>
+      <span>☢️ RED VINE DOSIMETER</span><span id="dgm-g-stat" style="color:#4ade80;">NOMINAL</span>
     </div>
-    <div id="dgm-g-val" style="font-size:22px;font-weight:900;color:#fde047;letter-spacing:1px;line-height:1.15;">3.6 ROENTGEN</div>
-    <div id="dgm-g-sub" style="font-size:11px;color:#94a3b8;font-family:system-ui,sans-serif;">Not great, not terrible.</div>
+    <div id="dgm-g-val" style="font-size:22px;font-weight:900;color:#fde047;letter-spacing:1px;line-height:1.15;">0.4 mSv/h</div>
+    <div id="dgm-g-sub" style="font-size:11px;color:#94a3b8;font-family:system-ui,sans-serif;">Mildly zesty.</div>
   `;
   document.body.appendChild(geigerHud);
   const $gStat = geigerHud.querySelector("#dgm-g-stat");
@@ -816,18 +728,18 @@ function initTomatoIsland() {
     try { noiseHit(AU.ctx.currentTime, 0.014, 0.09, "highpass", 2800, AU.sfx); } catch (_) {}
   }
 
-  function damageChernobylReactor(dmg = 45) {
+  function damageReactorBlock(dmg = 45) {
     if (REACTOR_STATE.melted || REACTOR_STATE.hitCd > 0) return;
     REACTOR_STATE.hitCd = 0.22;
     REACTOR_STATE.hp = Math.max(0, REACTOR_STATE.hp - dmg);
     emitSparks(REACTOR.x, CITY_Y + 35, REACTOR.z, 18);
     if (REACTOR_STATE.hp > 0) {
       if (REACTOR_STATE.hp < REACTOR_STATE.maxHp * 0.55) {
-        toast(`☢️ UNIT 4 SARCOPHAGUS CRACKING! (${Math.round(REACTOR_STATE.hp)} HP)`, "gold");
+        toast(`☢️ BLOCK 2 CONTAINMENT CRACKING! (${Math.round(REACTOR_STATE.hp)} HP)`, "gold");
       }
       return;
     }
-    // CHERNOBYL UNIT 4 SUPER-MELTDOWN!
+    // BLOCK 2 SUPER-MELTDOWN!
     REACTOR_STATE.melted = true;
     if (sarcRoofDamage) sarcRoofDamage.visible = true;
     if (cherenkovBeam) cherenkovBeam.scale.set(2.2, 1.45, 2.2);
@@ -840,12 +752,12 @@ function initTomatoIsland() {
     for (let i = 0; i < 42; i++) {
       spawnQ(0, REACTOR.x + rnd(-16, 16), CITY_Y + 36, REACTOR.z + rnd(-16, 16), rnd(-14, 14), rnd(18, 46), rnd(-14, 14), 4.5, 11.0, 0.22, 0.85, 1.0, -0.5, 3.0);
     }
-    addCash(5000, "TOMATOBYL REACTOR #4 MELTDOWN");
-    toast("☢️💥 TOMATOBYL UNIT 4 SUPER-MELTDOWN!! 15,000 ROENTGEN!! +$5,000", "gold");
+    addCash(5000, "RED VINE BLOCK 2 MELTDOWN");
+    toast("☢️💥 RED VINE BLOCK 2 SUPER-MELTDOWN!! MAXIMUM ZEST!! +$5,000", "gold");
     if (window.DGM_COMMS) {
-      window.DGM_COMMS.say("BRINE ACTUAL", "3.6 Roentgen my pickle!! Tomatobyl Reactor #4 just went full Cherenkov supernova! +$5,000!", "gold", 5.5);
+      window.DGM_COMMS.say("BRINE ACTUAL", "Holy brine!! Red Vine Block 2 just went full glow-stick supernova! +$5,000!", "gold", 5.5);
     }
-    if (splash) splash("15,000 ROENTGEN!", "CHERNOBYL REACTOR #4 MELTDOWN · +$5,000", "", 2.6);
+    if (splash) splash("MAXIMUM ZEST!", "RED VINE BLOCK 2 MELTDOWN · +$5,000", "", 2.6);
     checkSectorCompletion();
   }
 
@@ -859,8 +771,8 @@ function initTomatoIsland() {
     sectors: [
       { id: "beach", name: "BEACH", x: 650, z: 1175, done: false },
       { id: "city", name: "CITY", x: 635, z: 1305, done: false },
-      { id: "reactor", name: "CHERNOBYL", x: 944, z: 1324, done: false },
-      { id: "nuke", name: "PISS NUKE", x: 785, z: 1565, done: false }
+      { id: "reactor", name: "RED VINE", x: 944, z: 1324, done: false },
+      { id: "nuke", name: "NUKE WORKS", x: 785, z: 1565, done: false }
     ],
     allies: [],
     enemies: [],
@@ -970,7 +882,7 @@ function initTomatoIsland() {
       INV.sectors[0].done = true;
       addCash(2500, "TOMATO BEACHHEAD SECURED");
       toast("🏖️ SECTOR 1 SECURED: TOMATOGRAD BEACHHEAD CAPTURED! +$2,500", "gold");
-      if (window.DGM_COMMS) window.DGM_COMMS.say("BRINE ACTUAL", "Beachhead is ours! Armor rolling down Lenin-Tomato Ave into Downtown Tomatograd!", "ally", 4.5);
+      if (window.DGM_COMMS) window.DGM_COMMS.say("BRINE ACTUAL", "Beachhead is ours! Armor rolling down Vine Avenue into Downtown Tomatograd!", "ally", 4.5);
     }
     // Sector 2: Tomatograd Downtown defenders cleared -> Raise Dilly Pickle Flag!
     const cityAlive = INV.enemies.filter((e) => !e.dead && e.sectorId === "city").length;
@@ -984,28 +896,28 @@ function initTomatoIsland() {
       toast("🥒 SECTOR 2 SECURED: DILLY FLAG RAISED OVER RED KETCHUP SQUARE! +$3,500", "gold");
       if (window.DGM_COMMS) window.DGM_COMMS.say("BRINE ACTUAL", "Red Ketchup Square captured — Pickle Flag flying over the Ministry of Marinara!", "gold", 4.8);
     }
-    // Sector 3: Tomatobyl Reactor #4 defenders cleared OR Unit 4 Meltdown triggered!
+    // Sector 3: Red Vine Power Station defenders cleared OR Block 2 meltdown triggered!
     const reacAlive = INV.enemies.filter((e) => !e.dead && e.sectorId === "reactor").length;
     if (!INV.sectors[2].done && (reacAlive === 0 || REACTOR_STATE.melted)) {
       INV.sectors[2].done = true;
-      addCash(4000, "TOMATOBYL REACTOR #4 SECURED");
-      toast("☢️ SECTOR 3 SECURED: TOMATOBYL CHERNOBYL REACTOR #4 NEUTRALIZED! +$4,000", "gold");
+      addCash(4000, "RED VINE POWER STATION SECURED");
+      toast("☢️ SECTOR 3 SECURED: RED VINE POWER STATION NEUTRALIZED! +$4,000", "gold");
     }
-    // Sector 4: Tomato Piss Nuke Plant destroyed OR Crater defenders wiped!
+    // Sector 4: Tomato Nuke Works destroyed OR Crater defenders wiped!
     const storyDestroyed = window.DGM_STORY && window.DGM_STORY.state && window.DGM_STORY.state.plantDestroyed;
     const nukeAlive = INV.enemies.filter((e) => !e.dead && e.sectorId === "nuke").length;
     if (!INV.sectors[3].done && (storyDestroyed || nukeAlive === 0)) {
       INV.sectors[3].done = true;
-      addCash(4000, "PISS NUKE CRATER CAPTURED");
-      toast("☢️ SECTOR 4 SECURED: TOMATO PISS NUKE CRATER NEUTRALIZED! +$4,000", "gold");
+      addCash(4000, "NUKE WORKS CRATER CAPTURED");
+      toast("☢️ SECTOR 4 SECURED: TOMATO NUKE WORKS NEUTRALIZED! +$4,000", "gold");
     }
 
     if (INV.sectors.every((s) => s.done)) {
       INV.liberated = true;
       addCash(20000, "TOMATO ISLAND LIBERATED");
-      if (splash) splash("🏆 TOMATO ISLAND LIBERATED!", "TOMATOGRAD · TOMATOBYL REACTOR #4 · PISS NUKE CONQUERED!", "+$20,000 SUPREME CONQUEROR BONUS!", 5.0);
+      if (splash) splash("🏆 TOMATO ISLAND LIBERATED!", "TOMATOGRAD · RED VINE POWER STATION · NUKE WORKS CONQUERED!", "+$20,000 SUPREME CONQUEROR BONUS!", 5.0);
       toast("🏆 VICTORY!! TOMATO ISLAND BELONGS TO THE PICKLE REPUBLIC! +$20,000", "gold");
-      if (window.DGM_COMMS) window.DGM_COMMS.say("ADMIRAL BRINE", "Tomato Island has fallen! From Red Ketchup Square to Chernobyl Reactor #4 — total Pickle supremacy! +$20,000!", "gold", 6.0);
+      if (window.DGM_COMMS) window.DGM_COMMS.say("ADMIRAL BRINE", "Tomato Island has fallen! From Red Ketchup Square to the Red Vine Power Station — total Pickle supremacy! +$20,000!", "gold", 6.0);
     }
     updateInvHud();
   }
@@ -1098,13 +1010,13 @@ function initTomatoIsland() {
     spawnInvUnit("enemy", "btr", 695, 1272, "city", Math.PI);
     for (let i = 0; i < 5; i++) spawnInvUnit("enemy", "troop", 600 + i * 18, 1308, "city", Math.PI);
 
-    // Sector 3 — Tomatobyl Chernobyl Reactor #4 Garrison
+    // Sector 3 — Red Vine Power Station Garrison
     spawnInvUnit("enemy", "tank", 860, 1236, "reactor", Math.PI);
     spawnInvUnit("enemy", "btr", 955, 1234, "reactor", Math.PI);
     spawnInvUnit("enemy", "heli", 925, 1330, "reactor", Math.PI);
     for (let i = 0; i < 3; i++) spawnInvUnit("enemy", "troop", 885 + i * 28, 1244, "reactor", Math.PI);
 
-    // Sector 4 — Tomato Piss Nuke Crater Defenders + 5th-Gen Su-57 Patrol!
+    // Sector 4 — Tomato Nuke Works crater defenders + 5th-gen fighter patrol
     spawnInvUnit("enemy", "tank", 745, 1515, "nuke", Math.PI);
     spawnInvUnit("enemy", "btr", 825, 1525, "nuke", Math.PI);
     spawnInvUnit("enemy", "air", 785, 1550, "nuke", Math.PI);
@@ -1112,8 +1024,8 @@ function initTomatoIsland() {
     setWaypoint(SQUARE.x, SQUARE.z);
     deployOnIsland(deployMode);
     updateInvHud();
-    if (splash) splash("INVADE TOMATO ISLAND!", "CAPTURE TOMATOGRAD · BREACH REACTOR #4 · DESTROY PISS NUKE", "", 2.6);
-    if (window.DGM_COMMS) window.DGM_COMMS.say("ADMIRAL BRINE", "All units, storm Tomato Island! Capture Tomatograd, crack Chernobyl Reactor #4, and vaporize the Piss Nuke Plant!", "gold", 5.5);
+    if (splash) splash("INVADE TOMATO ISLAND!", "CAPTURE TOMATOGRAD · BREACH RED VINE BLOCK 2 · DESTROY THE NUKE WORKS", "", 2.6);
+    if (window.DGM_COMMS) window.DGM_COMMS.say("ADMIRAL BRINE", "All units, storm Tomato Island! Capture Tomatograd, crack the Red Vine reactor hall, and shut down the Tomato Nuke Works!", "gold", 5.5);
   }
 
   function stopInvasion() {
@@ -1148,7 +1060,7 @@ function initTomatoIsland() {
     if (!REACTOR_STATE.melted) {
       out.push({
         x: REACTOR.x, y: CITY_Y + 28, z: REACTOR.z, dead: false, kind: "structure",
-        lockLabel: "[REACTOR] TOMATOBYL UNIT 4 (CHERNOBYL)", lockCol: "#38bdf8"
+        lockLabel: "[REACTOR] RED VINE BLOCK 2", lockCol: "#38bdf8"
       });
     }
     for (const e of INV.enemies) if (!e.dead) out.push(e);
@@ -1157,7 +1069,7 @@ function initTomatoIsland() {
 
   window.__dgmIslandHitPoint = (x, y, z, rTank, rJet, dmg) => {
     if (!REACTOR_STATE.melted && Math.hypot(x - REACTOR.x, z - REACTOR.z) < 32 && y >= CITY_Y && y <= CITY_Y + 46) {
-      damageChernobylReactor(dmg);
+      damageReactorBlock(dmg);
       return true;
     }
     for (const e of INV.enemies) {
@@ -1173,7 +1085,7 @@ function initTomatoIsland() {
 
   window.__dgmIslandHitArea = (x, y, z, radius, dmg) => {
     if (!REACTOR_STATE.melted && Math.hypot(x - REACTOR.x, z - REACTOR.z) < radius + 34 && Math.abs((CITY_Y + 24) - y) < radius + 30) {
-      damageChernobylReactor(dmg);
+      damageReactorBlock(dmg);
     }
     for (const e of INV.enemies) {
       if (e.dead) continue;
@@ -1205,14 +1117,14 @@ function initTomatoIsland() {
       grid.appendChild(b);
     };
     mk("🍅 Invade Tomato Island!", () => startInvasion("tank"), "rgba(153,27,27,0.55)");
-    mk("☢️ Visit Tomatobyl Reactor #4", () => {
+    mk("☢️ Visit Red Vine Power Station", () => {
       if (C.mode !== "game") startGame();
       if (EXP.veh) exitVehicle(true);
       avatarOnFoot(880, 1236, 0.35);
       D.y = groundH(880, 1236);
       camState.init = false;
       worldLoad();
-      toast("☢️ TOMATOBYL CHERNOBYL NPP · 3.6 ROENTGEN — NOT GREAT, NOT TERRIBLE", "gold");
+      toast("☢️ RED VINE POWER STATION · SAFETY FIRST, SAUCE SECOND", "gold");
     });
     mk("🏖️ Visit Tomatograd City", () => deployOnIsland("foot"));
   })();
@@ -1226,31 +1138,29 @@ function initTomatoIsland() {
 
   function updateTomatoIsland(dt) {
     const t = C.gameTime || 0;
-    // Animate Pripyat Ferris Wheel creaking slowly + surf foam pulse + Cherenkov beam flicker
-    if (pripyatWheel) {
-      pripyatWheel.rotation.z += dt * 0.08;
-      for (const g of pripyatWheel.userData.gonds) g.rotation.z = -pripyatWheel.rotation.z;
+    // Animate the abandoned fairground wheel creaking slowly + glow beam flicker
+    if (fairWheel) {
+      fairWheel.rotation.z += dt * 0.08;
+      for (const g of fairWheel.userData.gonds) g.rotation.z = -fairWheel.rotation.z;
     }
-    if (islandGroup.userData.surfMat) {
-      islandGroup.userData.surfMat.opacity = 0.34 + 0.14 * Math.sin(t * 2.1);
-    }
+    DET.update(dt);
     if (cherenkovBeamMat) {
       const baseOp = REACTOR_STATE.melted ? 0.94 : 0.66;
       cherenkovBeamMat.opacity = baseOp + Math.sin(t * 7.5) * 0.08;
     }
     if (REACTOR_STATE.hitCd > 0) REACTOR_STATE.hitCd = Math.max(0, REACTOR_STATE.hitCd - dt);
 
-    // Rising blue-white ionizing steam from Unit 4 open reactor core!
+    // Rising blue-white steam from the open Block 2 core
     if (Math.random() < dt * (REACTOR_STATE.melted ? 22 : 9)) {
       spawnQ(0, REACTOR.x + rnd(-8, 8), CITY_Y + 36, REACTOR.z + rnd(-8, 8), rnd(-2, 2), rnd(9, 18), rnd(-2, 2), 3.4, 8.2, 0.36, 0.86, 1.0, -0.7, 2.6);
     }
-    // Dynamic glow beacons (skyline red star, VT-2 chimney strobe, Cherenkov core!)
+    // Dynamic glow beacons (skyline red star, stack strobe, glowing core)
     for (const [bx, by, bz, r, g, b] of cityBeacons) {
       dynGlow.add(bx, by, bz, r, g, b, 5.2, 0.85);
     }
     dynGlow.add(REACTOR.x, CITY_Y + 38, REACTOR.z, 0.22, 0.82, 1.0, REACTOR_STATE.melted ? 24 : 14, 0.95);
 
-    // Live Geiger Counter HUD & Audio whenever player is near Tomatobyl Chernobyl Reactor #4!
+    // Live dosimeter HUD & audio whenever the player is near Red Vine Block 2
     const pv = EXP.veh;
     const px = pv ? pv.x : (D.onFoot ? D.x : P.x);
     const py = pv ? pv.y : (D.onFoot ? D.y : P.y);
@@ -1259,18 +1169,18 @@ function initTomatoIsland() {
     if (C.mode === "game" && !window.__dgmStoryTrailerActive && distR < 260) {
       geigerHud.style.display = "block";
       const prox = clamp(1 - distR / 260, 0, 1);
-      const roent = REACTOR_STATE.melted ? 15000 : distR < 52 ? (3.6 + prox * 1240) : (0.4 + prox * 3.5);
-      REACTOR_STATE.roentgen = roent;
-      if (REACTOR_STATE.melted || roent > 50) {
-        $gVal.textContent = `${Math.round(roent).toLocaleString()} ROENTGEN!!`;
+      const dose = REACTOR_STATE.melted ? 9000 : distR < 52 ? (4 + prox * 1240) : (0.4 + prox * 3.5);
+      REACTOR_STATE.roentgen = dose;
+      if (REACTOR_STATE.melted || dose > 50) {
+        $gVal.textContent = `${Math.round(dose).toLocaleString()} mSv/h!!`;
         $gVal.style.color = "#ef4444";
         $gStat.textContent = "CORE EXPOSED"; $gStat.style.color = "#ef4444";
-        $gSub.textContent = REACTOR_STATE.melted ? "Unit 4 Meltdown! Definitely terrible!" : "High radiation over exposed graphite core!";
+        $gSub.textContent = REACTOR_STATE.melted ? "Block 2 meltdown! Maximum zest!" : "Extremely zesty! Do not lick the reactor!";
       } else {
-        $gVal.textContent = `${Math.min(3.6, roent).toFixed(1)} ROENTGEN`;
+        $gVal.textContent = `${dose.toFixed(1)} mSv/h`;
         $gVal.style.color = "#fde047";
-        $gStat.textContent = roent >= 3.2 ? "MAXED AT 3.6" : "ELEVATED"; $gStat.style.color = "#facc15";
-        $gSub.textContent = "Not great, not terrible.";
+        $gStat.textContent = dose >= 3.2 ? "HIGH" : "ELEVATED"; $gStat.style.color = "#facc15";
+        $gSub.textContent = dose >= 3.2 ? "Pleasantly spicy. Keep moving." : "Mildly zesty.";
       }
       REACTOR_STATE.geigerCd -= dt;
       if (REACTOR_STATE.geigerCd <= 0) {
@@ -1410,7 +1320,8 @@ function initTomatoIsland() {
     startInvasion,
     stopInvasion,
     deployOnIsland,
-    damageReactor: damageChernobylReactor,
+    damageReactor: damageReactorBlock,
+    detail: DET,
     get state() {
       return {
         invasionActive: INV.active,
@@ -1421,12 +1332,14 @@ function initTomatoIsland() {
         kills: INV.kills,
         reactorHp: Math.round(REACTOR_STATE.hp),
         reactorMelted: REACTOR_STATE.melted,
-        roentgen: +REACTOR_STATE.roentgen.toFixed(1)
+        roentgen: +REACTOR_STATE.roentgen.toFixed(1),
+        dose: +REACTOR_STATE.roentgen.toFixed(1),
+        detail: DET.stats
       };
     }
   };
 
-  console.info("[dgm-tomato-island] Isla Tomatograd (Tomato City), Tomatobyl Chernobyl Reactor #4 & Island Invasion Mode ready!");
+  console.info("[dgm-tomato-island] Isla Tomatograd (Tomato City), Red Vine Power Station & Island Invasion Mode ready!");
 }
 
 if (window.DGM_CORE) initTomatoIsland();

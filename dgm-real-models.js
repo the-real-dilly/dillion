@@ -2,7 +2,7 @@
 // DILLY GONE MAD — REALISTIC FORCES KIT (ships, aircraft, armour, infantry)
 //  Loaded by dgm-enemy-models.js, which swaps these builders into the
 //  shared enemy kit so every module (Invasion Mode, Red Octomato, Tomato
-//  Island, Operation Last Light) gets the upgraded models with the same userData.
+//  Island, Operation Red Giant) gets the upgraded models with the same userData.
 //
 //  The shapes and proportions follow real-world hardware TYPES (a US-style
 //  destroyer with an angled deckhouse and octagonal radar panels, a

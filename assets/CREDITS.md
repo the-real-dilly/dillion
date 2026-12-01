@@ -46,3 +46,12 @@ Photo-scanned PBR texture sets and HDRI panoramas from [Poly Haven](https://poly
 | `dilly-strike/assets/hdri/fouriesburg_mountain_cloudy_1k.hdr` | "Fouriesburg Mountain Cloudy" (HDRI, de_brinepeak) | Dimitrios Savva, Jarod Guest | https://polyhaven.com/a/fouriesburg_mountain_cloudy | CC0 1.0 | 1.49 MB |
 
 Total: about 20.7 MB. `vendor/jsm/loaders/RGBELoader.js` is the unmodified three.js r149 file (MIT, from the `three@0.149.0` npm package).
+
+## Dilly Gone Mad — Tomato Island materials
+
+`dgm-island-detail.js` (the Isla Tomatograd visual pass) samples the albedo maps (`color.jpg`) of four Dilly Strike sets listed above: `rock_surface` (cliffs, boulders, crags), `coast_sand` (beaches, wet sand), `gravel_floor` (dirt paths) and `rusty_metal` (cranes, tanks, pipes, boats). It also adds two Poly Haven sets, both **CC0 1.0 (public domain)**, downloaded from `dl.polyhaven.org` at 1k and re-encoded the same way. Only the albedo is shipped: `color.jpg`, quality 80, AO baked in at 50 %. Everything else on the island (facade window atlas, murals, flags, chain-link and foam) is drawn on canvas at runtime.
+
+| Files | Asset | Author | Source | Licence | Size |
+|---|---|---|---|---|---|
+| `assets/materials/island/rocky_terrain_02/color.jpg` | "Rocky Terrain 02" (grass/terrain) | Amal Kumar | https://polyhaven.com/a/rocky_terrain_02 | CC0 1.0 | 0.17 MB |
+| `assets/materials/island/dirty_concrete/color.jpg` | "Dirty Concrete" (paving, panel concrete) | Rob Tuytel | https://polyhaven.com/a/dirty_concrete | CC0 1.0 | 0.21 MB |
