@@ -1,55 +1,153 @@
-# Dilly Gaming — High-Availability (HA) Kubernetes Stack
+# Dilly Gaming — Raspberry Pi & Hardened Kubernetes Deployment Suite
 
-All three Rust WebSocket backends are configured for multi-replica High Availability using **PostgreSQL 16**, **Redis 7 Pub/Sub**, and **Kubernetes** (`Deployment` + `HPA` + `PDB` + `Ingress`).
+Deploy **ALL 7** or any **SINGLE** Rust WebSocket backend to a **Raspberry Pi** (native `systemd` or ARM64 Docker) or a **CIS-Hardened Kubernetes Cluster** (K3s on Raspberry Pi / VPS or upstream `kubeadm`).
 
-## Services & Endpoints (`apibuild.dillonmay.com`)
+---
 
-| Game | Rust Service | Port | WebSocket Path | Redis Channel | PostgreSQL Tables |
+## Backend Service Catalog (`deploy/scripts/deploy-pi.sh list`)
+
+| Key | Rust Binary / K8s Service | Port | Health Probe | Ingress / Caddy Path | Dependencies |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| **Dillyverse** | `dillyverse-server` | `8080` | `wss://apibuild.dillonmay.com/` | `dilly:verse:events` | `dillyverse_blocks` |
-| **Dilly Strike** | `dilly-strike-server` | `8081` | `wss://apibuild.dillonmay.com/strike` (+ `/strike/ranked`) | `dilly:strike:events`, `dilly:strike:ranked` | `dilly_strike_stats`, `ranked_*` |
-| **Dilly Gone Mad** | `dilly-gone-mad-server` | `8082` | `wss://apibuild.dillonmay.com/mad` | `dilly:mad:events` | `dilly_mad_players`, `dilly_mad_chat` |
+| `dillyverse` | `dillyverse-server` | `8080` | `/healthz` (`/readyz`) | `/` | PostgreSQL 16 + Redis 7 (HA) |
+| `dilly-strike` | `dilly-strike-server` | `8081` | `/healthz` (`/readyz`) | `/strike` (+ `/strike/ranked`) | PostgreSQL 16 + Redis 7 (HA) |
+| `dilly-gone-mad` | `dilly-gone-mad-server` | `8082` | `/healthz` (`/readyz`) | `/mad` | PostgreSQL 16 + Redis 7 (HA) |
+| `dilly-hub` | `dilly-hub-server` | `8083` | `/healthz` (`/readyz`) | `/api` | PostgreSQL 16 + Redis 7 (HA) |
+| `rome-royale` | `rome-royale-server` | `8085` | `/health` | `/rome` | Zero-Dep (In-Memory 20Hz PvP) |
+| `empire-tycoon` | `empire-tycoon-server` | `8086` | `/health` | `/tycoon` | Zero-Dep (In-Memory Syndicates) |
+| `dilly-exchange` | `dilly-exchange-server` | `8087` | `/health` | `/dx` | Zero-Dep (Stocks + DillyCast) |
 
-## 1. Local HA Test (Docker Compose)
+> **Groups**: Pass `all` (all 7), `zero-dep` (`rome-royale`, `empire-tycoon`, `dilly-exchange`), `ha` (the 4 Postgres/Redis backends), or any single/comma-separated list of keys!
+
+---
+
+## 1. Harden the Underlying Linux / Raspberry Pi Server
+
+Run first on every Raspberry Pi or Linux server (Ubuntu 22.04/24.04, Debian 12, Raspberry Pi OS 64-bit):
+
 ```bash
-docker compose -f deploy/docker-compose.ha.yml up --build
+# Standalone Raspberry Pi server (behind Caddy 80/443):
+sudo ./deploy/scripts/harden-linux-server.sh --role pi-standalone --disable-password-auth --headless-pi
+
+# Kubernetes control-plane node (Raspberry Pi or VPS):
+sudo ./deploy/scripts/harden-linux-server.sh --role control-plane --allow-lan 192.168.1.0/24 --disable-password-auth
+
+# Kubernetes worker node:
+sudo ./deploy/scripts/harden-linux-server.sh --role worker --allow-lan 192.168.1.0/24 --disable-password-auth
 ```
-Verify probes:
+
+**What it hardens (CIS Linux aligned):**
+- Daily automatic security patches (`unattended-upgrades`), `auditd` file-integrity watches, and locked-down non-root `dilly` user (`uid 10001`).
+- OpenSSH hardening (`/etc/ssh/sshd_config.d/99-dilly-hardening.conf`), validated with `sshd -t` and safe `authorized_keys` verification before disabling password auth.
+- Role-scoped **UFW firewall** (default-deny incoming) + **Fail2ban** SSH brute-force jail.
+- CIS kernel/network `sysctl` hardening + high-concurrency WebSocket socket tuning (`somaxconn=4096`).
+- Auto-detects **Raspberry Pi**: enables memory cgroups in `/boot/firmware/cmdline.txt` (reboot once if newly added) and optionally disables Bluetooth/Avahi on headless Pis.
+
+---
+
+## 2. Deploy to a Raspberry Pi (Single or All Backends)
+
+### Option A — Deploy Remotely From Your Laptop to Your Pi Over SSH
 ```bash
-curl http://localhost:8080/healthz
-curl http://localhost:8081/healthz
-curl http://localhost:8082/healthz
+# Deploy ONLY Dilly Exchange (:8087) via lightweight native ARM64 systemd (~10 MB RAM!):
+./deploy/scripts/deploy-pi.sh dilly-exchange --host pi@192.168.1.50
+
+# Deploy the 3 zero-dep backends (no Postgres/Redis required):
+./deploy/scripts/deploy-pi.sh zero-dep --host pi@192.168.1.50
+
+# Deploy ALL 7 backends via ARM64 Docker + Caddy automatic Let's Encrypt HTTPS/WSS:
+./deploy/scripts/deploy-pi.sh all --mode docker --host pi@192.168.1.50 --with-caddy --domain apibuild.dillonmay.com
 ```
 
-## 2. Production Kubernetes Deployment
-1. Build and push the three container images:
-   ```bash
-   docker build -t ghcr.io/the-real-dilly/dillyverse-server:latest dillyverse/server
-   docker build -t ghcr.io/the-real-dilly/dilly-strike-server:latest dilly-strike/server
-   docker build -t ghcr.io/the-real-dilly/dilly-gone-mad-server:latest dilly-gone-mad/server
-   ```
-2. Update the placeholder passwords in `deploy/k8s/secrets.yaml`.
-3. Apply the manifests in order:
-   ```bash
-   kubectl apply -f deploy/k8s/namespace.yaml
-   kubectl apply -f deploy/k8s/secrets.yaml
-   kubectl apply -f deploy/k8s/postgres-ha.yaml
-   kubectl apply -f deploy/k8s/redis-ha.yaml
-   kubectl apply -f deploy/k8s/backends.yaml
-   kubectl apply -f deploy/k8s/ingress.yaml
-   ```
+### Option B — Run Directly on the Raspberry Pi
+```bash
+sudo ./deploy/scripts/deploy-pi.sh dilly-exchange              # single backend (native systemd)
+sudo ./deploy/scripts/deploy-pi.sh all --with-caddy            # all 7 backends + Caddy reverse proxy
+./deploy/scripts/deploy-pi.sh status all                       # check service states
+./deploy/scripts/deploy-pi.sh health all                       # HTTP /health & /healthz probes
+./deploy/scripts/deploy-pi.sh logs dilly-exchange              # live journalctl logs
+sudo ./deploy/scripts/deploy-pi.sh stop dilly-exchange         # stop one backend
+```
 
-## 3. Dilly Strike Ranked
+---
 
-Ranked runs inside `dilly-strike-server` at `wss://apibuild.dillonmay.com/strike/ranked`, with HTTP endpoints `/strike/ranked/status|leaderboard|profile/<callsign>`. Players sign in with their Dilly Online Hub account. The hub (`POST /api/auth/login`) now checks the PIN and returns a signed session token, and the strike server verifies that token. **Both services need the same `DILLY_SESSION_SECRET`** (at least 32 random characters, kept in `dilly-ha-secrets`). If it is unset, ranked is disabled and casual play is unaffected.
+## 3. Install & Harden a Kubernetes Cluster (K3s or kubeadm)
+
+### K3s (Recommended for Raspberry Pi 4/5 Clusters & Lightweight VPS)
+```bash
+# Control-plane node (CIS-hardened: secrets encryption at rest, audit logging,
+# anonymous-auth=false, protect-kernel-defaults=true, Pod Security Admission,
+# plus ingress-nginx, cert-manager & Let's Encrypt ClusterIssuer):
+sudo ./deploy/scripts/install-k8s.sh \
+  --engine k3s \
+  --role control-plane \
+  --ha-init \
+  --tls-san apibuild.dillonmay.com \
+  --install-addons \
+  --acme-email ops@dillonmay.com
+
+# Join additional Raspberry Pi / Linux worker nodes:
+sudo ./deploy/scripts/install-k8s.sh \
+  --engine k3s \
+  --role worker \
+  --server-url https://<CONTROL_PLANE_IP>:6443 \
+  --token <NODE_TOKEN>
+```
+
+### Upstream Vanilla Kubernetes (`kubeadm` + `containerd` + Calico CNI)
+```bash
+sudo ./deploy/scripts/install-k8s.sh \
+  --engine kubeadm \
+  --role control-plane \
+  --tls-san apibuild.dillonmay.com \
+  --install-addons \
+  --acme-email ops@dillonmay.com
+```
+
+### Harden Any Existing Cluster & Run Security Audit
+```bash
+# Enforces Pod Security Standards, Zero-Trust NetworkPolicies, least-privilege RBAC,
+# LimitRange/ResourceQuota, generates strong random Secrets, and audits compliance:
+./deploy/scripts/harden-k8s-cluster.sh --audit
+
+# Read-only security audit at any time:
+./deploy/scripts/harden-k8s-cluster.sh --audit-only
+```
+
+---
+
+## 4. Deploy to Kubernetes (Single or All Backends)
+
+```bash
+# Single backend to a Raspberry Pi K3s cluster (builds locally & imports into K3s with ZERO registry!):
+./deploy/scripts/deploy-k8s.sh dilly-exchange --profile pi --k3s-import
+
+# All 7 backends to a Raspberry Pi K3s cluster (1 replica + Pi-sized DB/Redis):
+./deploy/scripts/deploy-k8s.sh all --profile pi --k3s-import
+
+# Multi-arch (linux/amd64 + linux/arm64) build & push + full HA production rollout:
+./deploy/scripts/deploy-k8s.sh all --profile ha --push --registry ghcr.io/the-real-dilly --tag v1.0.0
+
+# Deploy just Imperium Royale + Dilly Exchange to an existing cluster:
+./deploy/scripts/deploy-k8s.sh rome-royale dilly-exchange
+
+# Operations:
+./deploy/scripts/deploy-k8s.sh status
+./deploy/scripts/deploy-k8s.sh health all
+./deploy/scripts/deploy-k8s.sh logs dilly-exchange
+./deploy/scripts/deploy-k8s.sh rollback dilly-exchange
+./deploy/scripts/deploy-k8s.sh delete dilly-exchange
+```
+
+---
+
+## 5. Local Full-Stack Dev Test (Docker Compose)
 
 ```bash
 export DILLY_SESSION_SECRET=$(openssl rand -hex 32)
-RANKED_TEAM_SIZE=1 RANKED_ROUNDS_TO_WIN=3 docker compose -f deploy/docker-compose.ha.yml up --build   # 1v1 quick test
-# open http://localhost:8000/dilly-strike/index.html?ranked=ws://localhost:8081/ranked&hub=http://localhost:8083
+docker compose -f deploy/docker-compose.ha.yml up -d --build
+# Or single backend only:
+docker compose -f deploy/docker-compose.ha.yml up -d --build dilly-exchange-server
 ```
 
-- **Migrations:** `dilly-strike/server/migrations/*.sql` are applied automatically at boot and tracked in `dilly_schema_migrations`. They create `ranked_players`, `ranked_matches` and `ranked_match_players`.
-- **Redis:** the queue, matchmaker lease, match routing and cooldowns live under `dilly:ranked:*`, so all 3 replicas serve ranked. Match events are published on `dilly:strike:ranked`, and cross-replica relay goes over `dilly:strike:ranked:bus`.
-- **Ingress:** the existing `/strike` rule already covers `/strike/ranked`. `RANKED_TRUST_PROXY=1` (set in `backends.yaml`) makes the per-IP rate limit use `X-Forwarded-For`.
-- All ranked env vars, the wire protocol, and the known limits (for example, a match is lost if the replica hosting it dies) are documented in [`dilly-strike/server/README.md`](../dilly-strike/server/README.md).
+- Every Dockerfile runs as non-root `uid 10001` (`dilly`) on `debian:bookworm-slim` (`amd64` + `arm64`) with read-only root filesystem compatibility and dropped Linux capabilities.
+- For Dilly Strike Ranked details (migrations, Redis keys, session tokens), see [`dilly-strike/server/README.md`](../dilly-strike/server/README.md).

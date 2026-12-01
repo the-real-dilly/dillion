@@ -1,0 +1,45 @@
+# ============================================================================
+# Least-Privilege RBAC & ServiceAccounts for Dilly Gaming Backends
+# Backends need zero Kubernetes API access -> automountServiceAccountToken: false
+# ============================================================================
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dilly-backend-sa
+  namespace: dilly-gaming
+  labels:
+    app.kubernetes.io/part-of: dilly-gaming-ha
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dilly-data-sa
+  namespace: dilly-gaming
+  labels:
+    app.kubernetes.io/part-of: dilly-gaming-ha
+automountServiceAccountToken: false
+---
+# Scoped namespace deployer Role (optional CI/CD deployer identity)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dilly-namespace-deployer
+  namespace: dilly-gaming
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps", "pods", "pods/log"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]

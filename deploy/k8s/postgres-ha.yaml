@@ -69,6 +69,8 @@ spec:
       labels:
         app: postgres-ha
     spec:
+      serviceAccountName: dilly-data-sa
+      automountServiceAccountToken: false
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

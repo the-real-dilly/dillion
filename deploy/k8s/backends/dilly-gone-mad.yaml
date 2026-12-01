@@ -1,0 +1,130 @@
+# ============================================================================
+# Dilly Gone Mad Rust Backend (:8082) — Hardened HA Deployment + Service + HPA + PDB
+# ============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dilly-gone-mad-server
+  namespace: dilly-gaming
+  labels:
+    app: dilly-gone-mad-server
+    dilly.role: game-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: dilly-gone-mad-server
+  template:
+    metadata:
+      labels:
+        app: dilly-gone-mad-server
+        dilly.role: game-backend
+        dilly.datastore-access: "true"
+    spec:
+      serviceAccountName: dilly-backend-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: dilly-gone-mad-server
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: dilly-gone-mad-server
+          image: ghcr.io/the-real-dilly/dilly-gone-mad-server:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8082
+          env:
+            - name: PORT
+              value: "8082"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DATABASE_URL
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: REDIS_URL
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8082
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8082
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 48Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dilly-gone-mad-server
+  namespace: dilly-gaming
+spec:
+  selector:
+    app: dilly-gone-mad-server
+  ports:
+    - name: http
+      port: 8082
+      targetPort: 8082
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dilly-gone-mad-server-hpa
+  namespace: dilly-gaming
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dilly-gone-mad-server
+  minReplicas: 3
+  maxReplicas: 12
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dilly-gone-mad-server-pdb
+  namespace: dilly-gaming
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: dilly-gone-mad-server

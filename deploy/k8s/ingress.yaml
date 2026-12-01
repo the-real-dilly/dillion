@@ -1,5 +1,6 @@
 # ============================================================================
-# NGINX Ingress with TLS & WebSocket Upgrade Support for apibuild.dillonmay.com
+# Hardened NGINX Ingress with TLS, WebSocket Upgrades & Rate Limits
+# Routes all 7 Dilly Gaming Rust Backends on apibuild.dillonmay.com
 # ============================================================================
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -8,9 +9,14 @@ metadata:
   namespace: dilly-gaming
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
-    nginx.ingress.kubernetes.io/websocket-services: "dillyverse-server,dilly-strike-server,dilly-gone-mad-server"
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"
+    nginx.ingress.kubernetes.io/limit-connections: "64"
+    nginx.ingress.kubernetes.io/limit-rps: "40"
+    nginx.ingress.kubernetes.io/websocket-services: "dillyverse-server,dilly-strike-server,dilly-gone-mad-server,rome-royale-server,empire-tycoon-server,dilly-exchange-server"
 spec:
   ingressClassName: nginx
   tls:
@@ -42,6 +48,27 @@ spec:
                 name: dilly-gone-mad-server
                 port:
                   number: 8082
+          - path: /rome
+            pathType: Prefix
+            backend:
+              service:
+                name: rome-royale-server
+                port:
+                  number: 8085
+          - path: /tycoon
+            pathType: Prefix
+            backend:
+              service:
+                name: empire-tycoon-server
+                port:
+                  number: 8086
+          - path: /dx
+            pathType: Prefix
+            backend:
+              service:
+                name: dilly-exchange-server
+                port:
+                  number: 8087
           - path: /
             pathType: Prefix
             backend:

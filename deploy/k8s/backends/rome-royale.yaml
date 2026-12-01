@@ -1,0 +1,84 @@
+# ============================================================================
+# Imperium Royale (Clash of Rome) Rust Backend (:8085) — Hardened Zero-Dep Server
+# Runs single authoritative instance (Recreate strategy) so live 1v1 PvP arenas
+# and matchmaking queues never split across multiple pods.
+# ============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rome-royale-server
+  namespace: dilly-gaming
+  labels:
+    app: rome-royale-server
+    dilly.role: game-backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rome-royale-server
+  template:
+    metadata:
+      labels:
+        app: rome-royale-server
+        dilly.role: game-backend
+        dilly.datastore-access: "false"
+    spec:
+      serviceAccountName: dilly-backend-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rome-royale-server
+          image: ghcr.io/the-real-dilly/rome-royale-server:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8085
+          env:
+            - name: PORT
+              value: "8085"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8085
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8085
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 24Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rome-royale-server
+  namespace: dilly-gaming
+spec:
+  selector:
+    app: rome-royale-server
+  ports:
+    - name: http
+      port: 8085
+      targetPort: 8085
