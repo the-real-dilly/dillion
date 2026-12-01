@@ -118,7 +118,7 @@ export const MultiplayerView: React.FC = () => {
                 setNameInput(e.target.value);
                 setMultiplayerProfile(e.target.value, urlInput);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-base sm:text-sm text-white focus:outline-none focus:border-emerald-400"
             />
           </div>
 
@@ -132,7 +132,7 @@ export const MultiplayerView: React.FC = () => {
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               placeholder="ws://127.0.0.1:8086"
-              className="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 font-mono-num text-sm text-slate-100 focus:outline-none focus:border-emerald-400"
+              className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950/90 border border-slate-700 font-mono-num text-base sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-400"
             />
           </div>
 
@@ -221,7 +221,7 @@ export const MultiplayerView: React.FC = () => {
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   placeholder="ROOM CODE"
-                  className="w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 font-mono-num text-xs uppercase tracking-widest text-white"
+                  className="w-32 px-2.5 py-2 sm:py-1.5 rounded-lg bg-slate-950 border border-slate-700 font-mono-num text-base sm:text-xs uppercase tracking-widest text-white"
                 />
                 <button
                   type="button"
@@ -605,7 +605,7 @@ export const MultiplayerView: React.FC = () => {
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
                 placeholder={connected ? 'Message Syndicate floor…' : 'Connect to chat'}
-                className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400"
+                className="flex-1 min-w-0 px-3 py-2 sm:py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-base sm:text-xs text-white focus:outline-none focus:border-emerald-400"
               />
               <button
                 type="submit"

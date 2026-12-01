@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Zap, Lock, CheckCircle2, Sparkles } from 'lucide-react';
 import { CITY_BUSINESSES, REGIONAL_BUSINESSES, SPACE_BUSINESSES } from '../data/businesses';
-import { formatDuration, formatMoney, formatRate } from '../engine/decimal';
+import { MANAGERS } from '../data/managers';
+import { CASH_UPGRADES } from '../data/upgrades';
+import { D, formatDuration, formatMoney, formatRate } from '../engine/decimal';
 import { computeGlobalModifiers, getBusinessMetrics, type BusinessMetrics } from '../engine/economy';
 import type { BusinessDef, BusinessRuntime, BusinessScope, BuyAmount } from '../engine/types';
 import { useGameStore } from '../store/useGameStore';
@@ -227,9 +229,18 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
           </div>
           <p className="text-[11px] text-slate-400 truncate mt-0.5">{def.tagline}</p>
 
-          {/* Live Cycle Bar */}
+          {/* Live Cycle Bar (Also tappable on mobile for big thumb collection!) */}
           <div className="mt-2">
-            <div className="relative h-5 rounded-lg bg-[#070b14] border border-slate-800 overflow-hidden flex items-center justify-between px-2">
+            <button
+              type="button"
+              disabled={!readyToClick}
+              onClick={handleRunClick}
+              className={`relative w-full h-7 sm:h-6 rounded-lg bg-[#070b14] border overflow-hidden flex items-center justify-between px-2.5 text-left transition ${
+                readyToClick
+                  ? 'border-emerald-400/60 cursor-pointer active:scale-[0.99]'
+                  : 'border-slate-800 cursor-default'
+              }`}
+            >
               <div
                 className={`absolute inset-y-0 left-0 ${
                   turbo
@@ -240,7 +251,7 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
                 }`}
                 style={{ width: `${pct}%` }}
               />
-              <span className="relative z-10 font-mono-num text-[11px] font-bold text-white drop-shadow">
+              <span className="relative z-10 font-mono-num text-xs sm:text-[11px] font-bold text-white drop-shadow">
                 {formatMoney(met.revenuePerCycle)}
               </span>
               <span className="relative z-10 font-mono-num text-[10px] font-semibold text-slate-200 drop-shadow">
@@ -248,34 +259,36 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
                   ? 'TURBO ⚡'
                   : isProducing
                     ? formatDuration(Math.max(0, met.cycleDuration - rt.progress))
-                    : formatDuration(met.cycleDuration)}
+                    : readyToClick
+                      ? 'TAP TO RUN ▶'
+                      : formatDuration(met.cycleDuration)}
               </span>
-            </div>
+            </button>
           </div>
         </div>
       </div>
 
       {/* Milestone + Buy Action Footer */}
-      <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-800/70">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-3 pt-1 border-t border-slate-800/70">
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
             <span className="truncate flex items-center gap-1">
               {met.nextMilestone ? (
                 <>
                   <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
-                  <span>
-                    Next ×{met.nextMilestone.count}:{' '}
+                  <span className="truncate">
+                    ×{met.nextMilestone.count}:{' '}
                     {met.nextMilestone.label.split('(')[1]?.replace(')', '') || 'Boost'}
                   </span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  <span>Max Milestones Unlocked</span>
+                  <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                  <span>Max Milestones</span>
                 </>
               )}
             </span>
-            <span className="font-mono-num text-slate-300 shrink-0">
+            <span className="font-mono-num text-slate-300 shrink-0 ml-1">
               {met.nextMilestone ? `${met.owned}/${met.nextMilestone.count}` : 'MAX'}
             </span>
           </div>
@@ -291,7 +304,7 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
           <button
             type="button"
             onClick={onUnlockScope}
-            className="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-semibold text-amber-300 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="px-3 py-2.5 sm:py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-semibold text-amber-300 inline-flex items-center gap-1.5 shrink-0 cursor-pointer min-h-[42px]"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Unlock {def.scope === 'regional' ? 'Region' : 'Planet'}</span>
@@ -303,7 +316,7 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
             disabled={!met.canAfford}
             whileTap={met.canAfford ? { scale: 0.94 } : undefined}
             onClick={handleBuyClick}
-            className="btn-emerald px-3.5 py-2 rounded-xl text-xs flex flex-col items-end leading-tight min-w-[118px] shrink-0 cursor-pointer"
+            className="btn-emerald px-3.5 py-2.5 sm:py-2 rounded-xl text-xs flex flex-col items-end justify-center leading-tight min-w-[116px] min-h-[44px] shrink-0 cursor-pointer"
           >
             <span className="text-[10px] uppercase tracking-wider opacity-85">
               Buy {met.buyCount}×
@@ -320,6 +333,7 @@ const BusinessCard: React.FC<BusinessCardProps> = ({
 
 export const BusinessesView: React.FC = () => {
   const [scope, setScope] = useState<BusinessScope>('city');
+  const [mobilePane, setMobilePane] = useState<'businesses' | 'managers'>('businesses');
   const game = useGameStore((s) => s.game);
   const setBuyAmount = useGameStore((s) => s.setBuyAmount);
   const runBusiness = useGameStore((s) => s.runBusiness);
@@ -334,27 +348,74 @@ export const BusinessesView: React.FC = () => {
         ? REGIONAL_BUSINESSES
         : SPACE_BUSINESSES;
 
+  const cash = D(game.cash);
+  const affordableManagersCount = MANAGERS.filter(
+    (m) => !game.managers[m.id]?.hired && cash.gte(D(m.hireCost)),
+  ).length;
+  const affordableUpgradesCount = CASH_UPGRADES.filter((u) => {
+    if (game.upgrades.includes(u.id)) return false;
+    const reqOk =
+      !u.requiresBusiness ||
+      (game.businesses[u.requiresBusiness.id]?.owned ?? 0) >= u.requiresBusiness.count;
+    return reqOk && cash.gte(D(u.cost));
+  }).length;
+  const totalMgrUpgBadge = affordableManagersCount + affordableUpgradesCount;
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <div className="space-y-3 xl:space-y-0 xl:grid xl:grid-cols-12 xl:gap-5 items-start">
+      {/* Mobile-Only 1-Tap Switcher: Businesses vs Managers & Upgrades */}
+      <div className="xl:hidden grid grid-cols-2 gap-1.5 bg-[#0b1324] p-1 rounded-2xl border border-slate-800">
+        <button
+          type="button"
+          id="mob-biz-tab-list"
+          onClick={() => setMobilePane('businesses')}
+          className={`py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+            mobilePane === 'businesses'
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+              : 'text-slate-400 border border-transparent'
+          }`}
+        >
+          <span>🏪 Businesses</span>
+        </button>
+        <button
+          type="button"
+          id="mob-biz-tab-managers"
+          onClick={() => setMobilePane('managers')}
+          className={`py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+            mobilePane === 'managers'
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
+              : 'text-slate-400 border border-transparent'
+          }`}
+        >
+          <span>👔 Managers &amp; Upgrades</span>
+          {totalMgrUpgBadge > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-[#1a1002] font-mono-num text-[10px] font-black">
+              {totalMgrUpgBadge}
+            </span>
+          )}
+        </button>
+      </div>
+
       {/* Main Business Operations Grid */}
-      <div className="xl:col-span-8 space-y-4">
-        <div className="panel-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <div className={`${mobilePane === 'businesses' ? 'block' : 'hidden'} xl:block xl:col-span-8 space-y-3 sm:space-y-4`}>
+        {/* Sticky on mobile so 1x / 10x / 100x / MAX stays reachable while scrolling businesses */}
+        <div className="sticky top-[96px] sm:top-[108px] lg:static z-20 panel-surface rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 backdrop-blur-md">
+          <div className="hidden sm:block">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
               Business Portfolio
             </h1>
             <p className="text-xs text-slate-400 mt-0.5">
-              Tap pulsing icons to produce cash, hire managers to automate, and cross milestones for explosive multipliers.
+              Tap pulsing icons or progress bars to produce cash, hire managers to automate, and cross milestones.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
             {/* Scope Filter */}
             <div className="flex items-center bg-[#070b14] p-1 rounded-xl border border-slate-800">
               {([
-                ['city', 'City (10)'],
-                ['regional', 'Global (7)'],
-                ['space', 'Space (10)'],
+                ['city', 'City'],
+                ['regional', 'Global'],
+                ['space', 'Space'],
               ] as [BusinessScope, string][]).map(([id, label]) => (
                 <button
                   key={id}
@@ -379,7 +440,7 @@ export const BusinessesView: React.FC = () => {
                   id={`buy-amt-${amt}`}
                   type="button"
                   onClick={() => setBuyAmount(amt)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono-num font-bold transition cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono-num font-bold transition cursor-pointer min-w-[38px] ${
                     game.buyAmount === amt
                       ? 'bg-amber-400 text-[#1a1002]'
                       : 'text-slate-400 hover:text-slate-200'
@@ -393,7 +454,7 @@ export const BusinessesView: React.FC = () => {
         </div>
 
         {/* Businesses Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5">
           {list.map((def) => {
             const rt = game.businesses[def.id];
             const met = getBusinessMetrics(game, def.id, mods);
@@ -413,8 +474,8 @@ export const BusinessesView: React.FC = () => {
         </div>
       </div>
 
-      {/* Right Column: Managers & Upgrades */}
-      <div className="xl:col-span-4">
+      {/* Right Column on Desktop / Dedicated Switchable Tab on Mobile: Managers & Upgrades */}
+      <div className={`${mobilePane === 'managers' ? 'block' : 'hidden'} xl:block xl:col-span-4`}>
         <ManagersUpgradesPanel />
       </div>
     </div>

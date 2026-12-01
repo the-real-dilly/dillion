@@ -216,7 +216,7 @@ export const SaveSettingsModal: React.FC = () => {
                 value={importStr}
                 onChange={(e) => setImportStr(e.target.value)}
                 placeholder="Paste ET1:... save code"
-                className="flex-1 bg-[#070b14] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono-num text-white focus:outline-none focus:border-emerald-400"
+                className="flex-1 min-w-0 bg-[#070b14] border border-slate-700 rounded-lg px-2.5 py-2 sm:py-1.5 text-base sm:text-xs font-mono-num text-white focus:outline-none focus:border-emerald-400"
               />
               <button
                 type="button"
@@ -280,7 +280,7 @@ export const ToastStack: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-16 lg:bottom-4 right-4 z-40 flex flex-col gap-2 max-w-xs w-full pointer-events-none">
+    <div className="fixed bottom-20 inset-x-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-40 flex flex-col gap-2 sm:max-w-xs sm:w-full pointer-events-none">
       <AnimatePresence>
         {notifications.map((n) => (
           <motion.div

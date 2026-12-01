@@ -2,6 +2,7 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -12,6 +13,13 @@ body,
   background: radial-gradient(circle at 18% 0%, #0d1d35 0%, #050810 55%, #03050a 100%);
   color: #f1f5f9;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+a {
+  touch-action: manipulation;
 }
 
 .font-display {
@@ -32,6 +40,18 @@ body,
 .dx-card {
   background: rgba(11, 18, 32, 0.88);
   border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 @keyframes tickerScroll {

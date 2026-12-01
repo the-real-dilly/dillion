@@ -64,15 +64,16 @@ export const DillyExchangePanel: React.FC = () => {
               id="et-dx-url"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-sm text-white"
+              className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-base sm:text-sm text-white"
             />
           </div>
+          <div className="grid grid-cols-2 md:contents gap-2">
           <div className="md:col-span-3 flex items-end">
             {connected ? (
               <button
                 type="button"
                 onClick={() => dx.disconnectRust()}
-                className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer"
+                className="w-full py-2.5 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer min-h-[42px]"
               >
                 Disconnect ({dx.pingMs ?? 1}ms)
               </button>
@@ -81,9 +82,9 @@ export const DillyExchangePanel: React.FC = () => {
                 type="button"
                 id="btn-et-dx-connect"
                 onClick={() => dx.connectRust(urlInput)}
-                className="btn-emerald w-full py-2 rounded-xl text-xs font-extrabold cursor-pointer"
+                className="btn-emerald w-full py-2.5 sm:py-2 rounded-xl text-xs font-extrabold cursor-pointer min-h-[42px]"
               >
-                Connect Rust DX Server
+                Connect Rust DX
               </button>
             )}
           </div>
@@ -92,11 +93,12 @@ export const DillyExchangePanel: React.FC = () => {
               type="button"
               id="btn-et-dx-press"
               onClick={() => dx.triggerPressConf('DLAI')}
-              className="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2.5 sm:py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px]"
             >
-              <Mic className="w-3.5 h-3.5" />
-              <span>Call Dilly AI Press Conf</span>
+              <Mic className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Dilly AI Press Conf</span>
             </button>
+          </div>
           </div>
         </div>
         {dx.error && <div className="text-xs text-amber-300">{dx.error}</div>}
@@ -216,7 +218,7 @@ export const DillyExchangePanel: React.FC = () => {
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-1">
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     disabled={cash.lt(st.price)}
@@ -225,7 +227,7 @@ export const DillyExchangePanel: React.FC = () => {
                         emitFxFromElement(e.currentTarget, { label: `+1 $${st.ticker}`, tone: 'emerald', count: 8 });
                       }
                     }}
-                    className="py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-500/35 text-emerald-300 text-[10px] font-extrabold cursor-pointer"
+                    className="py-2.5 sm:py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-500/35 text-emerald-300 text-xs sm:text-[10px] font-extrabold cursor-pointer min-h-[40px] sm:min-h-0"
                   >
                     +1
                   </button>
@@ -237,7 +239,7 @@ export const DillyExchangePanel: React.FC = () => {
                         emitFxFromElement(e.currentTarget, { label: `+10 $${st.ticker}`, tone: 'gold', count: 12 });
                       }
                     }}
-                    className="py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-500/35 text-emerald-300 text-[10px] font-extrabold cursor-pointer"
+                    className="py-2.5 sm:py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-500/35 text-emerald-300 text-xs sm:text-[10px] font-extrabold cursor-pointer min-h-[40px] sm:min-h-0"
                   >
                     +10
                   </button>
@@ -245,7 +247,7 @@ export const DillyExchangePanel: React.FC = () => {
                     type="button"
                     disabled={owned <= 0}
                     onClick={() => dx.tradeStock(st.ticker, 'sell', owned)}
-                    className="py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 disabled:opacity-35 border border-rose-500/35 text-rose-300 text-[10px] font-extrabold cursor-pointer"
+                    className="py-2.5 sm:py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 disabled:opacity-35 border border-rose-500/35 text-rose-300 text-xs sm:text-[10px] font-extrabold cursor-pointer min-h-[40px] sm:min-h-0"
                   >
                     Sell
                   </button>
@@ -256,7 +258,7 @@ export const DillyExchangePanel: React.FC = () => {
         </div>
       </section>
 
-      {/* Quick Kalshi YES/NO Event Markets inside Empire Tycoon */}
+      {/* Quick DillyCast YES/NO Event Markets inside Empire Tycoon */}
       <section className="panel-surface rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -274,7 +276,7 @@ export const DillyExchangePanel: React.FC = () => {
                 key={amt}
                 type="button"
                 onClick={() => setKalshiStake(amt)}
-                className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
+                className={`px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-lg font-bold cursor-pointer ${
                   kalshiStake === amt ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
                 }`}
               >
@@ -302,7 +304,7 @@ export const DillyExchangePanel: React.FC = () => {
                     type="button"
                     disabled={cash.lt(kalshiStake)}
                     onClick={() => dx.betKalshi(pm.id, 'YES', kalshiStake)}
-                    className="py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-400/45 text-emerald-300 font-mono-num text-xs font-black cursor-pointer"
+                    className="py-2.5 sm:py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-400/45 text-emerald-300 font-mono-num text-xs font-black cursor-pointer min-h-[42px]"
                   >
                     YES · {yesC}¢
                   </button>
@@ -310,7 +312,7 @@ export const DillyExchangePanel: React.FC = () => {
                     type="button"
                     disabled={cash.lt(kalshiStake)}
                     onClick={() => dx.betKalshi(pm.id, 'NO', kalshiStake)}
-                    className="py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 disabled:opacity-35 border border-rose-400/45 text-rose-300 font-mono-num text-xs font-black cursor-pointer"
+                    className="py-2.5 sm:py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 disabled:opacity-35 border border-rose-400/45 text-rose-300 font-mono-num text-xs font-black cursor-pointer min-h-[42px]"
                   >
                     NO · {noC}¢
                   </button>
