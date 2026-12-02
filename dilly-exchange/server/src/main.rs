@@ -4,6 +4,7 @@
 
 mod admin_auth;
 mod market;
+mod redis_bus;
 mod ws;
 
 use admin_auth::verify_admin_hmac;
@@ -1132,7 +1133,25 @@ fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
             };
 
             match result {
-                Ok(json) => send_http(&mut stream, "200 OK", "application/json", &json),
+                Ok(json) => {
+                    if method == "POST" {
+                        let kind = match path {
+                            "/internal/admin/ipo" => "IPO_LISTED",
+                            "/internal/admin/press" => "PRESS_CONFERENCE",
+                            "/internal/admin/stock/delist" => "STOCK_DELISTED",
+                            "/internal/admin/market-control" => "MARKET_CONTROL",
+                            _ => "ADMIN_ACTION",
+                        };
+                        let tk = json_str(&body, "ticker").unwrap_or_default();
+                        redis_bus::emit(
+                            kind,
+                            if kind == "STOCK_DELISTED" || kind == "MARKET_CONTROL" { "WARN" } else { "INFO" },
+                            &format!("Owner admin: {} {}", path.trim_start_matches("/internal/admin/"), if tk.is_empty() { String::new() } else { format!("${}", tk) }),
+                            &format!("{{\"ticker\":\"{}\"}}", json_esc(&tk)),
+                        );
+                    }
+                    send_http(&mut stream, "200 OK", "application/json", &json)
+                }
                 Err(msg) => {
                     let err_json = format!("{{\"ok\":false,\"error\":\"{}\"}}", json_esc(&msg));
                     send_http(&mut stream, "400 Bad Request", "application/json", &err_json);
@@ -1192,6 +1211,12 @@ fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
             },
         );
         let welcome = format!("{{\"type\":\"welcome\",\"id\":{},\"online\":{}}}", id, ex.clients.len());
+        redis_bus::emit(
+            "PLAYER_JOINED",
+            "INFO",
+            &format!("Trader #{} connected ({} online)", id, ex.clients.len()),
+            &format!("{{\"online\":{}}}", ex.clients.len()),
+        );
         let snap = ex.snapshot_json();
         let lb = format!("{{\"type\":\"leaderboard\",\"data\":{}}}", ex.leaderboard_json());
         if let Some(c) = ex.clients.get_mut(&id) {
@@ -1301,6 +1326,18 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
                 }
             }
             if let Some(price) = exec_price {
+                redis_bus::emit(
+                    "STOCK_TRADE",
+                    "INFO",
+                    &format!("{} {} {} ${} @ ${:.2}", trader, side, shares as u64, ticker, price),
+                    &format!(
+                        "{{\"ticker\":\"{}\",\"side\":\"{}\",\"shares\":{},\"price\":{:.2}}}",
+                        json_esc(&ticker),
+                        json_esc(&side),
+                        shares,
+                        price
+                    ),
+                );
                 ex.tape.insert(
                     0,
                     TapePrint {
@@ -1330,6 +1367,12 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
                 }
             }
             if updated {
+                redis_bus::emit(
+                    "DILLYCAST_BET",
+                    "INFO",
+                    &format!("{} contracts {} on DillyCast #{}", contracts as u64, side, market_id),
+                    &format!("{{\"marketId\":{},\"side\":\"{}\",\"contracts\":{}}}", market_id, json_esc(&side), contracts),
+                );
                 let snap = ex.snapshot_json();
                 ex.broadcast(&snap);
             }
@@ -1337,6 +1380,12 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
         "trigger_press_conf" => {
             let pref = json_str(msg, "ticker").map(|s| s.to_ascii_uppercase());
             let payload = ex.trigger_press_conference(pref.as_deref());
+            redis_bus::emit(
+                "PRESS_CONFERENCE",
+                "INFO",
+                &format!("DX-TV press conference started ({})", pref.as_deref().unwrap_or("random CEO")),
+                "{}",
+            );
             ex.broadcast(&payload);
             let snap = ex.snapshot_json();
             ex.broadcast(&snap);
@@ -1455,6 +1504,65 @@ fn main() {
 
     let ex = Arc::new(Mutex::new(ExchangeState::new()));
     spawn_exchange_loop(Arc::clone(&ex));
+
+    let bus = redis_bus::init_global("dilly-exchange", "Dilly Exchange (DX)", port, true);
+    {
+        let st = Arc::clone(&ex);
+        redis_bus::spawn_heartbeat(move || {
+            let ex = st.lock().unwrap();
+            let (top_tk, top_px) = ex
+                .stocks
+                .first()
+                .map(|s| (s.ticker.clone(), s.price))
+                .unwrap_or_default();
+            redis_bus::Sample {
+                status: if ex.market_halted { "degraded" } else { "ok" },
+                online_players: ex.clients.len(),
+                active_rooms: ex.predictions.len(),
+                postgres_connected: false,
+                detail_json: format!(
+                    "{{\"stocks\":{},\"ventures\":{},\"dillycastMarkets\":{},\"marketHalted\":{},\"volatilityScale\":{:.2},\"pressLive\":{},\"tapePrints\":{},\"topTicker\":\"{}\",\"topPrice\":{:.2}}}",
+                    ex.stocks.len(),
+                    ex.ventures.len(),
+                    ex.predictions.len(),
+                    ex.market_halted,
+                    ex.volatility_scale,
+                    ex.active_press.is_some(),
+                    ex.tape.len(),
+                    json_esc(&top_tk),
+                    top_px
+                ),
+            }
+        });
+    }
+    {
+        let st = Arc::clone(&ex);
+        bus.spawn_listeners(
+            move |action, message, _from| {
+                let mut ex = st.lock().unwrap();
+                match action {
+                    "ANNOUNCE" if !message.trim().is_empty() => {
+                        let payload = format!(
+                            "{{\"type\":\"chat_msg\",\"from\":\"Dilly Cloud HQ\",\"text\":\"{}\"}}",
+                            json_esc(&message.chars().take(200).collect::<String>())
+                        );
+                        ex.broadcast(&payload);
+                    }
+                    "HALT" => {
+                        ex.market_halted = true;
+                        redis_bus::emit("MARKET_HALTED", "WARN", "Dilly Exchange halted via ops command", "{}");
+                    }
+                    "RESUME" => {
+                        ex.market_halted = false;
+                        redis_bus::emit("MARKET_RESUMED", "INFO", "Dilly Exchange resumed via ops command", "{}");
+                    }
+                    _ => {}
+                }
+            },
+            |_src, _kind, _summary, _raw| {},
+        );
+    }
+    redis_bus::emit("SERVICE_STARTED", "INFO", "Dilly Exchange (DX) online", "{}");
 
     for incoming in listener.incoming() {
         if let Ok(stream) = incoming {

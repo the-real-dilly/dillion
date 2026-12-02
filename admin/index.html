@@ -173,15 +173,127 @@
   </header>
 
   <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="ipo" type="button">🚀 Launch Stock IPO</button>
+    <button class="tab active" data-tab="ops" type="button">📡 Live Ops &amp; Metrics</button>
+    <button class="tab" data-tab="ipo" type="button">🚀 Launch Stock IPO</button>
     <button class="tab" data-tab="stocks" type="button">📊 Live Stocks &amp; Market Ops</button>
     <button class="tab" data-tab="press" type="button">📺 DX-TV Press Conference</button>
     <button class="tab" data-tab="dillycast" type="button">🔮 DillyCast &amp; Venture IPOs</button>
     <button class="tab" data-tab="security" type="button">🛡️ Security &amp; Audit Log</button>
   </nav>
 
+  <!-- TAB 0: LIVE OPS & METRICS (REDIS TELEMETRY & CROSS-BACKEND BUS) -->
+  <div id="tab-ops" class="panel">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">📡 Dilly Cloud Live Ops &amp; Cross-Backend Telemetry</h2>
+        <p class="muted" style="margin:3px 0 0">Real-time heartbeats, player counts, room telemetry, and cross-service messaging over the Redis Pub/Sub bus.</p>
+      </div>
+      <div class="flex">
+        <span id="opsRedisBadge" class="pill gold">REDIS: CHECKING</span>
+        <button id="btnOpsPingAll" class="btn sky sm" type="button">⚡ Ping All Backends</button>
+        <button id="btnOpsRefresh" class="btn ghost sm" type="button">↻ Sync Now</button>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-bottom:14px">
+      <div class="card"><div class="muted">Services Online</div><div id="opsOnline" class="mono" style="font-size:22px;font-weight:800;color:var(--emerald)">—</div></div>
+      <div class="card"><div class="muted">Live Players (All Games)</div><div id="opsPlayers" class="mono" style="font-size:22px;font-weight:800;color:#fff">—</div></div>
+      <div class="card"><div class="muted">Active Rooms / Matches</div><div id="opsRooms" class="mono" style="font-size:22px;font-weight:800;color:var(--sky)">—</div></div>
+      <div class="card"><div class="muted">Redis Bus Events</div><div id="opsEventsCount" class="mono" style="font-size:22px;font-weight:800;color:var(--gold)">—</div></div>
+    </div>
+
+    <div id="opsServicesGrid" class="grid grid-3" style="margin-bottom:16px"></div>
+
+    <div class="grid grid-2" style="margin-bottom:16px">
+      <div class="card">
+        <h3 style="font-size:15px;margin-bottom:8px">📣 Cross-Backend Command &amp; Broadcast Bus</h3>
+        <p class="muted" style="font-size:12px;margin:0 0 10px">Publishes commands over <span class="mono">dilly:bus:commands</span> to all connected game servers instantly.</p>
+        <form id="opsCmdForm" class="grid" style="gap:10px">
+          <div class="grid grid-2">
+            <div>
+              <label for="opsCmdTarget">Target Service</label>
+              <select id="opsCmdTarget">
+                <option value="all">🌐 All Connected Backends</option>
+                <option value="dilly-exchange">📈 Dilly Exchange (DX) [Flagship]</option>
+                <option value="dilly-gone-mad">🚁 Dilly Gone Mad [Flagship]</option>
+                <option value="empire-tycoon">🏙️ Empire Tycoon</option>
+                <option value="rome-royale">🏛️ Imperium Royale</option>
+                <option value="dilly-strike">🎯 Dilly Strike</option>
+                <option value="dillyverse">🧱 DillyVerse</option>
+                <option value="dilly-hub">🕹️ Dilly Hub Lobby</option>
+                <option value="dilly-auth">☁️ Dilly Auth &amp; Cloud Sync</option>
+              </select>
+            </div>
+            <div>
+              <label for="opsCmdAction">Command Action</label>
+              <select id="opsCmdAction">
+                <option value="ANNOUNCE">📢 ANNOUNCE (Broadcast Alert)</option>
+                <option value="PING">⚡ PING (Heartbeat Ack)</option>
+                <option value="HALT">🚨 HALT (Exchange Circuit Breaker)</option>
+                <option value="RESUME">✅ RESUME (Exchange Resume)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="opsCmdMsg">Message Payload (for ANNOUNCE)</label>
+            <input id="opsCmdMsg" maxlength="200" placeholder="e.g. 🔔 New Flagship IPO dropping in 60 seconds across Dilly Cloud!">
+          </div>
+          <button type="submit" class="btn emerald">🚀 Dispatch Command on Redis Bus</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="between" style="margin-bottom:8px">
+          <h3 style="font-size:15px">🛰️ Redis Bus Topology</h3>
+          <span id="opsLastSync" class="muted mono" style="font-size:11px">—</span>
+        </div>
+        <div id="opsBusInfo" class="muted mono" style="font-size:12px;line-height:1.75">
+          Channels: dilly:bus:telemetry · dilly:bus:events · dilly:bus:commands<br>
+          Registry: dilly:metrics:registry · Pod TTL: 15s (3s heartbeat)<br>
+          Cross-Game Wiring: DX IPOs &amp; Press Conferences auto-relay to Empire Tycoon Newswire
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:10px">
+        <h3 style="font-size:15px">⚡ Live Cross-Backend Event Stream</h3>
+        <div class="flex">
+          <select id="opsFilterService" style="width:auto;padding:6px 10px;font-size:12px">
+            <option value="all">All Services</option>
+            <option value="dilly-exchange">Dilly Exchange</option>
+            <option value="dilly-gone-mad">Dilly Gone Mad</option>
+            <option value="empire-tycoon">Empire Tycoon</option>
+            <option value="rome-royale">Imperium Royale</option>
+            <option value="dilly-strike">Dilly Strike</option>
+            <option value="dillyverse">DillyVerse</option>
+            <option value="dilly-hub">Dilly Hub</option>
+            <option value="dilly-auth">Dilly Auth</option>
+            <option value="dilly-admin-auth">Admin Control</option>
+          </select>
+          <select id="opsFilterSeverity" style="width:auto;padding:6px 10px;font-size:12px">
+            <option value="all">All Severities</option>
+            <option value="INFO">INFO</option>
+            <option value="WARN">WARN</option>
+            <option value="ERROR">ERROR</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Service</th><th>Severity</th><th>Event</th><th>Summary</th><th>Pod</th></tr>
+          </thead>
+          <tbody id="opsEventsTbody">
+            <tr><td colspan="6" class="muted">Waiting for Redis bus events…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- TAB 1: LAUNCH STOCK IPO -->
-  <div id="tab-ipo" class="panel">
+  <div id="tab-ipo" class="panel hidden">
     <div class="between" style="margin-bottom:14px">
       <div>
         <h2 style="font-size:18px">🚀 List a New Stock IPO on Dilly Exchange</h2>
@@ -532,15 +644,18 @@
   });
 
   // Tab switcher
+  let activeTab = "ops";
   document.querySelectorAll(".tab").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       const target = btn.dataset.tab;
-      ["ipo", "stocks", "press", "dillycast", "security"].forEach(id => {
+      activeTab = target;
+      ["ops", "ipo", "stocks", "press", "dillycast", "security"].forEach(id => {
         $("tab-" + id).classList.toggle("hidden", id !== target);
       });
       if (target === "security") void refreshAudit();
+      if (target === "ops") void refreshOps();
     });
   });
 
@@ -594,9 +709,12 @@
       $("sessionMeta").textContent =
         `Owner: @${adminInfo.username} · Bound IP: ${adminInfo.boundIp} · MFA: ${adminInfo.mfa} · Expires: ${new Date(adminInfo.expiresAt).toLocaleTimeString()}`;
     }
-    await Promise.allSettled([refreshExchangeState(), refreshAudit()]);
+    await Promise.allSettled([refreshOps(), refreshExchangeState(), refreshAudit()]);
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(() => { void refreshExchangeState(); }, 4000);
+    pollTimer = setInterval(() => {
+      void refreshExchangeState();
+      if (activeTab === "ops") void refreshOps();
+    }, 3000);
   }
 
   async function refreshExchangeState() {
@@ -867,8 +985,147 @@
     } catch (err) { toast(err.message, true); }
   });
 
+  function fmtUptime(sec) {
+    const s = Math.max(0, Number(sec || 0));
+    if (s < 60) return s + "s";
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}m ${s % 60}s`;
+    const h = Math.floor(m / 60);
+    return `${h}h ${m % 60}m`;
+  }
+
+  async function refreshOps() {
+    try {
+      const svcFilter = $("opsFilterService") ? $("opsFilterService").value : "all";
+      const sevFilter = $("opsFilterSeverity") ? $("opsFilterSeverity").value : "all";
+      const qs = `?limit=80&service=${encodeURIComponent(svcFilter)}&severity=${encodeURIComponent(sevFilter)}`;
+      const [ov, ev] = await Promise.all([
+        api("/api/admin/ops/overview"),
+        api("/api/admin/ops/events" + qs),
+      ]);
+
+      const sum = ov.summary || {};
+      $("opsOnline").textContent = `${sum.servicesOnline ?? 0} / ${sum.servicesTotal ?? 9}`;
+      $("opsPlayers").textContent = sum.totalPlayers ?? 0;
+      $("opsRooms").textContent = sum.totalRooms ?? 0;
+      $("opsEventsCount").textContent = sum.eventLogDepth ?? 0;
+      $("opsLastSync").textContent = "Synced " + new Date().toLocaleTimeString();
+
+      const r = ov.redis || {};
+      const badge = $("opsRedisBadge");
+      if (r.connected) {
+        badge.textContent = "● REDIS BUS LIVE";
+        badge.className = "pill green";
+      } else if (r.configured) {
+        badge.textContent = "▲ REDIS RECONNECTING";
+        badge.className = "pill gold";
+      } else {
+        badge.textContent = "○ REDIS NOT CONFIGURED";
+        badge.className = "pill red";
+      }
+
+      const services = Array.isArray(ov.services) ? ov.services : [];
+      $("opsServicesGrid").innerHTML = services.map(s => {
+        const status = String(s.status || "offline").toLowerCase();
+        const pillCls = status === "ok" ? "green" : (status === "degraded" || status === "stale" ? "gold" : "red");
+        const statusLabel = status === "ok" ? "ONLINE" : status.toUpperCase();
+        const detail = s.detail && typeof s.detail === "object" ? s.detail : {};
+        const detailPairs = Object.entries(detail).slice(0, 4).map(([k, v]) => {
+          const val = typeof v === "boolean" ? (v ? "yes" : "no") : String(v);
+          return `<span class="mono" style="font-size:11px;color:#cbd5e1"><span class="muted">${esc(k)}:</span> ${esc(val)}</span>`;
+        }).join(" · ");
+        const borderCol = s.flagship ? "rgba(251,191,36,.45)" : (status === "ok" ? "rgba(16,185,129,.28)" : "rgba(148,163,184,.16)");
+        return `
+          <div class="card" style="border-color:${borderCol};display:flex;flex-direction:column;gap:8px">
+            <div class="between" style="align-items:flex-start;gap:6px">
+              <div>
+                <div style="font-weight:800;font-size:14px;color:#fff">${esc(s.displayName)}</div>
+                <div class="muted" style="font-size:11px">${esc(s.category || s.service)} · :${esc(s.port)}</div>
+              </div>
+              <div class="flex" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">
+                ${s.flagship ? '<span class="pill gold">★ FLAGSHIP</span>' : ''}
+                <span class="pill ${pillCls}">${esc(statusLabel)}</span>
+              </div>
+            </div>
+            <div class="grid grid-3" style="gap:6px;text-align:center">
+              <div style="background:rgba(15,23,42,.55);padding:6px;border-radius:8px">
+                <div class="muted" style="font-size:10px;text-transform:uppercase">Players</div>
+                <div class="mono" style="font-size:15px;font-weight:800;color:#fff">${esc(s.onlinePlayers ?? 0)}</div>
+              </div>
+              <div style="background:rgba(15,23,42,.55);padding:6px;border-radius:8px">
+                <div class="muted" style="font-size:10px;text-transform:uppercase">Rooms</div>
+                <div class="mono" style="font-size:15px;font-weight:800;color:var(--sky)">${esc(s.activeRooms ?? 0)}</div>
+              </div>
+              <div style="background:rgba(15,23,42,.55);padding:6px;border-radius:8px">
+                <div class="muted" style="font-size:10px;text-transform:uppercase">Uptime</div>
+                <div class="mono" style="font-size:13px;font-weight:700;color:#cbd5e1">${status === "offline" ? "—" : fmtUptime(s.uptimeSec)}</div>
+              </div>
+            </div>
+            <div class="between" style="font-size:11px">
+              <span class="muted mono">Pods: ${esc(s.podCount ?? 0)} · Src: ${esc(s.source || "none")}</span>
+              <span class="mono" style="color:${s.redisConnected ? '#34d399' : '#94a3b8'}">${s.redisConnected ? '● Redis' : '○ Redis'}${s.postgresConnected ? ' · ● PG' : ''}</span>
+            </div>
+            ${detailPairs ? `<div style="border-top:1px solid rgba(148,163,184,.12);padding-top:6px;line-height:1.5">${detailPairs}</div>` : ''}
+          </div>
+        `;
+      }).join("");
+
+      const events = Array.isArray(ev.events) ? ev.events : [];
+      if (!events.length) {
+        $("opsEventsTbody").innerHTML = `<tr><td colspan="6" class="muted">No matching Redis bus events yet. Click "Ping All Backends" to verify live messaging.</td></tr>`;
+      } else {
+        $("opsEventsTbody").innerHTML = events.map(e => {
+          const sev = String(e.severity || "INFO").toUpperCase();
+          const pillCls = sev === "ERROR" ? "red" : (sev === "WARN" ? "gold" : "sky");
+          const t = e.ts ? new Date(Number(e.ts)).toLocaleTimeString() : "—";
+          return `
+            <tr>
+              <td class="mono muted" style="white-space:nowrap">${esc(t)}</td>
+              <td style="font-weight:700;white-space:nowrap">${esc(e.displayName || e.service)}</td>
+              <td><span class="pill ${pillCls}">${esc(sev)}</span></td>
+              <td class="mono" style="font-size:11.5px;color:#fcd34d">${esc(e.kind)}</td>
+              <td>${esc(e.summary)}</td>
+              <td class="mono muted" style="font-size:11px">${esc(e.podId || "—")}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    } catch (err) {
+      // keep UI alive if temporarily unreachable
+    }
+  }
+
+  $("opsCmdForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const target = $("opsCmdTarget").value;
+      const action = $("opsCmdAction").value;
+      const message = $("opsCmdMsg").value.trim();
+      const res = await api("/api/admin/ops/command", "POST", { target, action, message });
+      toast(`📡 Dispatched ${action} → ${target} (${res.deliveredSubscribers ?? 0} bus listeners)`);
+      if (action === "ANNOUNCE") $("opsCmdMsg").value = "";
+      setTimeout(() => { void refreshOps(); }, 350);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $("btnOpsPingAll").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/admin/ops/command", "POST", { target: "all", action: "PING", message: "owner-health-check" });
+      toast(`⚡ Sent PING across Redis bus (${res.deliveredSubscribers ?? 0} listeners)`);
+      setTimeout(() => { void refreshOps(); }, 450);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $("btnOpsRefresh").addEventListener("click", () => { void refreshOps(); });
+  $("opsFilterService").addEventListener("change", () => { void refreshOps(); });
+  $("opsFilterSeverity").addEventListener("change", () => { void refreshOps(); });
+
   // Utility buttons
-  $("btnRefresh").addEventListener("click", () => { void refreshExchangeState(); void refreshAudit(); });
+  $("btnRefresh").addEventListener("click", () => { void refreshOps(); void refreshExchangeState(); void refreshAudit(); });
   $("btnLogout").addEventListener("click", async () => {
     try { await api("/api/admin/auth/logout", "POST"); } catch {}
     signOutLocal();

@@ -4,6 +4,7 @@
 //! Exchange with real-time player price impact, Co-op Mega-Projects, Timed Capitalist
 //! Sprints, Player Cash Gifts, Room-Wide EP Bull Market Boosts, and Live Leaderboards.
 
+mod redis_bus;
 mod ws;
 
 use std::collections::HashMap;
@@ -507,6 +508,12 @@ fn handle_client(mut stream: TcpStream, hub_arc: Arc<Mutex<Hub>>) {
         }
         let rs = hub.room_state_json(GLOBAL_ROOM);
         hub.broadcast_room(GLOBAL_ROOM, &rs);
+        redis_bus::emit(
+            "PLAYER_JOINED",
+            "INFO",
+            &format!("Tycoon #{} joined Empire Tycoon ({} online)", id, online),
+            &format!("{{\"online\":{}}}", online),
+        );
         id
     };
 
@@ -673,6 +680,12 @@ fn handle_ws_message(hub_arc: &Arc<Mutex<Hub>>, client_id: u64, msg: &str) {
             }
             let rs = hub.room_state_json(&code);
             hub.broadcast_room(&code, &rs);
+            redis_bus::emit(
+                "ROOM_CREATED",
+                "INFO",
+                &format!("Syndicate room {} opened", code),
+                &format!("{{\"room\":\"{}\"}}", code),
+            );
         }
         "join_room" => {
             let code = json_str(msg, "code")
@@ -811,6 +824,12 @@ fn handle_ws_message(hub_arc: &Arc<Mutex<Hub>>, client_id: u64, msg: &str) {
                     dur
                 );
                 hub.broadcast_room(&room, &done);
+                redis_bus::emit(
+                    "PROJECT_COMPLETED",
+                    "INFO",
+                    &format!("Syndicate {} completed Mega-Project {}", room, pname),
+                    &format!("{{\"room\":\"{}\",\"project\":\"{}\"}}", json_esc(&room), json_esc(pname)),
+                );
             }
             let rs = hub.room_state_json(&room);
             hub.broadcast_room(&room, &rs);
@@ -845,6 +864,12 @@ fn handle_ws_message(hub_arc: &Arc<Mutex<Hub>>, client_id: u64, msg: &str) {
                 json_esc(&sender_name)
             );
             hub.broadcast_room(&room, &ev);
+            redis_bus::emit(
+                "SPRINT_STARTED",
+                "INFO",
+                &format!("{} started a {}s Capitalist Sprint", sender_name, dur),
+                &format!("{{\"room\":\"{}\",\"durationSec\":{}}}", json_esc(&room), dur),
+            );
             let rs = hub.room_state_json(&room);
             hub.broadcast_room(&room, &rs);
         }
@@ -864,6 +889,12 @@ fn handle_ws_message(hub_arc: &Arc<Mutex<Hub>>, client_id: u64, msg: &str) {
             if touched {
                 let m = hub.market_json();
                 hub.broadcast_all(&m);
+                redis_bus::emit(
+                    "STOCK_TRADE",
+                    "INFO",
+                    &format!("{} {} x{:.0} on the Tycoon exchange", if is_buy { "BUY" } else { "SELL" }, ticker, shares),
+                    &format!("{{\"ticker\":\"{}\",\"side\":\"{}\",\"shares\":{:.2}}}", json_esc(&ticker), if is_buy { "buy" } else { "sell" }, shares),
+                );
             }
         }
         _ => {}
@@ -945,6 +976,12 @@ fn spawn_ticker_thread(hub_arc: Arc<Mutex<Hub>>) {
                             json_esc(&wdisp)
                         );
                         hub.broadcast_room(&code, &feed);
+                        redis_bus::emit(
+                            "SPRINT_ENDED",
+                            "INFO",
+                            &format!("{} won a Capitalist Sprint in room {}", wname, code),
+                            &format!("{{\"room\":\"{}\",\"winner\":\"{}\"}}", json_esc(&code), json_esc(&wname)),
+                        );
                     }
                 }
                 let rs = hub.room_state_json(&code);
@@ -970,6 +1007,57 @@ fn main() {
 
     let hub = Arc::new(Mutex::new(Hub::new()));
     spawn_ticker_thread(Arc::clone(&hub));
+
+    let bus = redis_bus::init_global("empire-tycoon", "Empire Tycoon", port, false);
+    {
+        let h = Arc::clone(&hub);
+        redis_bus::spawn_heartbeat(move || {
+            let hub = h.lock().unwrap();
+            let sprints = hub.rooms.values().filter(|r| r.sprint_active).count();
+            let syndicates = hub.rooms.len().saturating_sub(1);
+            let global_online = hub.clients.values().filter(|c| c.room == GLOBAL_ROOM).count();
+            redis_bus::Sample {
+                status: "ok",
+                online_players: hub.clients.len(),
+                active_rooms: syndicates,
+                postgres_connected: false,
+                detail_json: format!(
+                    "{{\"syndicates\":{},\"activeSprints\":{},\"globalRoomOnline\":{},\"stocks\":{},\"leaderboardSize\":{}}}",
+                    syndicates,
+                    sprints,
+                    global_online,
+                    hub.stocks.len(),
+                    hub.leaderboard.len()
+                ),
+            }
+        });
+    }
+    {
+        let h_cmd = Arc::clone(&hub);
+        let h_evt = Arc::clone(&hub);
+        bus.spawn_listeners(
+            move |action, message, _from| {
+                if action == "ANNOUNCE" && !message.trim().is_empty() {
+                    let payload = format!(
+                        "{{\"type\":\"chat_msg\",\"from\":\"DILLY CLOUD HQ\",\"system\":true,\"text\":\"{}\"}}",
+                        json_esc(&message.chars().take(200).collect::<String>())
+                    );
+                    h_cmd.lock().unwrap().broadcast_all(&payload);
+                }
+            },
+            move |src, kind, summary, _raw| {
+                // Cross-game news: Dilly Exchange IPOs/press show up on the Empire Tycoon wire.
+                if src == "dilly-exchange" && (kind == "IPO_LISTED" || kind == "PRESS_CONFERENCE") {
+                    let payload = format!(
+                        "{{\"type\":\"chat_msg\",\"from\":\"DX NEWSWIRE\",\"system\":true,\"text\":\"{}\"}}",
+                        json_esc(&summary.chars().take(200).collect::<String>())
+                    );
+                    h_evt.lock().unwrap().broadcast_all(&payload);
+                }
+            },
+        );
+    }
+    redis_bus::emit("SERVICE_STARTED", "INFO", "Empire Tycoon online", "{}");
 
     for incoming in listener.incoming() {
         if let Ok(stream) = incoming {

@@ -87,12 +87,23 @@ class DillyAdminAuthSecurityTest {
                     """.formatted(validOtp)))
             .andExpect(status().isUnauthorized());
 
-        // 6. Token works from bound IP (127.0.0.1) and exposes audit log
+        // 6. Token works from bound IP (127.0.0.1) and exposes audit log + Live Ops overview
         mockMvc.perform(get("/api/admin/audit")
                 .with(r -> { r.setRemoteAddr("127.0.0.1"); return r; })
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.entries").isArray());
+
+        mockMvc.perform(get("/api/admin/ops/overview")
+                .with(r -> { r.setRemoteAddr("127.0.0.1"); return r; }))
+            .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/admin/ops/overview")
+                .with(r -> { r.setRemoteAddr("127.0.0.1"); return r; })
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.summary.servicesTotal").value(9))
+            .andExpect(jsonPath("$.services").isArray());
 
         // 7. Token used from a DIFFERENT allowlisted IP (10.0.0.5) is REJECTED (strict IP binding!)
         mockMvc.perform(get("/api/admin/auth/me")

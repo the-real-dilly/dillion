@@ -9,6 +9,7 @@
 //! Run: cargo run --release --manifest-path rome-royale/server/Cargo.toml -- [port]
 
 mod cards;
+mod redis_bus;
 mod sim;
 mod ws;
 
@@ -716,6 +717,45 @@ fn main() {
 
     let state = Arc::new(Mutex::new(HubState::new()));
     spawn_sim_loop(Arc::clone(&state));
+
+    let bus = redis_bus::init_global("rome-royale", "Imperium Royale", port, false);
+    {
+        let st = Arc::clone(&state);
+        redis_bus::spawn_heartbeat(move || {
+            let hub = st.lock().unwrap();
+            redis_bus::Sample {
+                status: "ok",
+                online_players: hub.clients.len(),
+                active_rooms: hub.rooms.len(),
+                postgres_connected: false,
+                detail_json: format!(
+                    "{{\"queueDepth\":{},\"activeMatches\":{},\"leaderboardSize\":{}}}",
+                    hub.queue.len(),
+                    hub.rooms.len(),
+                    hub.leaderboard.len()
+                ),
+            }
+        });
+    }
+    {
+        let st = Arc::clone(&state);
+        bus.spawn_listeners(
+            move |action, message, _from| {
+                if action == "ANNOUNCE" && !message.trim().is_empty() {
+                    let payload = format!(
+                        "{{\"type\":\"announcement\",\"from\":\"Dilly Cloud HQ\",\"text\":\"{}\"}}",
+                        redis_bus::json_escape(&message.chars().take(200).collect::<String>())
+                    );
+                    let mut hub = st.lock().unwrap();
+                    for c in hub.clients.values_mut() {
+                        let _ = send_ws_text(&mut c.stream, &payload);
+                    }
+                }
+            },
+            |_src, _kind, _summary, _raw| {},
+        );
+    }
+    redis_bus::emit("SERVICE_STARTED", "INFO", "Imperium Royale arena online", "{}");
 
     let addr = format!("0.0.0.0:{}", port);
     let listener = TcpListener::bind(&addr).expect("Failed to bind Imperium Royale Rust server");

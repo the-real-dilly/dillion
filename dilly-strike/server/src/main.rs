@@ -96,6 +96,48 @@ fn main() {
 
     let ranked = Ranked::from_env(ha_ctx.clone());
 
+    let bus = dilly_strike_server::redis_bus::init_global("dilly-strike", "Dilly Strike", port, false);
+    {
+        let st = Arc::clone(&state);
+        dilly_strike_server::redis_bus::spawn_heartbeat(move || {
+            let g = st.lock().unwrap();
+            let mut active_maps = std::collections::HashSet::new();
+            for p in g.players.values() {
+                active_maps.insert(p.map.id);
+            }
+            dilly_strike_server::redis_bus::Sample {
+                status: "ok",
+                online_players: g.players.len(),
+                active_rooms: active_maps.len(),
+                postgres_connected: g.ha.pg_ok.load(std::sync::atomic::Ordering::Relaxed),
+                detail_json: format!(
+                    "{{\"activeMaps\":{},\"totalMaps\":{},\"trackedScores\":{}}}",
+                    active_maps.len(),
+                    maps::MAPS.len(),
+                    g.scores.len()
+                ),
+            }
+        });
+    }
+    {
+        let st = Arc::clone(&state);
+        bus.spawn_listeners(
+            move |action, message, _from| {
+                if action == "ANNOUNCE" && !message.trim().is_empty() {
+                    let ev = format!(
+                        "{{\"type\":\"chat\",\"from\":\"Dilly Cloud HQ\",\"text\":\"{}\"}}",
+                        dilly_strike_server::redis_bus::json_escape(&message.chars().take(200).collect::<String>())
+                    );
+                    for map in maps::MAPS.iter().copied() {
+                        broadcast_local(&st, map, &ev, None);
+                    }
+                }
+            },
+            |_src, _kind, _summary, _raw| {},
+        );
+    }
+    dilly_strike_server::redis_bus::emit("SERVICE_STARTED", "INFO", "Dilly Strike tactical server online", "{}");
+
     let addr = format!("0.0.0.0:{}", port);
     let listener = TcpListener::bind(&addr).expect("Failed to bind Dilly Strike HA server");
     println!(
