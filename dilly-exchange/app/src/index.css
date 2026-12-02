@@ -98,3 +98,127 @@ a {
   background: rgba(56, 189, 248, 0.28);
   border-radius: 999px;
 }
+
+/* ==================== CHARLES SCHWAB BROKERAGE TRADE TICKET ==================== */
+.schwab-ticket {
+  background: #ffffff;
+  color: #0f1d2b;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 18px 42px rgba(2, 8, 20, 0.55), 0 2px 6px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+}
+
+.schwab-header {
+  background: linear-gradient(180deg, #0b2239 0%, #071728 100%);
+  border-bottom: 3px solid #00a0df;
+  color: #ffffff;
+}
+
+.schwab-square {
+  background: #00a0df;
+  color: #ffffff;
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.schwab-band {
+  background: #f3f6f9;
+  border-top: 1px solid #dce4ec;
+  border-bottom: 1px solid #dce4ec;
+}
+
+.schwab-field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #3a4d60;
+  margin-bottom: 4px;
+  letter-spacing: 0.01em;
+}
+
+.schwab-input,
+.schwab-select {
+  width: 100%;
+  background: #ffffff;
+  color: #0f1d2b;
+  border: 1px solid #aebcc9;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 16px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+@media (min-width: 640px) {
+  .schwab-input,
+  .schwab-select {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+}
+
+.schwab-input:focus,
+.schwab-select:focus {
+  border-color: #0070ba;
+  box-shadow: 0 0 0 2px rgba(0, 112, 186, 0.22);
+}
+
+.schwab-btn-review {
+  background: #0b7a3e;
+  color: #ffffff;
+  border: 1px solid #096432;
+  border-radius: 4px;
+  font-weight: 700;
+  transition: background-color 0.14s ease;
+}
+.schwab-btn-review:hover:not(:disabled) {
+  background: #086131;
+}
+.schwab-btn-review:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.schwab-btn-sell {
+  background: #c62828;
+  color: #ffffff;
+  border: 1px solid #9e1c1c;
+  border-radius: 4px;
+  font-weight: 700;
+  transition: background-color 0.14s ease;
+}
+.schwab-btn-sell:hover:not(:disabled) {
+  background: #a51e1e;
+}
+.schwab-btn-sell:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.schwab-btn-blue {
+  background: #0070ba;
+  color: #ffffff;
+  border: 1px solid #005b96;
+  border-radius: 4px;
+  font-weight: 700;
+  transition: background-color 0.14s ease;
+}
+.schwab-btn-blue:hover:not(:disabled) {
+  background: #005b96;
+}
+
+.schwab-btn-outline {
+  background: #ffffff;
+  color: #0070ba;
+  border: 1px solid #0070ba;
+  border-radius: 4px;
+  font-weight: 700;
+  transition: background-color 0.14s ease;
+}
+.schwab-btn-outline:hover {
+  background: #eef6fc;
+}
+

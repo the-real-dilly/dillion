@@ -151,52 +151,60 @@ export const DillyExchangePanel: React.FC = () => {
         </div>
       )}
 
-      {/* World's Top Listed Companies Grid (#1 Dilly AI, #2 Dilly Gaming, #3 Dilly Deli) */}
-      <section className="panel-surface rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display font-bold text-lg text-white">
-              World&apos;s Largest Mega-Cap Stocks
-            </h2>
-            <p className="text-xs text-slate-400">
-              Led worldwide by #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG), and #3 Dilly Deli ($DELI). Trades execute with your live Empire Cash!
-            </p>
+      {/* World's Top Listed Companies Grid — Charles Schwab Brokerage Style */}
+      <section className="rounded-xl overflow-hidden bg-white text-[#0f1d2b] border border-[#cbd5e1] shadow-2xl">
+        <div className="px-4 sm:px-5 py-3 bg-gradient-to-b from-[#0b2239] to-[#071728] border-b-[3px] border-[#00a0df] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-[3px] bg-[#00a0df] text-white flex flex-col items-center justify-center leading-none shrink-0 font-display">
+              <span className="text-[7px] font-semibold">dilly</span>
+              <span className="text-[10px] font-black -mt-0.5">DX</span>
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-base sm:text-lg text-white leading-tight">
+                Equities Trade Desk · Top Global Corporations
+              </h2>
+              <p className="text-[11px] text-sky-200/85">
+                Led by #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) &amp; #3 Dilly Deli ($DELI) · $0.00 Online Commissions
+              </p>
+            </div>
           </div>
-          <span className="font-mono-num text-xs font-bold text-emerald-300">
-            Liquid Treasury: {formatMoney(game.cash)}
-          </span>
+          <div className="text-right font-mono-num">
+            <div className="text-[9.5px] uppercase tracking-wider text-sky-200/80 font-bold">Cash Available</div>
+            <div className="text-sm font-extrabold text-white">{formatMoney(game.cash)}</div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="p-3.5 sm:p-4 bg-[#f3f6f9] grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           {dx.stocks.slice(0, 8).map((st) => {
             const held = game.stockPortfolio[st.ticker];
             const owned = held?.shares || 0;
             const up = st.changePct >= 0;
+            const spread = Math.max(0.05, +(st.price * 0.0012).toFixed(2));
+            const bid = +(st.price - spread).toFixed(2);
+            const ask = +(st.price + spread).toFixed(2);
             return (
               <div
                 key={st.ticker}
-                className={`rounded-xl p-3.5 flex flex-col justify-between gap-2.5 border ${
-                  st.worldRank <= 3
-                    ? 'bg-gradient-to-b from-amber-500/12 to-slate-950 border-amber-400/50'
-                    : 'panel-card border-slate-800'
+                className={`rounded-[6px] bg-white p-3.5 flex flex-col justify-between gap-2.5 border shadow-xs ${
+                  st.worldRank <= 3 ? 'border-[#00a0df]/70 border-t-[3px] border-t-[#00a0df]' : 'border-[#d0dae5]'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-1.5 min-w-0">
                       <span
-                        className={`font-mono-num text-[10px] font-black px-1.5 py-0.5 rounded ${
-                          st.worldRank <= 3 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'
+                        className={`font-mono-num text-[10px] font-black px-1.5 py-0.5 rounded-[3px] ${
+                          st.worldRank <= 3 ? 'bg-[#0070ba] text-white' : 'bg-[#e8eff6] text-[#3a4d60]'
                         }`}
                       >
                         #{st.worldRank}
                       </span>
                       <span>{st.ceoAvatar}</span>
-                      <span className="font-mono-num font-black text-sm text-white">${st.ticker}</span>
+                      <span className="font-mono-num font-extrabold text-sm text-[#0f1d2b]">${st.ticker}</span>
                     </span>
                     <span
                       className={`font-mono-num text-xs font-bold inline-flex items-center gap-0.5 ${
-                        up ? 'text-emerald-400' : 'text-rose-400'
+                        up ? 'text-[#0b7a3e]' : 'text-[#c62828]'
                       }`}
                     >
                       {up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
@@ -204,20 +212,25 @@ export const DillyExchangePanel: React.FC = () => {
                       {st.changePct.toFixed(2)}%
                     </span>
                   </div>
-                  <div className="font-bold text-xs text-slate-200 mt-1 truncate">{st.name}</div>
+                  <div className="font-bold text-xs text-[#3a4d60] mt-1 truncate">{st.name}</div>
                   <div className="flex items-baseline justify-between mt-1">
-                    <span className="font-mono-num text-lg font-extrabold text-amber-200">
+                    <span className="font-mono-num text-lg font-extrabold text-[#0f1d2b]">
                       ${st.price.toFixed(2)}
                     </span>
-                    <span className="font-mono-num text-[10px] text-slate-400">
+                    <span className="font-mono-num text-[10px] font-semibold text-[#526578]">
+                      Cap{' '}
                       {st.marketCapB >= 1000
                         ? `$${(st.marketCapB / 1000).toFixed(2)}T`
                         : `$${st.marketCapB.toFixed(0)}B`}
                     </span>
                   </div>
+                  <div className="mt-1.5 px-2 py-1 rounded-[4px] bg-[#f3f6f9] border border-[#dce4ec] flex justify-between text-[10px] font-mono-num text-[#4a5c6e]">
+                    <span>Bid <b className="text-[#0070ba]">${bid.toFixed(2)}</b></span>
+                    <span>Ask <b className="text-[#0070ba]">${ask.toFixed(2)}</b></span>
+                  </div>
                   {owned > 0 && (
-                    <div className="text-[11px] font-mono-num text-sky-300 mt-1">
-                      Owned: {owned} sh ({formatMoney(owned * st.price)})
+                    <div className="text-[11px] font-mono-num font-bold text-[#005b96] mt-1.5">
+                      Position: {owned} sh ({formatMoney(owned * st.price)})
                     </div>
                   )}
                 </div>
@@ -231,9 +244,9 @@ export const DillyExchangePanel: React.FC = () => {
                         emitFxFromElement(e.currentTarget, { label: `+1 $${st.ticker}`, tone: 'emerald', count: 8 });
                       }
                     }}
-                    className="py-2.5 sm:py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-500/35 text-emerald-300 text-xs sm:text-[10px] font-extrabold cursor-pointer min-h-[40px] sm:min-h-0"
+                    className="py-2 sm:py-1.5 rounded-[4px] bg-[#0b7a3e] hover:bg-[#086131] disabled:opacity-40 text-white text-xs sm:text-[11px] font-bold cursor-pointer min-h-[38px] sm:min-h-0"
                   >
-                    +1
+                    Buy 1
                   </button>
                   <button
                     type="button"
@@ -243,15 +256,15 @@ export const DillyExchangePanel: React.FC = () => {
                         emitFxFromElement(e.currentTarget, { label: `+10 $${st.ticker}`, tone: 'gold', count: 12 });
                       }
                     }}
-                    className="py-2.5 sm:py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 disabled:opacity-35 border border-emerald-500/35 text-emerald-300 text-xs sm:text-[10px] font-extrabold cursor-pointer min-h-[40px] sm:min-h-0"
+                    className="py-2 sm:py-1.5 rounded-[4px] bg-[#0070ba] hover:bg-[#005b96] disabled:opacity-40 text-white text-xs sm:text-[11px] font-bold cursor-pointer min-h-[38px] sm:min-h-0"
                   >
-                    +10
+                    Buy 10
                   </button>
                   <button
                     type="button"
                     disabled={owned <= 0}
                     onClick={() => dx.tradeStock(st.ticker, 'sell', owned)}
-                    className="py-2.5 sm:py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 disabled:opacity-35 border border-rose-500/35 text-rose-300 text-xs sm:text-[10px] font-extrabold cursor-pointer min-h-[40px] sm:min-h-0"
+                    className="py-2 sm:py-1.5 rounded-[4px] bg-[#c62828] hover:bg-[#a51e1e] disabled:opacity-40 text-white text-xs sm:text-[11px] font-bold cursor-pointer min-h-[38px] sm:min-h-0"
                   >
                     Sell
                   </button>
