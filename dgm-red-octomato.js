@@ -37,7 +37,7 @@ function initRedOctomato() {
       <h2 style="margin:10px 0 6px;font-size:32px;letter-spacing:1px;color:#7dd3fc;">🌊 CHASE OF THE RED OCTOMATO</h2>
       <p style="margin:0 0 14px;font-size:15px;line-height:1.4;color:#cbd5e1;font-family:system-ui,sans-serif;">
         <b>Admiral Brine's Intel:</b> The Tomato Navy's rogue ballistic-missile super-sub, <b>TMK-28 "RED OCTOMATO"</b>, is prowling beneath the Pacific off Naval Station Brine Point.<br><br>
-        1. Sortie in <b>DNS Dill Burke (PD-42)</b>, <b>AH-64D Picklehawk</b>, or <b>PK-14D Dillcat</b>.<br>
+        1. Sortie in <b>DNS Dill Burke (PD-42)</b>, <b>PH-64D Picklehawk</b>, or <b>PK-14D Dillcat</b>.<br>
         2. Drop <b>3 Sonar Buoys</b> (<i>"Ping! Ping! PING!"</i>) to flush the Red Octomato to the surface.<br>
         3. Dodge torpedoes &amp; SLBMs, sink the super-sub, and finish off <b>Admiral Ketchupov (TCV-063)</b> for <b>+$25,000</b>!
       </p>
@@ -288,7 +288,7 @@ function initRedOctomato() {
     updateMissionHud();
   }
 
-  // Expose weapon hooks so Destroyer, Picklehawk, PB-2, PK-14D, PK-22, A-10 all damage Red Octomato targets!
+  // Expose weapon hooks so Destroyer, Picklehawk, PB-2, PK-14D, PK-22, HOG-7 all damage Red Octomato targets!
   window.__dgmOctoHitPoint = (x, y, z, r, dmg) => {
     if (!S.active) return false;
     for (const ent of [S.sub, S.carrier, S.escort]) {

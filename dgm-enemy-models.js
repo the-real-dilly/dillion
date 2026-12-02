@@ -762,7 +762,7 @@ export function makeEnemyKit(C) {
       p.push(P(loft([ringZ(3.2, [[s * 0.9, -0.55], [s * 2.0, -0.55], [s * 1.9, -1.42], [s * 0.95, -1.42]]), ringZ(-6.8, [[s * 1.0, -0.35], [s * 2.05, -0.35], [s * 2.05, -1.25], [s * 1.0, -1.25]])]), null, G2));
       p.push(box(s * 1.45, -0.98, 3.22, 0.95, 0.78, 0.04, 0x080a0d));
       p.push(P(loft([ell(-6.8, 0.50, 0.50, -0.78, 12, s * 1.52), ell(-7.8, 0.44, 0.44, -0.78, 12, s * 1.52)], false, false), null, 0x4a4440));
-      // Swept Grumman variable-geometry wings + horizontal stabilators + AIM-54 Phoenix missiles
+      // Swept Gherkman variable-geometry wings + horizontal stabilators + PA-54 Picklenix missiles
       p.push(P(wing({ x: s * 2.2, y: 0.05, zLE: 2.2, zTE: -2.2, t: 0.28 }, { x: s * 7.8, y: -0.05, zLE: -2.8, zTE: -4.4, t: 0.07 }), null, G1));
       p.push(P(wing({ x: s * 1.9, y: -0.25, zLE: -4.8, zTE: -7.2, t: 0.14 }, { x: s * 4.8, y: -0.28, zLE: -6.8, zTE: -7.8, t: 0.05 }), null, G1));
       p.push(...missile(s * 0.75, -0.82, -0.4, 3.6, 0.13, 0xf8fafc, 0xfacc15), ...missile(s * 3.0, -0.42, 0.2, 2.7, 0.09, 0xf8fafc, 0x38bdf8));
@@ -954,19 +954,19 @@ export function makeEnemyKit(C) {
     return root;
   }
 
-  // =================================================================== PLAYABLE AH-64D PICKLEHAWK ("PICKLE PICKLEHAWK")
+  // =================================================================== PLAYABLE PH-64D PICKLEHAWK ("PICKLEHAWK")
   function apacheModel() {
     const root = new THREE.Group();
     const OLV = 0x3b4932, DK = 0x1d231c, GLD = 0xfacc15, STL = 0x374151;
     const S = [[6.8, 0.12, 0.18, 0, -0.22], [5.4, 0.56, 0.52, -0.05, -0.58], [3.6, 0.82, 0.92, 0.05, -0.78], [0.8, 0.94, 1.12, 0.15, -0.85], [-2.4, 0.78, 0.95, 0.05, -0.68], [-7.8, 0.28, 0.42, 0, -0.22], [-9.2, 0.16, 0.30, 0, -0.16]];
     const p = [P(loft(S.map(([z, w, yt, yc, yb]) => chine(z, w, yt, yc, yb))), null, OLV)];
-    // Side EFAB avionics sponsons + twin T700 turbine pods + stub wings + Hellfires & Hydrill pods
+    // Side EFAB avionics sponsons + twin T700 turbine pods + stub wings + Hellbrines & Hydrill pods
     for (const s of [-1, 1]) {
       p.push(box(s * 0.96, -0.45, 1.2, 0.55, 0.65, 4.4, OLV));
       p.push(cylZ(s * 1.15, 0.65, -0.4, 0.36, 3.0, DK));
       p.push(P(wing({ x: s * 0.88, y: 0.08, zLE: 0.9, zTE: -1.1, t: 0.22 }, { x: s * 3.15, y: -0.12, zLE: 0.1, zTE: -1.0, t: 0.08 }), null, OLV));
       p.push(cylZ(s * 1.85, -0.35, 0.0, 0.25, 1.45, STL)); // 19-tube Hydrill-70 rocket pod
-      for (const mx of [2.55, 2.90]) p.push(...missile(s * mx, -0.36, 0.1, 1.7, 0.09, 0x181b20, GLD)); // AGM-114 Hellbrine rails!
+      for (const mx of [2.55, 2.90]) p.push(...missile(s * mx, -0.36, 0.1, 1.7, 0.09, 0x181b20, GLD)); // PGM-114 Hellbrine rails!
       p.push(cylX(s * 1.05, -1.25, 1.4, 0.30, 0.24, 0x141517));
     }
     p.push(cylX(0, -0.58, -8.8, 0.18, 0.16, 0x141517)); // tailwheel
@@ -977,11 +977,11 @@ export function makeEnemyKit(C) {
     // Stepped tandem flat-pane armored glass canopy + Pilot & Gunner helmets!
     const can = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.88, 3.4), M.canopy); can.position.set(0, 0.95, 2.3); can.rotation.x = 0.16; root.add(can);
     mesh([sph(0, 1.05, 3.0, 0.18, 0.20, 0.18, 0x4ade80), sph(0, 1.24, 1.6, 0.18, 0.20, 0.18, 0xfacc15)], M.plain, root);
-    // Under-chin M230 30mm Chain Gun!
+    // Under-chin PM-230 30mm Chain Gun!
     const gun = new THREE.Group(); gun.position.set(0, -0.92, 4.4);
     mesh([box(0, 0, 0, 0.34, 0.34, 0.8, DK), cylZ(0, -0.05, 1.15, 0.06, 2.0, 0x181b20)], M.metal, gun);
     root.add(gun);
-    // 4-Blade Main Rotor + iconic AH-64D AN/APG-78 Longbow Mast Radar Cheese-Wheel!
+    // 4-Blade Main Rotor + iconic PH-64D AN/APG-78 Longbow Mast Radar Cheese-Wheel!
     const mainRot = new THREE.Group(); mainRot.position.set(0, 2.25, 0.3);
     const mr = [cyl(0, -0.3, 0, 0.22, 0.9, STL), cyl(0, 0.42, 0, 0.72, 0.42, OLV), cyl(0, 0.42, 0, 0.76, 0.10, GLD)];
     for (let i = 0; i < 4; i++) {
@@ -1021,7 +1021,7 @@ export function makeEnemyKit(C) {
     // Flush faceted tinted stealth cockpit canopy (4 iconic dark windshield panes!)
     const can = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, PI * 2, 0, HP), M.gold);
     can.scale.set(1.38, 0.58, 1.75); can.position.set(0, 0.78, 3.6); root.add(can);
-    // Animated split ventral rotary JDAM bomb-bay doors!
+    // Animated split ventral rotary PDAM bomb-bay doors!
     const bayL = new THREE.Group(); bayL.position.set(-1.1, -0.72, -0.4);
     mesh([box(0.52, 0, 0, 1.04, 0.12, 4.8, DK)], M.plain, bayL); root.add(bayL);
     const bayR = new THREE.Group(); bayR.position.set(1.1, -0.72, -0.4);
