@@ -1,6 +1,6 @@
 # Dilly Gaming — Raspberry Pi & Hardened Kubernetes Deployment Suite
 
-Deploy **ALL 8** or any **SINGLE** backend (7 Rust WebSocket servers + 1 Spring Boot Dilly ID Auth & Cloud Save server) to a **Raspberry Pi** (native `systemd` or ARM64 Docker) or a **CIS-Hardened Kubernetes Cluster** (K3s on Raspberry Pi / VPS or upstream `kubeadm`).
+Deploy **ALL 9** or any **SINGLE** backend (7 Rust WebSocket servers + 2 Spring Boot servers: public `dilly-auth` + locked-down loopback-only `dilly-admin-auth`) to a **Raspberry Pi** (native `systemd` or ARM64 Docker) or a **CIS-Hardened Kubernetes Cluster** (K3s on Raspberry Pi / VPS or upstream `kubeadm`).
 
 ---
 
@@ -16,8 +16,10 @@ Deploy **ALL 8** or any **SINGLE** backend (7 Rust WebSocket servers + 1 Spring 
 | `empire-tycoon` | `empire-tycoon-server` | Rust | `8086` | `/health` | `/tycoon` | Zero-Dep (In-Memory Syndicates) |
 | `dilly-exchange` | `dilly-exchange-server` | Rust | `8087` | `/health` | `/dx` | Zero-Dep (Stocks + DillyCast) |
 | `dilly-auth` | `dilly-auth-server` | **Spring Boot (Java 21)** | `8088` | `/healthz` (`/readyz`) | `/auth` | PostgreSQL 16 (or embedded H2) |
+| `dilly-admin-auth` | `dilly-admin-auth-server` | **Spring Boot (Java 21)** | `8089` | `/healthz` (`/readyz`) | **`(private)`** *(NEVER public!)* | Locked-Down Owner 2FA + HMAC Bridge |
 
-> **Groups**: Pass `all` (all 8), `zero-dep` (`rome-royale`, `empire-tycoon`, `dilly-exchange`), `ha` (Postgres-backed services including `dilly-auth`), `auth` (`dilly-auth` only), or any single/comma-separated list of keys!
+> **Groups**: Pass `all`, `zero-dep` (`rome-royale`, `empire-tycoon`, `dilly-exchange`), `ha` (Postgres-backed), `auth` (`dilly-auth`), `admin` (`dilly-admin-auth`), or any single/comma-separated list!
+> **Locked-Down Admin Access**: `dilly-admin-auth` binds strictly to `127.0.0.1:8089` (systemd) / `ClusterIP` (K8s, zero Ingress) — access via `ssh -L 8089:127.0.0.1:8089` or `kubectl -n dilly-gaming port-forward svc/dilly-admin-auth-server 8089:8089`.
 
 ---
 

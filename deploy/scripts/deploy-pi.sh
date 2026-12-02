@@ -381,12 +381,61 @@ deploy_systemd() {
         run_cmd install -m 0644 -o root -g root "${sdir}/target/${bin}.jar" "${BIN_DIR}/${bin}.jar"
       fi
       if [[ "${DRY_RUN}" != "1" ]]; then
-        mkdir -p /var/lib/dilly-auth
-        chown dilly:dilly /var/lib/dilly-auth
-        chmod 750 /var/lib/dilly-auth
-        # shellcheck source=/dev/null
-        source "${ENV_FILE}"
-        cat > "${unit_file}" <<EOF
+        if [[ "${s}" == "dilly-admin-auth" ]]; then
+          local admin_env="/etc/dilly-gaming/admin.env"
+          if [[ ! -f "${admin_env}" ]]; then
+            warn "No ${admin_env} found yet! Run: java -jar ${BIN_DIR}/${bin}.jar --init-owner --username dillon"
+          fi
+          cat > "${unit_file}" <<EOF
+[Unit]
+Description=Dilly Exchange LOCKED-DOWN Owner Admin Auth & Control Plane (127.0.0.1:${port})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dilly
+Group=dilly
+EnvironmentFile=-${ENV_FILE}
+EnvironmentFile=-${admin_env}
+Environment=SERVER_ADDRESS=127.0.0.1
+Environment=PORT=${port}
+Environment=DX_EXCHANGE_URL=http://127.0.0.1:8087
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=60.0 -jar ${BIN_DIR}/${bin}.jar
+Restart=always
+RestartSec=4
+LimitNOFILE=16384
+MemoryMax=384M
+CPUQuota=60%
+
+# Hardened Systemd Sandbox (Loopback-only Admin Plane)
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        else
+          mkdir -p /var/lib/dilly-auth
+          chown dilly:dilly /var/lib/dilly-auth
+          chmod 750 /var/lib/dilly-auth
+          # shellcheck source=/dev/null
+          source "${ENV_FILE}"
+          cat > "${unit_file}" <<EOF
 [Unit]
 Description=Dilly Gaming Spring Boot Auth & Cloud Save Server - ${bin} (:${port})
 After=network-online.target postgresql.service
@@ -432,6 +481,7 @@ SystemCallArchitectures=native
 [Install]
 WantedBy=multi-user.target
 EOF
+        fi
         systemctl daemon-reload
         systemctl enable "dilly-${s}.service"
         systemctl restart "dilly-${s}.service"

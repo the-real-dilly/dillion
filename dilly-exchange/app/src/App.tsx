@@ -1329,7 +1329,7 @@ export default function App() {
         <nav className="hidden lg:flex max-w-[1560px] mx-auto px-5 pb-2 gap-1.5 overflow-x-auto no-scrollbar">
           {(
             [
-              ['stocks', '📈 Stock Market (10)', BarChart3],
+              ['stocks', `📈 Stock Market (${snapshot.stocks.length})`, BarChart3],
               ['kalshi', `🔮 DillyCast (${snapshot.predictions.length})`, Sparkles],
               ['ventures', `🏛️ Tycoon Ventures (${snapshot.ventures.length})`, Building2],
               ['pit', '🏆 Pit, Portfolio & Rust Server', Trophy],

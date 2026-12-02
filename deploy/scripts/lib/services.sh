@@ -13,6 +13,7 @@ ALL_SERVICES=(
   empire-tycoon
   dilly-exchange
   dilly-auth
+  dilly-admin-auth
 )
 
 svc_exists() {
@@ -25,71 +26,75 @@ svc_exists() {
 
 svc_runtime() {
   case "$1" in
-    dilly-auth) echo "spring-boot" ;;
-    *)          echo "rust" ;;
+    dilly-auth|dilly-admin-auth) echo "spring-boot" ;;
+    *)                           echo "rust" ;;
   esac
 }
 
 svc_binary() {
   case "$1" in
-    dillyverse)     echo "dillyverse-server" ;;
-    dilly-strike)   echo "dilly-strike-server" ;;
-    dilly-gone-mad) echo "dilly-gone-mad-server" ;;
-    dilly-hub)      echo "dilly-hub-server" ;;
-    rome-royale)    echo "rome-royale-server" ;;
-    empire-tycoon)  echo "empire-tycoon-server" ;;
-    dilly-exchange) echo "dilly-exchange-server" ;;
-    dilly-auth)     echo "dilly-auth-server" ;;
+    dillyverse)       echo "dillyverse-server" ;;
+    dilly-strike)     echo "dilly-strike-server" ;;
+    dilly-gone-mad)   echo "dilly-gone-mad-server" ;;
+    dilly-hub)        echo "dilly-hub-server" ;;
+    rome-royale)      echo "rome-royale-server" ;;
+    empire-tycoon)    echo "empire-tycoon-server" ;;
+    dilly-exchange)   echo "dilly-exchange-server" ;;
+    dilly-auth)       echo "dilly-auth-server" ;;
+    dilly-admin-auth) echo "dilly-admin-auth-server" ;;
     *) return 1 ;;
   esac
 }
 
 svc_dir() {
   case "$1" in
-    dillyverse)     echo "dillyverse/server" ;;
-    dilly-strike)   echo "dilly-strike/server" ;;
-    dilly-gone-mad) echo "dilly-gone-mad/server" ;;
-    dilly-hub)      echo "dilly-hub/server" ;;
-    rome-royale)    echo "rome-royale/server" ;;
-    empire-tycoon)  echo "empire-tycoon/server" ;;
-    dilly-exchange) echo "dilly-exchange/server" ;;
-    dilly-auth)     echo "dilly-auth" ;;
+    dillyverse)       echo "dillyverse/server" ;;
+    dilly-strike)     echo "dilly-strike/server" ;;
+    dilly-gone-mad)   echo "dilly-gone-mad/server" ;;
+    dilly-hub)        echo "dilly-hub/server" ;;
+    rome-royale)      echo "rome-royale/server" ;;
+    empire-tycoon)    echo "empire-tycoon/server" ;;
+    dilly-exchange)   echo "dilly-exchange/server" ;;
+    dilly-auth)       echo "dilly-auth" ;;
+    dilly-admin-auth) echo "dilly-admin-auth" ;;
     *) return 1 ;;
   esac
 }
 
 svc_port() {
   case "$1" in
-    dillyverse)     echo "8080" ;;
-    dilly-strike)   echo "8081" ;;
-    dilly-gone-mad) echo "8082" ;;
-    dilly-hub)      echo "8083" ;;
-    rome-royale)    echo "8085" ;;
-    empire-tycoon)  echo "8086" ;;
-    dilly-exchange) echo "8087" ;;
-    dilly-auth)     echo "8088" ;;
+    dillyverse)       echo "8080" ;;
+    dilly-strike)     echo "8081" ;;
+    dilly-gone-mad)   echo "8082" ;;
+    dilly-hub)        echo "8083" ;;
+    rome-royale)      echo "8085" ;;
+    empire-tycoon)    echo "8086" ;;
+    dilly-exchange)   echo "8087" ;;
+    dilly-auth)       echo "8088" ;;
+    dilly-admin-auth) echo "8089" ;;
     *) return 1 ;;
   esac
 }
 
 svc_health() {
   case "$1" in
-    dillyverse|dilly-strike|dilly-gone-mad|dilly-hub|dilly-auth) echo "/healthz" ;;
-    rome-royale|empire-tycoon|dilly-exchange)                    echo "/health" ;;
+    dillyverse|dilly-strike|dilly-gone-mad|dilly-hub|dilly-auth|dilly-admin-auth) echo "/healthz" ;;
+    rome-royale|empire-tycoon|dilly-exchange)                                     echo "/health" ;;
     *) return 1 ;;
   esac
 }
 
 svc_ingress_path() {
   case "$1" in
-    dillyverse)     echo "/" ;;
-    dilly-strike)   echo "/strike" ;;
-    dilly-gone-mad) echo "/mad" ;;
-    dilly-hub)      echo "/api" ;;
-    rome-royale)    echo "/rome" ;;
-    empire-tycoon)  echo "/tycoon" ;;
-    dilly-exchange) echo "/dx" ;;
-    dilly-auth)     echo "/auth" ;;
+    dillyverse)       echo "/" ;;
+    dilly-strike)     echo "/strike" ;;
+    dilly-gone-mad)   echo "/mad" ;;
+    dilly-hub)        echo "/api" ;;
+    rome-royale)      echo "/rome" ;;
+    empire-tycoon)    echo "/tycoon" ;;
+    dilly-exchange)   echo "/dx" ;;
+    dilly-auth)       echo "/auth" ;;
+    dilly-admin-auth) echo "(private)" ;;
     *) return 1 ;;
   esac
 }
@@ -98,7 +103,7 @@ svc_ingress_path() {
 svc_needs_db() {
   case "$1" in
     dillyverse|dilly-strike|dilly-gone-mad|dilly-hub|dilly-auth) return 0 ;;
-    rome-royale|empire-tycoon|dilly-exchange)                    return 1 ;;
+    rome-royale|empire-tycoon|dilly-exchange|dilly-admin-auth)   return 1 ;;
     *) return 1 ;;
   esac
 }
@@ -107,7 +112,7 @@ svc_needs_db() {
 svc_multi_replica() {
   case "$1" in
     dillyverse|dilly-strike|dilly-gone-mad|dilly-hub|dilly-auth) return 0 ;;
-    rome-royale|empire-tycoon|dilly-exchange)                    return 1 ;;
+    rome-royale|empire-tycoon|dilly-exchange|dilly-admin-auth)   return 1 ;;
     *) return 1 ;;
   esac
 }
@@ -116,7 +121,7 @@ svc_k8s_manifest() {
   echo "deploy/k8s/backends/$1.yaml"
 }
 
-# Resolve 'all', 'zero-dep', 'ha', 'auth', or comma/space-separated service names into RESOLVED_SERVICES array
+# Resolve 'all', 'zero-dep', 'ha', 'auth', 'admin', or comma/space-separated service names into RESOLVED_SERVICES array
 resolve_services() {
   RESOLVED_SERVICES=()
   local raw token
@@ -142,13 +147,16 @@ resolve_services() {
         auth)
           RESOLVED_SERVICES+=("dilly-auth")
           ;;
+        admin)
+          RESOLVED_SERVICES+=("dilly-admin-auth")
+          ;;
         *)
           # Allow passing either short key (dilly-exchange) or binary name (dilly-exchange-server)
           local norm="${token%-server}"
           if svc_exists "$norm"; then
             RESOLVED_SERVICES+=("$norm")
           else
-            die "Unknown backend service: '$token'. Valid options: all, zero-dep, ha, auth, or any of: ${ALL_SERVICES[*]}"
+            die "Unknown backend service: '$token'. Valid options: all, zero-dep, ha, auth, admin, or any of: ${ALL_SERVICES[*]}"
           fi
           ;;
       esac
@@ -193,18 +201,20 @@ any_uses_runtime() {
 }
 
 print_service_table() {
-  printf '%-16s %-24s %-11s %-6s %-9s %-10s %s\n' "KEY" "BINARY / K8S NAME" "RUNTIME" "PORT" "HEALTH" "PATH" "STORAGE"
-  printf '%-16s %-24s %-11s %-6s %-9s %-10s %s\n' "----------------" "------------------------" "-----------" "------" "---------" "----------" "----------------"
+  printf '%-18s %-25s %-11s %-6s %-9s %-10s %s\n' "KEY" "BINARY / K8S NAME" "RUNTIME" "PORT" "HEALTH" "PATH" "STORAGE"
+  printf '%-18s %-25s %-11s %-6s %-9s %-10s %s\n' "------------------" "-------------------------" "-----------" "------" "---------" "----------" "----------------"
   local s db_label
   for s in "${ALL_SERVICES[@]}"; do
     if [[ "$s" == "dilly-auth" ]]; then
       db_label="Postgres / H2"
+    elif [[ "$s" == "dilly-admin-auth" ]]; then
+      db_label="Locked-Down 2FA"
     elif svc_needs_db "$s"; then
       db_label="Postgres + Redis"
     else
       db_label="Zero-Dep (RAM)"
     fi
-    printf '%-16s %-24s %-11s %-6s %-9s %-10s %s\n' \
+    printf '%-18s %-25s %-11s %-6s %-9s %-10s %s\n' \
       "$s" "$(svc_binary "$s")" "$(svc_runtime "$s")" "$(svc_port "$s")" "$(svc_health "$s")" "$(svc_ingress_path "$s")" "$db_label"
   done
 }

@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#050811">
+<title>Dilly Exchange · Locked-Down Owner Admin Console</title>
+<style>
+  :root {
+    --bg: #050811;
+    --panel: #0b1222;
+    --card: #10192e;
+    --border: rgba(148, 163, 184, 0.16);
+    --gold: #f5b82e;
+    --emerald: #10b981;
+    --rose: #f43f5e;
+    --sky: #38bdf8;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; min-height: 100%; background: radial-gradient(circle at 20% 0%, #101d38 0%, #050811 58%);
+    color: var(--text); font-family: var(--sans); -webkit-text-size-adjust: 100%;
+  }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 16px; }
+  .panel {
+    background: linear-gradient(180deg, rgba(14,22,40,0.95), rgba(8,13,25,0.98));
+    border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.55);
+  }
+  .card {
+    background: rgba(15,23,42,0.78); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .pill.gold { background: rgba(245,184,46,0.16); color: #fcd34d; border: 1px solid rgba(245,184,46,0.4); }
+  .pill.green { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+  .pill.red { background: rgba(244,63,94,0.16); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); }
+  .pill.sky { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+  h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
+  .muted { color: var(--muted); font-size: 13px; }
+  input, select, textarea {
+    width: 100%; background: #04070f; color: var(--text); border: 1px solid rgba(148,163,184,0.28);
+    border-radius: 10px; padding: 10px 12px; font-size: 16px; font-family: inherit; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245,184,46,0.16); }
+  @media (min-width: 768px) { input, select, textarea { font-size: 14px; } }
+  label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #cbd5e1; margin-bottom: 5px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 16px; border-radius: 10px; border: 1px solid transparent;
+    font-weight: 800; font-size: 13px; cursor: pointer; transition: filter .15s, transform .1s;
+    color: #060911; background: linear-gradient(135deg, #fcd34d, #f59e0b);
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn.emerald { background: linear-gradient(135deg, #34d399, #10b981); color: #04130d; }
+  .btn.rose { background: rgba(244,63,94,0.18); color: #fda4af; border-color: rgba(244,63,94,0.45); }
+  .btn.rose-solid { background: linear-gradient(135deg, #fb7185, #e11d48); color: #fff; }
+  .btn.ghost { background: rgba(15,23,42,0.9); color: #e2e8f0; border-color: rgba(148,163,184,0.28); }
+  .btn.sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .grid { display: grid; gap: 14px; }
+  .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+  .flex { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 16px 0; }
+  .tab {
+    padding: 9px 14px; border-radius: 10px; background: rgba(15,23,42,0.85); color: var(--muted);
+    border: 1px solid var(--border); font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  .tab.active { background: rgba(245,184,46,0.18); color: #fde68a; border-color: rgba(245,184,46,0.5); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid rgba(148,163,184,0.12); vertical-align: middle; }
+  th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  .alert { padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  .alert.err { background: rgba(244,63,94,0.14); border: 1px solid rgba(244,63,94,0.45); color: #fecdd3; }
+  .alert.ok { background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.45); color: #a7f3d0; }
+  .hidden { display: none !important; }
+  .login-shell { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 18px; }
+  .login-box { width: 100%; max-width: 460px; }
+  .totp-input { letter-spacing: 0.35em; text-align: center; font-size: 22px !important; font-weight: 800; font-family: var(--mono); }
+  .toast-box { position: fixed; bottom: 18px; right: 18px; z-index: 90; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+  .toast { padding: 11px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; box-shadow: 0 14px 30px rgba(0,0,0,0.6); border: 1px solid rgba(16,185,129,0.5); background: rgba(6,28,20,0.96); color: #d1fae5; }
+  .toast.err { border-color: rgba(244,63,94,0.6); background: rgba(36,8,15,0.96); color: #fecdd3; }
+</style>
+</head>
+<body>
+
+<!-- ==================== LOCKED-DOWN OWNER LOGIN VAULT ==================== -->
+<section id="loginView" class="login-shell">
+  <div class="panel login-box">
+    <div class="between" style="margin-bottom:14px">
+      <span class="pill red">🔒 RESTRICTED OWNER VAULT</span>
+      <span class="pill gold">NO PUBLIC SIGNUP</span>
+    </div>
+    <h1 style="font-size:24px;margin-bottom:6px">Dilly Exchange Admin</h1>
+    <p class="muted" style="margin:0 0 16px">
+      Separate zero-trust Spring Boot Auth Plane (<span class="mono">dilly-admin-auth</span>).
+      Enforces CIDR IP allowlist, BCrypt-12, mandatory RFC 6238 2FA, IP-bound 15m JWTs, and HMAC-SHA256 exchange signing.
+    </p>
+
+    <div id="loginErr" class="alert err hidden"></div>
+
+    <form id="loginForm" class="grid" style="gap:12px">
+      <div>
+        <label for="inUser">Owner Username</label>
+        <input id="inUser" type="text" required autocomplete="username" placeholder="dillon">
+      </div>
+      <div>
+        <label for="inPass">Owner Password</label>
+        <input id="inPass" type="password" required autocomplete="current-password" placeholder="••••••••••••">
+      </div>
+      <div>
+        <label for="inTotp">6-Digit Authenticator Code (TOTP 2FA)</label>
+        <input id="inTotp" class="totp-input" type="text" inputmode="numeric" pattern="[0-9\s-]{6,8}" maxlength="8" required autocomplete="one-time-code" placeholder="000 000">
+      </div>
+      <div>
+        <label for="inServer">Locked-Down Admin Server URL</label>
+        <input id="inServer" class="mono" type="url" required placeholder="http://127.0.0.1:8089">
+      </div>
+      <button id="btnLogin" type="submit" class="btn" style="width:100%;padding:12px">
+        🔐 Verify 2FA &amp; Unlock Exchange Control Plane
+      </button>
+    </form>
+
+    <div class="card" style="margin-top:16px;font-size:11.5px;color:#94a3b8;line-height:1.5">
+      <strong style="color:#fcd34d">Zero-Exposure Access:</strong> Run <span class="mono">dilly-admin-auth</span> bound to
+      <span class="mono">127.0.0.1:8089</span> and connect via <span class="mono">ssh -L 8089:127.0.0.1:8089</span>, Tailscale, or
+      <span class="mono">kubectl port-forward</span>. Never expose port 8089 on public Ingress.
+    </div>
+  </div>
+</section>
+
+<!-- ==================== AUTHENTICATED OWNER CONSOLE ==================== -->
+<section id="consoleView" class="wrap hidden">
+  <header class="panel" style="margin-bottom:14px">
+    <div class="between">
+      <div>
+        <div class="flex" style="gap:8px;margin-bottom:4px">
+          <h1 style="font-size:21px">🏛️ DILLY EXCHANGE <span style="color:var(--gold)">OWNER ADMIN</span></h1>
+          <span id="badgeMarket" class="pill green">MARKET LIVE</span>
+          <span class="pill sky">2FA · IP-BOUND</span>
+        </div>
+        <div id="sessionMeta" class="muted mono" style="font-size:12px">Signed in</div>
+      </div>
+      <div class="flex">
+        <button id="btnRefresh" class="btn ghost sm" type="button">↻ Refresh State</button>
+        <button id="btnKillAll" class="btn rose sm" type="button">⚡ Kill All Sessions</button>
+        <button id="btnLogout" class="btn ghost sm" type="button">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-top:14px">
+      <div class="card"><div class="muted">Listed Equities</div><div id="statStocks" class="mono" style="font-size:22px;font-weight:800;color:#fff">—</div></div>
+      <div class="card"><div class="muted">Online Traders</div><div id="statOnline" class="mono" style="font-size:22px;font-weight:800;color:var(--emerald)">—</div></div>
+      <div class="card"><div class="muted">Active DillyCast</div><div id="statPreds" class="mono" style="font-size:22px;font-weight:800;color:var(--sky)">—</div></div>
+      <div class="card"><div class="muted">Volatility Scale</div><div id="statVol" class="mono" style="font-size:22px;font-weight:800;color:var(--gold)">1.00×</div></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="ipo" type="button">🚀 Launch Stock IPO</button>
+    <button class="tab" data-tab="stocks" type="button">📊 Live Stocks &amp; Market Ops</button>
+    <button class="tab" data-tab="press" type="button">📺 DX-TV Press Conference</button>
+    <button class="tab" data-tab="dillycast" type="button">🔮 DillyCast &amp; Venture IPOs</button>
+    <button class="tab" data-tab="security" type="button">🛡️ Security &amp; Audit Log</button>
+  </nav>
+
+  <!-- TAB 1: LAUNCH STOCK IPO -->
+  <div id="tab-ipo" class="panel">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">🚀 List a New Stock IPO on Dilly Exchange</h2>
+        <p class="muted" style="margin:3px 0 0">Immediately rings the DX listing bell, builds opening candles, broadcasts to all live traders &amp; prints IPO on the live tape.</p>
+      </div>
+      <div class="flex">
+        <button type="button" class="btn ghost sm preset-ipo" data-tk="PIKL" data-name="Pickle Robotics Corp" data-sec="Robotics" data-ceo="Dr. Dill" data-av="🤖" data-px="245" data-sh="2.0" data-vol="0.022" data-div="0.004" data-rk="4">Preset: $PIKL</button>
+        <button type="button" class="btn ghost sm preset-ipo" data-tk="BRNX" data-name="BrineX Starship Co" data-sec="Deep Space" data-ceo="Elon Brine" data-av="🛸" data-px="410" data-sh="3.0" data-vol="0.026" data-div="0.002" data-rk="4">Preset: $BRNX</button>
+        <button type="button" class="btn ghost sm preset-ipo" data-tk="DLPY" data-name="DillyPay Financial" data-sec="Fintech" data-ceo="Aria Vance" data-av="💳" data-px="185" data-sh="3.0" data-vol="0.016" data-div="0.006" data-rk="5">Preset: $DLPY</button>
+      </div>
+    </div>
+
+    <form id="ipoForm" class="grid grid-3">
+      <div>
+        <label for="ipoTicker">Ticker Symbol (2–6 chars)</label>
+        <input id="ipoTicker" class="mono" required maxlength="6" placeholder="PIKL">
+      </div>
+      <div>
+        <label for="ipoName">Company Name</label>
+        <input id="ipoName" required maxlength="40" placeholder="Pickle Robotics Corp">
+      </div>
+      <div>
+        <label for="ipoSector">Sector</label>
+        <input id="ipoSector" required maxlength="28" value="Technology">
+      </div>
+      <div>
+        <label for="ipoCeo">CEO Name</label>
+        <input id="ipoCeo" required maxlength="28" placeholder="Dr. Dill">
+      </div>
+      <div>
+        <label for="ipoAvatar">CEO Emoji Avatar</label>
+        <input id="ipoAvatar" maxlength="4" value="🚀">
+      </div>
+      <div>
+        <label for="ipoRank">World Rank (#1–#99)</label>
+        <input id="ipoRank" class="mono" type="number" min="1" max="99" value="4">
+      </div>
+      <div>
+        <label for="ipoPrice">IPO Opening Share Price ($)</label>
+        <input id="ipoPrice" class="mono" type="number" step="0.01" min="1" max="50000" value="250">
+      </div>
+      <div>
+        <label for="ipoShares">Shares Outstanding (Billions)</label>
+        <input id="ipoShares" class="mono" type="number" step="0.05" min="0.05" max="50" value="2.0">
+      </div>
+      <div>
+        <label for="ipoVol">Volatility (0.005 calm – 0.06 wild)</label>
+        <input id="ipoVol" class="mono" type="number" step="0.001" min="0.002" max="0.12" value="0.020">
+      </div>
+      <div>
+        <label for="ipoDiv">Quarterly Dividend Yield (e.g. 0.005 = 0.5%)</label>
+        <input id="ipoDiv" class="mono" type="number" step="0.001" min="0" max="0.08" value="0.005">
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;justify-content:center">
+        <div class="muted" style="font-size:11px;text-transform:uppercase">Calculated Debut Market Cap</div>
+        <div id="ipoCapPreview" class="mono" style="font-size:20px;font-weight:800;color:var(--gold)">$500.0B</div>
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button id="btnLaunchIpo" type="submit" class="btn emerald" style="width:100%;padding:12px">
+          🔔 Ring Bell &amp; Launch IPO Live
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- TAB 2: LIVE STOCKS & MARKET OPS -->
+  <div id="tab-stocks" class="panel hidden">
+    <div class="card" style="margin-bottom:14px">
+      <div class="between">
+        <div>
+          <strong style="font-size:14px">Global Exchange Controls</strong>
+          <div class="muted" style="font-size:12px">Circuit breakers, volatility multiplier, instant dividends &amp; floor broadcasts.</div>
+        </div>
+        <div class="flex">
+          <button id="btnToggleGlobalHalt" type="button" class="btn rose sm">🚨 Halt Entire Market</button>
+          <button id="btnPayDiv" type="button" class="btn emerald sm">💵 Pay Quarterly Dividends Now</button>
+          <button type="button" class="btn ghost sm vol-btn" data-vol="0.5">0.5× Calm</button>
+          <button type="button" class="btn ghost sm vol-btn" data-vol="1.0">1.0× Normal</button>
+          <button type="button" class="btn ghost sm vol-btn" data-vol="2.5">2.5× Chaos</button>
+        </div>
+      </div>
+      <form id="broadcastForm" class="flex" style="margin-top:12px">
+        <input id="inBroadcast" style="flex:1;min-width:220px" placeholder="Broadcast official DX Exchange announcement to all online traders…">
+        <button type="submit" class="btn sm">📢 Broadcast</button>
+      </form>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Ticker</th>
+            <th>Corporation</th>
+            <th>Live Price</th>
+            <th>Mkt Cap</th>
+            <th>Status</th>
+            <th>Quick Price Ops</th>
+            <th>Admin Controls</th>
+          </tr>
+        </thead>
+        <tbody id="stocksTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: CUSTOM DX-TV PRESS CONFERENCES -->
+  <div id="tab-press" class="panel hidden">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">📺 Script &amp; Broadcast Live DX-TV Press Conference</h2>
+        <p class="muted" style="margin:3px 0 0">Interrupts every trader's terminal with a breaking rumor countdown followed by a live price-shocking verdict!</p>
+      </div>
+    </div>
+    <form id="pressForm" class="grid grid-2">
+      <div>
+        <label for="prTicker">Target Ticker</label>
+        <select id="prTicker"></select>
+      </div>
+      <div>
+        <label for="prShock">Price Shock on Verdict (<span id="prShockLabel" class="mono">+20%</span>)</label>
+        <input id="prShock" type="range" min="-40" max="45" step="1" value="20">
+      </div>
+      <div>
+        <label for="prTeaser">Breaking Teaser (Rumor Phase)</label>
+        <input id="prTeaser" required placeholder="CEO steps onto the DX-TV stage with a top-secret briefing…">
+      </div>
+      <div>
+        <label for="prHeadline">Verdict Headline (Moves Market!)</label>
+        <input id="prHeadline" required placeholder="RECORD $500B GOVERNMENT CONTRACT ANNOUNCED LIVE!">
+      </div>
+      <div>
+        <label for="prQuote">CEO Quote</label>
+        <input id="prQuote" required placeholder="Short sellers are about to have a very long afternoon.">
+      </div>
+      <div>
+        <label for="prQuestion">Journalist Question</label>
+        <input id="prQuestion" value="DX-TV: 'What does this mean for shareholders today?'">
+      </div>
+      <div>
+        <label for="prRumorSec">Rumor Countdown (seconds)</label>
+        <input id="prRumorSec" class="mono" type="number" min="2" max="25" value="6">
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button id="btnLaunchPress" type="submit" class="btn" style="width:100%;padding:12px">
+          📺 Go LIVE on DX-TV Now
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- TAB 4: DILLYCAST & VENTURE IPOS -->
+  <div id="tab-dillycast" class="panel hidden">
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 style="font-size:16px;margin-bottom:10px">🔮 Launch Custom DillyCast Market</h3>
+        <form id="dcForm" class="grid" style="gap:10px">
+          <div>
+            <label for="dcCat">Category</label>
+            <input id="dcCat" value="SPECIAL EVENT" maxlength="20">
+          </div>
+          <div>
+            <label for="dcTitle">YES / NO Question Title</label>
+            <input id="dcTitle" required placeholder="Will $PIKL surge past $300 before closing bell?">
+          </div>
+          <div>
+            <label for="dcSub">Resolution Rule Subtitle</label>
+            <input id="dcSub" placeholder="Pays $1.00 per YES contract if condition hits.">
+          </div>
+          <div class="grid grid-2">
+            <div>
+              <label for="dcTicker">Auto-Settle Ticker (optional)</label>
+              <input id="dcTicker" class="mono" placeholder="PIKL (blank = manual)">
+            </div>
+            <div>
+              <label for="dcTarget">Target Price $ (optional)</label>
+              <input id="dcTarget" class="mono" type="number" step="0.5" placeholder="300">
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div>
+              <label for="dcYes">Opening YES Odds (0.05–0.95)</label>
+              <input id="dcYes" class="mono" type="number" step="0.01" min="0.05" max="0.95" value="0.50">
+            </div>
+            <div>
+              <label for="dcDur">Duration (seconds)</label>
+              <input id="dcDur" class="mono" type="number" min="20" max="3600" value="180">
+            </div>
+          </div>
+          <button id="btnCreateDc" type="submit" class="btn emerald">➕ Publish DillyCast Market</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:16px;margin-bottom:10px">🏛️ List Featured Empire Tycoon Venture IPO</h3>
+        <form id="ventureForm" class="grid" style="gap:10px">
+          <div class="grid grid-2">
+            <div>
+              <label for="vnTicker">Venture Ticker</label>
+              <input id="vnTicker" class="mono" required placeholder="VIP-DILL">
+            </div>
+            <div>
+              <label for="vnPrice">Share Price ($)</label>
+              <input id="vnPrice" class="mono" type="number" min="5" max="25000" value="275">
+            </div>
+          </div>
+          <div>
+            <label for="vnCompany">Company Name</label>
+            <input id="vnCompany" required placeholder="Dilly Sovereign Holdings">
+          </div>
+          <div>
+            <label for="vnPlayer">Founder Name</label>
+            <input id="vnPlayer" required placeholder="Dillon (Owner)">
+          </div>
+          <div class="grid grid-2">
+            <div>
+              <label for="vnVal">Valuation Label</label>
+              <input id="vnVal" value="$4.2T">
+            </div>
+            <div>
+              <label for="vnRps">Cashflow Label</label>
+              <input id="vnRps" value="$85B/s">
+            </div>
+          </div>
+          <button id="btnCreateVenture" type="submit" class="btn">🏛️ List Featured Venture IPO</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3 style="font-size:15px;margin-bottom:10px">Active DillyCast Markets (Instant Admin Settlement)</h3>
+      <div id="dcList" class="grid" style="gap:8px"></div>
+    </div>
+  </div>
+
+  <!-- TAB 5: SECURITY & AUDIT LOG -->
+  <div id="tab-security" class="panel hidden">
+    <div class="grid grid-2" style="margin-bottom:14px">
+      <div class="card">
+        <h3 style="font-size:15px;margin-bottom:8px">🔒 Hardened Network &amp; Bridge Posture</h3>
+        <div id="secPosture" class="muted mono" style="font-size:12px;line-height:1.7"></div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:15px;margin-bottom:8px">🖥️ Active Owner Sessions</h3>
+        <div id="secSessions" class="grid" style="gap:6px;font-size:12px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:15px;margin-bottom:10px">📜 Security &amp; Exchange Operations Audit Trail</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Level</th><th>Actor</th><th>IP</th><th>Action</th><th>Details</th></tr>
+          </thead>
+          <tbody id="auditTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="toastBox" class="toast-box"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const TOKEN_KEY = "dx_owner_admin_jwt_v1";
+  const URL_KEY = "dx_owner_admin_url_v1";
+
+  function defaultAdminUrl() {
+    const qp = new URLSearchParams(location.search).get("admin");
+    if (qp && /^https?:\/\//i.test(qp)) return qp.replace(/\/+$/, "");
+    const saved = sessionStorage.getItem(URL_KEY);
+    if (saved) return saved;
+    if (location.port === "8089" || location.port === "18089") return location.origin;
+    return "http://127.0.0.1:8089";
+  }
+
+  let serverUrl = defaultAdminUrl();
+  let token = sessionStorage.getItem(TOKEN_KEY) || null;
+  let adminInfo = null;
+  let latestMarket = null;
+  let pollTimer = null;
+
+  $("inServer").value = serverUrl;
+
+  function toast(msg, isErr = false) {
+    const el = document.createElement("div");
+    el.className = "toast" + (isErr ? " err" : "");
+    el.textContent = msg;
+    $("toastBox").appendChild(el);
+    setTimeout(() => el.remove(), 3800);
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+  }
+
+  async function api(path, method = "GET", body = null) {
+    const headers = {};
+    if (token) headers["Authorization"] = "Bearer " + token;
+    if (body !== null) headers["Content-Type"] = "application/json";
+    const res = await fetch(serverUrl + path, {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== "/api/admin/auth/login") {
+      signOutLocal("Session expired or revoked — re-authenticate with 2FA.");
+      throw new Error(data.error || "Unauthorized");
+    }
+    if (!res.ok) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    return data;
+  }
+
+  function signOutLocal(msg) {
+    token = null;
+    adminInfo = null;
+    sessionStorage.removeItem(TOKEN_KEY);
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    $("consoleView").classList.add("hidden");
+    $("loginView").classList.remove("hidden");
+    $("inPass").value = "";
+    $("inTotp").value = "";
+    if (msg) {
+      $("loginErr").textContent = msg;
+      $("loginErr").classList.remove("hidden");
+    }
+  }
+
+  function updateCapPreview() {
+    const px = parseFloat($("ipoPrice").value) || 0;
+    const sh = parseFloat($("ipoShares").value) || 0;
+    const capB = px * sh;
+    $("ipoCapPreview").textContent = capB >= 1000 ? `$${(capB / 1000).toFixed(2)}T` : `$${capB.toFixed(1)}B`;
+  }
+  $("ipoPrice").addEventListener("input", updateCapPreview);
+  $("ipoShares").addEventListener("input", updateCapPreview);
+  updateCapPreview();
+
+  $("prShock").addEventListener("input", () => {
+    const v = parseInt($("prShock").value, 10);
+    $("prShockLabel").textContent = (v >= 0 ? "+" : "") + v + "%";
+  });
+
+  // Tab switcher
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.tab;
+      ["ipo", "stocks", "press", "dillycast", "security"].forEach(id => {
+        $("tab-" + id).classList.toggle("hidden", id !== target);
+      });
+      if (target === "security") void refreshAudit();
+    });
+  });
+
+  // Quick IPO presets
+  document.querySelectorAll(".preset-ipo").forEach(btn => {
+    btn.addEventListener("click", () => {
+      $("ipoTicker").value = btn.dataset.tk;
+      $("ipoName").value = btn.dataset.name;
+      $("ipoSector").value = btn.dataset.sec;
+      $("ipoCeo").value = btn.dataset.ceo;
+      $("ipoAvatar").value = btn.dataset.av;
+      $("ipoPrice").value = btn.dataset.px;
+      $("ipoShares").value = btn.dataset.sh;
+      $("ipoVol").value = btn.dataset.vol;
+      $("ipoDiv").value = btn.dataset.div;
+      $("ipoRank").value = btn.dataset.rk;
+      updateCapPreview();
+    });
+  });
+
+  // Login form
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("loginErr").classList.add("hidden");
+    serverUrl = $("inServer").value.trim().replace(/\/+$/, "");
+    sessionStorage.setItem(URL_KEY, serverUrl);
+    $("btnLogin").disabled = true;
+    try {
+      const res = await api("/api/admin/auth/login", "POST", {
+        username: $("inUser").value.trim(),
+        password: $("inPass").value,
+        totpCode: $("inTotp").value.replace(/\s+/g, ""),
+      });
+      token = res.token;
+      adminInfo = res.admin;
+      sessionStorage.setItem(TOKEN_KEY, token);
+      enterConsole();
+      toast("2FA verified — Owner Admin Console unlocked.");
+    } catch (err) {
+      $("loginErr").textContent = err.message || "Authentication failed.";
+      $("loginErr").classList.remove("hidden");
+    } finally {
+      $("btnLogin").disabled = false;
+    }
+  });
+
+  async function enterConsole() {
+    $("loginView").classList.add("hidden");
+    $("consoleView").classList.remove("hidden");
+    if (adminInfo) {
+      $("sessionMeta").textContent =
+        `Owner: @${adminInfo.username} · Bound IP: ${adminInfo.boundIp} · MFA: ${adminInfo.mfa} · Expires: ${new Date(adminInfo.expiresAt).toLocaleTimeString()}`;
+    }
+    await Promise.allSettled([refreshExchangeState(), refreshAudit()]);
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(() => { void refreshExchangeState(); }, 4000);
+  }
+
+  async function refreshExchangeState() {
+    try {
+      const st = await api("/api/admin/exchange/state");
+      latestMarket = st;
+      const stocks = Array.isArray(st.stocks) ? st.stocks : [];
+      const preds = Array.isArray(st.predictions) ? st.predictions : [];
+
+      $("statStocks").textContent = stocks.length;
+      $("statOnline").textContent = st.online ?? 0;
+      $("statPreds").textContent = preds.length;
+      $("statVol").textContent = Number(st.volatilityScale || 1).toFixed(2) + "×";
+
+      const halted = !!st.marketHalted;
+      $("badgeMarket").textContent = halted ? "🚨 MARKET HALTED" : "● MARKET LIVE";
+      $("badgeMarket").className = "pill " + (halted ? "red" : "green");
+      $("btnToggleGlobalHalt").textContent = halted ? "▶ Resume Entire Market" : "🚨 Halt Entire Market";
+      $("btnToggleGlobalHalt").className = halted ? "btn emerald sm" : "btn rose sm";
+
+      // Populate Press Conf ticker selector (preserve current selection)
+      const curPr = $("prTicker").value;
+      $("prTicker").innerHTML = stocks
+        .map(s => `<option value="${esc(s.ticker)}">$${esc(s.ticker)} — ${esc(s.name)} ($${Number(s.price).toFixed(2)})</option>`)
+        .join("");
+      if (curPr && stocks.some(s => s.ticker === curPr)) $("prTicker").value = curPr;
+
+      // Render Live Stocks Table
+      $("stocksTbody").innerHTML = stocks.map(s => {
+        const up = Number(s.changePct) >= 0;
+        const capStr = s.marketCapB >= 1000 ? `$${(s.marketCapB / 1000).toFixed(2)}T` : `$${Number(s.marketCapB).toFixed(1)}B`;
+        return `
+          <tr>
+            <td class="mono">#${s.worldRank}</td>
+            <td class="mono" style="font-weight:800;color:#fff">$${esc(s.ticker)}</td>
+            <td>${esc(s.ceoAvatar || "")} <strong>${esc(s.name)}</strong><div class="muted" style="font-size:11px">${esc(s.sector)} · CEO ${esc(s.ceo)}</div></td>
+            <td class="mono" style="font-weight:800;color:${up ? "#34d399" : "#fb7185"}">$${Number(s.price).toFixed(2)} <span style="font-size:11px">(${up ? "+" : ""}${Number(s.changePct).toFixed(1)}%)</span></td>
+            <td class="mono">${capStr}</td>
+            <td>${s.halted ? '<span class="pill red">HALTED</span>' : '<span class="pill green">TRADING</span>'}</td>
+            <td>
+              <div class="flex" style="gap:5px">
+                <button type="button" class="btn emerald sm act-shock" data-tk="${esc(s.ticker)}" data-shock="0.15">+15%</button>
+                <button type="button" class="btn rose sm act-shock" data-tk="${esc(s.ticker)}" data-shock="-0.15">-15%</button>
+                <button type="button" class="btn ghost sm act-price" data-tk="${esc(s.ticker)}" data-px="${Number(s.price).toFixed(2)}">Set $</button>
+              </div>
+            </td>
+            <td>
+              <div class="flex" style="gap:5px">
+                <button type="button" class="btn ghost sm act-halt" data-tk="${esc(s.ticker)}" data-halted="${s.halted ? "1" : "0"}">${s.halted ? "Resume" : "Halt"}</button>
+                <button type="button" class="btn rose sm act-delist" data-tk="${esc(s.ticker)}">Delist</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join("");
+
+      // Render DillyCast Active Markets
+      $("dcList").innerHTML = preds.length === 0
+        ? '<div class="muted">No active DillyCast markets.</div>'
+        : preds.map(m => `
+          <div class="card between">
+            <div>
+              <div class="flex" style="gap:6px"><span class="pill sky">${esc(m.category)}</span><span class="mono muted">#${m.id} · ${m.remainingSec}s left</span></div>
+              <div style="font-weight:800;margin-top:4px">${esc(m.title)}</div>
+              <div class="muted mono" style="font-size:11.5px">YES ${Math.round(m.yesPrice * 100)}¢ · NO ${Math.round(m.noPrice * 100)}¢ · Vol $${Number(m.volumeUsd).toLocaleString()}</div>
+            </div>
+            <div class="flex">
+              <button type="button" class="btn emerald sm act-settle" data-id="${m.id}" data-out="YES">Settle YES</button>
+              <button type="button" class="btn rose sm act-settle" data-id="${m.id}" data-out="NO">Settle NO</button>
+            </div>
+          </div>`).join("");
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function refreshAudit() {
+    try {
+      const data = await api("/api/admin/audit");
+      $("secPosture").innerHTML =
+        `Admin Server: ${esc(serverUrl)}<br>` +
+        `Exchange Bridge: ${esc(data.exchangeUrl)} (${data.bridgeConfigured ? "HMAC-SHA256 ARMED" : "UNCONFIGURED"})<br>` +
+        `IP Allowlist: ${esc((data.allowedIps || []).join(", "))}<br>` +
+        `Public Registration: DISABLED (Single Owner Only)`;
+
+      $("secSessions").innerHTML = (data.sessions || []).map(s =>
+        `<div class="card" style="padding:8px 10px"><strong>@${esc(s.username)}</strong> · <span class="mono">${esc(s.boundIp)}</span><div class="muted" style="font-size:11px">Session ${esc(String(s.sessionId).slice(0, 8))} · expires ${new Date(s.expiresAt).toLocaleTimeString()}</div></div>`
+      ).join("") || '<div class="muted">No sessions</div>';
+
+      $("auditTbody").innerHTML = (data.entries || []).map(e => {
+        const cls = e.severity === "CRITICAL" ? "red" : e.severity === "WARN" ? "gold" : "green";
+        return `<tr>
+          <td class="mono" style="font-size:11px">${new Date(e.timestamp).toLocaleTimeString()}</td>
+          <td><span class="pill ${cls}">${esc(e.severity)}</span></td>
+          <td class="mono">${esc(e.actor)}</td>
+          <td class="mono">${esc(e.ip)}</td>
+          <td class="mono" style="font-weight:700">${esc(e.action)}</td>
+          <td class="muted">${esc(e.detail)}</td>
+        </tr>`;
+      }).join("");
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  // Launch Stock IPO
+  $("ipoForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ticker: $("ipoTicker").value.trim().toUpperCase(),
+        name: $("ipoName").value.trim(),
+        sector: $("ipoSector").value.trim(),
+        ceo: $("ipoCeo").value.trim(),
+        ceoAvatar: $("ipoAvatar").value.trim() || "🚀",
+        worldRank: parseInt($("ipoRank").value, 10) || 11,
+        price: parseFloat($("ipoPrice").value),
+        sharesBillion: parseFloat($("ipoShares").value),
+        volatility: parseFloat($("ipoVol").value),
+        dividendYield: parseFloat($("ipoDiv").value),
+      };
+      await api("/api/admin/exchange/ipo", "POST", payload);
+      toast(`🔔 IPO LIVE: $${payload.ticker} (${payload.name}) listed at $${payload.price.toFixed(2)}!`);
+      $("ipoTicker").value = "";
+      $("ipoName").value = "";
+      await refreshExchangeState();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  // Delegated Stock table actions
+  $("stocksTbody").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const tk = btn.dataset.tk;
+    try {
+      if (btn.classList.contains("act-shock")) {
+        const shock = parseFloat(btn.dataset.shock);
+        await api("/api/admin/exchange/stock/update", "POST", { ticker: tk, shockPct: shock });
+        toast(`Applied ${shock > 0 ? "+" : ""}${Math.round(shock * 100)}% shock to $${tk}`);
+      } else if (btn.classList.contains("act-price")) {
+        const raw = prompt(`Set new live price & base anchor for $${tk} ($):`, btn.dataset.px);
+        if (!raw) return;
+        const px = parseFloat(raw);
+        if (!Number.isFinite(px) || px < 1) return;
+        await api("/api/admin/exchange/stock/update", "POST", { ticker: tk, price: px, basePrice: px });
+        toast(`Updated $${tk} price to $${px.toFixed(2)}`);
+      } else if (btn.classList.contains("act-halt")) {
+        const nextHalt = btn.dataset.halted !== "1";
+        await api("/api/admin/exchange/stock/update", "POST", { ticker: tk, halted: nextHalt });
+        toast(`${nextHalt ? "Halted" : "Resumed"} trading on $${tk}`);
+      } else if (btn.classList.contains("act-delist")) {
+        if (!confirm(`Delist $${tk} from live Dilly Exchange?`)) return;
+        await api("/api/admin/exchange/stock/delist", "POST", { ticker: tk });
+        toast(`Delisted $${tk} from Dilly Exchange`);
+      }
+      await refreshExchangeState();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  // Global Market Controls
+  $("btnToggleGlobalHalt").addEventListener("click", async () => {
+    try {
+      const next = !(latestMarket && latestMarket.marketHalted);
+      await api("/api/admin/exchange/market-control", "POST", { marketHalted: next });
+      toast(next ? "🚨 Global market HALTED" : "✅ Global market RESUMED");
+      await refreshExchangeState();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  $("btnPayDiv").addEventListener("click", async () => {
+    try {
+      await api("/api/admin/exchange/market-control", "POST", { triggerDividend: true });
+      toast("💵 Quarterly dividends distributed to all online traders!");
+    } catch (err) { toast(err.message, true); }
+  });
+
+  document.querySelectorAll(".vol-btn").forEach(b => {
+    b.addEventListener("click", async () => {
+      try {
+        const v = parseFloat(b.dataset.vol);
+        await api("/api/admin/exchange/market-control", "POST", { volatilityScale: v });
+        toast(`Global volatility set to ${v.toFixed(1)}×`);
+        await refreshExchangeState();
+      } catch (err) { toast(err.message, true); }
+    });
+  });
+
+  $("broadcastForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("inBroadcast").value.trim();
+    if (!msg) return;
+    try {
+      await api("/api/admin/exchange/market-control", "POST", { broadcastChat: msg });
+      $("inBroadcast").value = "";
+      toast("📢 Floor alert broadcasted to all online traders!");
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // Launch Custom Press Conference
+  $("pressForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/admin/exchange/press", "POST", {
+        ticker: $("prTicker").value,
+        teaser: $("prTeaser").value.trim(),
+        headline: $("prHeadline").value.trim(),
+        quote: $("prQuote").value.trim(),
+        journalistQ: $("prQuestion").value.trim(),
+        shockPct: parseInt($("prShock").value, 10) / 100,
+        rumorSec: parseInt($("prRumorSec").value, 10) || 6,
+      });
+      toast(`📺 DX-TV Press Conference LIVE for $${$("prTicker").value}!`);
+      await refreshExchangeState();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // Create Custom DillyCast
+  $("dcForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        category: $("dcCat").value.trim(),
+        title: $("dcTitle").value.trim(),
+        subtitle: $("dcSub").value.trim(),
+        yesPrice: parseFloat($("dcYes").value),
+        durationSec: parseInt($("dcDur").value, 10) || 180,
+      };
+      if ($("dcTicker").value.trim()) payload.ticker = $("dcTicker").value.trim().toUpperCase();
+      if ($("dcTarget").value) payload.targetPrice = parseFloat($("dcTarget").value);
+      await api("/api/admin/exchange/dillycast", "POST", payload);
+      $("dcTitle").value = "";
+      toast("🔮 Custom DillyCast market published live!");
+      await refreshExchangeState();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // Settle DillyCast
+  $("dcList").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".act-settle");
+    if (!btn) return;
+    try {
+      await api("/api/admin/exchange/dillycast/settle", "POST", {
+        marketId: parseInt(btn.dataset.id, 10),
+        outcome: btn.dataset.out,
+      });
+      toast(`Settled DillyCast #${btn.dataset.id} -> ${btn.dataset.out}`);
+      await refreshExchangeState();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // Launch Venture IPO
+  $("ventureForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/admin/exchange/venture/ipo", "POST", {
+        ticker: $("vnTicker").value.trim().toUpperCase(),
+        companyName: $("vnCompany").value.trim(),
+        playerName: $("vnPlayer").value.trim(),
+        sharePrice: parseFloat($("vnPrice").value),
+        valuationDisplay: $("vnVal").value.trim(),
+        rpsDisplay: $("vnRps").value.trim(),
+      });
+      toast("🏛️ Featured Empire Tycoon Venture IPO listed!");
+      await refreshExchangeState();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // Utility buttons
+  $("btnRefresh").addEventListener("click", () => { void refreshExchangeState(); void refreshAudit(); });
+  $("btnLogout").addEventListener("click", async () => {
+    try { await api("/api/admin/auth/logout", "POST"); } catch {}
+    signOutLocal();
+    toast("Signed out cleanly.");
+  });
+  $("btnKillAll").addEventListener("click", async () => {
+    if (!confirm("Immediately revoke ALL active owner admin sessions?")) return;
+    try { await api("/api/admin/auth/kill-all", "POST"); } catch {}
+    signOutLocal("All admin sessions revoked via panic switch.");
+  });
+
+  // Auto-resume valid session if still alive within 15m TTL
+  if (token) {
+    api("/api/admin/auth/me")
+      .then(res => { adminInfo = res.admin; enterConsole(); })
+      .catch(() => signOutLocal());
+  }
+})();
+</script>
+</body>
+</html>

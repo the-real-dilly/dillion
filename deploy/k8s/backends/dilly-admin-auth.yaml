@@ -1,0 +1,126 @@
+# ============================================================================
+# Dilly Exchange Locked-Down Owner Admin Auth & Control Plane (:8089)
+# ZERO PUBLIC EXPOSURE: ClusterIP ONLY — NEVER routed through public Ingress!
+# Access exclusively via:
+#   kubectl -n dilly-gaming port-forward svc/dilly-admin-auth-server 8089:8089
+#   Then open http://127.0.0.1:8089/ with your Owner Password + TOTP 2FA code.
+# ============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dilly-admin-auth-server
+  namespace: dilly-gaming
+  labels:
+    app: dilly-admin-auth-server
+    dilly.role: admin-control
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dilly-admin-auth-server
+  template:
+    metadata:
+      labels:
+        app: dilly-admin-auth-server
+        dilly.role: admin-control
+        dilly.datastore-access: "false"
+    spec:
+      serviceAccountName: dilly-backend-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dilly-admin-auth-server
+          image: ghcr.io/the-real-dilly/dilly-admin-auth-server:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8089
+          env:
+            - name: PORT
+              value: "8089"
+            - name: SERVER_ADDRESS
+              value: "0.0.0.0"
+            - name: ADMIN_ALLOWED_IPS
+              value: "127.0.0.1,::1"
+            - name: DX_EXCHANGE_URL
+              value: "http://dilly-exchange-server:8087"
+            - name: ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: ADMIN_USERNAME
+            - name: ADMIN_PASSWORD_BCRYPT
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: ADMIN_PASSWORD_BCRYPT
+            - name: ADMIN_TOTP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: ADMIN_TOTP_SECRET
+            - name: ADMIN_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: ADMIN_JWT_SECRET
+            - name: DX_ADMIN_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: DX_ADMIN_SHARED_SECRET
+            - name: JAVA_OPTS
+              value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=70.0 -Djava.io.tmpdir=/tmp"
+          volumeMounts:
+            - name: tmp-vol
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8089
+            initialDelaySeconds: 10
+            periodSeconds: 8
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8089
+            initialDelaySeconds: 18
+            periodSeconds: 12
+          resources:
+            requests:
+              cpu: 75m
+              memory: 192Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+      volumes:
+        - name: tmp-vol
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dilly-admin-auth-server
+  namespace: dilly-gaming
+spec:
+  type: ClusterIP
+  selector:
+    app: dilly-admin-auth-server
+  ports:
+    - name: http
+      port: 8089
+      targetPort: 8089
