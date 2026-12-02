@@ -5,6 +5,7 @@
    ========================================================================== */
 
 mod ha;
+mod redis_bus;
 mod session;
 
 use ha::{pg_escape, HaContext};
@@ -253,6 +254,40 @@ fn main() {
             }
         });
     }
+
+    let bus = redis_bus::init_global("dilly-hub", "Dilly Hub Lobby", port, false);
+    {
+        let st = Arc::clone(&state);
+        redis_bus::spawn_heartbeat(move || {
+            let g = st.lock().unwrap();
+            let players_in_rooms: u32 = g.rooms.values().map(|r| r.players).sum();
+            redis_bus::Sample {
+                status: "ok",
+                online_players: players_in_rooms as usize,
+                active_rooms: g.rooms.len(),
+                postgres_connected: g.ha.pg_ok.load(std::sync::atomic::Ordering::Relaxed),
+                detail_json: format!(
+                    "{{\"registeredAccounts\":{},\"listedRooms\":{}}}",
+                    g.accounts.len(),
+                    g.rooms.len()
+                ),
+            }
+        });
+    }
+    bus.spawn_listeners(
+        |action, message, _from| {
+            if action == "ANNOUNCE" && !message.trim().is_empty() {
+                redis_bus::emit(
+                    "ANNOUNCEMENT_ACK",
+                    "INFO",
+                    &format!("Dilly Hub logged HQ announcement: {}", message.chars().take(120).collect::<String>()),
+                    "{}",
+                );
+            }
+        },
+        |_src, _kind, _summary, _raw| {},
+    );
+    redis_bus::emit("SERVICE_STARTED", "INFO", "Dilly Hub Lobby API online", "{}");
 
     let addr = format!("0.0.0.0:{}", port);
     let listener = TcpListener::bind(&addr).expect("Failed to bind Dilly Hub HA server");

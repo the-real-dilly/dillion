@@ -9,6 +9,7 @@ import com.dillygaming.auth.repo.DeviceSessionRepository;
 import com.dillygaming.auth.repo.UserAccountRepository;
 import com.dillygaming.auth.security.AuthRateLimiter;
 import com.dillygaming.auth.service.AuthSessionService;
+import com.dillygaming.auth.service.RedisBusService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -34,6 +35,7 @@ public class AuthController {
     private final AuthSessionService sessionService;
     private final AuthRateLimiter rateLimiter;
     private final GameCatalog gameCatalog;
+    private final RedisBusService redisBus;
 
     public AuthController(
         UserAccountRepository userRepo,
@@ -42,7 +44,8 @@ public class AuthController {
         PasswordEncoder passwordEncoder,
         AuthSessionService sessionService,
         AuthRateLimiter rateLimiter,
-        GameCatalog gameCatalog
+        GameCatalog gameCatalog,
+        RedisBusService redisBus
     ) {
         this.userRepo = userRepo;
         this.saveRepo = saveRepo;
@@ -51,6 +54,7 @@ public class AuthController {
         this.sessionService = sessionService;
         this.rateLimiter = rateLimiter;
         this.gameCatalog = gameCatalog;
+        this.redisBus = redisBus;
     }
 
     public record RegisterRequest(String username, String password, String displayName, String email, String deviceName) {}
@@ -65,6 +69,7 @@ public class AuthController {
         body.put("platform", "dilly-cloud");
         body.put("users", userRepo.count());
         body.put("cloudSaves", saveRepo.count());
+        body.put("redis", redisBus.isRedisConnected());
         body.put("supportedGames", gameCatalog.activeGameIds());
         body.put("comingSoonGames", gameCatalog.comingSoonGames().stream().map(GameCatalog.GameSupport::id).toList());
         return body;
@@ -111,6 +116,12 @@ public class AuthController {
         UserAccount user = userRepo.save(new UserAccount(username, displayName, email, hash));
         String dev = (req.deviceName() != null && !req.deviceName().isBlank()) ? req.deviceName() : deviceHeader;
         AuthSessionService.IssuedToken issued = sessionService.issueSession(user, dev);
+        redisBus.emit(
+            "USER_REGISTERED",
+            "INFO",
+            "New Dilly Cloud account @" + user.getUsername() + " registered",
+            Map.of("username", user.getUsername())
+        );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(buildAuthResponse(user, issued.token(), issued.session()));
     }
@@ -137,6 +148,12 @@ public class AuthController {
 
         String dev = (req.deviceName() != null && !req.deviceName().isBlank()) ? req.deviceName() : deviceHeader;
         AuthSessionService.IssuedToken issued = sessionService.issueSession(user, dev);
+        redisBus.emit(
+            "USER_LOGIN",
+            "INFO",
+            "@" + user.getUsername() + " signed in on " + issued.session().getDeviceName(),
+            Map.of("username", user.getUsername(), "device", issued.session().getDeviceName())
+        );
         return ResponseEntity.ok(buildAuthResponse(user, issued.token(), issued.session()));
     }
 

@@ -5,6 +5,7 @@
    ========================================================================== */
 
 mod ha;
+mod redis_bus;
 
 use ha::{pg_escape, HaContext};
 use std::collections::HashMap;
@@ -77,6 +78,51 @@ fn main() {
             broadcast_room(&mut g, &room, None, payload);
         });
     }
+
+    let bus = redis_bus::init_global("dilly-gone-mad", "Dilly Gone Mad", port, true);
+    {
+        let st = Arc::clone(&state);
+        let pg = Arc::clone(&ha_ctx.pg_ok);
+        redis_bus::spawn_heartbeat(move || {
+            let g = st.lock().unwrap();
+            let mut rooms = std::collections::HashSet::new();
+            for p in g.players.values() {
+                rooms.insert(p.room.as_str());
+            }
+            redis_bus::Sample {
+                status: "ok",
+                online_players: g.players.len(),
+                active_rooms: rooms.len(),
+                postgres_connected: pg.load(std::sync::atomic::Ordering::Relaxed),
+                detail_json: format!(
+                    "{{\"activeSessions\":{},\"rooms\":{}}}",
+                    g.players.len(),
+                    rooms.len()
+                ),
+            }
+        });
+    }
+    {
+        let st = Arc::clone(&state);
+        bus.spawn_listeners(
+            move |action, message, _from| {
+                if action == "ANNOUNCE" && !message.trim().is_empty() {
+                    let ev = format!(
+                        "{{\"type\":\"chat\",\"from\":\"Dilly Cloud HQ\",\"text\":\"{}\",\"room\":\"public\"}}",
+                        redis_bus::json_escape(&message.chars().take(200).collect::<String>())
+                    );
+                    let mut g = st.lock().unwrap();
+                    let rooms: Vec<String> = g.players.values().map(|p| p.room.clone()).collect();
+                    let unique: std::collections::HashSet<String> = rooms.into_iter().collect();
+                    for rm in unique {
+                        broadcast_room(&mut g, &rm, None, &ev);
+                    }
+                }
+            },
+            |_src, _kind, _summary, _raw| {},
+        );
+    }
+    redis_bus::emit("SERVICE_STARTED", "INFO", "Dilly Gone Mad flagship online", "{}");
 
     let addr = format!("0.0.0.0:{}", port);
     let listener = TcpListener::bind(&addr).expect("Failed to bind Dilly Gone Mad HA server");

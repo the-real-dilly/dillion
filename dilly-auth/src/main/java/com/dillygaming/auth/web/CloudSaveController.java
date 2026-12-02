@@ -4,6 +4,7 @@ import com.dillygaming.auth.config.GameCatalog;
 import com.dillygaming.auth.model.CloudSave;
 import com.dillygaming.auth.repo.CloudSaveRepository;
 import com.dillygaming.auth.service.AuthSessionService;
+import com.dillygaming.auth.service.RedisBusService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +26,7 @@ public class CloudSaveController {
     private final AuthSessionService sessionService;
     private final GameCatalog gameCatalog;
     private final ObjectMapper mapper;
+    private final RedisBusService redisBus;
     private final int maxSaveBytes;
     private final java.util.concurrent.ConcurrentHashMap<String, Object> saveLocks =
         new java.util.concurrent.ConcurrentHashMap<>();
@@ -34,12 +36,14 @@ public class CloudSaveController {
         AuthSessionService sessionService,
         GameCatalog gameCatalog,
         ObjectMapper mapper,
+        RedisBusService redisBus,
         @Value("${dilly.auth.max-save-bytes:2097152}") int maxSaveBytes
     ) {
         this.saveRepo = saveRepo;
         this.sessionService = sessionService;
         this.gameCatalog = gameCatalog;
         this.mapper = mapper;
+        this.redisBus = redisBus;
         this.maxSaveBytes = maxSaveBytes;
     }
 
@@ -181,6 +185,12 @@ public class CloudSaveController {
                 saved = upsertSave(userId, gameId, payloadStr, summaryStr, device);
             }
         }
+        redisBus.emit(
+            "CLOUD_SAVE",
+            "INFO",
+            "@" + opt.get().user().getUsername() + " synced " + gameId + " (rev " + saved.getRevision() + ")",
+            Map.of("gameId", gameId, "revision", saved.getRevision(), "device", device)
+        );
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);

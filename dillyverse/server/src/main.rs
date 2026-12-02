@@ -6,6 +6,7 @@
    ========================================================================== */
 
 mod ha;
+mod redis_bus;
 
 use ha::{pg_escape, HaContext};
 use std::collections::HashMap;
@@ -116,6 +117,41 @@ fn main() {
             broadcast_local(&st, payload, None);
         });
     }
+
+    let bus = redis_bus::init_global("dillyverse", "DillyVerse", port, false);
+    {
+        let st = Arc::clone(&state);
+        redis_bus::spawn_heartbeat(move || {
+            let g = st.lock().unwrap();
+            redis_bus::Sample {
+                status: "ok",
+                online_players: g.clients.len(),
+                active_rooms: if g.clients.is_empty() { 0 } else { 1 },
+                postgres_connected: g.ha.pg_ok.load(std::sync::atomic::Ordering::Relaxed),
+                detail_json: format!(
+                    "{{\"worldSeed\":\"{}\",\"blockEdits\":{}}}",
+                    redis_bus::json_escape(&g.seed),
+                    g.blocks.len()
+                ),
+            }
+        });
+    }
+    {
+        let st = Arc::clone(&state);
+        bus.spawn_listeners(
+            move |action, message, _from| {
+                if action == "ANNOUNCE" && !message.trim().is_empty() {
+                    let ev = format!(
+                        "{{\"type\":\"chat\",\"from\":\"Dilly Cloud HQ\",\"text\":\"{}\"}}",
+                        redis_bus::json_escape(&message.chars().take(200).collect::<String>())
+                    );
+                    broadcast_local(&st, &ev, None);
+                }
+            },
+            |_src, _kind, _summary, _raw| {},
+        );
+    }
+    redis_bus::emit("SERVICE_STARTED", "INFO", "DillyVerse voxel server online", "{}");
 
     // Periodic disk backup fallback (when running standalone without PostgreSQL)
     {

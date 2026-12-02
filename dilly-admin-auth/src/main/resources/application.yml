@@ -29,3 +29,8 @@ dilly:
     # Internal HMAC-SHA256 signed bridge to Dilly Exchange Rust server
     exchange-url: ${DX_EXCHANGE_URL:http://127.0.0.1:8087}
     exchange-shared-secret: ${DX_ADMIN_SHARED_SECRET:}
+    # Redis Live Ops & cross-backend telemetry bus
+    redis-url: ${REDIS_URL:}
+    redis-password: ${REDIS_PASSWORD:}
+    # Optional comma-separated HTTP health fallback map (e.g. empire-tycoon=http://127.0.0.1:8086,dilly-auth=http://127.0.0.1:8088)
+    service-health-urls: ${ADMIN_SERVICE_HEALTH_URLS:}

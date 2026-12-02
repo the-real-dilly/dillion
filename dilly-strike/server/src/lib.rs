@@ -8,5 +8,6 @@ pub mod matchmaker;
 pub mod queue;
 pub mod ranked;
 pub mod rating;
+pub mod redis_bus;
 pub mod store;
 pub mod util;

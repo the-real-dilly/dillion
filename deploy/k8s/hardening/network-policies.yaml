@@ -136,7 +136,7 @@ spec:
         - protocol: TCP
           port: 5432
 ---
-# 6. Redis Ingress/Egress: accept ONLY from authorized HA backends + peer replication
+# 6. Redis Ingress/Egress: accept from all game backends + admin-control + peer replication
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -156,6 +156,12 @@ spec:
               dilly.datastore-access: "true"
         - podSelector:
             matchLabels:
+              dilly.role: game-backend
+        - podSelector:
+            matchLabels:
+              dilly.role: admin-control
+        - podSelector:
+            matchLabels:
               app: redis-ha
       ports:
         - protocol: TCP
@@ -169,8 +175,29 @@ spec:
         - protocol: TCP
           port: 6379
 ---
+# 6b. Allow all game backends to publish live telemetry & listen on the Redis ops bus (port 6379 only; NO PostgreSQL)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-game-backends-to-redis-bus
+  namespace: dilly-gaming
+spec:
+  podSelector:
+    matchLabels:
+      dilly.role: game-backend
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis-ha
+      ports:
+        - protocol: TCP
+          port: 6379
+---
 # 7. Locked-Down Admin Control Plane (dilly-admin-auth):
-#    ZERO Ingress from public Ingress controllers; egress ONLY to dilly-exchange-server:8087.
+#    ZERO Ingress from public Ingress controllers; egress ONLY to dilly-exchange-server:8087 & redis-ha:6379.
 #    Access solely via kubectl port-forward (kubelet loopback) or private VPN.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -191,6 +218,13 @@ spec:
       ports:
         - protocol: TCP
           port: 8087
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis-ha
+      ports:
+        - protocol: TCP
+          port: 6379
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

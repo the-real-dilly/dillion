@@ -28,3 +28,5 @@ dilly:
     token-ttl-seconds: ${DILLY_AUTH_TOKEN_TTL_SECONDS:604800}
     max-save-bytes: ${DILLY_AUTH_MAX_SAVE_BYTES:2097152}
     allowed-origins: ${DILLY_AUTH_ALLOWED_ORIGINS:*}
+    redis-url: ${REDIS_URL:}
+    redis-password: ${REDIS_PASSWORD:}
