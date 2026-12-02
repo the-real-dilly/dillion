@@ -1,4 +1,11 @@
-import type { KalshiPosition, LongPosition, ShortPosition, TraderProfile } from '../types';
+import type {
+  KalshiPosition,
+  LongPosition,
+  OptionPosition,
+  OrderHistoryEntry,
+  ShortPosition,
+  TraderProfile,
+} from '../types';
 
 export const DILLY_SESSION_KEY = 'dilly_id_session_v1';
 export const DILLY_AUTH_URL_KEY = 'dilly_id_server_url_v1';
@@ -247,12 +254,30 @@ export function sanitizeCloudTraderProfile(
           !!b && typeof b.id === 'string' && Number.isFinite(b.contracts) && b.contracts > 0,
       )
     : [];
+  const options: OptionPosition[] = Array.isArray(src.options)
+    ? src.options.filter(
+        (o): o is OptionPosition =>
+          !!o &&
+          typeof o.id === 'string' &&
+          typeof o.ticker === 'string' &&
+          (o.type === 'CALL' || o.type === 'PUT') &&
+          Number.isFinite(o.contracts) &&
+          o.contracts > 0,
+      )
+    : [];
+  const orderHistory: OrderHistoryEntry[] = Array.isArray(src.orderHistory)
+    ? src.orderHistory
+        .filter((e): e is OrderHistoryEntry => !!e && typeof e.id === 'string' && typeof e.ticker === 'string')
+        .slice(0, 80)
+    : [];
 
   return {
     name: typeof src.name === 'string' && src.name.trim() ? src.name.slice(0, 32) : fallback.name,
     cash: typeof src.cash === 'number' && Number.isFinite(src.cash) ? Math.max(0, src.cash) : fallback.cash,
     longs,
     shorts,
+    options,
+    orderHistory,
     ventureHoldings,
     kalshiBets,
     realizedPnl: typeof src.realizedPnl === 'number' && Number.isFinite(src.realizedPnl) ? src.realizedPnl : 0,

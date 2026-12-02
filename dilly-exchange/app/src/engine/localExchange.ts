@@ -49,6 +49,8 @@ export function createDefaultProfile(): TraderProfile {
     cash: 100_000,
     longs: {},
     shorts: {},
+    options: [],
+    orderHistory: [],
     ventureHoldings: {},
     kalshiBets: [],
     realizedPnl: 0,
@@ -83,6 +85,8 @@ export function loadProfile(): TraderProfile {
       cash: Number.isFinite(p.cash) ? Math.max(0, Number(p.cash)) : base.cash,
       longs: p.longs && typeof p.longs === 'object' ? p.longs : {},
       shorts: p.shorts && typeof p.shorts === 'object' ? p.shorts : {},
+      options: Array.isArray(p.options) ? p.options : [],
+      orderHistory: Array.isArray(p.orderHistory) ? p.orderHistory.slice(0, 80) : [],
       ventureHoldings:
         p.ventureHoldings && typeof p.ventureHoldings === 'object' ? p.ventureHoldings : {},
       kalshiBets: Array.isArray(p.kalshiBets) ? p.kalshiBets : [],

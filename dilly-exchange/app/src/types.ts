@@ -97,6 +97,80 @@ export interface ShortPosition {
   leverage: number;
 }
 
+export type OptionType = 'CALL' | 'PUT';
+export type OptionAction = 'BTO' | 'STC' | 'STO' | 'BTC';
+
+export interface OptionContract {
+  contractKey: string;
+  ticker: string;
+  type: OptionType;
+  strike: number;
+  expiryId: string;
+  expiryLabel: string;
+  expiresAt: number;
+  timeLeftSec: number;
+  bid: number;
+  ask: number;
+  mark: number;
+  iv: number;
+  delta: number;
+  gamma: number;
+  theta: number;
+  vega: number;
+  intrinsic: number;
+  extrinsic: number;
+  itm: boolean;
+  volume: number;
+  openInterest: number;
+}
+
+export interface OptionPosition {
+  id: string;
+  contractKey: string;
+  ticker: string;
+  type: OptionType;
+  strike: number;
+  expiryId: string;
+  expiryLabel: string;
+  expiresAt: number;
+  side: 'LONG' | 'SHORT';
+  contracts: number;
+  avgPremium: number;
+  collateral: number;
+  openedAt: number;
+}
+
+export interface PendingOptionOrder {
+  id: string;
+  ticker: string;
+  contractKey: string;
+  type: OptionType;
+  strike: number;
+  expiryId: string;
+  expiryLabel: string;
+  expiresAt: number;
+  action: OptionAction;
+  contracts: number;
+  limitPrice: number;
+  createdAt: number;
+}
+
+export interface OrderHistoryEntry {
+  id: string;
+  createdAt: number;
+  assetClass: 'STOCK' | 'OPTION';
+  ticker: string;
+  description: string;
+  action: string;
+  orderType: 'MARKET' | 'LIMIT' | 'STOP' | 'STOP_LIMIT' | 'EXPIRATION' | 'EXERCISE';
+  qty: number;
+  limitOrStopPrice?: number;
+  fillPrice?: number;
+  totalUsd: number;
+  status: 'FILLED' | 'CANCELED' | 'EXPIRED';
+  pnl?: number;
+}
+
 export interface KalshiPosition {
   id: string;
   marketId: number;
@@ -118,6 +192,8 @@ export interface TraderProfile {
   cash: number;
   longs: Record<string, LongPosition>;
   shorts: Record<string, ShortPosition>;
+  options: OptionPosition[];
+  orderHistory: OrderHistoryEntry[];
   ventureHoldings: Record<string, LongPosition>;
   kalshiBets: KalshiPosition[];
   realizedPnl: number;

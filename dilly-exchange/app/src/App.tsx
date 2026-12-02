@@ -20,8 +20,15 @@ import {
 } from 'lucide-react';
 import { sfx } from './audio/sfx';
 import { AccountModal, type DxSyncState } from './components/AccountModal';
-import { CandlestickChart } from './components/CandlestickChart';
+import { CandlestickChart, type ChartPriceMarker } from './components/CandlestickChart';
+import { OptionsChainPanel } from './components/OptionsChainPanel';
 import { PressConferenceBanner } from './components/PressConferenceBanner';
+import {
+  SchwabAccountStrip,
+  SchwabOrderStatusTable,
+  SchwabPositionsTable,
+  computeSchwabBalances,
+} from './components/SchwabPortfolioDock';
 import { SchwabTradeTicket, type PendingStockOrder } from './components/SchwabTradeTicket';
 import {
   LocalExchangeEngine,
@@ -30,6 +37,12 @@ import {
   loadProfile,
   saveProfile,
 } from './engine/localExchange';
+import {
+  estimateStockIv,
+  formatOptionSymbol,
+  markOptionPosition,
+  priceOptionBlackScholes,
+} from './engine/optionsEngine';
 import {
   FALLBACK_GAMES,
   apiAuthLogout,
@@ -53,11 +66,17 @@ import {
 import type {
   ExchangeSnapshot,
   KalshiPosition,
+  OptionAction,
+  OptionContract,
+  OptionPosition,
+  OrderHistoryEntry,
+  PendingOptionOrder,
   TraderLeaderRow,
   TraderProfile,
 } from './types';
 
 type DxTab = 'stocks' | 'kalshi' | 'ventures' | 'pit';
+type SchwabDockTab = 'positions' | 'orders' | 'options' | 'depth';
 type OrderMode = 'BUY' | 'SELL' | 'SHORT' | 'COVER';
 
 interface ToastMsg {
@@ -95,13 +114,15 @@ export default function App() {
 
   const [snapshot, setSnapshot] = useState<ExchangeSnapshot>(() => localEngineRef.current!.snapshot());
   const [tab, setTab] = useState<DxTab>('stocks');
+  const [schwabDockTab, setSchwabDockTab] = useState<SchwabDockTab>('positions');
   const [selectedTicker, setSelectedTicker] = useState<string>('DLAI');
   const [orderMode, setOrderMode] = useState<OrderMode>('BUY');
   const [shareQty, setShareQty] = useState<number>(10);
   const [leverage, setLeverage] = useState<number>(1);
   const [kalshiStake, setKalshiStake] = useState<number>(500);
-  const [mobileBookTab, setMobileBookTab] = useState<'book' | 'tape'>('book');
   const [pendingOrders, setPendingOrders] = useState<PendingStockOrder[]>([]);
+  const [pendingOptionOrders, setPendingOptionOrders] = useState<PendingOptionOrder[]>([]);
+  const schwabDockRef = useRef<HTMLDivElement | null>(null);
 
   // Live Rust WebSocket state
   const [wsStatus, setWsStatus] = useState<'local' | 'connecting' | 'rust'>('local');
@@ -255,6 +276,10 @@ export default function App() {
       const m = snap.predictions.find((x) => x.id === kb.marketId);
       const px = m ? (kb.side === 'YES' ? m.yesPrice : m.noPrice) : kb.entryPrice;
       nw += kb.contracts * px;
+    }
+    for (const opt of p.options || []) {
+      const st = snap.stocks.find((s) => s.ticker === opt.ticker);
+      nw += markOptionPosition(opt, st).marketValue;
     }
     return nw;
   }, []);
@@ -456,14 +481,34 @@ export default function App() {
 
   // Execute Stock Order (BUY / SELL / SHORT / COVER with 1x-5x Margin!)
   const executeStockOrder = useCallback(
-    (ticker: string, mode: OrderMode, qty: number, lev = 1): boolean => {
+    (
+      ticker: string,
+      mode: OrderMode,
+      qty: number,
+      lev = 1,
+      orderType: OrderHistoryEntry['orderType'] = 'MARKET',
+    ): boolean => {
       const st = snapRef.current.stocks.find((s) => s.ticker === ticker);
       if (!st || qty <= 0) return false;
       const p = profileRef.current;
+      const ordId = `stk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
       if (mode === 'BUY') {
         const cost = st.price * qty;
         if (p.cash < cost) return false;
+        const entry: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'STOCK',
+          ticker,
+          description: `BUY ${qty} $${ticker}`,
+          action: 'BUY',
+          orderType,
+          qty,
+          fillPrice: st.price,
+          totalUsd: cost,
+          status: 'FILLED',
+        };
         setProfile((prev) => {
           const cur = prev.longs[ticker] ?? { shares: 0, avgCost: 0 };
           const totalShares = cur.shares + qty;
@@ -472,6 +517,7 @@ export default function App() {
             ...prev,
             cash: prev.cash - cost,
             longs: { ...prev.longs, [ticker]: { shares: totalShares, avgCost } },
+            orderHistory: [entry, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
         sfx.fillOrder(true);
@@ -482,6 +528,20 @@ export default function App() {
         const sellQty = Math.min(cur.shares, qty);
         const proceeds = st.price * sellQty;
         const pnl = (st.price - cur.avgCost) * sellQty;
+        const entry: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'STOCK',
+          ticker,
+          description: `SELL ${sellQty} $${ticker}`,
+          action: 'SELL',
+          orderType,
+          qty: sellQty,
+          fillPrice: st.price,
+          totalUsd: proceeds,
+          status: 'FILLED',
+          pnl,
+        };
         setProfile((prev) => {
           const nextLongs = { ...prev.longs };
           const rem = (nextLongs[ticker]?.shares || 0) - sellQty;
@@ -492,6 +552,7 @@ export default function App() {
             cash: prev.cash + proceeds,
             realizedPnl: prev.realizedPnl + pnl,
             longs: nextLongs,
+            orderHistory: [entry, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
         sfx.fillOrder(false);
@@ -503,6 +564,19 @@ export default function App() {
       } else if (mode === 'SHORT') {
         const collateral = (st.price * qty) / Math.max(1, lev);
         if (p.cash < collateral) return false;
+        const entry: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'STOCK',
+          ticker,
+          description: `SHORT ${qty} $${ticker} (${lev}×)`,
+          action: 'SHORT',
+          orderType,
+          qty,
+          fillPrice: st.price,
+          totalUsd: collateral,
+          status: 'FILLED',
+        };
         setProfile((prev) => {
           const prevSh = prev.shorts[ticker];
           const shares = (prevSh?.shares || 0) + qty;
@@ -517,6 +591,7 @@ export default function App() {
               ...prev.shorts,
               [ticker]: { shares, entryPrice, collateral: totalCol, leverage: lev },
             },
+            orderHistory: [entry, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
         sfx.fillOrder(false);
@@ -530,6 +605,20 @@ export default function App() {
         if (!sh || sh.shares <= 0) return false;
         const pnl = (sh.entryPrice - st.price) * sh.shares * sh.leverage;
         const returned = Math.max(0, sh.collateral + pnl);
+        const entry: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'STOCK',
+          ticker,
+          description: `COVER ${sh.shares} $${ticker}`,
+          action: 'COVER',
+          orderType,
+          qty: sh.shares,
+          fillPrice: st.price,
+          totalUsd: returned,
+          status: 'FILLED',
+          pnl,
+        };
         setProfile((prev) => {
           const nextShorts = { ...prev.shorts };
           delete nextShorts[ticker];
@@ -538,6 +627,7 @@ export default function App() {
             cash: prev.cash + returned,
             realizedPnl: prev.realizedPnl + pnl,
             shorts: nextShorts,
+            orderHistory: [entry, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
         sfx.fillOrder(true);
@@ -584,7 +674,29 @@ export default function App() {
 
   const cancelPendingOrder = useCallback(
     (orderId: string) => {
-      setPendingOrders((prev) => prev.filter((o) => o.id !== orderId));
+      setPendingOrders((prev) => {
+        const target = prev.find((o) => o.id === orderId);
+        if (target) {
+          const hist: OrderHistoryEntry = {
+            id: target.id,
+            createdAt: Date.now(),
+            assetClass: 'STOCK',
+            ticker: target.ticker,
+            description: `${target.action} ${target.shares} $${target.ticker}`,
+            action: target.action,
+            orderType: target.orderType,
+            qty: target.shares,
+            limitOrStopPrice: target.limitPrice ?? target.stopPrice,
+            totalUsd: target.shares * (target.limitPrice ?? target.stopPrice ?? 0),
+            status: 'CANCELED',
+          };
+          setProfile((p) => ({
+            ...p,
+            orderHistory: [hist, ...(p.orderHistory || [])].slice(0, 80),
+          }));
+        }
+        return prev.filter((o) => o.id !== orderId);
+      });
       pushToast('Order Canceled', 'Working open order removed from Dilly Exchange.', 'gold');
     },
     [pushToast],
@@ -620,10 +732,549 @@ export default function App() {
     if (triggered.length > 0) {
       setPendingOrders(remaining);
       for (const o of triggered) {
-        executeStockOrder(o.ticker, o.action, o.shares, o.leverage);
+        executeStockOrder(o.ticker, o.action, o.shares, o.leverage, o.orderType);
       }
     }
   }, [snapshot.stocks, pendingOrders, executeStockOrder]);
+
+  // Execute Option Market / Triggered Limit Order (BTO / STC / STO / BTC)
+  const executeOptionOrder = useCallback(
+    (
+      contract: OptionContract,
+      action: OptionAction,
+      contracts: number,
+      orderType: 'MARKET' | 'LIMIT' = 'MARKET',
+      overrideFillPrice?: number,
+    ): boolean => {
+      if (contracts <= 0) return false;
+      const p = profileRef.current;
+      const fillPx =
+        overrideFillPrice != null && overrideFillPrice > 0
+          ? overrideFillPrice
+          : action === 'BTO' || action === 'BTC'
+            ? contract.ask
+            : contract.bid;
+      const totalUsd = +(fillPx * contracts * 100).toFixed(2);
+      const sym = formatOptionSymbol(contract.ticker, contract.expiryLabel, contract.strike, contract.type);
+      const ordId = `opt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      if (action === 'BTO') {
+        if (p.cash < totalUsd) return false;
+        const hist: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'OPTION',
+          ticker: contract.ticker,
+          description: `BTO ${contracts}× ${sym}`,
+          action: 'BTO',
+          orderType,
+          qty: contracts,
+          fillPrice: fillPx,
+          totalUsd,
+          status: 'FILLED',
+        };
+        setProfile((prev) => {
+          const list = [...(prev.options || [])];
+          const idx = list.findIndex(
+            (o) =>
+              o.side === 'LONG' &&
+              o.ticker === contract.ticker &&
+              o.type === contract.type &&
+              Math.abs(o.strike - contract.strike) < 0.01 &&
+              o.expiresAt === contract.expiresAt,
+          );
+          if (idx >= 0) {
+            const cur = list[idx];
+            const nextQty = cur.contracts + contracts;
+            const avgPremium = +((cur.avgPremium * cur.contracts + fillPx * contracts) / nextQty).toFixed(2);
+            list[idx] = { ...cur, contracts: nextQty, avgPremium };
+          } else {
+            const created: OptionPosition = {
+              id: `opos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              contractKey: contract.contractKey,
+              ticker: contract.ticker,
+              type: contract.type,
+              strike: contract.strike,
+              expiryId: contract.expiryId,
+              expiryLabel: contract.expiryLabel,
+              expiresAt: contract.expiresAt,
+              side: 'LONG',
+              contracts,
+              avgPremium: fillPx,
+              collateral: 0,
+              openedAt: Date.now(),
+            };
+            list.unshift(created);
+          }
+          return {
+            ...prev,
+            cash: +(prev.cash - totalUsd).toFixed(2),
+            options: list,
+            orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
+          };
+        });
+        sfx.fillOrder(true);
+        pushToast(`Bought ${contracts}× ${sym}`, `Filled @ $${fillPx.toFixed(2)} (${formatUsd(totalUsd)})`, 'emerald');
+        return true;
+      }
+
+      if (action === 'STC') {
+        const cur = (p.options || []).find(
+          (o) =>
+            o.side === 'LONG' &&
+            o.ticker === contract.ticker &&
+            o.type === contract.type &&
+            Math.abs(o.strike - contract.strike) < 0.01 &&
+            o.expiresAt === contract.expiresAt,
+        );
+        if (!cur || cur.contracts < contracts) return false;
+        const costBasis = cur.avgPremium * contracts * 100;
+        const pnl = +(totalUsd - costBasis).toFixed(2);
+        const hist: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'OPTION',
+          ticker: contract.ticker,
+          description: `STC ${contracts}× ${sym}`,
+          action: 'STC',
+          orderType,
+          qty: contracts,
+          fillPrice: fillPx,
+          totalUsd,
+          status: 'FILLED',
+          pnl,
+        };
+        setProfile((prev) => {
+          const nextOpts = (prev.options || [])
+            .map((o) => (o.id === cur.id ? { ...o, contracts: o.contracts - contracts } : o))
+            .filter((o) => o.contracts > 0);
+          return {
+            ...prev,
+            cash: +(prev.cash + totalUsd).toFixed(2),
+            realizedPnl: +(prev.realizedPnl + pnl).toFixed(2),
+            options: nextOpts,
+            orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
+          };
+        });
+        sfx.fillOrder(pnl >= 0);
+        pushToast(
+          `Closed ${contracts}× ${sym}`,
+          `Proceeds ${formatUsd(totalUsd)} (${pnl >= 0 ? '+' : ''}${formatUsd(pnl)} P&L)`,
+          pnl >= 0 ? 'emerald' : 'rose',
+        );
+        return true;
+      }
+
+      if (action === 'STO') {
+        const st = snapRef.current.stocks.find((s) => s.ticker === contract.ticker);
+        const spot = st?.price ?? contract.strike;
+        const isCovered =
+          contract.type === 'CALL' && (p.longs[contract.ticker]?.shares ?? 0) >= contracts * 100;
+        const collateral = isCovered
+          ? 0
+          : contract.type === 'PUT'
+            ? +Math.max(0, contract.strike * contracts * 100 * 0.35 - totalUsd).toFixed(2)
+            : +Math.max(totalUsd, spot * contracts * 100 * 0.3).toFixed(2);
+        if (p.cash < collateral) return false;
+        const hist: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'OPTION',
+          ticker: contract.ticker,
+          description: `STO ${contracts}× ${sym}${isCovered ? ' (Covered)' : ''}`,
+          action: 'STO',
+          orderType,
+          qty: contracts,
+          fillPrice: fillPx,
+          totalUsd,
+          status: 'FILLED',
+        };
+        setProfile((prev) => {
+          const list = [...(prev.options || [])];
+          const idx = list.findIndex(
+            (o) =>
+              o.side === 'SHORT' &&
+              o.ticker === contract.ticker &&
+              o.type === contract.type &&
+              Math.abs(o.strike - contract.strike) < 0.01 &&
+              o.expiresAt === contract.expiresAt,
+          );
+          if (idx >= 0) {
+            const cur = list[idx];
+            const nextQty = cur.contracts + contracts;
+            const avgPremium = +((cur.avgPremium * cur.contracts + fillPx * contracts) / nextQty).toFixed(2);
+            list[idx] = { ...cur, contracts: nextQty, avgPremium, collateral: cur.collateral + collateral };
+          } else {
+            list.unshift({
+              id: `opos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              contractKey: contract.contractKey,
+              ticker: contract.ticker,
+              type: contract.type,
+              strike: contract.strike,
+              expiryId: contract.expiryId,
+              expiryLabel: contract.expiryLabel,
+              expiresAt: contract.expiresAt,
+              side: 'SHORT',
+              contracts,
+              avgPremium: fillPx,
+              collateral,
+              openedAt: Date.now(),
+            });
+          }
+          return {
+            ...prev,
+            cash: +(prev.cash + totalUsd - collateral).toFixed(2),
+            options: list,
+            orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
+          };
+        });
+        sfx.fillOrder(true);
+        pushToast(
+          `Sold to Open ${contracts}× ${sym}`,
+          `Credit +${formatUsd(totalUsd)}${collateral > 0 ? ` · Margin ${formatUsd(collateral)}` : ' (Covered)'}`,
+          'gold',
+        );
+        return true;
+      }
+
+      if (action === 'BTC') {
+        const cur = (p.options || []).find(
+          (o) =>
+            o.side === 'SHORT' &&
+            o.ticker === contract.ticker &&
+            o.type === contract.type &&
+            Math.abs(o.strike - contract.strike) < 0.01 &&
+            o.expiresAt === contract.expiresAt,
+        );
+        if (!cur || cur.contracts < contracts) return false;
+        const frac = contracts / cur.contracts;
+        const releasedCollateral = +(cur.collateral * frac).toFixed(2);
+        if (p.cash + releasedCollateral < totalUsd) return false;
+        const creditBasis = cur.avgPremium * contracts * 100;
+        const pnl = +(creditBasis - totalUsd).toFixed(2);
+        const hist: OrderHistoryEntry = {
+          id: ordId,
+          createdAt: Date.now(),
+          assetClass: 'OPTION',
+          ticker: contract.ticker,
+          description: `BTC ${contracts}× ${sym}`,
+          action: 'BTC',
+          orderType,
+          qty: contracts,
+          fillPrice: fillPx,
+          totalUsd,
+          status: 'FILLED',
+          pnl,
+        };
+        setProfile((prev) => {
+          const nextOpts = (prev.options || [])
+            .map((o) =>
+              o.id === cur.id
+                ? { ...o, contracts: o.contracts - contracts, collateral: +(o.collateral - releasedCollateral).toFixed(2) }
+                : o,
+            )
+            .filter((o) => o.contracts > 0);
+          return {
+            ...prev,
+            cash: +(prev.cash + releasedCollateral - totalUsd).toFixed(2),
+            realizedPnl: +(prev.realizedPnl + pnl).toFixed(2),
+            options: nextOpts,
+            orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
+          };
+        });
+        sfx.fillOrder(pnl >= 0);
+        pushToast(
+          `Bought to Close ${contracts}× ${sym}`,
+          `Cost ${formatUsd(totalUsd)} (${pnl >= 0 ? '+' : ''}${formatUsd(pnl)} P&L)`,
+          pnl >= 0 ? 'emerald' : 'rose',
+        );
+        return true;
+      }
+
+      return false;
+    },
+    [pushToast],
+  );
+
+  const queueOptionLimitOrder = useCallback(
+    (contract: OptionContract, action: OptionAction, contracts: number, limitPrice: number) => {
+      const ord: PendingOptionOrder = {
+        id: `optord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        ticker: contract.ticker,
+        contractKey: contract.contractKey,
+        type: contract.type,
+        strike: contract.strike,
+        expiryId: contract.expiryId,
+        expiryLabel: contract.expiryLabel,
+        expiresAt: contract.expiresAt,
+        action,
+        contracts,
+        limitPrice,
+        createdAt: Date.now(),
+      };
+      setPendingOptionOrders((prev) => [ord, ...prev].slice(0, 20));
+      pushToast(
+        'Option Limit Order Working',
+        `${action} ${contracts}× ${formatOptionSymbol(contract.ticker, contract.expiryLabel, contract.strike, contract.type)} @ $${limitPrice.toFixed(2)}`,
+        'sky',
+      );
+    },
+    [pushToast],
+  );
+
+  const cancelPendingOptionOrder = useCallback(
+    (orderId: string) => {
+      setPendingOptionOrders((prev) => {
+        const target = prev.find((o) => o.id === orderId);
+        if (target) {
+          const hist: OrderHistoryEntry = {
+            id: target.id,
+            createdAt: Date.now(),
+            assetClass: 'OPTION',
+            ticker: target.ticker,
+            description: `${target.action} ${target.contracts}× ${formatOptionSymbol(target.ticker, target.expiryLabel, target.strike, target.type)}`,
+            action: target.action,
+            orderType: 'LIMIT',
+            qty: target.contracts,
+            limitOrStopPrice: target.limitPrice,
+            totalUsd: target.contracts * 100 * target.limitPrice,
+            status: 'CANCELED',
+          };
+          setProfile((p) => ({
+            ...p,
+            orderHistory: [hist, ...(p.orderHistory || [])].slice(0, 80),
+          }));
+        }
+        return prev.filter((o) => o.id !== orderId);
+      });
+      pushToast('Option Order Canceled', 'Working option limit order removed.', 'gold');
+    },
+    [pushToast],
+  );
+
+  const closeOptionPositionById = useCallback(
+    (optionId: string) => {
+      const pos = (profileRef.current.options || []).find((o) => o.id === optionId);
+      if (!pos) return;
+      const st = snapRef.current.stocks.find((s) => s.ticker === pos.ticker);
+      const m = markOptionPosition(pos, st);
+      const synthetic: OptionContract = {
+        contractKey: pos.contractKey,
+        ticker: pos.ticker,
+        type: pos.type,
+        strike: pos.strike,
+        expiryId: pos.expiryId,
+        expiryLabel: pos.expiryLabel,
+        expiresAt: pos.expiresAt,
+        timeLeftSec: m.timeLeftSec,
+        bid: m.bid,
+        ask: m.ask,
+        mark: m.mark,
+        iv: st ? estimateStockIv(st) : 0.45,
+        delta: m.delta,
+        gamma: 0,
+        theta: m.theta,
+        vega: 0,
+        intrinsic: m.intrinsic,
+        extrinsic: Math.max(0, m.mark - m.intrinsic),
+        itm: m.itm,
+        volume: 0,
+        openInterest: 0,
+      };
+      executeOptionOrder(synthetic, pos.side === 'LONG' ? 'STC' : 'BTC', pos.contracts, 'MARKET');
+    },
+    [executeOptionOrder],
+  );
+
+  const exerciseOptionPositionById = useCallback(
+    (optionId: string) => {
+      const pos = (profileRef.current.options || []).find((o) => o.id === optionId);
+      if (!pos || pos.side !== 'LONG') return;
+      const st = snapRef.current.stocks.find((s) => s.ticker === pos.ticker);
+      if (!st) return;
+      const intrinsic =
+        pos.type === 'CALL' ? Math.max(0, st.price - pos.strike) : Math.max(0, pos.strike - st.price);
+      if (intrinsic <= 0) {
+        pushToast('Cannot Exercise OTM', 'Only In-The-Money options can be exercised.', 'rose');
+        return;
+      }
+      const payout = +(intrinsic * pos.contracts * 100).toFixed(2);
+      const costBasis = pos.avgPremium * pos.contracts * 100;
+      const pnl = +(payout - costBasis).toFixed(2);
+      const sym = formatOptionSymbol(pos.ticker, pos.expiryLabel, pos.strike, pos.type);
+      const hist: OrderHistoryEntry = {
+        id: `ex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: Date.now(),
+        assetClass: 'OPTION',
+        ticker: pos.ticker,
+        description: `EXERCISE ${pos.contracts}× ${sym}`,
+        action: 'EXERCISE',
+        orderType: 'EXERCISE',
+        qty: pos.contracts,
+        fillPrice: +intrinsic.toFixed(2),
+        totalUsd: payout,
+        status: 'FILLED',
+        pnl,
+      };
+      setProfile((prev) => ({
+        ...prev,
+        cash: +(prev.cash + payout).toFixed(2),
+        realizedPnl: +(prev.realizedPnl + pnl).toFixed(2),
+        options: (prev.options || []).filter((o) => o.id !== optionId),
+        orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
+      }));
+      sfx.winPayout();
+      pushToast(
+        `Exercised ${pos.contracts}× ${sym}`,
+        `Intrinsic Payout ${formatUsd(payout)} (${pnl >= 0 ? '+' : ''}${formatUsd(pnl)} P&L)`,
+        pnl >= 0 ? 'gold' : 'rose',
+      );
+    },
+    [pushToast],
+  );
+
+  // Fill working Option Limit orders & auto-settle expired Option Positions
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const stocks = snapRef.current.stocks;
+
+      // 1. Check working option limit orders
+      setPendingOptionOrders((prev) => {
+        if (prev.length === 0) return prev;
+        const remaining: PendingOptionOrder[] = [];
+        for (const o of prev) {
+          if (now >= o.expiresAt) {
+            const hist: OrderHistoryEntry = {
+              id: o.id,
+              createdAt: now,
+              assetClass: 'OPTION',
+              ticker: o.ticker,
+              description: `${o.action} ${o.contracts}× ${formatOptionSymbol(o.ticker, o.expiryLabel, o.strike, o.type)}`,
+              action: o.action,
+              orderType: 'LIMIT',
+              qty: o.contracts,
+              limitOrStopPrice: o.limitPrice,
+              totalUsd: o.contracts * 100 * o.limitPrice,
+              status: 'EXPIRED',
+            };
+            setProfile((p) => ({ ...p, orderHistory: [hist, ...(p.orderHistory || [])].slice(0, 80) }));
+            continue;
+          }
+          const st = stocks.find((s) => s.ticker === o.ticker);
+          if (!st) {
+            remaining.push(o);
+            continue;
+          }
+          const iv = estimateStockIv(st);
+          const priced = priceOptionBlackScholes({
+            spot: st.price,
+            strike: o.strike,
+            timeLeftSec: Math.max(1, Math.round((o.expiresAt - now) / 1000)),
+            iv,
+            type: o.type,
+          });
+          const isBuy = o.action === 'BTO' || o.action === 'BTC';
+          const hit = isBuy ? priced.ask <= o.limitPrice : priced.bid >= o.limitPrice;
+          if (hit) {
+            const c: OptionContract = {
+              contractKey: o.contractKey,
+              ticker: o.ticker,
+              type: o.type,
+              strike: o.strike,
+              expiryId: o.expiryId,
+              expiryLabel: o.expiryLabel,
+              expiresAt: o.expiresAt,
+              timeLeftSec: Math.max(1, Math.round((o.expiresAt - now) / 1000)),
+              iv,
+              ...priced,
+              volume: 0,
+              openInterest: 0,
+            };
+            executeOptionOrder(c, o.action, o.contracts, 'LIMIT', o.limitPrice);
+          } else {
+            remaining.push(o);
+          }
+        }
+        return remaining;
+      });
+
+      // 2. Auto-settle expired option positions
+      const curOpts = profileRef.current.options || [];
+      const expired = curOpts.filter((o) => now >= o.expiresAt);
+      if (expired.length > 0) {
+        let cashDelta = 0;
+        let pnlDelta = 0;
+        const newHist: OrderHistoryEntry[] = [];
+        for (const opt of expired) {
+          const st = stocks.find((s) => s.ticker === opt.ticker);
+          const spot = st?.price ?? opt.strike;
+          const intrinsic =
+            opt.type === 'CALL' ? Math.max(0, spot - opt.strike) : Math.max(0, opt.strike - spot);
+          const sym = formatOptionSymbol(opt.ticker, opt.expiryLabel, opt.strike, opt.type);
+          const mult = opt.contracts * 100;
+          if (opt.side === 'LONG') {
+            const payout = +(intrinsic * mult).toFixed(2);
+            const pnl = +(payout - opt.avgPremium * mult).toFixed(2);
+            cashDelta += payout;
+            pnlDelta += pnl;
+            newHist.push({
+              id: `exp_${now}_${opt.id.slice(-4)}`,
+              createdAt: now,
+              assetClass: 'OPTION',
+              ticker: opt.ticker,
+              description: `${intrinsic > 0 ? 'AUTO-EXERCISE' : 'EXPIRED OTM'} ${opt.contracts}× ${sym}`,
+              action: 'EXPIRATION',
+              orderType: 'EXPIRATION',
+              qty: opt.contracts,
+              fillPrice: +intrinsic.toFixed(2),
+              totalUsd: payout,
+              status: intrinsic > 0 ? 'FILLED' : 'EXPIRED',
+              pnl,
+            });
+            pushToast(
+              intrinsic > 0 ? `Option Settled ITM! (${sym})` : `Option Expired OTM (${sym})`,
+              intrinsic > 0 ? `Paid ${formatUsd(payout)} intrinsic value` : 'Expired worthless at $0.00',
+              intrinsic > 0 ? 'gold' : 'rose',
+            );
+          } else {
+            const assignmentCost = +(intrinsic * mult).toFixed(2);
+            const returned = Math.max(0, opt.collateral - assignmentCost);
+            const pnl = +(opt.avgPremium * mult - assignmentCost).toFixed(2);
+            cashDelta += returned;
+            pnlDelta += pnl;
+            newHist.push({
+              id: `exp_${now}_${opt.id.slice(-4)}`,
+              createdAt: now,
+              assetClass: 'OPTION',
+              ticker: opt.ticker,
+              description: `${intrinsic > 0 ? 'ASSIGNED' : 'EXPIRED WORTHLESS'} SHORT ${opt.contracts}× ${sym}`,
+              action: 'EXPIRATION',
+              orderType: 'EXPIRATION',
+              qty: opt.contracts,
+              fillPrice: +intrinsic.toFixed(2),
+              totalUsd: returned,
+              status: 'EXPIRED',
+              pnl,
+            });
+            pushToast(
+              intrinsic > 0 ? `Short Option Assigned (${sym})` : `Short Option Expired! (${sym})`,
+              intrinsic > 0 ? `Assignment settlement -${formatUsd(assignmentCost)}` : `Kept full premium (+${formatUsd(opt.avgPremium * mult)})`,
+              intrinsic > 0 ? 'rose' : 'emerald',
+            );
+          }
+        }
+        setProfile((prev) => ({
+          ...prev,
+          cash: +(prev.cash + cashDelta).toFixed(2),
+          realizedPnl: +(prev.realizedPnl + pnlDelta).toFixed(2),
+          options: (prev.options || []).filter((o) => now < o.expiresAt),
+          orderHistory: [...newHist, ...(prev.orderHistory || [])].slice(0, 80),
+        }));
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [executeOptionOrder, pushToast]);
 
   // Place Kalshi Binary YES/NO Prediction Bet ($1.00 payout per winning contract!)
   const placeKalshiBet = useCallback(
@@ -1168,6 +1819,46 @@ export default function App() {
   const myLong = activeStock ? profile.longs[activeStock.ticker] : undefined;
   const myShort = activeStock ? profile.shorts[activeStock.ticker] : undefined;
 
+  const schwabBalances = useMemo(
+    () => computeSchwabBalances(profile, snapshot.stocks),
+    [profile, snapshot.stocks],
+  );
+
+  const chartMarkers = useMemo<ChartPriceMarker[]>(() => {
+    if (!activeStock) return [];
+    const list: ChartPriceMarker[] = [];
+    for (const o of pendingOrders) {
+      if (o.ticker !== activeStock.ticker) continue;
+      const px = o.limitPrice ?? o.stopPrice;
+      if (px && px > 0) {
+        list.push({
+          price: px,
+          label: `${o.orderType === 'STOP' ? 'STP' : 'LMT'} ${o.action} $${px.toFixed(0)}`,
+          color: '#fbbf24',
+          dashed: true,
+        });
+      }
+    }
+    for (const opt of profile.options || []) {
+      if (opt.ticker !== activeStock.ticker) continue;
+      list.push({
+        price: opt.strike,
+        label: `${opt.side === 'LONG' ? '+' : '-'}${opt.contracts}${opt.type === 'CALL' ? 'C' : 'P'} $${opt.strike.toFixed(0)}`,
+        color: opt.type === 'CALL' ? '#a78bfa' : '#f472b6',
+        dashed: true,
+      });
+    }
+    return list.slice(0, 6);
+  }, [activeStock, pendingOrders, profile.options]);
+
+  const jumpToDock = useCallback((nextDock: SchwabDockTab, ticker?: string) => {
+    if (ticker) setSelectedTicker(ticker);
+    setSchwabDockTab(nextDock);
+    window.setTimeout(() => {
+      schwabDockRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  }, []);
+
   // Synthetic realistic Level-2 Order Book ladder around live spread
   const orderBook = useMemo(() => {
     if (!activeStock) return { asks: [], bids: [] };
@@ -1417,9 +2108,19 @@ export default function App() {
           onJumpKalshi={() => setTab('kalshi')}
         />
 
-        {/* ==================== TAB 1: GLOBAL STOCK MARKET TERMINAL ==================== */}
+        {/* ==================== TAB 1: GLOBAL STOCK MARKET TERMINAL (CHARLES SCHWAB STYLE) ==================== */}
         {tab === 'stocks' && activeStock && (
-          <div className="space-y-3 lg:space-y-0">
+          <div className="space-y-3 sm:space-y-4">
+            {/* Top Charles Schwab Account Balances & Quick Jump Bar */}
+            <SchwabAccountStrip
+              balances={schwabBalances}
+              realizedPnl={profile.realizedPnl}
+              workingCount={pendingOrders.length + pendingOptionOrders.length}
+              onJumpPositions={() => jumpToDock('positions')}
+              onJumpOrders={() => jumpToDock('orders')}
+              onJumpOptions={() => jumpToDock('options')}
+            />
+
             {/* Mobile-Only Horizontal Swipeable Quick-Ticker Bar (instant 1-tap switching above chart!) */}
             <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-3 px-3">
               {snapshot.stocks.map((st) => {
@@ -1427,6 +2128,7 @@ export default function App() {
                 const up = st.changePct >= 0;
                 const held = profile.longs[st.ticker]?.shares || 0;
                 const shorted = profile.shorts[st.ticker]?.shares || 0;
+                const optCount = (profile.options || []).filter((o) => o.ticker === st.ticker).length;
                 return (
                   <button
                     key={`mchip-${st.ticker}`}
@@ -1434,7 +2136,7 @@ export default function App() {
                     onClick={() => setSelectedTicker(st.ticker)}
                     className={`shrink-0 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
                       selected
-                        ? 'bg-emerald-500/20 border-emerald-400/75 shadow-sm'
+                        ? 'bg-[#00a0df]/20 border-[#00a0df] shadow-sm'
                         : st.worldRank <= 3
                           ? 'bg-amber-950/20 border-amber-500/30'
                           : 'bg-slate-900/90 border-slate-800'
@@ -1447,7 +2149,7 @@ export default function App() {
                         </span>
                       )}
                       <span className="text-white">${st.ticker}</span>
-                      {(held > 0 || shorted > 0) && (
+                      {(held > 0 || shorted > 0 || optCount > 0) && (
                         <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
                       )}
                     </div>
@@ -1464,259 +2166,378 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
-            {/* Left Rail on Desktop / Order 3 on Mobile: Full World Market Cap Rank */}
-            <aside className="order-3 lg:order-1 lg:col-span-3 dx-panel rounded-2xl p-3 space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                  World Market Cap Rank
-                </span>
-                <span className="text-[10px] text-slate-400">Live 1Hz</span>
-              </div>
-              <div className="space-y-1.5 max-h-[380px] lg:max-h-[540px] overflow-y-auto pr-0.5">
-                {snapshot.stocks.map((st) => {
-                  const selected = st.ticker === activeStock.ticker;
-                  const up = st.changePct >= 0;
-                  const held = profile.longs[st.ticker]?.shares || 0;
-                  const shorted = profile.shorts[st.ticker]?.shares || 0;
-                  return (
-                    <button
-                      key={st.ticker}
-                      id={`stock-row-${st.ticker}`}
-                      type="button"
-                      onClick={() => {
-                        setSelectedTicker(st.ticker);
-                        if (window.innerWidth < 1024) {
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }
-                      }}
-                      className={`w-full text-left px-2.5 py-2.5 sm:py-2 rounded-xl border transition cursor-pointer ${
-                        selected
-                          ? 'bg-[#00a0df]/15 border-[#00a0df]'
-                          : st.worldRank <= 3
-                            ? 'bg-amber-950/15 border-amber-500/25 hover:border-amber-400/50'
-                            : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className={`font-mono-num text-[10px] font-black px-1.5 py-0.5 rounded ${
-                              st.worldRank <= 3
-                                ? 'bg-amber-400 text-slate-950'
-                                : 'bg-slate-800 text-slate-300'
-                            }`}
-                          >
-                            #{st.worldRank}
-                          </span>
-                          <span className="text-sm">{st.ceoAvatar}</span>
-                          <span className="font-mono-num font-black text-xs text-white">
-                            ${st.ticker}
+              {/* Left Rail on Desktop / Order 3 on Mobile: Full World Market Cap Watchlist */}
+              <aside className="order-3 lg:order-1 lg:col-span-3 dx-panel rounded-2xl p-3 space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#38bdf8]">
+                    Schwab Watchlist
+                  </span>
+                  <span className="text-[10px] text-slate-400">Live 1Hz</span>
+                </div>
+                <div className="space-y-1.5 max-h-[380px] lg:max-h-[545px] overflow-y-auto pr-0.5">
+                  {snapshot.stocks.map((st) => {
+                    const selected = st.ticker === activeStock.ticker;
+                    const up = st.changePct >= 0;
+                    const held = profile.longs[st.ticker]?.shares || 0;
+                    const shorted = profile.shorts[st.ticker]?.shares || 0;
+                    const optCount = (profile.options || [])
+                      .filter((o) => o.ticker === st.ticker)
+                      .reduce((acc, o) => acc + o.contracts, 0);
+                    return (
+                      <button
+                        key={st.ticker}
+                        id={`stock-row-${st.ticker}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedTicker(st.ticker);
+                          if (window.innerWidth < 1024) {
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }
+                        }}
+                        className={`w-full text-left px-2.5 py-2.5 sm:py-2 rounded-xl border transition cursor-pointer ${
+                          selected
+                            ? 'bg-[#00a0df]/15 border-[#00a0df]'
+                            : st.worldRank <= 3
+                              ? 'bg-amber-950/15 border-amber-500/25 hover:border-amber-400/50'
+                              : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`font-mono-num text-[10px] font-black px-1.5 py-0.5 rounded ${
+                                st.worldRank <= 3
+                                  ? 'bg-amber-400 text-slate-950'
+                                  : 'bg-slate-800 text-slate-300'
+                              }`}
+                            >
+                              #{st.worldRank}
+                            </span>
+                            <span className="text-sm">{st.ceoAvatar}</span>
+                            <span className="font-mono-num font-black text-xs text-white">
+                              ${st.ticker}
+                            </span>
+                          </div>
+                          <span className="font-mono-num text-xs font-extrabold text-white">
+                            ${st.price.toFixed(2)}
                           </span>
                         </div>
-                        <span className="font-mono-num text-xs font-extrabold text-white">
-                          ${st.price.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] mt-1">
-                        <span className="text-slate-300 truncate">{st.name}</span>
-                        <span className={up ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
-                          {up ? '+' : ''}
-                          {st.changePct.toFixed(2)}%
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono-num mt-0.5">
-                        <span>
-                          Cap:{' '}
-                          {st.marketCapB >= 1000
-                            ? `$${(st.marketCapB / 1000).toFixed(2)}T`
-                            : `$${st.marketCapB.toFixed(0)}B`}
-                        </span>
-                        {(held > 0 || shorted > 0) && (
-                          <span className="text-sky-300 font-bold">
-                            {held > 0 ? `L:${held}` : ''} {shorted > 0 ? `S:${shorted}` : ''}
+                        <div className="flex items-center justify-between text-[10px] mt-1">
+                          <span className="text-slate-300 truncate">{st.name}</span>
+                          <span className={up ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                            {up ? '+' : ''}
+                            {st.changePct.toFixed(2)}%
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono-num mt-0.5">
+                          <span>
+                            Cap:{' '}
+                            {st.marketCapB >= 1000
+                              ? `$${(st.marketCapB / 1000).toFixed(2)}T`
+                              : `$${st.marketCapB.toFixed(0)}B`}
+                          </span>
+                          {(held > 0 || shorted > 0 || optCount > 0) && (
+                            <span className="text-[#38bdf8] font-bold">
+                              {held > 0 ? `L:${held}` : ''}
+                              {shorted > 0 ? ` S:${shorted}` : ''}
+                              {optCount > 0 ? ` O:${optCount}×` : ''}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+
+              {/* Center on Desktop / Order 1 on Mobile: Quote Header + New Schwab Multi-Mode Chart + Snapshot */}
+              <section className="order-1 lg:order-2 lg:col-span-5 space-y-3">
+                <div className="dx-panel rounded-2xl p-3 sm:p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2 sm:gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span className="text-xl sm:text-2xl">{activeStock.ceoAvatar}</span>
+                        <h2 className="font-display text-base sm:text-2xl font-black text-white leading-tight">
+                          {activeStock.name}{' '}
+                          <span className="font-mono-num text-[#38bdf8]">${activeStock.ticker}</span>
+                        </h2>
+                        {activeStock.worldRank <= 3 && (
+                          <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono-num text-[9px] sm:text-[10px] font-black">
+                            #{activeStock.worldRank} TITAN
                           </span>
                         )}
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </aside>
-
-            {/* Center on Desktop / Order 1 on Mobile: Interactive Candlestick Chart + Level-2 Order Book + Trade Tape */}
-            <section className="order-1 lg:order-2 lg:col-span-5 space-y-3 sm:space-y-4">
-              <div className="dx-panel rounded-2xl p-3 sm:p-4 space-y-2.5 sm:space-y-3">
-                <div className="flex items-start justify-between gap-2 sm:gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <span className="text-xl sm:text-2xl">{activeStock.ceoAvatar}</span>
-                      <h2 className="font-display text-base sm:text-2xl font-black text-white leading-tight">
-                        {activeStock.name}{' '}
-                        <span className="font-mono-num text-emerald-400">${activeStock.ticker}</span>
-                      </h2>
-                      {activeStock.worldRank <= 3 && (
-                        <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono-num text-[9px] sm:text-[10px] font-black">
-                          #{activeStock.worldRank} TITAN
+                      <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span>
+                          CEO {activeStock.ceo} · Cap{' '}
+                          <b className="text-amber-300 font-mono-num">
+                            {activeStock.marketCapB >= 1000
+                              ? `$${(activeStock.marketCapB / 1000).toFixed(2)}T`
+                              : `$${activeStock.marketCapB.toFixed(0)}B`}
+                          </b>
                         </span>
-                      )}
+                        <button
+                          type="button"
+                          id="btn-header-trade-options"
+                          onClick={() => jumpToDock('options', activeStock.ticker)}
+                          className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-mono-num text-[10px] font-black cursor-pointer"
+                        >
+                          ⚡ Options Chain
+                        </button>
+                      </div>
                     </div>
-                    <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
-                      CEO {activeStock.ceo} · Cap{' '}
-                      <b className="text-amber-300 font-mono-num">
-                        {activeStock.marketCapB >= 1000
-                          ? `$${(activeStock.marketCapB / 1000).toFixed(2)}T`
-                          : `$${activeStock.marketCapB.toFixed(0)}B`}
-                      </b>{' '}
-                      <span className="hidden sm:inline">
-                        · {activeStock.sector} · Div {(activeStock.dividendYield * 100).toFixed(2)}%/90s
-                      </span>
+                    <div className="text-right shrink-0">
+                      <div id="dx-active-price" className="font-mono-num text-xl sm:text-3xl font-black text-white">
+                        ${activeStock.price.toFixed(2)}
+                      </div>
+                      <div
+                        className={`font-mono-num text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 ${
+                          activeStock.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {activeStock.changePct >= 0 ? (
+                          <TrendingUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <TrendingDown className="w-3.5 h-3.5" />
+                        )}
+                        {activeStock.changePct >= 0 ? '+' : ''}
+                        {activeStock.changePct.toFixed(2)}%
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div id="dx-active-price" className="font-mono-num text-xl sm:text-3xl font-black text-white">
-                      ${activeStock.price.toFixed(2)}
+
+                  {/* New Charles Schwab / Thinkorswim Multi-Mode Interactive Chart */}
+                  <CandlestickChart
+                    stock={activeStock}
+                    entryPrice={myLong?.avgCost ?? myShort?.entryPrice ?? null}
+                    entryLabel={
+                      myLong
+                        ? `AVG ${myLong.avgCost.toFixed(0)}`
+                        : myShort
+                          ? `SHRT ${myShort.entryPrice.toFixed(0)}`
+                          : undefined
+                    }
+                    markers={chartMarkers}
+                  />
+
+                  {/* Compact Schwab Quote Fundamentals & Your Stake in Selected Ticker */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-num text-[11px]">
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800/90 px-2.5 py-1.5">
+                      <div className="text-[9.5px] uppercase text-slate-400">Open</div>
+                      <div className="font-bold text-white">${activeStock.openPrice.toFixed(2)}</div>
                     </div>
-                    <div
-                      className={`font-mono-num text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 ${
-                        activeStock.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                      }`}
-                    >
-                      {activeStock.changePct >= 0 ? (
-                        <TrendingUp className="w-3.5 h-3.5" />
-                      ) : (
-                        <TrendingDown className="w-3.5 h-3.5" />
-                      )}
-                      {activeStock.changePct >= 0 ? '+' : ''}
-                      {activeStock.changePct.toFixed(2)}%
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800/90 px-2.5 py-1.5">
+                      <div className="text-[9.5px] uppercase text-slate-400">Session Vol</div>
+                      <div className="font-bold text-sky-300">
+                        {Math.round(activeStock.volume).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800/90 px-2.5 py-1.5">
+                      <div className="text-[9.5px] uppercase text-slate-400">Dividend</div>
+                      <div className="font-bold text-emerald-300">
+                        {(activeStock.dividendYield * 100).toFixed(2)}%
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-950/75 border border-[#00a0df]/35 px-2.5 py-1.5">
+                      <div className="text-[9.5px] uppercase text-[#38bdf8]">Your Shares</div>
+                      <div className="font-black text-white">
+                        {myLong ? `${myLong.shares} sh` : myShort ? `-${myShort.shares} sh` : '0 sh'}
+                      </div>
                     </div>
                   </div>
                 </div>
+              </section>
 
-                <CandlestickChart
-                  stock={activeStock}
-                  entryPrice={myLong?.avgCost ?? myShort?.entryPrice ?? null}
-                  entryLabel={myLong ? `LONG ${myLong.avgCost.toFixed(0)}` : myShort ? `SHRT ${myShort.entryPrice.toFixed(0)}` : undefined}
+              {/* Right Desk on Desktop / Order 2 on Mobile: Charles Schwab All-in-One Trade Ticket */}
+              <div className="order-2 lg:order-3 lg:col-span-4">
+                <SchwabTradeTicket
+                  stocks={snapshot.stocks}
+                  activeStock={activeStock}
+                  onSelectTicker={(tk) => setSelectedTicker(tk)}
+                  accountName={authUser ? authUser.displayName : profile.name}
+                  cash={profile.cash}
+                  myLong={myLong}
+                  myShort={myShort}
+                  bidPrice={orderBook.bids[0]?.price ?? +(activeStock.price * 0.999).toFixed(2)}
+                  bidSize={orderBook.bids[0]?.size ?? 150}
+                  askPrice={
+                    orderBook.asks[orderBook.asks.length - 1]?.price ??
+                    +(activeStock.price * 1.001).toFixed(2)
+                  }
+                  askSize={orderBook.asks[orderBook.asks.length - 1]?.size ?? 160}
+                  orderMode={orderMode}
+                  onChangeOrderMode={setOrderMode}
+                  shareQty={shareQty}
+                  onChangeShareQty={setShareQty}
+                  leverage={leverage}
+                  onChangeLeverage={setLeverage}
+                  pendingOrders={pendingOrders}
+                  onCancelPendingOrder={cancelPendingOrder}
+                  onSubmitMarketOrder={executeStockOrder}
+                  onSubmitConditionalOrder={submitConditionalOrder}
                 />
               </div>
+            </div>
 
-              {/* Mobile Toggle for Order Book / Live Tape (saves vertical scroll on phones) */}
-              <div className="sm:hidden grid grid-cols-2 gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-xs font-extrabold">
-                <button
-                  type="button"
-                  onClick={() => setMobileBookTab('book')}
-                  className={`py-2 rounded-lg cursor-pointer ${
-                    mobileBookTab === 'book' ? 'bg-slate-800 text-white' : 'text-slate-400'
-                  }`}
-                >
-                  Level-2 Book
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileBookTab('tape')}
-                  className={`py-2 rounded-lg cursor-pointer ${
-                    mobileBookTab === 'tape' ? 'bg-slate-800 text-white' : 'text-slate-400'
-                  }`}
-                >
-                  Live Tape ({snapshot.tape.length})
-                </button>
+            {/* Full-Width Charles Schwab Positions, Order Status, Options Chain & Market Depth Dock */}
+            <section
+              ref={schwabDockRef}
+              id="dx-schwab-workspace-dock"
+              className="dx-panel rounded-2xl overflow-hidden border border-[#00a0df]/30"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#0a1628] border-b border-slate-800">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      [
+                        'positions',
+                        `💼 Positions · What I Own (${schwabBalances.openPositionCount})`,
+                      ],
+                      [
+                        'orders',
+                        `📋 Order Status (${pendingOrders.length + pendingOptionOrders.length} Working · ${(profile.orderHistory || []).length} Total)`,
+                      ],
+                      ['options', `⚡ Options Chain · $${activeStock.ticker}`],
+                      ['depth', `📊 Level-2 & Live Tape (${snapshot.tape.length})`],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-dock-tab={id}
+                      onClick={() => setSchwabDockTab(id)}
+                      className={`px-3 py-2 rounded-xl text-xs font-black transition cursor-pointer border ${
+                        schwabDockTab === id
+                          ? 'bg-[#00a0df] text-slate-950 border-[#38bdf8] shadow-sm'
+                          : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:text-white hover:border-slate-600'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[10px] font-mono-num text-slate-400 hidden sm:inline">
+                  Dilly Cloud Brokerage · Instant Settlement
+                </span>
               </div>
 
-              {/* Level-2 Order Book + Live Trade Tape */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div className={`${mobileBookTab === 'book' ? 'block' : 'hidden'} sm:block dx-panel rounded-2xl p-3.5 space-y-2`}>
-                  <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
-                    Level-2 Order Book · ${activeStock.ticker}
-                  </div>
-                  <div className="space-y-1 font-mono-num text-xs">
-                    {orderBook.asks.map((a, i) => (
-                      <div key={`ask-${i}`} className="relative flex justify-between px-2 py-0.5 rounded overflow-hidden">
-                        <div
-                          className="absolute inset-y-0 right-0 bg-rose-500/15"
-                          style={{ width: `${Math.min(100, (a.size / 520) * 100)}%` }}
-                        />
-                        <span className="relative text-rose-400 font-bold">${a.price.toFixed(2)}</span>
-                        <span className="relative text-slate-300">{a.size}</span>
-                      </div>
-                    ))}
-                    <div className="border-y border-slate-800 py-1 text-center text-[11px] font-extrabold text-amber-300">
-                      SPREAD · ${activeStock.price.toFixed(2)}
-                    </div>
-                    {orderBook.bids.map((b, i) => (
-                      <div key={`bid-${i}`} className="relative flex justify-between px-2 py-0.5 rounded overflow-hidden">
-                        <div
-                          className="absolute inset-y-0 right-0 bg-emerald-500/15"
-                          style={{ width: `${Math.min(100, (b.size / 520) * 100)}%` }}
-                        />
-                        <span className="relative text-emerald-400 font-bold">${b.price.toFixed(2)}</span>
-                        <span className="relative text-slate-300">{b.size}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              <div className="p-3 sm:p-4">
+                {schwabDockTab === 'positions' && (
+                  <SchwabPositionsTable
+                    profile={profile}
+                    stocks={snapshot.stocks}
+                    onSelectStock={(tk, mode) => {
+                      setSelectedTicker(tk);
+                      if (mode) setOrderMode(mode);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onQuickSellStock={(tk, sh) => {
+                      executeStockOrder(tk, 'SELL', sh);
+                    }}
+                    onQuickCoverShort={(tk, sh) => {
+                      executeStockOrder(tk, 'COVER', sh);
+                    }}
+                    onCloseOption={closeOptionPositionById}
+                    onExerciseOption={exerciseOptionPositionById}
+                    onOpenOptionsTab={(tk) => {
+                      if (tk) setSelectedTicker(tk);
+                      setSchwabDockTab('options');
+                    }}
+                  />
+                )}
 
-                <div className={`${mobileBookTab === 'tape' ? 'block' : 'hidden'} sm:block dx-panel rounded-2xl p-3.5 space-y-2`}>
-                  <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
-                    Live Exchange Tape
-                  </div>
-                  <div className="space-y-1 max-h-[210px] overflow-y-auto font-mono-num text-[11px]">
-                    {snapshot.tape.length === 0 ? (
-                      <div className="text-slate-500 italic py-4 text-center">
-                        Execute a trade or summon a Press Conference to print live tape!
+                {schwabDockTab === 'orders' && (
+                  <SchwabOrderStatusTable
+                    stocks={snapshot.stocks}
+                    pendingStockOrders={pendingOrders}
+                    pendingOptionOrders={pendingOptionOrders}
+                    orderHistory={profile.orderHistory || []}
+                    onCancelStockOrder={cancelPendingOrder}
+                    onCancelOptionOrder={cancelPendingOptionOrder}
+                  />
+                )}
+
+                {schwabDockTab === 'options' && (
+                  <OptionsChainPanel
+                    stock={activeStock}
+                    cash={profile.cash}
+                    myLong={myLong}
+                    myOptions={profile.options || []}
+                    pressActive={snapshot.press?.ticker === activeStock.ticker}
+                    onExecuteOptionMarket={(contract, act, qty) =>
+                      executeOptionOrder(contract, act, qty, 'MARKET')
+                    }
+                    onQueueOptionLimit={queueOptionLimitOrder}
+                  />
+                )}
+
+                {schwabDockTab === 'depth' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="rounded-xl bg-[#07101f] border border-slate-800 p-3.5 space-y-2">
+                      <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
+                        Level-2 Order Book · ${activeStock.ticker}
                       </div>
-                    ) : (
-                      snapshot.tape.slice(0, 12).map((t, i) => (
-                        <div
-                          key={`${t.ticker}-${i}`}
-                          className="flex items-center justify-between px-2 py-1 rounded bg-slate-950/65 border border-slate-800/70"
-                        >
-                          <span
-                            className={`font-black ${
-                              t.side === 'BUY' || t.side === 'COVER' ? 'text-emerald-400' : 'text-rose-400'
-                            }`}
-                          >
-                            {t.side} ${t.ticker}
-                          </span>
-                          <span className="text-slate-300">
-                            {Math.round(t.shares)} @ ${t.price.toFixed(2)}
-                          </span>
+                      <div className="space-y-1 font-mono-num text-xs">
+                        {orderBook.asks.map((a, i) => (
+                          <div key={`ask-${i}`} className="relative flex justify-between px-2 py-0.5 rounded overflow-hidden">
+                            <div
+                              className="absolute inset-y-0 right-0 bg-rose-500/15"
+                              style={{ width: `${Math.min(100, (a.size / 520) * 100)}%` }}
+                            />
+                            <span className="relative text-rose-400 font-bold">${a.price.toFixed(2)}</span>
+                            <span className="relative text-slate-300">{a.size}</span>
+                          </div>
+                        ))}
+                        <div className="border-y border-slate-800 py-1 text-center text-[11px] font-extrabold text-amber-300">
+                          SPREAD · ${activeStock.price.toFixed(2)}
                         </div>
-                      ))
-                    )}
+                        {orderBook.bids.map((b, i) => (
+                          <div key={`bid-${i}`} className="relative flex justify-between px-2 py-0.5 rounded overflow-hidden">
+                            <div
+                              className="absolute inset-y-0 right-0 bg-emerald-500/15"
+                              style={{ width: `${Math.min(100, (b.size / 520) * 100)}%` }}
+                            />
+                            <span className="relative text-emerald-400 font-bold">${b.price.toFixed(2)}</span>
+                            <span className="relative text-slate-300">{b.size}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-[#07101f] border border-slate-800 p-3.5 space-y-2">
+                      <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
+                        Live Exchange Tape
+                      </div>
+                      <div className="space-y-1 max-h-[240px] overflow-y-auto font-mono-num text-[11px]">
+                        {snapshot.tape.length === 0 ? (
+                          <div className="text-slate-500 italic py-4 text-center">
+                            Execute a trade or summon a Press Conference to print live tape!
+                          </div>
+                        ) : (
+                          snapshot.tape.slice(0, 16).map((t, i) => (
+                            <div
+                              key={`${t.ticker}-${i}`}
+                              className="flex items-center justify-between px-2 py-1 rounded bg-slate-950/65 border border-slate-800/70"
+                            >
+                              <span
+                                className={`font-black ${
+                                  t.side === 'BUY' || t.side === 'COVER' ? 'text-emerald-400' : 'text-rose-400'
+                                }`}
+                              >
+                                {t.side} ${t.ticker}
+                              </span>
+                              <span className="text-slate-300">
+                                {Math.round(t.shares)} @ ${t.price.toFixed(2)}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </section>
-
-            {/* Right Desk on Desktop / Order 2 on Mobile: Charles Schwab-Style All-in-One Trade Ticket */}
-            <div className="order-2 lg:order-3 lg:col-span-4">
-              <SchwabTradeTicket
-                stocks={snapshot.stocks}
-                activeStock={activeStock}
-                onSelectTicker={(tk) => setSelectedTicker(tk)}
-                accountName={authUser ? authUser.displayName : profile.name}
-                cash={profile.cash}
-                myLong={myLong}
-                myShort={myShort}
-                bidPrice={orderBook.bids[0]?.price ?? +(activeStock.price * 0.999).toFixed(2)}
-                bidSize={orderBook.bids[0]?.size ?? 150}
-                askPrice={
-                  orderBook.asks[orderBook.asks.length - 1]?.price ??
-                  +(activeStock.price * 1.001).toFixed(2)
-                }
-                askSize={orderBook.asks[orderBook.asks.length - 1]?.size ?? 160}
-                orderMode={orderMode}
-                onChangeOrderMode={setOrderMode}
-                shareQty={shareQty}
-                onChangeShareQty={setShareQty}
-                leverage={leverage}
-                onChangeLeverage={setLeverage}
-                pendingOrders={pendingOrders}
-                onCancelPendingOrder={cancelPendingOrder}
-                onSubmitMarketOrder={executeStockOrder}
-                onSubmitConditionalOrder={submitConditionalOrder}
-              />
-            </div>
-            </div>
           </div>
         )}
 
