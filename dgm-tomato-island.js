@@ -3,7 +3,7 @@
 // STATION & PLAYABLE AMPHIBIOUS ISLAND INVASION MODE
 //  - Permanent 3D fortified city-island out across the ocean
 //    (center x=760, z=1420), clearly visible in the distance from
-//    Pepino Beach, Pepino Pier & USS Gherkin CVN-69!
+//    Pepino Beach, Pepino Pier & DNS Gherkin PCV-69!
 //  - Walkable, swimmable, drivable & flyable island terrain hooked into
 //    groundH (__dgmDeckH), Big Map (WMAPCV), Minimap & POIs; rocky cliff
 //    coast, a gentle north beachhead and rolling volcanic hills.
@@ -798,10 +798,10 @@ function initTomatoIsland() {
     <span id="dgm-inv-sec" style="display:flex;gap:4px;"></span>
     <span id="dgm-inv-cnt" style="color:#fde047;">0 HOSTILES</span>
     <button id="dgm-inv-tank" style="cursor:pointer;background:#14532d;color:#86efac;border:1px solid #4ade80;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🪖 Tank</button>
-    <button id="dgm-inv-ap" style="cursor:pointer;background:#14532d;color:#86efac;border:1px solid #4ade80;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🚁 Apache</button>
-    <button id="dgm-inv-f14" style="cursor:pointer;background:#1e3a8a;color:#93c5fd;border:1px solid #60a5fa;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🛩️ F-14D</button>
-    <button id="dgm-inv-b2" style="cursor:pointer;background:#312e81;color:#c7d2fe;border:1px solid #818cf8;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🖤 B-2</button>
-    <button id="dgm-inv-ddg" style="cursor:pointer;background:#0c4a6e;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🚢 DDG-42</button>
+    <button id="dgm-inv-ap" style="cursor:pointer;background:#14532d;color:#86efac;border:1px solid #4ade80;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🚁 Picklehawk</button>
+    <button id="dgm-inv-f14" style="cursor:pointer;background:#1e3a8a;color:#93c5fd;border:1px solid #60a5fa;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🛩️ PK-14D</button>
+    <button id="dgm-inv-b2" style="cursor:pointer;background:#312e81;color:#c7d2fe;border:1px solid #818cf8;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🖤 PB-2</button>
+    <button id="dgm-inv-ddg" style="cursor:pointer;background:#0c4a6e;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:2px 6px;font:700 10.5px inherit;">🚢 PD-42</button>
     <button id="dgm-inv-end" style="cursor:pointer;background:#991b1b;color:#fff;border:1px solid #f87171;border-radius:6px;padding:2px 7px;font:700 10.5px inherit;">✕ End</button>
   `;
   document.body.appendChild(invHud);
@@ -939,22 +939,22 @@ function initTomatoIsland() {
       const a = window.DGM_WARSHIPS.vehs.apache;
       a.x = 635; a.y = 48; a.z = 1040; a.h = 0; a.speed = 24;
       boardVehicle("apache");
-      toast("🚁 AH-64D PICKLE APACHE INBOUND ON TOMATOGRAD!", "gold");
+      toast("🚁 PH-64D PICKLEHAWK INBOUND ON TOMATOGRAD!", "gold");
     } else if (mode === "f14" && window.DGM_MIL && window.DGM_MIL.vehs && window.DGM_MIL.vehs.f14) {
       const f = window.DGM_MIL.vehs.f14;
       f.x = 520; f.y = 145; f.z = 820; f.h = 0.22; f.onGround = false; f.gear = 0; f.gearT = 0; f.vel.set(22, 0, 92); f.ammoMsl = 8; f.ammoGun = 900;
       boardVehicle("f14");
-      toast("🛩️ F-14D TOMCAT LINED UP ON TOMATO ISLAND!", "gold");
+      toast("🛩️ PK-14D DILLCAT LINED UP ON TOMATO ISLAND!", "gold");
     } else if (mode === "b2" && window.DGM_WARSHIPS && window.DGM_WARSHIPS.vehs.b2) {
       const b = window.DGM_WARSHIPS.vehs.b2;
       b.x = 760; b.y = 165; b.z = 920; b.h = 0; b.speed = 86; b.bombs = 18;
       boardVehicle("b2");
-      toast("🖤 B-2 SPIRIT STEALTH BOMBER ON BOMBING RUN OVER TOMATO ISLAND!", "gold");
+      toast("🖤 PB-2 SHADOW STEALTH BOMBER ON BOMBING RUN OVER TOMATO ISLAND!", "gold");
     } else if (mode === "destroyer" && window.DGM_WARSHIPS && window.DGM_WARSHIPS.vehs.destroyer) {
       const d = window.DGM_WARSHIPS.vehs.destroyer;
       d.x = 640; d.z = 995; d.h = 0.1; d.speed = 8;
       boardVehicle("destroyer");
-      toast("🚢 USS DILL BURKE ON SHORE-BOMBARDMENT STATION OFF TOMATO ISLAND!", "gold");
+      toast("🚢 DNS DILL BURKE ON SHORE-BOMBARDMENT STATION OFF TOMATO ISLAND!", "gold");
     }
     worldLoad();
   }
@@ -1054,7 +1054,7 @@ function initTomatoIsland() {
     }
   }
 
-  // Expose live combat targeting & hit hooks for F-14D, Tank, Apache, B-2, Destroyer & Battle!
+  // Expose live combat targeting & hit hooks for PK-14D, Tank, Picklehawk, PB-2, Destroyer & Battle!
   window.__dgmIslandTargets = () => {
     const out = [];
     if (!REACTOR_STATE.melted) {

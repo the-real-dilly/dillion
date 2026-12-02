@@ -10,6 +10,9 @@
 //  4. Unstoppable 8-Car GTA V Freight Train Loop (Brine Rail)
 // =====================================================================
 
+// realistic DNS Gherkin visuals (built around the unchanged deck collision below)
+const SC_MOD = await import("./dgm-supercarrier.js" + new URL(import.meta.url).search).catch((e) => { console.warn("[dgm-setpieces] supercarrier module", e); return null; });
+
 function initSetpieces() {
   const C = window.DGM_CORE;
   if (!C || window.__dgmSetpiecesReady) return;
@@ -55,6 +58,15 @@ function initSetpieces() {
     carrierRoot.add(carrierPivot);
     scene.add(carrierRoot);
     CARRIER.root = carrierRoot;
+    let scOK = false;
+    if (SC_MOD) {
+      try {
+        const sc = SC_MOD.buildSupercarrier(C, CARRIER, carrierPivot);
+        Object.assign(CARRIER, { radar: sc.radar, radar2: sc.radar2, awacs: sc.awacs, flag: sc.flag, visual: sc });
+        scOK = true;
+      } catch (e) { console.warn("[dgm-setpieces] supercarrier build failed, using legacy model", e); }
+    }
+    if (!scOK) { // legacy box-model carrier (fallback)
     const parts = [], mParts = [];
     const pb = (x, y, z, w, h, d, col, ry = 0, rx = 0, rz = 0, t = parts) => t.push([G.box, MX(x, y, z, rx, ry, rz, w, h, d), col]);
     const pc = (x, y, z, r, h, col, rx = 0, ry = 0, rz = 0, t = parts) => t.push([G.cyl, MX(x, y, z, rx, ry, rz, r, h, r), col]);
@@ -308,6 +320,7 @@ function initSetpieces() {
 
     const m1 = new THREE.Mesh(merge(parts), deckMat); m1.castShadow = true; m1.receiveShadow = true; m1.matrixAutoUpdate = false; m1.updateMatrix(); carrierPivot.add(m1);
     const m2 = new THREE.Mesh(merge(mParts), metalMat); m2.castShadow = true; m2.receiveShadow = true; m2.matrixAutoUpdate = false; m2.updateMatrix(); carrierPivot.add(m2);
+    } // end legacy carrier
   }
 
   // ===================================================================
@@ -1227,8 +1240,9 @@ function initSetpieces() {
       // Carrier deck navigation beacons, optical IFLOLS meatball glow & masthead strobes
       dynGlow.add(CARRIER.x - 122, CARRIER.deckY + 1.2, CARRIER.z - 25, 0.2, 1.0, 0.45, 3.8, 0.85);
       dynGlow.add(CARRIER.x + 120, CARRIER.deckY + 1.2, CARRIER.z - 25, 1.0, 0.25, 0.2, 3.8, 0.85);
-      dynGlow.add(CARRIER.x - 60, CARRIER.deckY + 2.4, CARRIER.z - 26.5, 1.0, 0.55, 0.12, 4.2, 0.92); // optical meatball glow!
-      dynGlow.add(CARRIER.x - 27, CARRIER.deckY + 39.2, CARRIER.z + 23.1, 1.0, 0.15, 0.12, 4.8, 0.92);
+      const sv = !!CARRIER.visual;
+      dynGlow.add(CARRIER.x - 60, CARRIER.deckY + (sv ? 3.0 : 2.4), CARRIER.z + (sv ? -28.7 : -26.5), 1.0, 0.55, 0.12, 4.2, 0.92); // optical meatball glow!
+      dynGlow.add(CARRIER.x + (sv ? -16 : -27), CARRIER.deckY + 39.2, CARRIER.z + (sv ? 22.5 : 23.1), 1.0, 0.15, 0.12, 4.8, 0.92);
       dynGlow.add(CARRIER.x - 129, 1.2, CARRIER.z + 14, 0.2, 0.95, 0.55, 4.2, 0.85); // stern swim-up dock beacon!
     }
     for (const bp of BASE_PADS) if (bp.pad && bp.pad.userData.ring) bp.pad.userData.ring.rotation.z += dt * 1.2;
