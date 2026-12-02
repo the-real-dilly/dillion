@@ -97,7 +97,7 @@ export class RustMultiplayerClient {
               }
               break;
             case 'error':
-              this.cb.onError(msg.message || 'Server error');
+              this.cb.onError(msg.message || 'Dilly Cloud error');
               break;
             default:
               break;
@@ -108,7 +108,7 @@ export class RustMultiplayerClient {
       };
 
       ws.onerror = () => {
-        this.cb.onError('Could not connect to Rust server at ' + url);
+        this.cb.onError('Could not connect to Dilly Cloud right now.');
       };
 
       ws.onclose = () => {
@@ -121,7 +121,7 @@ export class RustMultiplayerClient {
       };
     } catch {
       this.cb.onStatus('disconnected');
-      this.cb.onError('Invalid WebSocket server URL');
+      this.cb.onError('Could not connect to Dilly Cloud.');
     }
   }
 

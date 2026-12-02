@@ -117,7 +117,7 @@ export class MultiplayerClient {
         if (!settled) {
           settled = true;
           clearTimeout(timeout);
-          reject(new Error('Could not reach DillyVerse server at ' + url));
+          reject(new Error('Could not connect to Dilly Cloud right now.'));
         }
       };
       this.ws.onclose = () => {

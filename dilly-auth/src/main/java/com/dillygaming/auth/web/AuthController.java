@@ -62,7 +62,7 @@ public class AuthController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("ok", true);
         body.put("service", "dilly-auth");
-        body.put("engine", "spring-boot");
+        body.put("platform", "dilly-cloud");
         body.put("users", userRepo.count());
         body.put("cloudSaves", saveRepo.count());
         body.put("supportedGames", gameCatalog.activeGameIds());

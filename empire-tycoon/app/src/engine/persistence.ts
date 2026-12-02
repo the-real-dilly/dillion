@@ -113,7 +113,14 @@ export function migrateAndSanitizeSave(raw: unknown, now = Date.now()): SaveFile
           ? src.multiplayerName.slice(0, 28)
           : base.multiplayerName,
       multiplayerServerUrl:
-        typeof src.multiplayerServerUrl === 'string' && src.multiplayerServerUrl.trim()
+        typeof src.multiplayerServerUrl === 'string' &&
+        src.multiplayerServerUrl.trim() &&
+        !(
+          typeof window !== 'undefined' &&
+          window.location.hostname !== 'localhost' &&
+          window.location.hostname !== '127.0.0.1' &&
+          /^ws:\/\/(localhost|127\.0\.0\.1)/i.test(src.multiplayerServerUrl.trim())
+        )
           ? src.multiplayerServerUrl.trim()
           : base.multiplayerServerUrl,
       unlockedDistricts:

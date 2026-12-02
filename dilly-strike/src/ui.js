@@ -327,7 +327,7 @@ function bindAgentSelect() {
 const FIRST_TO = 7, ELIMS = 5, BUY_MS = 12000;
 const R = { on: false, round: 1, ct: 0, t: 0, k0: 0, d0: 0, kStart: 0, dStart: 0, mvps: 0, earned: 0, buyUntil: 0, ending: false, lastSec: 115, wasIn: false, hs: 0, fb: 0, fbDone: false, hist: [] };
 const timerSecs = () => { const m = /(\d+):(\d+)/.exec(($('round-timer') || {}).textContent || ''); return m ? (+m[1]) * 60 + (+m[2]) : 115; };
-function isOnline() { return /RUST/i.test(($('sc-mode') || {}).textContent || '') || !!(DS() && DS().ranked && DS().ranked.active()); } // RANKED: server runs the rounds
+function isOnline() { return /DILLY CLOUD/i.test(($('sc-mode') || {}).textContent || '') || !!(DS() && DS().ranked && DS().ranked.active()); } // RANKED: server runs the rounds
 function startRounds() {
   const E = ENG(); if (!E) return;
   Object.assign(R, { on: true, round: 1, ct: 0, t: 0, k0: E.me.kills, d0: E.me.deaths, kStart: E.me.kills, dStart: E.me.deaths, mvps: 0, earned: 0, buyUntil: performance.now() + BUY_MS + 2400, ending: false, lastSec: 115, fb: 0, fbDone: false, hist: [] });

@@ -149,7 +149,7 @@ export function createInitialState(now = Date.now()): SaveFile {
       typeof window !== 'undefined' &&
       (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         ? 'ws://127.0.0.1:8086'
-        : 'ws://localhost:8086',
+        : 'wss://apibuild.dillonmay.com/tycoon',
     unlockedDistricts: ['main_street'],
     landmarks: [],
     corporate: {

@@ -562,7 +562,7 @@ export default function App() {
                     SPQR Colosseum
                   </div>
                   <div className="font-roman text-base font-black text-amber-100">
-                    {battleMode === 'pvp' ? 'Rust 1v1 PvP' : 'Roman Campaign'}
+                    {battleMode === 'pvp' ? 'Dilly Cloud 1v1' : 'Roman Campaign'}
                   </div>
                 </div>
                 <span className="text-2xl">🏛️</span>
@@ -790,7 +790,7 @@ export default function App() {
           <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="imperial-panel rounded-3xl max-w-md w-full p-6 text-center space-y-5 border-2 border-amber-400/70">
               <div className="text-xs uppercase tracking-[0.25em] font-black text-amber-400">
-                {summary.mode === 'pvp' ? 'Rust Multiplayer Duel Complete' : 'Colosseum Skirmish Complete'}
+                {summary.mode === 'pvp' ? 'Online Multiplayer Duel Complete' : 'Colosseum Skirmish Complete'}
               </div>
               <h2
                 className={`font-roman text-3xl font-black tracking-wide ${
@@ -907,7 +907,7 @@ export default function App() {
                 IMPERIUM ROYALE
               </h1>
               <div className="text-[10px] uppercase tracking-[0.2em] text-amber-300/70 hidden sm:block">
-                Clash of Rome · Single-Player &amp; Rust PvP
+                Clash of Rome · Single-Player &amp; Online PvP
               </div>
             </div>
           </div>
@@ -951,7 +951,7 @@ export default function App() {
             [
               ['arena', '⚔️ Battle Arena'],
               ['deck', '🃏 Face Cards & Deck'],
-              ['multiplayer', `🌐 Rust PvP${netStatus !== 'disconnected' ? ' ●' : ''}`],
+              ['multiplayer', `🌐 Online PvP${netStatus !== 'disconnected' ? ' ●' : ''}`],
               ['ranks', '🏆 Trophy Road'],
             ] as const
           ).map(([id, label]) => (
@@ -992,7 +992,7 @@ export default function App() {
                     </span>
                   </h2>
                   <p className="text-sm text-amber-100/80 max-w-xl leading-relaxed">
-                    Deploy Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire across the twin bridges of the Tiber River. Battle tactical Roman AI Legates solo or duel players live on our authoritative Rust WebSocket backend.
+                    Deploy Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire across the twin bridges of the Tiber River. Battle tactical Roman AI Legates solo or duel players live on Dilly Cloud.
                   </p>
                   <div className="flex flex-wrap gap-2.5 pt-1">
                     <button
@@ -1007,7 +1007,7 @@ export default function App() {
                       onClick={() => setTab('multiplayer')}
                       className="px-5 py-3 rounded-2xl bg-emerald-600/90 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg transition cursor-pointer"
                     >
-                      🌐 Rust 1v1 Multiplayer
+                      🌐 Online 1v1 Multiplayer
                     </button>
                     <button
                       type="button"
@@ -1122,7 +1122,6 @@ export default function App() {
         {tab === 'multiplayer' && (
           <MultiplayerLobby
             profile={profile}
-            serverUrl={profile.serverUrl}
             netStatus={netStatus}
             netDetail={netDetail}
             netError={netError}
@@ -1130,7 +1129,6 @@ export default function App() {
             pingMs={pingMs}
             roomCode={roomCode}
             leaderboard={leaderboard}
-            onServerUrlChange={(url) => setProfile((p) => ({ ...p, serverUrl: url }))}
             onPlayerNameChange={(name) => setProfile((p) => ({ ...p, name }))}
             onConnect={() => clientRef.current?.connect(profile.serverUrl)}
             onDisconnect={() => clientRef.current?.disconnect()}
@@ -1149,7 +1147,7 @@ export default function App() {
                   Imperial Trophy Road
                 </h2>
                 <p className="text-xs text-amber-100/70">
-                  Rise from a humble Legionary to Caesar Imperator across Single-Player and Rust PvP matches.
+                  Rise from a humble Legionary to Caesar Imperator across Single-Player and Online PvP matches.
                 </p>
               </div>
               <div className="px-4 py-2 rounded-xl bg-black/45 border border-amber-400/45 text-center">

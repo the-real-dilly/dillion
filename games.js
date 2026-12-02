@@ -10,11 +10,11 @@ const bestOf = (H, k) => H.store.get("games", {})[k];
 V.games = H => {
   const g = [
     ["dillyexchange", "Dilly Exchange (DX) — Stock Market", "FLAGSHIP · Live Global Stock Exchange & DillyCast Prediction Arena — Trade #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) & #3 Dilly Deli ($DELI), watch DX-TV Fake Press Conferences, bet YES/NO contracts & buy shares in live Empire Tycoon players.", "📈", "dilly-exchange/index.html", "FLAGSHIP"],
-    ["dgm", "Dilly Gone Mad", "FLAGSHIP · Cinematic 3D open-world action across Los Pepinos & Tomato Island — supercars, jets, aircraft carrier, war train, submarine, story campaign & Rust multiplayer.", "🎬", "dilly-gone-mad.html#play", "FLAGSHIP"],
-    ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Rust Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html", "CLOUD"],
-    ["imperiumroyale", "Imperium Royale", "Clash Royale of Rome — 16 illustrated Roman Face Cards, twin-bridge Colosseum arena, tactical AI Legates & authoritative Rust WebSocket 1v1 PvP.", "⚔️", "rome-royale/index.html"],
+    ["dgm", "Dilly Gone Mad", "FLAGSHIP · Cinematic 3D open-world action across Los Pepinos & Tomato Island — supercars, jets, aircraft carrier, war train, submarine, story campaign & Dilly Cloud multiplayer.", "🎬", "dilly-gone-mad.html#play", "FLAGSHIP"],
+    ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Dilly Cloud Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html", "CLOUD"],
+    ["imperiumroyale", "Imperium Royale", "Clash Royale of Rome — 16 illustrated Roman Face Cards, twin-bridge Colosseum arena, tactical AI Legates & live 1v1 PvP on Dilly Cloud.", "⚔️", "rome-royale/index.html"],
     ["lastzone", "Dillion: Last Zone", "3D Battle Royale (Solo & Trios) — 12 guns, vehicles, Buy Stations, Contracts, UAVs, Airstrikes & The Pit 1v1.", "🪂", "last-zone.html"],
-    ["dillystrike", "Dilly Strike", "CS:GO + Valorant-style 3D tactical FPS with buy menu, abilities, tactical bots & Rust WebSocket multiplayer.", "🎯", "dilly-strike/index.html"],
+    ["dillystrike", "Dilly Strike", "CS:GO + Valorant-style 3D tactical FPS with buy menu, abilities, tactical bots & live Dilly Cloud multiplayer.", "🎯", "dilly-strike/index.html"],
     ["dillyverse", "DillyVerse", "Build. Explore. Survive. — 3D voxel sandbox survival, crafting, biomes, caves, creatures & multiplayer.", "🧊", "dillyverse/index.html"],
     ["dillyfortress", "Dilly Fortress", "Tactical tower defense — 3 maps, 6 upgradeable turrets, commander abilities, boss waves & endless mode.", "🏰", "dilly-fortress/index.html"],
     ["dilly", "Dilly Goes Wild", "Steal cars, bonk for cash, outrun the cops. A top-down city romp starring Dilly the pickle.", "🥒", "dilly-goes-wild.html#play"],

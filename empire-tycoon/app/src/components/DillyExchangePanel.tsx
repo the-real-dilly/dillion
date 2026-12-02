@@ -17,7 +17,6 @@ import { emitFxFromElement } from './FxLayer';
 export const DillyExchangePanel: React.FC = () => {
   const game = useGameStore((s) => s.game);
   const dx = useDillyExchangeBridge();
-  const [urlInput, setUrlInput] = useState(dx.serverUrl);
   const [kalshiStake, setKalshiStake] = useState(500);
 
   const cash = D(game.cash);
@@ -25,7 +24,7 @@ export const DillyExchangePanel: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Header + Dedicated Rust Exchange Server Connector */}
+      {/* Header + Dilly Cloud Live Exchange Connector */}
       <section className="panel-surface rounded-2xl p-5 space-y-4 border border-amber-500/30">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -40,7 +39,7 @@ export const DillyExchangePanel: React.FC = () => {
               </h1>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Trade the world&apos;s top corporations (<b>#1 Dilly AI</b>, <b>#2 Dilly Gaming</b>, <b>#3 Dilly Deli</b>), watch live <b>Fake Press Conferences</b>, bet <b>DillyCast YES/NO</b> contracts, and automatically IPO-list your Empire Tycoon company so Dilly Exchange traders can invest in you!
+              Trade the world&apos;s top corporations (<b>#1 Dilly AI</b>, <b>#2 Dilly Gaming</b>, <b>#3 Dilly Deli</b>), watch live <b>Fake Press Conferences</b>, bet <b>DillyCast YES/NO</b> contracts, and automatically IPO-list your Empire Tycoon company on Dilly Cloud so traders can invest in you!
             </p>
           </div>
           <a
@@ -54,18 +53,23 @@ export const DillyExchangePanel: React.FC = () => {
           </a>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-          <div className="md:col-span-6">
-            <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-              Dedicated Dilly Exchange Rust Server URL (Port 8087)
-            </label>
-            <input
-              type="text"
-              id="et-dx-url"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-base sm:text-sm text-white"
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+          <div className="md:col-span-6 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                connected ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400'
+              }`}
             />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white">
+                {connected ? `Dilly Cloud Live · ${dx.online} Traders Online` : 'Powered by Dilly Cloud'}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {connected
+                  ? 'Your Empire Tycoon company is IPO-listed live on the global tape.'
+                  : 'Connect to sync live global quotes & list your Empire IPO.'}
+              </div>
+            </div>
           </div>
           <div className="grid grid-cols-2 md:contents gap-2">
           <div className="md:col-span-3 flex items-end">
@@ -81,10 +85,10 @@ export const DillyExchangePanel: React.FC = () => {
               <button
                 type="button"
                 id="btn-et-dx-connect"
-                onClick={() => dx.connectRust(urlInput)}
+                onClick={() => dx.connectRust()}
                 className="btn-emerald w-full py-2.5 sm:py-2 rounded-xl text-xs font-extrabold cursor-pointer min-h-[42px]"
               >
-                Connect Rust DX
+                Connect to Dilly Cloud
               </button>
             )}
           </div>

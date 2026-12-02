@@ -70,11 +70,11 @@ views.home = () => {
     <div class="dg-stats">
       <div><strong>2</strong><span>Flagship Titles</span></div>
       <div><strong>9</strong><span>Total Studio Worlds</span></div>
-      <div><strong>Dilly ID</strong><span>Multi-Device Cloud</span></div>
+      <div><strong>Dilly ID</strong><span>Dilly Cloud</span></div>
       <div><strong>0 MB</strong><span>Instant Play</span></div>
     </div>
     <div style="margin-top:16px;padding:10px 14px;border-radius:12px;background:rgba(16,185,129,0.10);border:1px solid rgba(52,211,153,0.32);font-size:13px;line-height:1.45;max-width:760px;margin-inline:auto;color:#d1fae5">
-      <strong>☁️ Dilly ID Multi-Device Accounts (Spring Boot Cloud):</strong> Sign in once to sync your <strong>Empire Tycoon</strong> empire &amp; <strong>Dilly Exchange (DX)</strong> portfolio across phones, tablets &amp; desktop. <span style="color:#fcd34d;font-weight:700">Other Dilly Gaming titles — Coming Soon!</span>
+      <strong>☁️ Dilly ID Multi-Device Accounts (Dilly Cloud):</strong> Sign in once to sync your <strong>Empire Tycoon</strong> empire &amp; <strong>Dilly Exchange (DX)</strong> portfolio across phones, tablets &amp; desktop — powered by Dilly Cloud. <span style="color:#fcd34d;font-weight:700">Other Dilly Gaming titles — Coming Soon!</span>
     </div>
   </section>
 
@@ -91,12 +91,12 @@ views.home = () => {
       <article class="dg-game featured">
         <a class="dg-shot" href="dilly-exchange/index.html">
           <img src="img/dilly-exchange.jpg" width="1280" height="720" alt="Dilly Exchange live stock market, DillyCast prediction arena, and DX-TV press conferences">
-          <span class="dg-badge gold">★ FLAGSHIP #1 · STOCK MARKET · DILLYCAST · MULTI-DEVICE CLOUD</span>
+          <span class="dg-badge gold">★ FLAGSHIP #1 · STOCK MARKET · DILLYCAST · DILLY CLOUD</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">FLAGSHIP STOCK MARKET · #1 Dilly AI ($DLAI) · #2 Dilly Gaming ($DLYG) · #3 Dilly Deli ($DELI) · DillyCast</div>
           <h3>DILLY EXCHANGE (DX)</h3>
-          <p>Our flagship real-time stock exchange &amp; prediction market. Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO contracts, buy into live Empire Tycoon IPOs, and sync your portfolio across mobile &amp; desktop with Dilly ID.</p>
+          <p>Our flagship real-time stock exchange &amp; prediction market on Dilly Cloud. Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO contracts, buy into live Empire Tycoon IPOs, and sync your portfolio across mobile &amp; desktop with Dilly ID.</p>
           <div class="dg-actions">
             <a class="btn big" href="dilly-exchange/index.html">📈 Launch Stock Market</a>
             <a class="btn ghost small" href="empire-tycoon/index.html">🏛️ Open Empire Tycoon</a>
@@ -110,9 +110,9 @@ views.home = () => {
           <span class="dg-badge gold">★ FLAGSHIP #2 · 3D OPEN-WORLD ACTION · STORY + MULTIPLAYER</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">FLAGSHIP 3D OPEN WORLD · Los Pepinos &amp; Tomato Island · Jets, Carrier, War Train &amp; Rust MP</div>
+          <div class="dg-meta">FLAGSHIP 3D OPEN WORLD · Los Pepinos &amp; Tomato Island · Jets, Carrier, War Train &amp; Online MP</div>
           <h3>DILLY GONE MAD</h3>
-          <p>Our flagship cinematic 3D open-world sandbox across sunset-lit Los Pepinos and fortified Tomato Island. Steal supercars, launch F-14s &amp; F-22s off the aircraft carrier, commandeer the armored war train and stealth submarine, survive the Tomato Island nuclear story campaign, and play live with friends via the Rust multiplayer server.</p>
+          <p>Our flagship cinematic 3D open-world sandbox across sunset-lit Los Pepinos and fortified Tomato Island. Steal supercars, launch F-14s &amp; F-22s off the aircraft carrier, commandeer the armored war train and stealth submarine, survive the Tomato Island nuclear story campaign, and play live with friends on Dilly Cloud.</p>
           <div class="dg-actions">
             <a class="btn big" href="dilly-gone-mad.html#play">▶ Play Dilly Gone Mad</a>
             <a class="btn ghost small" href="dilly-gone-mad.html#trailer">🎬 Watch Trailer</a>
@@ -135,12 +135,12 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="empire-tycoon/index.html">
           <img src="img/empire-tycoon.jpg" width="1280" height="720" loading="lazy" alt="Empire Tycoon 3D idle business simulator">
-          <span class="dg-badge">3D IDLE BUSINESS SIM · DILLY ID CLOUD</span>
+          <span class="dg-badge">3D IDLE BUSINESS SIM · DILLY CLOUD</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">3D Evolving City · Rust Multiplayer · Dilly Exchange IPOs · Multi-Device Sync</div>
+          <div class="dg-meta">3D Evolving City · Online Multiplayer · Dilly Exchange IPOs · Multi-Device Sync</div>
           <h3>EMPIRE TYCOON</h3>
-          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a Three.js 3D metropolis rise across 8 districts, gild franchises ×7.77 in the Empire Points Vault, auto-IPO live onto Dilly Exchange, and seamlessly continue your empire across mobile &amp; desktop with Dilly ID.</p>
+          <p>Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a 3D metropolis rise across 8 districts, gild franchises ×7.77 in the Empire Points Vault, auto-IPO live onto Dilly Exchange, and seamlessly continue your empire across mobile &amp; desktop on Dilly Cloud.</p>
           <div class="dg-actions">
             <a class="btn" href="empire-tycoon/index.html">▶ Play Now</a>
           </div>
@@ -150,12 +150,12 @@ views.home = () => {
       <article class="dg-game">
         <a class="dg-shot" href="rome-royale/index.html">
           <img src="img/rome-royale.jpg" width="1280" height="720" loading="lazy" alt="Imperium Royale Roman Clash card arena game">
-          <span class="dg-badge">CLASH OF ROME · RUST PvP</span>
+          <span class="dg-badge">CLASH OF ROME · ONLINE PvP</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">16 Illustrated Roman Face Cards · Single-Player AI &amp; Authoritative Rust WebSocket 1v1</div>
+          <div class="dg-meta">16 Illustrated Roman Face Cards · Single-Player AI &amp; Live 1v1 Multiplayer</div>
           <h3>IMPERIUM ROYALE</h3>
-          <p>Build your 8-card Roman battle deck with Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire. Fight across the twin Tiber River bridges against tactical Roman Legates solo or duel live players on a 20Hz pure-Rust backend.</p>
+          <p>Build your 8-card Roman battle deck with Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire. Fight across the twin Tiber River bridges against tactical Roman Legates solo or duel live players on Dilly Cloud.</p>
           <div class="dg-actions">
             <a class="btn" href="rome-royale/index.html">▶ Play Now</a>
           </div>
@@ -168,9 +168,9 @@ views.home = () => {
           <span class="dg-badge">3D TACTICAL FPS</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">CS:GO + Valorant Style · Rust WebSocket Multiplayer</div>
+          <div class="dg-meta">CS:GO + Valorant Style · Live Online Multiplayer</div>
           <h3>DILLY STRIKE</h3>
-          <p>Competitive 3D tactical shooter on Dustline Citadel. Buy Vandals, Phantoms &amp; scoped Operators, deploy Flashbangs, Smokes &amp; Dashes, and battle Tactical Bots or live players on the Rust backend.</p>
+          <p>Competitive 3D tactical shooter on Dustline Citadel. Buy Vandals, Phantoms &amp; scoped Operators, deploy Flashbangs, Smokes &amp; Dashes, and battle Tactical Bots or live players on Dilly Cloud.</p>
           <div class="dg-actions">
             <a class="btn" href="dilly-strike/index.html">▶ Play Now</a>
             <a class="btn ghost small" href="dilly-strike/index.html#trailer">🎬 Trailer</a>
@@ -184,9 +184,9 @@ views.home = () => {
           <span class="dg-badge">3D SANDBOX</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">Voxel Survival · Creative · Rust Multiplayer</div>
+          <div class="dg-meta">Voxel Survival · Creative · Online Multiplayer</div>
           <h3>DILLYVERSE</h3>
-          <p>Build. Explore. Survive. Infinite chunk-based 3D worlds with 5 biomes, 3D caves, ores, 3×3 crafting, furnaces, creatures, IndexedDB saves, and an authoritative Rust WebSocket backend.</p>
+          <p>Build. Explore. Survive. Infinite chunk-based 3D worlds with 5 biomes, 3D caves, ores, 3×3 crafting, furnaces, creatures, persistent worlds, and live multiplayer powered by Dilly Cloud.</p>
           <div class="dg-actions">
             <a class="btn" href="dillyverse/index.html">▶ Play Now</a>
           </div>

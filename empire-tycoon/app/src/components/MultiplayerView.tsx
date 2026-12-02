@@ -35,7 +35,6 @@ export const MultiplayerView: React.FC = () => {
   const mp = useMultiplayerStore();
 
   const [nameInput, setNameInput] = useState(game.multiplayerName || game.corporate.companyName || 'Apex Mogul');
-  const [urlInput, setUrlInput] = useState(game.multiplayerServerUrl || 'ws://127.0.0.1:8086');
   const [joinCode, setJoinCode] = useState('');
   const [chatText, setChatText] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -46,8 +45,8 @@ export const MultiplayerView: React.FC = () => {
   const suitBadge = (id?: string) => (id && EXECUTIVE_SUIT_BY_ID[id]?.badge) || '🏢';
 
   const handleSaveAndConnect = () => {
-    setMultiplayerProfile(nameInput, urlInput);
-    mp.connectRust(urlInput);
+    setMultiplayerProfile(nameInput, game.multiplayerServerUrl);
+    mp.connectRust();
   };
 
   const handleCopyCode = () => {
@@ -77,7 +76,7 @@ export const MultiplayerView: React.FC = () => {
               </h1>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Team up in Private Syndicate Rooms for <b>+15% Synergy per partner</b>, pool Co-op Mega-Projects, race in 2-min Capitalist Sprints, trade a shared real-time Stock Exchange, wire Cash Gifts, and trigger Room-Wide EP Bull Surges!
+              Powered by <b>Dilly Cloud</b> — team up in Private Syndicate Rooms for <b>+15% Synergy per partner</b>, pool Co-op Mega-Projects, race in 2-min Capitalist Sprints, trade a shared real-time Stock Exchange, wire Cash Gifts, and trigger Room-Wide EP Bull Surges!
             </p>
           </div>
 
@@ -85,7 +84,7 @@ export const MultiplayerView: React.FC = () => {
             {connected && (
               <>
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold">
-                  ● {mp.onlineTotal} Online ({mp.transport === 'rust' ? 'Rust WS' : 'Local Tabs'})
+                  ● {mp.onlineTotal} Online ({mp.transport === 'rust' ? 'Dilly Cloud' : 'Local Tabs'})
                 </span>
                 {mp.pingMs !== null && (
                   <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">
@@ -103,9 +102,9 @@ export const MultiplayerView: React.FC = () => {
           </div>
         </div>
 
-        {/* Profile + Server Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-3">
+        {/* Profile + Dilly Cloud Controls */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div className="md:col-span-5">
             <label className="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">
               Mogul Callsign
             </label>
@@ -116,24 +115,21 @@ export const MultiplayerView: React.FC = () => {
               value={nameInput}
               onChange={(e) => {
                 setNameInput(e.target.value);
-                setMultiplayerProfile(e.target.value, urlInput);
+                setMultiplayerProfile(e.target.value, game.multiplayerServerUrl);
               }}
               className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-base sm:text-sm text-white focus:outline-none focus:border-emerald-400"
             />
           </div>
 
-          <div className="md:col-span-5">
-            <label className="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">
-              Rust Multiplayer Server URL
-            </label>
-            <input
-              type="text"
-              id="mp-url-input"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="ws://127.0.0.1:8086"
-              className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950/90 border border-slate-700 font-mono-num text-base sm:text-sm text-slate-100 focus:outline-none focus:border-emerald-400"
+          <div className="md:col-span-3 flex items-center gap-2 px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950/75 border border-slate-800 text-xs text-slate-300">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                connected ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-slate-500'
+              }`}
             />
+            <span className="font-semibold truncate">
+              {connected ? 'Dilly Cloud Live' : 'Dilly Cloud Ready'}
+            </span>
           </div>
 
           <div className="md:col-span-4 flex items-end gap-2">
@@ -142,7 +138,7 @@ export const MultiplayerView: React.FC = () => {
                 type="button"
                 id="btn-mp-disconnect"
                 onClick={() => mp.disconnect()}
-                className="flex-1 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer"
+                className="flex-1 py-2.5 sm:py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer"
               >
                 Disconnect
               </button>
@@ -152,19 +148,19 @@ export const MultiplayerView: React.FC = () => {
                   type="button"
                   id="btn-mp-connect"
                   onClick={handleSaveAndConnect}
-                  className="btn-emerald flex-1 py-2 rounded-xl text-xs font-extrabold cursor-pointer"
+                  className="btn-emerald flex-1 py-2.5 sm:py-2 rounded-xl text-xs font-extrabold cursor-pointer"
                 >
-                  {mp.status === 'connecting' ? 'Connecting…' : 'Connect Rust WS'}
+                  {mp.status === 'connecting' ? 'Connecting…' : 'Connect to Dilly Cloud'}
                 </button>
                 <button
                   type="button"
                   id="btn-mp-local"
                   onClick={() => {
-                    setMultiplayerProfile(nameInput, urlInput);
+                    setMultiplayerProfile(nameInput, game.multiplayerServerUrl);
                     mp.connectLocalTabs();
                   }}
-                  title="Play live across multiple browser tabs without a server"
-                  className="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
+                  title="Play live across multiple browser tabs on this device"
+                  className="px-3 py-2.5 sm:py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
                 >
                   <Radio className="w-3.5 h-3.5" />
                   <span>Multi-Tab</span>
@@ -388,7 +384,7 @@ export const MultiplayerView: React.FC = () => {
               <span>Shared Live Wall Street Exchange</span>
             </h2>
             <p className="text-xs text-slate-400">
-              Every connected player trades on the SAME live Rust order book — your buys lift the price for everyone, and your sells move the market down!
+              Every connected player trades on the same live Dilly Cloud order book — your buys lift the price for everyone, and your sells move the market down!
             </p>
           </div>
           <span className="text-xs font-mono-num text-emerald-300">
@@ -495,7 +491,7 @@ export const MultiplayerView: React.FC = () => {
         </div>
       </section>
 
-      {/* Bottom Split: Live Syndicate Members + Chat | Global Tycoon Leaderboard + Local Rust Info */}
+      {/* Bottom Split: Live Syndicate Members + Chat | Global Tycoon Leaderboard + Dilly Cloud Info */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Active Room Partners & Wire Cash Gifts */}
         <div className="lg:col-span-5 panel-surface rounded-2xl p-4 space-y-3">
@@ -506,7 +502,7 @@ export const MultiplayerView: React.FC = () => {
 
           {mp.members.length === 0 ? (
             <p className="text-xs text-slate-400">
-              Connect to the Rust server (or Local Multi-Tab Mode) to see live tycoon partners and wire Capital Grants!
+              Connect to Dilly Cloud (or Local Multi-Tab Mode) to see live tycoon partners and wire Capital Grants!
             </p>
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -619,7 +615,7 @@ export const MultiplayerView: React.FC = () => {
           </div>
         </div>
 
-        {/* Global Tycoon Leaderboard + Rust Backend Launch Card */}
+        {/* Global Tycoon Leaderboard + Dilly Cloud Network Card */}
         <div className="lg:col-span-7 space-y-4">
           <div className="panel-surface rounded-2xl p-4 space-y-3">
             <h3 className="font-display font-bold text-base text-white flex items-center gap-2">
@@ -628,7 +624,7 @@ export const MultiplayerView: React.FC = () => {
             </h3>
             {mp.leaderboard.length === 0 ? (
               <p className="text-xs text-slate-400">
-                Connect to the Rust server to sync live worldwide Valuation &amp; Dynasty rankings.
+                Connect to Dilly Cloud to sync live worldwide Valuation &amp; Dynasty rankings.
               </p>
             ) : (
               <div className="space-y-1.5">
@@ -655,19 +651,12 @@ export const MultiplayerView: React.FC = () => {
             )}
           </div>
 
-          <div className="panel-surface rounded-2xl p-4 space-y-2">
-            <h3 className="font-display font-bold text-sm text-amber-200">
-              Host the Zero-Dependency Rust Multiplayer Server
+          <div className="panel-surface rounded-2xl p-4 space-y-2 border border-sky-500/20">
+            <h3 className="font-display font-bold text-sm text-sky-300">
+              ☁️ Powered by Dilly Cloud
             </h3>
-            <p className="text-xs text-slate-400">
-              Compiles in seconds with zero external Cargo crates and serves WebSockets + HTTP leaderboard on port 8086:
-            </p>
-            <pre className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono-num text-[11px] text-emerald-300 overflow-x-auto">
-{`cd empire-tycoon/server
-cargo run --release -- 8086`}
-            </pre>
-            <p className="text-[11px] text-slate-400">
-              Tip: Pass <code className="text-amber-300">?ws=ws://your-server:8086</code> in the URL to auto-connect friends straight into multiplayer!
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Live Syndicate rooms, real-time Wall Street order books, Co-op Mega-Projects, Capitalist Sprints, and worldwide Valuation leaderboards run on <b>Dilly Cloud</b>. Share your Syndicate room code with friends to stack +15% Partner Synergy!
             </p>
           </div>
         </div>

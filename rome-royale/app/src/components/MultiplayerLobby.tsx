@@ -4,7 +4,6 @@ import type { NetStatus } from '../net/rustClient';
 
 interface MultiplayerLobbyProps {
   profile: PlayerProfile;
-  serverUrl: string;
   netStatus: NetStatus;
   netDetail: string;
   netError: string | null;
@@ -12,7 +11,6 @@ interface MultiplayerLobbyProps {
   pingMs: number | null;
   roomCode: string | null;
   leaderboard: LeaderEntry[];
-  onServerUrlChange: (url: string) => void;
   onPlayerNameChange: (name: string) => void;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -24,7 +22,6 @@ interface MultiplayerLobbyProps {
 
 export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   profile,
-  serverUrl,
   netStatus,
   netDetail,
   netError,
@@ -32,7 +29,6 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   pingMs,
   roomCode,
   leaderboard,
-  onServerUrlChange,
   onPlayerNameChange,
   onConnect,
   onDisconnect,
@@ -53,18 +49,18 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 space-y-5">
-      {/* Rust Authoritative Server Connection Header */}
+      {/* Dilly Cloud Arena Connection Header */}
       <section className="imperial-panel rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <span className={`w-2.5 h-2.5 rounded-full ${statusColor}`} />
               <h2 className="font-roman text-lg sm:text-xl font-black text-amber-200">
-                Rust Authoritative 1v1 Multiplayer Arena
+                Dilly Cloud 1v1 Multiplayer Arena
               </h2>
             </div>
             <p className="text-xs text-amber-100/70 mt-0.5">
-              Zero-dependency pure-Rust WebSocket server running live 20Hz battle simulation, anti-cheat elixir checks, and Senate ELO rankings.
+              Live real-time 1v1 Colosseum matchmaking powered by Dilly Cloud with fair-play elixir checks and Senate ELO rankings.
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono-num">
@@ -83,8 +79,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-4">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div className="md:col-span-5">
             <label className="block text-[11px] uppercase tracking-wider text-amber-300/80 font-bold mb-1">
               Legate Name
             </label>
@@ -94,27 +90,21 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               value={profile.name}
               onChange={(e) => onPlayerNameChange(e.target.value)}
               placeholder="Maximus"
-              className="w-full px-3 py-2 rounded-xl bg-black/45 border border-amber-500/35 text-sm text-amber-50 focus:outline-none focus:border-amber-300"
+              className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-black/45 border border-amber-500/35 text-base sm:text-sm text-amber-50 focus:outline-none focus:border-amber-300"
             />
           </div>
-          <div className="md:col-span-6">
-            <label className="block text-[11px] uppercase tracking-wider text-amber-300/80 font-bold mb-1">
-              Rust WebSocket Server URL
-            </label>
-            <input
-              type="text"
-              value={serverUrl}
-              onChange={(e) => onServerUrlChange(e.target.value)}
-              placeholder="ws://127.0.0.1:8085"
-              className="w-full px-3 py-2 rounded-xl bg-black/45 border border-amber-500/35 font-mono-num text-sm text-amber-50 focus:outline-none focus:border-amber-300"
-            />
+          <div className="md:col-span-4 flex items-center gap-2 px-3 py-2.5 sm:py-2 rounded-xl bg-black/40 border border-amber-500/25 text-xs text-amber-100/85">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${statusColor}`} />
+            <span className="font-semibold truncate">
+              {connected ? 'Dilly Cloud Live' : 'Powered by Dilly Cloud'}
+            </span>
           </div>
-          <div className="md:col-span-2 flex items-end">
+          <div className="md:col-span-3 flex items-end">
             {connected ? (
               <button
                 type="button"
                 onClick={onDisconnect}
-                className="w-full py-2 rounded-xl bg-rose-700/80 hover:bg-rose-600 text-white text-xs font-black uppercase tracking-wide cursor-pointer"
+                className="w-full py-2.5 sm:py-2 rounded-xl bg-rose-700/80 hover:bg-rose-600 text-white text-xs font-black uppercase tracking-wide cursor-pointer"
               >
                 Disconnect
               </button>
@@ -122,9 +112,9 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               <button
                 type="button"
                 onClick={onConnect}
-                className="w-full py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-[#1b0f07] text-xs font-black uppercase tracking-wide hover:brightness-110 cursor-pointer"
+                className="w-full py-2.5 sm:py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-[#1b0f07] text-xs font-black uppercase tracking-wide hover:brightness-110 cursor-pointer"
               >
-                {netStatus === 'connecting' ? 'Linking…' : 'Connect'}
+                {netStatus === 'connecting' ? 'Linking…' : 'Connect to Dilly Cloud'}
               </button>
             )}
           </div>
@@ -158,7 +148,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               Quick 1v1 PvP Match
             </h3>
             <p className="text-xs text-amber-100/75 mt-1.5 leading-relaxed">
-              Enter the live Rust matchmaking queue with your 8-card Roman deck. Both players view the Colosseum facing upward while the Rust backend resolves every bridge clash at 20 ticks/sec.
+              Enter the live Dilly Cloud matchmaking queue with your 8-card Roman deck. Both players view the Colosseum facing upward while Dilly Cloud resolves every bridge clash in real time.
             </p>
           </div>
           {netStatus === 'queued' ? (
@@ -218,7 +208,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                 value={joinInput}
                 onChange={(e) => setJoinInput(e.target.value.toUpperCase())}
                 placeholder="CODE"
-                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-amber-500/35 font-mono-num uppercase tracking-widest text-sm text-amber-100 focus:outline-none focus:border-amber-300"
+                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-amber-500/35 font-mono-num uppercase tracking-widest text-base sm:text-sm text-amber-100 focus:outline-none focus:border-amber-300"
               />
               <button
                 type="button"
@@ -237,17 +227,17 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
         </div>
       </div>
 
-      {/* Live Rust Leaderboard + Self-Host Command Box */}
+      {/* Live Leaderboard + Dilly Cloud Info */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
         <div className="md:col-span-7 imperial-panel rounded-2xl p-5">
           <h3 className="font-roman text-base font-extrabold text-amber-200 mb-3">
-            Live Rust Senate ELO Leaderboard
+            Live Senate ELO Leaderboard
           </h3>
           {leaderboard.length === 0 ? (
             <p className="text-xs text-amber-100/60">
               {connected
-                ? 'No multiplayer battles recorded on this server yet — finish a 1v1 PvP duel to claim #1!'
-                : 'Connect to the Rust server to view live online Senate ELO rankings.'}
+                ? 'No multiplayer battles recorded yet — finish a 1v1 PvP duel to claim #1!'
+                : 'Connect to Dilly Cloud to view live online Senate ELO rankings.'}
             </p>
           ) : (
             <div className="space-y-1.5">
@@ -272,18 +262,13 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
 
         <div className="md:col-span-5 imperial-panel rounded-2xl p-5 space-y-2.5">
           <h3 className="font-roman text-base font-extrabold text-amber-200">
-            Run the Rust Backend Locally
+            ☁️ Powered by Dilly Cloud
           </h3>
           <p className="text-xs text-amber-100/75 leading-relaxed">
-            Zero external crates — compiles in seconds with standard Rust:
+            Every live Colosseum duel, trophy leaderboard, and private room runs on <b>Dilly Cloud</b> for low-latency 1v1 battles with fair-play elixir verification.
           </p>
-          <pre className="p-3 rounded-xl bg-black/65 border border-amber-500/25 font-mono-num text-[11px] text-amber-200 overflow-x-auto">
-{`cd rome-royale/server
-cargo run --release -- 8085`}
-          </pre>
           <p className="text-[11px] text-amber-200/60">
-            Supports <code className="text-amber-300">GET /health</code>,{' '}
-            <code className="text-amber-300">GET /api/leaderboard</code>, and RFC 6455 WebSocket on the same port. You can also pass <code className="text-amber-300">?ws=wss://your-host</code> in the page URL.
+            Host a 5-character room code above to challenge friends immediately, or enter Quick 1v1 Matchmaking to climb the Imperial Trophy Road.
           </p>
         </div>
       </div>

@@ -319,7 +319,7 @@
       <div class="dg-hub-shell">
         <div class="dg-hub-top">
           <div>
-            <div class="dg-hub-kicker">HA RUST + POSTGRESQL + REDIS · LIVE STUDIO NETWORK</div>
+            <div class="dg-hub-kicker">DILLY CLOUD · LIVE STUDIO NETWORK</div>
             <h2>Dilly Online Hub · Roleplay, Private Lobbies &amp; Leaderboards</h2>
           </div>
           ${acctHtml}

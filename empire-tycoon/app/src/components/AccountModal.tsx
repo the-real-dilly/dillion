@@ -11,7 +11,6 @@ import {
   Laptop,
   LogOut,
   RefreshCw,
-  Server,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -35,8 +34,6 @@ function formatRelativeTime(tsOrIso: number | string | null | undefined): string
 export const AccountModal: React.FC = () => {
   const modalOpen = useAuthStore((s) => s.modalOpen);
   const setModalOpen = useAuthStore((s) => s.setModalOpen);
-  const serverUrl = useAuthStore((s) => s.serverUrl);
-  const setServerUrl = useAuthStore((s) => s.setServerUrl);
   const user = useAuthStore((s) => s.user);
   const devices = useAuthStore((s) => s.devices);
   const saves = useAuthStore((s) => s.saves);
@@ -62,15 +59,9 @@ export const AccountModal: React.FC = () => {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [urlDraft, setUrlDraft] = useState(serverUrl);
   const [editDisplay, setEditDisplay] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [activePanel, setActivePanel] = useState<'sync' | 'devices' | 'profile'>('sync');
-
-  useEffect(() => {
-    setUrlDraft(serverUrl);
-  }, [serverUrl]);
 
   useEffect(() => {
     if (user) {
@@ -86,9 +77,6 @@ export const AccountModal: React.FC = () => {
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (urlDraft.trim() && urlDraft.trim() !== serverUrl) {
-      setServerUrl(urlDraft.trim());
-    }
     const ok =
       mode === 'register'
         ? await register(username, password, displayName, email)
@@ -132,7 +120,7 @@ export const AccountModal: React.FC = () => {
                       Dilly ID Account
                     </h2>
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
-                      Spring Boot Cloud
+                      Dilly Cloud
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -273,7 +261,7 @@ export const AccountModal: React.FC = () => {
                     {busy ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Connecting to Spring Boot Auth…</span>
+                        <span>Connecting to Dilly Cloud…</span>
                       </>
                     ) : mode === 'register' ? (
                       <span>Create Dilly ID &amp; Back Up Empire</span>
@@ -308,7 +296,7 @@ export const AccountModal: React.FC = () => {
                       ) : syncState === 'offline' ? (
                         <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
                           <CloudOff className="w-3.5 h-3.5" />
-                          Auth server offline (saved locally)
+                          Dilly Cloud offline (saved locally)
                         </span>
                       ) : (
                         <span className="text-slate-400">Ready to sync</span>
@@ -563,35 +551,13 @@ export const AccountModal: React.FC = () => {
               </div>
             </div>
 
-            {/* Spring Boot Auth Server URL (collapsible for self-hosted Pi / K8s / localhost) */}
-            <div className="border-t border-slate-800 pt-2.5">
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((v) => !v)}
-                className="text-[11px] font-semibold text-slate-400 hover:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Server className="w-3.5 h-3.5 text-sky-400" />
-                <span>Spring Boot Auth Server: {serverUrl}</span>
-              </button>
-              {showAdvanced && (
-                <div className="mt-2 flex gap-2">
-                  <input
-                    id="et-auth-server-url"
-                    type="url"
-                    value={urlDraft}
-                    onChange={(e) => setUrlDraft(e.target.value)}
-                    placeholder="http://127.0.0.1:8088"
-                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-base sm:text-xs font-mono-num text-white min-w-0"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setServerUrl(urlDraft)}
-                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white cursor-pointer shrink-0"
-                  >
-                    Save URL
-                  </button>
-                </div>
-              )}
+            {/* Dilly Cloud Footer */}
+            <div className="border-t border-slate-800 pt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
+                <Cloud className="w-3.5 h-3.5 text-sky-400" />
+                <span>Powered by Dilly Cloud</span>
+              </span>
+              <span className="text-[10px] text-slate-500">Encrypted cross-device sync</span>
             </div>
           </motion.div>
         </motion.div>
