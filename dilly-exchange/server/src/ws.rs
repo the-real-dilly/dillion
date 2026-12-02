@@ -218,3 +218,19 @@ pub fn json_f64(json: &str, key: &str) -> Option<f64> {
         .unwrap_or(val.len());
     val[..end].parse::<f64>().ok()
 }
+
+pub fn json_bool(json: &str, key: &str) -> Option<bool> {
+    let needle = format!("\"{}\"", key);
+    let idx = json.find(&needle)?;
+    let rest = &json[idx + needle.len()..];
+    let colon = rest.find(':')?;
+    let val = rest[colon + 1..].trim_start();
+    if val.starts_with("true") {
+        Some(true)
+    } else if val.starts_with("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+

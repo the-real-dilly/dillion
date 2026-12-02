@@ -50,6 +50,12 @@ spec:
           env:
             - name: PORT
               value: "8087"
+            - name: DX_ADMIN_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: DX_ADMIN_SHARED_SECRET
+                  optional: true
           readinessProbe:
             httpGet:
               path: /health

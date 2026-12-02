@@ -12,3 +12,4 @@ rome-royale/app/node_modules/
 rome-royale/server/target/
 dilly-auth/target/
 dilly-auth/data/
+dilly-admin-auth/target/

@@ -15,11 +15,11 @@ pub struct Candle {
 
 #[derive(Clone, Debug)]
 pub struct Stock {
-    pub ticker: &'static str,
-    pub name: &'static str,
-    pub sector: &'static str,
-    pub ceo: &'static str,
-    pub ceo_avatar: &'static str,
+    pub ticker: String,
+    pub name: String,
+    pub sector: String,
+    pub ceo: String,
+    pub ceo_avatar: String,
     pub world_rank: u8,
     pub shares_billion: f64, // Market Cap = price * shares_billion ($B)
     pub dividend_yield: f64, // quarterly payout per share fraction
@@ -30,16 +30,17 @@ pub struct Stock {
     pub volatility: f64,
     pub momentum: f64,
     pub volume_24h: f64,
+    pub halted: bool,
     pub candles: Vec<Candle>,
 }
 
 impl Stock {
     pub fn new(
-        ticker: &'static str,
-        name: &'static str,
-        sector: &'static str,
-        ceo: &'static str,
-        ceo_avatar: &'static str,
+        ticker: impl Into<String>,
+        name: impl Into<String>,
+        sector: impl Into<String>,
+        ceo: impl Into<String>,
+        ceo_avatar: impl Into<String>,
         world_rank: u8,
         shares_billion: f64,
         base_price: f64,
@@ -63,11 +64,11 @@ impl Stock {
         }
         let open_price = candles.first().map(|c| c.o).unwrap_or(base_price);
         Self {
-            ticker,
-            name,
-            sector,
-            ceo,
-            ceo_avatar,
+            ticker: ticker.into(),
+            name: name.into(),
+            sector: sector.into(),
+            ceo: ceo.into(),
+            ceo_avatar: ceo_avatar.into(),
             world_rank,
             shares_billion,
             dividend_yield,
@@ -78,6 +79,7 @@ impl Stock {
             volatility,
             momentum: 0.0,
             volume_24h: 45_000.0 * (12.0 - world_rank as f64).max(1.0),
+            halted: false,
             candles,
         }
     }
@@ -86,10 +88,13 @@ impl Stock {
         self.price * self.shares_billion
     }
 
-    pub fn step(&mut self, tick_sec: u64, new_candle: bool, rng: &mut u64) {
+    pub fn step(&mut self, tick_sec: u64, new_candle: bool, vol_scale: f64, rng: &mut u64) {
+        if self.halted {
+            return;
+        }
         let u = next_rand_signed(rng);
         let revert = (self.base_price - self.price) / self.base_price * 0.014;
-        let delta = revert + u * self.volatility + self.momentum;
+        let delta = revert + u * self.volatility * vol_scale + self.momentum;
         self.momentum *= 0.68;
         if self.momentum.abs() < 0.0005 {
             self.momentum = 0.0;
@@ -120,6 +125,9 @@ impl Stock {
     }
 
     pub fn apply_order_impact(&mut self, is_buy: bool, shares: f64) {
+        if self.halted {
+            return;
+        }
         let clamped = shares.clamp(1.0, 5000.0);
         let pct = (0.003 + clamped.ln_1p() * 0.0045).min(0.065);
         self.prev_price = self.price;
@@ -142,7 +150,7 @@ impl Stock {
 
     pub fn apply_press_shock(&mut self, shock_pct: f64) {
         self.prev_price = self.price;
-        self.price = (self.price * (1.0 + shock_pct)).clamp(self.base_price * 0.2, self.base_price * 8.0);
+        self.price = (self.price * (1.0 + shock_pct)).clamp(self.base_price * 0.1, self.base_price * 12.0);
         self.momentum += shock_pct * 0.32;
         self.volume_24h += 95_000.0;
         if let Some(last) = self.candles.last_mut() {
@@ -170,15 +178,19 @@ impl Stock {
             })
             .collect();
         format!(
-            "{{\"ticker\":\"{}\",\"name\":\"{}\",\"sector\":\"{}\",\"ceo\":\"{}\",\"ceoAvatar\":\"{}\",\"worldRank\":{},\"price\":{:.2},\"openPrice\":{:.2},\"changePct\":{:.2},\"marketCapB\":{:.1},\"dividendYield\":{:.4},\"volume\":{:.0},\"candles\":[{}]}}",
-            self.ticker,
-            json_esc(self.name),
-            json_esc(self.sector),
-            json_esc(self.ceo),
-            json_esc(self.ceo_avatar),
+            "{{\"ticker\":\"{}\",\"name\":\"{}\",\"sector\":\"{}\",\"ceo\":\"{}\",\"ceoAvatar\":\"{}\",\"worldRank\":{},\"price\":{:.2},\"openPrice\":{:.2},\"basePrice\":{:.2},\"volatility\":{:.4},\"sharesBillion\":{:.2},\"halted\":{},\"changePct\":{:.2},\"marketCapB\":{:.1},\"dividendYield\":{:.4},\"volume\":{:.0},\"candles\":[{}]}}",
+            json_esc(&self.ticker),
+            json_esc(&self.name),
+            json_esc(&self.sector),
+            json_esc(&self.ceo),
+            json_esc(&self.ceo_avatar),
             self.world_rank,
             self.price,
             self.open_price,
+            self.base_price,
+            self.volatility,
+            self.shares_billion,
+            self.halted,
             day_pct,
             self.market_cap_b(),
             self.dividend_yield,
@@ -199,6 +211,35 @@ pub struct PressScript {
     pub quote: &'static str,
     pub journalist_q: &'static str,
     pub shock_pct: f64, // positive = bullish surge, negative = bearish drop
+}
+
+#[derive(Clone, Debug)]
+pub struct OwnedPressScript {
+    pub ticker: String,
+    pub company: String,
+    pub ceo: String,
+    pub ceo_avatar: String,
+    pub teaser: String,
+    pub headline: String,
+    pub quote: String,
+    pub journalist_q: String,
+    pub shock_pct: f64,
+}
+
+impl From<&PressScript> for OwnedPressScript {
+    fn from(s: &PressScript) -> Self {
+        Self {
+            ticker: s.ticker.to_string(),
+            company: s.company.to_string(),
+            ceo: s.ceo.to_string(),
+            ceo_avatar: s.ceo_avatar.to_string(),
+            teaser: s.teaser.to_string(),
+            headline: s.headline.to_string(),
+            quote: s.quote.to_string(),
+            journalist_q: s.journalist_q.to_string(),
+            shock_pct: s.shock_pct,
+        }
+    }
 }
 
 pub const PRESS_SCRIPTS: &[PressScript] = &[
@@ -319,7 +360,7 @@ pub struct ActivePressConf {
     pub id: u32,
     pub phase: &'static str, // "rumor" | "verdict"
     pub remaining_sec: u32,
-    pub script: PressScript,
+    pub script: OwnedPressScript,
 }
 
 impl ActivePressConf {
@@ -329,14 +370,14 @@ impl ActivePressConf {
             self.id,
             self.phase,
             self.remaining_sec,
-            self.script.ticker,
-            json_esc(self.script.company),
-            json_esc(self.script.ceo),
-            json_esc(self.script.ceo_avatar),
-            json_esc(self.script.teaser),
-            if self.phase == "verdict" { json_esc(self.script.headline) } else { String::new() },
-            if self.phase == "verdict" { json_esc(self.script.quote) } else { String::new() },
-            json_esc(self.script.journalist_q),
+            json_esc(&self.script.ticker),
+            json_esc(&self.script.company),
+            json_esc(&self.script.ceo),
+            json_esc(&self.script.ceo_avatar),
+            json_esc(&self.script.teaser),
+            if self.phase == "verdict" { json_esc(&self.script.headline) } else { String::new() },
+            if self.phase == "verdict" { json_esc(&self.script.quote) } else { String::new() },
+            json_esc(&self.script.journalist_q),
             self.script.shock_pct >= 0.0,
             if self.phase == "verdict" { self.script.shock_pct * 100.0 } else { 0.0 }
         )
@@ -391,17 +432,18 @@ impl PlayerVenture {
 
 #[derive(Clone, Debug)]
 pub enum PredictionRule {
-    PriceAbove { ticker: &'static str, target: f64 },
+    PriceAbove { ticker: String, target: f64 },
     NextPressBullish,
-    TitanOutperform { a: &'static str, b: &'static str, start_a: f64, start_b: f64 },
+    TitanOutperform { a: String, b: String, start_a: f64, start_b: f64 },
     TycoonVentureSurge { venture_id: String, start_price: f64, target_pct: f64 },
     BigThreeGreen { start_sum: f64 },
+    ManualEvent,
 }
 
 #[derive(Clone, Debug)]
 pub struct PredictionMarket {
     pub id: u32,
-    pub category: &'static str, // "STOCKS" | "PRESS CONF" | "TYCOON PLAYERS" | "TITAN CLASH"
+    pub category: String,
     pub title: String,
     pub subtitle: String,
     pub yes_price: f64, // 0.05..0.95 ($1.00 payout if YES)
@@ -426,7 +468,7 @@ impl PredictionMarket {
         format!(
             "{{\"id\":{},\"category\":\"{}\",\"title\":\"{}\",\"subtitle\":\"{}\",\"yesPrice\":{:.2},\"noPrice\":{:.2},\"volumeUsd\":{:.0},\"remainingSec\":{}}}",
             self.id,
-            self.category,
+            json_esc(&self.category),
             json_esc(&self.title),
             json_esc(&self.subtitle),
             self.yes_price,

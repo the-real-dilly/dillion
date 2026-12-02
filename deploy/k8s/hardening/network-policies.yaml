@@ -168,3 +168,47 @@ spec:
       ports:
         - protocol: TCP
           port: 6379
+---
+# 7. Locked-Down Admin Control Plane (dilly-admin-auth):
+#    ZERO Ingress from public Ingress controllers; egress ONLY to dilly-exchange-server:8087.
+#    Access solely via kubectl port-forward (kubelet loopback) or private VPN.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: admin-control-to-exchange-egress
+  namespace: dilly-gaming
+spec:
+  podSelector:
+    matchLabels:
+      dilly.role: admin-control
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: dilly-exchange-server
+      ports:
+        - protocol: TCP
+          port: 8087
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-admin-control-to-exchange-ingress
+  namespace: dilly-gaming
+spec:
+  podSelector:
+    matchLabels:
+      app: dilly-exchange-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              dilly.role: admin-control
+      ports:
+        - protocol: TCP
+          port: 8087
+

@@ -2,12 +2,15 @@
 //!
 //! Default Port: 8087 (ws://127.0.0.1:8087, GET /health, GET /api/market, GET /api/leaderboard)
 
+mod admin_auth;
 mod market;
 mod ws;
 
+use admin_auth::verify_admin_hmac;
 use market::{
-    build_default_ventures, build_initial_stocks, next_rand_signed, ActivePressConf, PlayerVenture,
-    PredictionMarket, PredictionRule, Stock, TapePrint, PRESS_SCRIPTS,
+    build_default_ventures, build_initial_stocks, next_rand_signed, ActivePressConf,
+    OwnedPressScript, PlayerVenture, PredictionMarket, PredictionRule, Stock, TapePrint,
+    PRESS_SCRIPTS,
 };
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -15,7 +18,10 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use ws::{compute_ws_accept, encode_frame, json_esc, json_f64, json_str, send_ws_text, try_decode_frame};
+use ws::{
+    compute_ws_accept, encode_frame, json_bool, json_esc, json_f64, json_str, send_ws_text,
+    try_decode_frame,
+};
 
 struct TraderClient {
     name: String,
@@ -37,6 +43,9 @@ struct ExchangeState {
     next_press_id: u32,
     tick_sec: u64,
     rng: u64,
+    market_halted: bool,
+    volatility_scale: f64,
+    admin_secret: Option<String>,
     stocks: Vec<Stock>,
     ventures: Vec<PlayerVenture>,
     predictions: Vec<PredictionMarket>,
@@ -75,12 +84,20 @@ impl ExchangeState {
             );
         }
 
+        let admin_secret = std::env::var("DX_ADMIN_SHARED_SECRET")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| s.len() >= 16);
+
         let mut ex = Self {
             next_client_id: 1,
             next_market_id: 101,
             next_press_id: 1,
             tick_sec: 32,
             rng,
+            market_halted: false,
+            volatility_scale: 1.0,
+            admin_secret,
             stocks,
             ventures,
             predictions: Vec::new(),
@@ -115,13 +132,13 @@ impl ExchangeState {
             self.next_market_id += 1;
             self.predictions.push(PredictionMarket {
                 id,
-                category: "STOCKS",
+                category: "STOCKS".to_string(),
                 title: format!("Will Dilly AI ($DLAI) close above ${:.2}?", target),
                 subtitle: "Settles YES ($1.00) if $DLAI prints above target when countdown hits 0.".to_string(),
                 yes_price: 0.44,
                 volume_usd: 18_400.0,
                 remaining_sec: 65,
-                rule: PredictionRule::PriceAbove { ticker: "DLAI", target },
+                rule: PredictionRule::PriceAbove { ticker: "DLAI".to_string(), target },
             });
         }
 
@@ -134,7 +151,7 @@ impl ExchangeState {
             self.next_market_id += 1;
             self.predictions.push(PredictionMarket {
                 id,
-                category: "PRESS CONF",
+                category: "PRESS CONF".to_string(),
                 title: "Will the next DX-TV Press Conference be BULLISH (+%)?".to_string(),
                 subtitle: "Bet YES if the CEO drops a rally catalyst; NO if scandal/delay crashes the stock!".to_string(),
                 yes_price: 0.58,
@@ -155,15 +172,15 @@ impl ExchangeState {
             self.next_market_id += 1;
             self.predictions.push(PredictionMarket {
                 id,
-                category: "TITAN CLASH",
+                category: "TITAN CLASH".to_string(),
                 title: "Will Dilly Deli ($DELI) outperform Dilly Gaming ($DLYG)?".to_string(),
                 subtitle: "Settles YES if $DELI % return beats $DLYG over the 75-second window.".to_string(),
                 yes_price: 0.50,
                 volume_usd: 15_200.0,
                 remaining_sec: 75,
                 rule: PredictionRule::TitanOutperform {
-                    a: "DELI",
-                    b: "DLYG",
+                    a: "DELI".to_string(),
+                    b: "DLYG".to_string(),
                     start_a: deli,
                     start_b: dlyg,
                 },
@@ -175,7 +192,6 @@ impl ExchangeState {
             .iter()
             .any(|p| matches!(p.rule, PredictionRule::TycoonVentureSurge { .. }));
         if !has_tycoon {
-            // Prefer a LIVE Empire Tycoon player venture if connected!
             let pick = self
                 .ventures
                 .iter()
@@ -187,7 +203,7 @@ impl ExchangeState {
                 self.next_market_id += 1;
                 self.predictions.push(PredictionMarket {
                     id,
-                    category: "TYCOON PLAYERS",
+                    category: "TYCOON PLAYERS".to_string(),
                     title: format!("Will {} (${}) gain +2.5% share value?", v.company_name, v.ticker),
                     subtitle: format!(
                         "Bet on Empire Tycoon mogul {} growing valuation & attracting investors!",
@@ -215,7 +231,7 @@ impl ExchangeState {
             self.next_market_id += 1;
             self.predictions.push(PredictionMarket {
                 id,
-                category: "BIG 3 INDEX",
+                category: "BIG 3 INDEX".to_string(),
                 title: "Will the Big 3 Dilly Index (DLAI + DLYG + DELI) finish GREEN?".to_string(),
                 subtitle: "Settles YES if the combined value of the world's top 3 companies rises!".to_string(),
                 yes_price: 0.54,
@@ -244,13 +260,17 @@ impl ExchangeState {
             ((next_rand_signed(&mut self.rng).abs() * 1000.0) as usize) % PRESS_SCRIPTS.len()
         };
 
-        let script = PRESS_SCRIPTS[idx].clone();
+        let script = OwnedPressScript::from(&PRESS_SCRIPTS[idx]);
+        self.launch_custom_press_conference(script, 8)
+    }
+
+    fn launch_custom_press_conference(&mut self, script: OwnedPressScript, rumor_sec: u32) -> String {
         let id = self.next_press_id;
         self.next_press_id += 1;
         let pc = ActivePressConf {
             id,
             phase: "rumor",
-            remaining_sec: 8,
+            remaining_sec: rumor_sec.clamp(2, 30),
             script,
         };
         let payload = format!("{{\"type\":\"press_conference\",\"event\":{}}}", pc.to_json());
@@ -264,21 +284,24 @@ impl ExchangeState {
         let new_candle = self.tick_sec % 6 == 0;
         let mut events = Vec::new();
 
-        // 1. Step all 10 global equities
+        // 1. Step all global equities (unless global market circuit breaker is halted)
         let mut rng = self.rng;
-        for st in &mut self.stocks {
-            st.step(self.tick_sec, new_candle, &mut rng);
-        }
+        if !self.market_halted {
+            let vscale = self.volatility_scale;
+            for st in &mut self.stocks {
+                st.step(self.tick_sec, new_candle, vscale, &mut rng);
+            }
 
-        // 2. Organic drift on AI Empire Tycoon ventures so the Venture Board is always alive
-        for v in &mut self.ventures {
-            if !v.is_live_player {
-                let u = next_rand_signed(&mut rng);
-                let delta = 0.002 + u * 0.015;
-                v.share_price = (v.share_price * (1.0 + delta)).clamp(15.0, 2500.0);
-                v.history.push((v.share_price * 100.0).round() / 100.0);
-                if v.history.len() > 20 {
-                    v.history.remove(0);
+            // 2. Organic drift on AI Empire Tycoon ventures so the Venture Board is always alive
+            for v in &mut self.ventures {
+                if !v.is_live_player {
+                    let u = next_rand_signed(&mut rng);
+                    let delta = 0.002 + u * 0.015 * vscale;
+                    v.share_price = (v.share_price * (1.0 + delta)).clamp(15.0, 2500.0);
+                    v.history.push((v.share_price * 100.0).round() / 100.0);
+                    if v.history.len() > 20 {
+                        v.history.remove(0);
+                    }
                 }
             }
         }
@@ -291,7 +314,7 @@ impl ExchangeState {
 
         // 3. Step Televised Fake Press Conferences (rumor -> verdict shock -> clear)
         let mut trigger_auto = false;
-        let mut shock_to_apply: Option<(&'static str, f64)> = None;
+        let mut shock_to_apply: Option<(String, f64)> = None;
         let mut press_broadcast: Option<String> = None;
 
         if let Some(pc) = self.active_press.as_mut() {
@@ -300,7 +323,7 @@ impl ExchangeState {
             } else if pc.phase == "rumor" {
                 pc.phase = "verdict";
                 pc.remaining_sec = 14;
-                shock_to_apply = Some((pc.script.ticker, pc.script.shock_pct));
+                shock_to_apply = Some((pc.script.ticker.clone(), pc.script.shock_pct));
                 self.last_press_bullish = Some(pc.script.shock_pct >= 0.0);
                 press_broadcast = Some(format!(
                     "{{\"type\":\"press_conference\",\"event\":{}}}",
@@ -310,10 +333,12 @@ impl ExchangeState {
                 self.active_press = None;
                 press_broadcast = Some("{\"type\":\"press_conference\",\"event\":null}".to_string());
             }
-        } else if self.next_press_countdown > 1 {
-            self.next_press_countdown -= 1;
-        } else {
-            trigger_auto = true;
+        } else if !self.market_halted {
+            if self.next_press_countdown > 1 {
+                self.next_press_countdown -= 1;
+            } else {
+                trigger_auto = true;
+            }
         }
 
         if let Some((ticker, shock)) = shock_to_apply {
@@ -323,13 +348,14 @@ impl ExchangeState {
                     break;
                 }
             }
+            let px = self.stock_price(&ticker);
             self.tape.insert(
                 0,
                 TapePrint {
-                    ticker: ticker.to_string(),
+                    ticker,
                     side: if shock >= 0.0 { "BUY".to_string() } else { "SELL".to_string() },
                     shares: 1500.0,
-                    price: self.stock_price(ticker),
+                    price: px,
                     trader: "DX-TV CATALYST".to_string(),
                 },
             );
@@ -343,10 +369,9 @@ impl ExchangeState {
             events.push(pb);
         }
 
-        // 4. Tick & Settle Kalshi-Style YES/NO Prediction Markets
+        // 4. Tick & Settle DillyCast YES/NO Prediction Markets
         let mut settled_ids = Vec::new();
         for pm in &mut self.predictions {
-            // Subtle market probability drift reflecting live underlying price!
             let target_p = match &pm.rule {
                 PredictionRule::PriceAbove { ticker, target } => {
                     let cur = self
@@ -373,10 +398,14 @@ impl ExchangeState {
             };
             pm.yes_price = (pm.yes_price * 0.85 + target_p * 0.15).clamp(0.05, 0.95);
 
-            if pm.remaining_sec > 1 {
+            if !matches!(pm.rule, PredictionRule::ManualEvent) {
+                if pm.remaining_sec > 1 {
+                    pm.remaining_sec -= 1;
+                } else {
+                    settled_ids.push(pm.id);
+                }
+            } else if pm.remaining_sec > 1 {
                 pm.remaining_sec -= 1;
-            } else {
-                settled_ids.push(pm.id);
             }
         }
 
@@ -407,6 +436,7 @@ impl ExchangeState {
                             + self.stock_price("DELI");
                         cur >= *start_sum
                     }
+                    PredictionRule::ManualEvent => true,
                 };
                 events.push(format!(
                     "{{\"type\":\"kalshi_settled\",\"marketId\":{},\"title\":\"{}\",\"outcome\":\"{}\"}}",
@@ -419,7 +449,7 @@ impl ExchangeState {
         self.ensure_prediction_markets();
 
         // 5. Quarterly Dividend payout notification every 90s
-        if self.tick_sec % 90 == 0 {
+        if self.tick_sec % 90 == 0 && !self.market_halted {
             events.push("{\"type\":\"dividend_payout\"}".to_string());
         }
 
@@ -499,9 +529,11 @@ impl ExchangeState {
             .map(|p| p.to_json())
             .unwrap_or_else(|| "null".to_string());
         format!(
-            "{{\"type\":\"exchange_tick\",\"tick\":{},\"online\":{},\"nextPressIn\":{},\"press\":{},\"stocks\":[{}],\"ventures\":[{}],\"predictions\":[{}],\"tape\":[{}]}}",
+            "{{\"type\":\"exchange_tick\",\"tick\":{},\"online\":{},\"marketHalted\":{},\"volatilityScale\":{:.2},\"nextPressIn\":{},\"press\":{},\"stocks\":[{}],\"ventures\":[{}],\"predictions\":[{}],\"tape\":[{}]}}",
             self.tick_sec,
             self.clients.len(),
+            self.market_halted,
+            self.volatility_scale,
             self.next_press_countdown,
             press_j,
             stocks_j.join(","),
@@ -509,6 +541,435 @@ impl ExchangeState {
             preds_j.join(","),
             tape_j.join(",")
         )
+    }
+
+    fn admin_ipo_stock(&mut self, body: &str) -> Result<String, String> {
+        let raw_tk = json_str(body, "ticker").unwrap_or_default();
+        let ticker: String = raw_tk
+            .trim()
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .take(6)
+            .collect::<String>()
+            .to_ascii_uppercase();
+        if ticker.len() < 2 {
+            return Err("Ticker must be 2-6 alphanumeric characters.".to_string());
+        }
+        if self.stocks.iter().any(|s| s.ticker == ticker) {
+            return Err(format!("Ticker ${} is already listed on Dilly Exchange.", ticker));
+        }
+        if self.stocks.len() >= 40 {
+            return Err("Maximum listed equities (40) reached.".to_string());
+        }
+
+        let name: String = json_str(body, "name")
+            .unwrap_or_else(|| format!("{} Corp", ticker))
+            .trim()
+            .chars()
+            .take(40)
+            .collect();
+        let sector: String = json_str(body, "sector")
+            .unwrap_or_else(|| "Technology".to_string())
+            .trim()
+            .chars()
+            .take(28)
+            .collect();
+        let ceo: String = json_str(body, "ceo")
+            .unwrap_or_else(|| "Founder CEO".to_string())
+            .trim()
+            .chars()
+            .take(28)
+            .collect();
+        let ceo_avatar: String = json_str(body, "ceoAvatar")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "🚀".to_string())
+            .chars()
+            .take(4)
+            .collect();
+        let price = json_f64(body, "price").unwrap_or(125.0).clamp(1.0, 50_000.0);
+        let shares_b = json_f64(body, "sharesBillion").unwrap_or(2.0).clamp(0.05, 50.0);
+        let vol = json_f64(body, "volatility").unwrap_or(0.018).clamp(0.002, 0.12);
+        let div = json_f64(body, "dividendYield").unwrap_or(0.004).clamp(0.0, 0.08);
+        let rank = json_f64(body, "worldRank")
+            .map(|r| r.clamp(1.0, 99.0) as u8)
+            .unwrap_or((self.stocks.len() + 1).min(99) as u8);
+
+        let mut rng = self.rng;
+        let mut stock = Stock::new(
+            ticker.clone(),
+            name.clone(),
+            sector,
+            ceo,
+            ceo_avatar,
+            rank,
+            shares_b,
+            price,
+            vol,
+            div,
+            &mut rng,
+        );
+        // Set exact IPO debut price on the latest candle!
+        stock.price = price;
+        stock.open_price = price;
+        if let Some(last) = stock.candles.last_mut() {
+            last.c = price;
+            last.h = last.h.max(price);
+            last.l = last.l.min(price);
+        }
+        self.rng = rng;
+
+        let stock_json = stock.to_json();
+        self.stocks.push(stock);
+        self.stocks.sort_by_key(|s| s.world_rank);
+
+        self.tape.insert(
+            0,
+            TapePrint {
+                ticker: ticker.clone(),
+                side: "IPO".to_string(),
+                shares: (shares_b * 1000.0).clamp(100.0, 50_000.0),
+                price,
+                trader: "DX LISTING DESK".to_string(),
+            },
+        );
+        self.tape.truncate(24);
+
+        let chat = format!(
+            "{{\"type\":\"chat_msg\",\"from\":\"🏛️ DX LISTING BELL\",\"text\":\"IPO LIVE: {} (${}) debuted at ${:.2}/sh!\"}}",
+            json_esc(&name),
+            json_esc(&ticker),
+            price
+        );
+        self.broadcast(&chat);
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!("{{\"ok\":true,\"stock\":{}}}", stock_json))
+    }
+
+    fn admin_update_stock(&mut self, body: &str) -> Result<String, String> {
+        let ticker = json_str(body, "ticker")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_uppercase();
+        let st = self
+            .stocks
+            .iter_mut()
+            .find(|s| s.ticker == ticker)
+            .ok_or_else(|| format!("Unknown ticker: {}", ticker))?;
+
+        if let Some(px) = json_f64(body, "price") {
+            if px.is_finite() && px >= 1.0 && px <= 100_000.0 {
+                st.prev_price = st.price;
+                st.price = px;
+                if let Some(last) = st.candles.last_mut() {
+                    last.h = last.h.max(px);
+                    last.l = last.l.min(px);
+                    last.c = px;
+                }
+            }
+        }
+        if let Some(bp) = json_f64(body, "basePrice") {
+            if bp.is_finite() && bp >= 1.0 && bp <= 100_000.0 {
+                st.base_price = bp;
+            }
+        }
+        if let Some(v) = json_f64(body, "volatility") {
+            if v.is_finite() {
+                st.volatility = v.clamp(0.001, 0.15);
+            }
+        }
+        if let Some(dy) = json_f64(body, "dividendYield") {
+            if dy.is_finite() {
+                st.dividend_yield = dy.clamp(0.0, 0.10);
+            }
+        }
+        if let Some(sb) = json_f64(body, "sharesBillion") {
+            if sb.is_finite() {
+                st.shares_billion = sb.clamp(0.05, 100.0);
+            }
+        }
+        if let Some(rk) = json_f64(body, "worldRank") {
+            if rk.is_finite() {
+                st.world_rank = rk.clamp(1.0, 99.0) as u8;
+            }
+        }
+        if let Some(h) = json_bool(body, "halted") {
+            st.halted = h;
+        }
+        if let Some(shock) = json_f64(body, "shockPct") {
+            if shock.is_finite() && shock.abs() > 0.0001 {
+                st.apply_press_shock(shock.clamp(-0.60, 1.00));
+            }
+        }
+
+        let stock_json = st.to_json();
+        self.stocks.sort_by_key(|s| s.world_rank);
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!("{{\"ok\":true,\"stock\":{}}}", stock_json))
+    }
+
+    fn admin_delist_stock(&mut self, body: &str) -> Result<String, String> {
+        let ticker = json_str(body, "ticker")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_uppercase();
+        if self.stocks.len() <= 3 {
+            return Err("Cannot delist below 3 active corporations.".to_string());
+        }
+        let pos = self
+            .stocks
+            .iter()
+            .position(|s| s.ticker == ticker)
+            .ok_or_else(|| format!("Ticker {} not found.", ticker))?;
+        self.stocks.remove(pos);
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!("{{\"ok\":true,\"delisted\":\"{}\"}}", json_esc(&ticker)))
+    }
+
+    fn admin_launch_press(&mut self, body: &str) -> Result<String, String> {
+        let ticker = json_str(body, "ticker")
+            .unwrap_or_else(|| "DLAI".to_string())
+            .trim()
+            .to_ascii_uppercase();
+        let stock_info = self
+            .stocks
+            .iter()
+            .find(|s| s.ticker == ticker)
+            .map(|s| (s.name.clone(), s.ceo.clone(), s.ceo_avatar.clone()))
+            .unwrap_or_else(|| (format!("{} Corp", ticker), "Executive CEO".to_string(), "📢".to_string()));
+
+        let headline = json_str(body, "headline").unwrap_or_default();
+        if headline.trim().is_empty() {
+            let pb = self.trigger_press_conference(Some(&ticker));
+            self.broadcast(&pb);
+            let snap = self.snapshot_json();
+            self.broadcast(&snap);
+            return Ok(format!("{{\"ok\":true,\"event\":{}}}", self.active_press.as_ref().map(|p| p.to_json()).unwrap_or_else(|| "null".to_string())));
+        }
+
+        let company = json_str(body, "company").filter(|s| !s.trim().is_empty()).unwrap_or(stock_info.0);
+        let ceo = json_str(body, "ceo").filter(|s| !s.trim().is_empty()).unwrap_or(stock_info.1);
+        let ceo_avatar = json_str(body, "ceoAvatar").filter(|s| !s.trim().is_empty()).unwrap_or(stock_info.2);
+        let teaser = json_str(body, "teaser")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("BREAKING: {} calls emergency DX-TV press briefing!", company));
+        let quote = json_str(body, "quote")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "This announcement changes global markets forever.".to_string());
+        let journalist_q = json_str(body, "journalistQ")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("DX-TV: 'How will traders react to ${} right now?'", ticker));
+        let shock_pct = json_f64(body, "shockPct").unwrap_or(0.15).clamp(-0.50, 0.80);
+        let rumor_sec = json_f64(body, "rumorSec").unwrap_or(6.0).clamp(2.0, 25.0) as u32;
+
+        let script = OwnedPressScript {
+            ticker,
+            company,
+            ceo,
+            ceo_avatar,
+            teaser,
+            headline: headline.trim().chars().take(120).collect(),
+            quote: quote.trim().chars().take(180).collect(),
+            journalist_q: journalist_q.trim().chars().take(140).collect(),
+            shock_pct,
+        };
+        let pb = self.launch_custom_press_conference(script, rumor_sec);
+        self.broadcast(&pb);
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!(
+            "{{\"ok\":true,\"event\":{}}}",
+            self.active_press.as_ref().map(|p| p.to_json()).unwrap_or_else(|| "null".to_string())
+        ))
+    }
+
+    fn admin_create_dillycast(&mut self, body: &str) -> Result<String, String> {
+        let title: String = json_str(body, "title")
+            .unwrap_or_default()
+            .trim()
+            .chars()
+            .take(110)
+            .collect();
+        if title.len() < 5 {
+            return Err("DillyCast title must be at least 5 characters.".to_string());
+        }
+        let category: String = json_str(body, "category")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "SPECIAL EVENT".to_string())
+            .trim()
+            .to_ascii_uppercase()
+            .chars()
+            .take(20)
+            .collect();
+        let subtitle: String = json_str(body, "subtitle")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "Official DillyCast market listed by Exchange Operations.".to_string())
+            .trim()
+            .chars()
+            .take(150)
+            .collect();
+        let yes_price = json_f64(body, "yesPrice").unwrap_or(0.50).clamp(0.05, 0.95);
+        let remaining_sec = json_f64(body, "durationSec").unwrap_or(180.0).clamp(20.0, 3600.0) as u32;
+        let ticker_opt = json_str(body, "ticker")
+            .map(|s| s.trim().to_ascii_uppercase())
+            .filter(|s| !s.is_empty());
+        let target_opt = json_f64(body, "targetPrice").filter(|p| p.is_finite() && *p > 0.0);
+
+        let rule = match (ticker_opt, target_opt) {
+            (Some(tk), Some(tp)) => PredictionRule::PriceAbove { ticker: tk, target: tp },
+            _ => PredictionRule::ManualEvent,
+        };
+
+        let id = self.next_market_id;
+        self.next_market_id += 1;
+        let pm = PredictionMarket {
+            id,
+            category,
+            title,
+            subtitle,
+            yes_price,
+            volume_usd: 25_000.0,
+            remaining_sec,
+            rule,
+        };
+        let pm_json = pm.to_json();
+        self.predictions.insert(0, pm);
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!("{{\"ok\":true,\"market\":{}}}", pm_json))
+    }
+
+    fn admin_settle_dillycast(&mut self, body: &str) -> Result<String, String> {
+        let market_id = json_f64(body, "marketId").unwrap_or(0.0) as u32;
+        let outcome_raw = json_str(body, "outcome")
+            .unwrap_or_else(|| "YES".to_string())
+            .trim()
+            .to_ascii_uppercase();
+        let outcome = if outcome_raw == "NO" { "NO" } else { "YES" };
+
+        let pos = self
+            .predictions
+            .iter()
+            .position(|p| p.id == market_id)
+            .ok_or_else(|| format!("DillyCast market #{} not found.", market_id))?;
+        let pm = self.predictions.remove(pos);
+        let ev = format!(
+            "{{\"type\":\"kalshi_settled\",\"marketId\":{},\"title\":\"{}\",\"outcome\":\"{}\"}}",
+            pm.id,
+            json_esc(&pm.title),
+            outcome
+        );
+        self.broadcast(&ev);
+        self.ensure_prediction_markets();
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!(
+            "{{\"ok\":true,\"settledMarketId\":{},\"outcome\":\"{}\"}}",
+            pm.id, outcome
+        ))
+    }
+
+    fn admin_upsert_venture(&mut self, body: &str) -> Result<String, String> {
+        let ticker: String = json_str(body, "ticker")
+            .unwrap_or_else(|| format!("VIP-{}", self.ventures.len() + 1))
+            .trim()
+            .to_ascii_uppercase()
+            .chars()
+            .take(10)
+            .collect();
+        let company_name: String = json_str(body, "companyName")
+            .unwrap_or_else(|| "Dilly Sovereign Ventures".to_string())
+            .trim()
+            .chars()
+            .take(36)
+            .collect();
+        let player_name: String = json_str(body, "playerName")
+            .unwrap_or_else(|| "Featured Founder".to_string())
+            .trim()
+            .chars()
+            .take(28)
+            .collect();
+        let share_price = json_f64(body, "sharePrice").unwrap_or(180.0).clamp(5.0, 25_000.0);
+        let val_disp: String = json_str(body, "valuationDisplay")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "$1.0B".to_string())
+            .chars()
+            .take(20)
+            .collect();
+        let rps_disp: String = json_str(body, "rpsDisplay")
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "$12M/s".to_string())
+            .chars()
+            .take(20)
+            .collect();
+        let id = format!("admin_{}", ticker.to_ascii_lowercase());
+
+        let v = PlayerVenture {
+            id: id.clone(),
+            ticker,
+            player_name,
+            company_name,
+            suit: "suit_quantum_crown".to_string(),
+            is_live_player: false,
+            valuation_log: 10.0,
+            valuation_display: val_disp,
+            rps_display: rps_disp,
+            prestige_count: 5,
+            share_price,
+            open_price: share_price,
+            history: vec![share_price; 6],
+            last_seen_tick: self.tick_sec,
+        };
+        let vj = v.to_json();
+        if let Some(pos) = self.ventures.iter().position(|x| x.id == id) {
+            self.ventures[pos] = v;
+        } else {
+            self.ventures.insert(0, v);
+        }
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!("{{\"ok\":true,\"venture\":{}}}", vj))
+    }
+
+    fn admin_market_control(&mut self, body: &str) -> Result<String, String> {
+        if let Some(h) = json_bool(body, "marketHalted") {
+            self.market_halted = h;
+            let notice = format!(
+                "{{\"type\":\"chat_msg\",\"from\":\"🚨 EXCHANGE REGULATOR\",\"text\":\"{}\"}}",
+                if h {
+                    "CIRCUIT BREAKER TRIGGERED: All Dilly Exchange trading temporarily HALTED by Admin."
+                } else {
+                    "TRADING RESUMED: Dilly Exchange order books are LIVE!"
+                }
+            );
+            self.broadcast(&notice);
+        }
+        if let Some(vs) = json_f64(body, "volatilityScale") {
+            if vs.is_finite() {
+                self.volatility_scale = vs.clamp(0.1, 5.0);
+            }
+        }
+        if let Some(msg) = json_str(body, "broadcastChat") {
+            let clean: String = msg.trim().chars().take(180).collect();
+            if !clean.is_empty() {
+                let notice = format!(
+                    "{{\"type\":\"chat_msg\",\"from\":\"📢 DX EXCHANGE DESK\",\"text\":\"{}\"}}",
+                    json_esc(&clean)
+                );
+                self.broadcast(&notice);
+            }
+        }
+        if json_bool(body, "triggerDividend").unwrap_or(false) {
+            self.broadcast("{\"type\":\"dividend_payout\"}");
+        }
+        let snap = self.snapshot_json();
+        self.broadcast(&snap);
+        Ok(format!(
+            "{{\"ok\":true,\"marketHalted\":{},\"volatilityScale\":{:.2}}}",
+            self.market_halted, self.volatility_scale
+        ))
     }
 
     fn leaderboard_json(&self) -> String {
@@ -555,41 +1016,131 @@ fn send_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &st
     let _ = stream.flush();
 }
 
+fn read_http_request(stream: &mut TcpStream) -> Option<(String, String, HashMap<String, String>, String)> {
+    let mut raw = Vec::with_capacity(4096);
+    let mut chunk = [0u8; 4096];
+    let mut header_end = None;
+
+    while header_end.is_none() && raw.len() < 32 * 1024 {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                raw.extend_from_slice(&chunk[..n]);
+                if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                    header_end = Some(pos + 4);
+                }
+            }
+            Err(_) => return None,
+        }
+    }
+    let hdr_end = header_end?;
+    let header_str = String::from_utf8_lossy(&raw[..hdr_end]).to_string();
+    let mut lines = header_str.lines();
+    let first_line = lines.next()?.to_string();
+    let mut headers = HashMap::new();
+    for line in lines {
+        if let Some((k, v)) = line.split_once(':') {
+            headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
+        }
+    }
+    let content_len = headers
+        .get("content-length")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(0)
+        .min(128 * 1024);
+
+    while raw.len() < hdr_end + content_len {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => raw.extend_from_slice(&chunk[..n]),
+            Err(_) => break,
+        }
+    }
+    let body_end = (hdr_end + content_len).min(raw.len());
+    let body = String::from_utf8_lossy(&raw[hdr_end..body_end]).to_string();
+    Some((first_line, header_str, headers, body))
+}
+
 fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let mut header_buf = [0u8; 4096];
-    let n = match stream.read(&mut header_buf) {
-        Ok(n) if n > 0 => n,
-        _ => return,
+    let (first_line, req, headers, body) = match read_http_request(&mut stream) {
+        Some(r) => r,
+        None => return,
     };
-    let req = String::from_utf8_lossy(&header_buf[..n]);
-    let first_line = req.lines().next().unwrap_or("");
 
     if !req.to_ascii_lowercase().contains("upgrade: websocket") {
-        if first_line.starts_with("GET /health") {
+        let mut parts = first_line.split_whitespace();
+        let method = parts.next().unwrap_or("GET");
+        let full_path = parts.next().unwrap_or("/");
+        let path = full_path.split('?').next().unwrap_or(full_path);
+
+        if method == "GET" && (path == "/health" || path == "/healthz") {
             let ex = ex_arc.lock().unwrap();
             let body = format!(
-                "{{\"ok\":true,\"game\":\"dilly-exchange\",\"online\":{},\"stocks\":{},\"ventures\":{},\"predictions\":{}}}",
+                "{{\"ok\":true,\"game\":\"dilly-exchange\",\"online\":{},\"stocks\":{},\"ventures\":{},\"predictions\":{},\"marketHalted\":{},\"adminBridgeEnabled\":{}}}",
                 ex.clients.len(),
                 ex.stocks.len(),
                 ex.ventures.len(),
-                ex.predictions.len()
+                ex.predictions.len(),
+                ex.market_halted,
+                ex.admin_secret.is_some()
             );
             send_http(&mut stream, "200 OK", "application/json", &body);
             return;
         }
-        if first_line.starts_with("GET /api/market") {
+        if method == "GET" && path == "/api/market" {
             let ex = ex_arc.lock().unwrap();
             let body = ex.snapshot_json();
             send_http(&mut stream, "200 OK", "application/json", &body);
             return;
         }
-        if first_line.starts_with("GET /api/leaderboard") {
+        if method == "GET" && path == "/api/leaderboard" {
             let ex = ex_arc.lock().unwrap();
             let body = ex.leaderboard_json();
             send_http(&mut stream, "200 OK", "application/json", &body);
             return;
         }
+
+        // LOCKED-DOWN INTERNAL ADMIN BRIDGE (HMAC-SHA256 signed by dilly-admin-auth ONLY)
+        if path.starts_with("/internal/admin/") {
+            let mut ex = ex_arc.lock().unwrap();
+            let auth_check = verify_admin_hmac(
+                ex.admin_secret.as_deref(),
+                headers.get("x-dx-admin-timestamp").map(|s| s.as_str()),
+                headers.get("x-dx-admin-signature").map(|s| s.as_str()),
+                method,
+                path,
+                &body,
+            );
+            if let Err(reason) = auth_check {
+                let err_json = format!("{{\"ok\":false,\"error\":\"{}\"}}", json_esc(reason));
+                send_http(&mut stream, "403 Forbidden", "application/json", &err_json);
+                return;
+            }
+
+            let result: Result<String, String> = match (method, path) {
+                ("GET", "/internal/admin/state") => Ok(ex.snapshot_json()),
+                ("POST", "/internal/admin/ipo") => ex.admin_ipo_stock(&body),
+                ("POST", "/internal/admin/stock/update") => ex.admin_update_stock(&body),
+                ("POST", "/internal/admin/stock/delist") => ex.admin_delist_stock(&body),
+                ("POST", "/internal/admin/press") => ex.admin_launch_press(&body),
+                ("POST", "/internal/admin/dillycast") => ex.admin_create_dillycast(&body),
+                ("POST", "/internal/admin/dillycast/settle") => ex.admin_settle_dillycast(&body),
+                ("POST", "/internal/admin/venture/ipo") => ex.admin_upsert_venture(&body),
+                ("POST", "/internal/admin/market-control") => ex.admin_market_control(&body),
+                _ => Err(format!("Unknown admin endpoint: {} {}", method, path)),
+            };
+
+            match result {
+                Ok(json) => send_http(&mut stream, "200 OK", "application/json", &json),
+                Err(msg) => {
+                    let err_json = format!("{{\"ok\":false,\"error\":\"{}\"}}", json_esc(&msg));
+                    send_http(&mut stream, "400 Bad Request", "application/json", &err_json);
+                }
+            }
+            return;
+        }
+
         send_http(
             &mut stream,
             "200 OK",
@@ -956,4 +1507,85 @@ mod tests {
         assert!(found.unwrap().is_live_player);
         assert!(found.unwrap().share_price > 50.0);
     }
+
+    #[test]
+    fn admin_hmac_enforces_secret_signature_and_freshness() {
+        let secret = "super-locked-down-dx-admin-bridge-secret-2026";
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            .to_string();
+        let body = r#"{"ticker":"PIKL","price":250}"#;
+        let canonical = format!("{}\nPOST\n/internal/admin/ipo\n{}", now, body);
+        let sig = admin_auth::hmac_sha256_hex(secret.as_bytes(), canonical.as_bytes());
+
+        // Valid signature passes
+        assert!(verify_admin_hmac(
+            Some(secret),
+            Some(&now),
+            Some(&sig),
+            "POST",
+            "/internal/admin/ipo",
+            body
+        ).is_ok());
+
+        // Missing secret fails closed
+        assert!(verify_admin_hmac(
+            None,
+            Some(&now),
+            Some(&sig),
+            "POST",
+            "/internal/admin/ipo",
+            body
+        ).is_err());
+
+        // Tampered body fails
+        assert!(verify_admin_hmac(
+            Some(secret),
+            Some(&now),
+            Some(&sig),
+            "POST",
+            "/internal/admin/ipo",
+            r#"{"ticker":"PIKL","price":9999}"#
+        ).is_err());
+
+        // Expired timestamp fails
+        assert!(verify_admin_hmac(
+            Some(secret),
+            Some("1700000000"),
+            Some(&sig),
+            "POST",
+            "/internal/admin/ipo",
+            body
+        ).is_err());
+    }
+
+    #[test]
+    fn admin_can_ipo_halt_update_and_delist_stocks() {
+        let mut ex = ExchangeState::new();
+        let before = ex.stocks.len();
+        let res = ex.admin_ipo_stock(
+            r#"{"ticker":"PIKL","name":"Pickle Robotics","sector":"Robotics","ceo":"Dr. Dill","ceoAvatar":"🤖","price":320.0,"sharesBillion":2.5,"volatility":0.02,"dividendYield":0.005,"worldRank":4}"#,
+        );
+        assert!(res.is_ok());
+        assert_eq!(ex.stocks.len(), before + 1);
+        assert!((ex.stock_price("PIKL") - 320.0).abs() < 0.01);
+
+        // Halt and update price
+        assert!(ex.admin_update_stock(r#"{"ticker":"PIKL","halted":true,"price":400.0}"#).is_ok());
+        let pikl = ex.stocks.iter().find(|s| s.ticker == "PIKL").unwrap();
+        assert!(pikl.halted);
+        assert!((pikl.price - 400.0).abs() < 0.01);
+
+        // Custom Press Conf & DillyCast market
+        assert!(ex.admin_launch_press(r#"{"ticker":"PIKL","headline":"PIKL SHIPS 1M BOTS","shockPct":0.25}"#).is_ok());
+        assert!(ex.active_press.is_some());
+        assert!(ex.admin_create_dillycast(r#"{"title":"Will $PIKL hit $500?","ticker":"PIKL","targetPrice":500,"yesPrice":0.42}"#).is_ok());
+
+        // Delist
+        assert!(ex.admin_delist_stock(r#"{"ticker":"PIKL"}"#).is_ok());
+        assert_eq!(ex.stocks.len(), before);
+    }
 }
+

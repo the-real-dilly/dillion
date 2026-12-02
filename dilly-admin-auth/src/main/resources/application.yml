@@ -1,0 +1,31 @@
+server:
+  # Locked to loopback by default! Access via SSH tunnel, Tailscale/WireGuard, or kubectl port-forward.
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${PORT:8089}
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: dilly-admin-auth
+
+dilly:
+  admin:
+    # Single owner identity — NO public registration endpoint exists!
+    username: ${ADMIN_USERNAME:dillon}
+    # Provide BCrypt hash (recommended via --init-owner). Raw ADMIN_PASSWORD is hashed into memory at boot only if hash is absent.
+    password-bcrypt: ${ADMIN_PASSWORD_BCRYPT:}
+    password-plain: ${ADMIN_PASSWORD:}
+    # Mandatory RFC 6238 Base32 TOTP 2FA secret (Google Authenticator / 1Password / Authy)
+    totp-secret: ${ADMIN_TOTP_SECRET:}
+    # Separate signing key for short-lived IP-bound Admin JWTs (min 32 chars)
+    jwt-secret: ${ADMIN_JWT_SECRET:}
+    session-ttl-minutes: ${ADMIN_SESSION_TTL_MINUTES:15}
+    # Strict IP / CIDR allowlist (defaults to loopback-only!)
+    allowed-ips: ${ADMIN_ALLOWED_IPS:127.0.0.1,::1}
+    trust-proxy-headers: ${ADMIN_TRUST_PROXY:false}
+    # Strict CORS origins allowed to call this admin control plane
+    allowed-origins: ${ADMIN_ALLOWED_ORIGINS:http://127.0.0.1:8089,http://localhost:8089,http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:18181,https://dillonmay.com,https://www.dillonmay.com}
+    # Internal HMAC-SHA256 signed bridge to Dilly Exchange Rust server
+    exchange-url: ${DX_EXCHANGE_URL:http://127.0.0.1:8087}
+    exchange-shared-secret: ${DX_ADMIN_SHARED_SECRET:}
