@@ -1,4 +1,4 @@
-export type CardRarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type CardRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'champion';
 export type CardKind = 'troop' | 'spell' | 'building';
 export type TargetMask = 'ground' | 'air_ground' | 'buildings';
 export type AiDifficulty = 'recruit' | 'tribune' | 'imperator';
@@ -31,7 +31,22 @@ export interface CardDef {
   projSpeed: number;
   accent: string;
   description: string;
+  /** Heavyweight leap: jumps onto enemy ground troops 3–5.5 tiles away, dealing splash on landing. */
+  jumpDmg?: number;
+  jumpRadius?: number;
+  /** Card evolution: number of normal plays from an Evolution slot before the next play is evolved. */
+  evoCycles?: number;
+  evoName?: string;
+  evoDescription?: string;
+  /** Champion activatable ability. */
+  abilityName?: string;
+  abilityCost?: number;
+  abilityDuration?: number;
+  abilityCooldown?: number;
+  abilityDescription?: string;
 }
+
+export type ArenaId = 'colosseum' | 'forum' | 'castra';
 
 export interface TowerSnap {
   id: number;
@@ -61,6 +76,12 @@ export interface UnitSnap {
   atk: number;
   dx: number;
   dy: number;
+  /** Evolved unit. */
+  evo?: boolean;
+  /** Leap progress 0..1 while jumping (0 when grounded). */
+  jmp?: number;
+  /** Remaining champion shield (Testudo) seconds. */
+  shd?: number;
 }
 
 export interface ProjectileSnap {
@@ -99,6 +120,14 @@ export interface BattleSnapshot {
   oppName: string;
   hand: [string, string, string, string];
   nextCard: string;
+  /** Evolution charge per hand slot (plays banked so far). */
+  evo?: number[];
+  /** Plays needed before the evolved form for each hand slot (0 = slot card cannot evolve). */
+  evoNeed?: number[];
+  /** Viewer's champion ability cooldown: -1 when no champion is on the field. */
+  champCd?: number;
+  /** Viewer's champion ability remaining active time. */
+  champActive?: number;
   towers: TowerSnap[];
   units: UnitSnap[];
   projectiles: ProjectileSnap[];
@@ -122,6 +151,7 @@ export interface PlayerProfile {
   collection: Record<string, CardCollectionEntry>;
   muted: boolean;
   serverUrl: string;
+  arena?: ArenaId;
 }
 
 export interface LeaderEntry {

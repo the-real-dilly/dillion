@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   CARD_BY_ID,
+  EVO_SLOTS,
   ROMAN_CARDS,
   cardCopiesNeeded,
   cardUpgradeCost,
@@ -25,7 +26,7 @@ export const DeckBuilderView: React.FC<DeckBuilderViewProps> = ({
 }) => {
   const [selectedCardId, setSelectedCardId] = useState<string>('julius_caesar');
   const [swappingCardId, setSwappingCardId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'troop' | 'spell' | 'building' | 'legendary'>('all');
+  const [filter, setFilter] = useState<'all' | 'troop' | 'spell' | 'building' | 'legendary' | 'special'>('all');
 
   const avgElixir = useMemo(() => {
     const sum = profile.deck.reduce((acc, id) => acc + (CARD_BY_ID[id]?.cost ?? 0), 0);
@@ -35,7 +36,8 @@ export const DeckBuilderView: React.FC<DeckBuilderViewProps> = ({
   const filteredCards = useMemo(() => {
     return ROMAN_CARDS.filter((c) => {
       if (filter === 'all') return true;
-      if (filter === 'legendary') return c.rarity === 'legendary' || c.rarity === 'epic';
+      if (filter === 'legendary') return c.rarity === 'legendary' || c.rarity === 'epic' || c.rarity === 'champion';
+      if (filter === 'special') return !!(c.evoCycles || c.jumpDmg || c.abilityCost);
       return c.kind === filter;
     });
   }, [filter]);
@@ -59,7 +61,7 @@ export const DeckBuilderView: React.FC<DeckBuilderViewProps> = ({
             <p className="text-xs text-amber-100/70">
               {swappingCardId
                 ? `Tap any deck slot below to deploy ${CARD_BY_ID[swappingCardId]?.name} into your deck!`
-                : 'Click any Face Card to inspect stats, upgrade with Denarii Gold, or swap cards.'}
+                : `Click any Face Card to inspect stats, upgrade with Denarii Gold, or swap cards. The first ${EVO_SLOTS} slots are Evolution slots.`}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -82,9 +84,15 @@ export const DeckBuilderView: React.FC<DeckBuilderViewProps> = ({
         <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5 sm:gap-3">
           {profile.deck.map((cid, idx) => (
             <div key={`${cid}-${idx}`} className="relative">
+              {idx < EVO_SLOTS && (
+                <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-fuchsia-700 border border-fuchsia-300 text-[8px] font-black uppercase tracking-wide text-white whitespace-nowrap">
+                  {CARD_BY_ID[cid]?.evoCycles ? `Evo · ${CARD_BY_ID[cid]?.evoCycles} cycle` : 'Evo slot'}
+                </div>
+              )}
               <RomanFaceCard
                 cardId={cid}
                 level={profile.collection[cid]?.level ?? 1}
+                evoSlot={idx < EVO_SLOTS}
                 selected={selectedCardId === cid || !!swappingCardId}
                 onClick={() => {
                   if (swappingCardId) {
@@ -126,7 +134,11 @@ export const DeckBuilderView: React.FC<DeckBuilderViewProps> = ({
         <aside className="lg:col-span-4 imperial-panel rounded-2xl p-5 space-y-4">
           <div className="flex items-start gap-4">
             <div className="w-28 shrink-0 rounded-xl overflow-hidden border-2 border-amber-400/70 shadow-xl bg-[#120906]">
-              <CardPortrait cardId={inspected.id} className="w-full h-auto block" />
+              <CardPortrait
+                cardId={inspected.id}
+                evolved={!!inspected.evoCycles && profile.deck.indexOf(inspected.id) > -1 && profile.deck.indexOf(inspected.id) < EVO_SLOTS}
+                className="w-full h-auto block"
+              />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -146,6 +158,37 @@ export const DeckBuilderView: React.FC<DeckBuilderViewProps> = ({
               </p>
             </div>
           </div>
+
+          {inspected.evoCycles ? (
+            <div className="rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/40 p-3 text-xs space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-roman font-black text-fuchsia-200">✨ {inspected.evoName}</span>
+                <span className="font-mono-num text-[10px] text-fuchsia-300">
+                  {inspected.evoCycles} cycle{inspected.evoCycles > 1 ? 's' : ''}
+                </span>
+              </div>
+              <p className="text-fuchsia-100/80 leading-relaxed">{inspected.evoDescription}</p>
+              <p className="text-[10px] text-fuchsia-200/60">
+                Place it in deck slot 1 or 2. Play it {inspected.evoCycles}× and the next play is evolved.
+              </p>
+            </div>
+          ) : null}
+          {inspected.abilityCost ? (
+            <div className="rounded-xl border border-lime-400/50 bg-lime-950/40 p-3 text-xs space-y-1">
+              <div className="font-roman font-black text-lime-200">🛡️ Champion Ability · {inspected.abilityName}</div>
+              <p className="text-lime-100/80 leading-relaxed">{inspected.abilityDescription}</p>
+              <p className="text-[10px] text-lime-200/60">Press the ability button (or E) in battle. Only one Champion can be on the field.</p>
+            </div>
+          ) : null}
+          {inspected.jumpDmg ? (
+            <div className="rounded-xl border border-amber-400/50 bg-amber-950/40 p-3 text-xs space-y-1">
+              <div className="font-roman font-black text-amber-200">🗿 Mega Unit · Colossal Leap</div>
+              <p className="text-amber-100/80 leading-relaxed">
+                Deploy quake {inspected.deployAoeDmg} ({inspected.deployAoeRadius} tiles). Leaps onto ground troops 3–5.5 tiles away for{' '}
+                {scaledStat(inspected.jumpDmg, entry.level)} damage in a {inspected.jumpRadius} tile radius, every 4s.
+              </p>
+            </div>
+          ) : null}
 
           {/* Scaled Card Stats Grid */}
           <div className="grid grid-cols-2 gap-2 text-xs">
@@ -231,16 +274,17 @@ export const DeckBuilderView: React.FC<DeckBuilderViewProps> = ({
         <section className="lg:col-span-8 imperial-panel rounded-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="font-roman text-base sm:text-lg font-extrabold text-amber-200">
-              All 16 Roman Face Cards
+              All {ROMAN_CARDS.length} Roman Face Cards
             </h3>
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  ['all', 'All (16)'],
+                  ['all', `All (${ROMAN_CARDS.length})`],
                   ['troop', 'Troops'],
                   ['spell', 'Spells'],
                   ['building', 'Buildings'],
-                  ['legendary', 'Epic & Legendary'],
+                  ['legendary', 'Epic+'],
+                  ['special', 'Mega · Evo · Champion'],
                 ] as const
               ).map(([key, label]) => (
                 <button

@@ -2,7 +2,9 @@ import {
   AI_OPPONENTS,
   CARD_BY_ID,
   DEFAULT_DECK,
+  EVO_SLOTS,
   ROMAN_CARDS,
+  evoMods,
   scaledStat,
 } from '../data/cards';
 import type {
@@ -24,6 +26,11 @@ export const RIGHT_BRIDGE_X = 14.5;
 export const REGULATION_SEC = 180;
 export const OVERTIME_SEC = 60;
 export const MAX_ELIXIR = 10;
+export const JUMP_DURATION = 0.8;
+export const JUMP_COOLDOWN = 4.0;
+export const JUMP_MIN = 3.0;
+export const JUMP_MAX = 5.5;
+export const SHIELD_ALLY_RADIUS = 3.5;
 
 const PROFILE_KEY = 'imperium_royale_profile_v1';
 
@@ -109,7 +116,7 @@ export function rollRomanChest(): ChestReward {
     const card = pool[Math.floor(Math.random() * pool.length)];
     used.add(card.id);
     const amount =
-      card.rarity === 'legendary'
+      card.rarity === 'legendary' || card.rarity === 'champion'
         ? 1
         : card.rarity === 'epic'
           ? 2
@@ -132,6 +139,19 @@ interface InternalUnit extends UnitSnap {
   cooldown: number;
   chargeDist: number;
   level: number;
+  evo: boolean;
+  dmgMult: number;
+  hsMult: number;
+  splash: number;
+  heal: number;
+  jumpT: number;
+  jumpCd: number;
+  jsx: number;
+  jsy: number;
+  jtx: number;
+  jty: number;
+  shield: number;
+  abCd: number;
 }
 
 interface InternalProj extends ProjectileSnap {
@@ -154,6 +174,7 @@ interface HandState {
   queue: number[];
   crowns: number;
   levels: Record<string, number>;
+  evoCharge: number[];
 }
 
 function makeHand(name: string, deckIn: string[], levels: Record<string, number>): HandState {
@@ -175,7 +196,14 @@ function makeHand(name: string, deckIn: string[], levels: Record<string, number>
     queue: [order[4], order[5], order[6], order[7]],
     crowns: 0,
     levels,
+    evoCharge: [0, 0, 0, 0, 0, 0, 0, 0],
   };
+}
+
+/** Plays needed before the evolved form of the card at deck index `deckIdx` (0 = cannot evolve). */
+export function evoNeedFor(deck: string[], deckIdx: number): number {
+  if (deckIdx >= EVO_SLOTS) return 0;
+  return CARD_BY_ID[deck[deckIdx]]?.evoCycles ?? 0;
 }
 
 export function canDeployAt(
@@ -205,7 +233,8 @@ export function canDeployAt(
 }
 
 /**
- * Full client-side Single-Player Clash Royale Simulation Engine with Smart Roman AI Legate.
+ * Client-side single-player battle simulation with the tactical Roman AI Legate.
+ * Mirrors rome-royale/server/src/sim.rs (the authoritative PvP engine).
  */
 export class LocalBattleEngine {
   public matchTime = 0;
@@ -221,6 +250,8 @@ export class LocalBattleEngine {
   private nextId = 100;
   private aiTimer = 1.4;
   private difficulty: AiDifficulty;
+  /** True when the most recent successful playCard() spawned an evolved form. */
+  public lastEvolved = false;
 
   constructor(
     playerName: string,
@@ -257,6 +288,23 @@ export class LocalBattleEngine {
     const def = CARD_BY_ID[cardId];
     if (!def || p.elixir + 0.001 < def.cost) return null;
     if (!canDeployAt(this.towers, side, cardId, x, y)) return null;
+    if (def.rarity === 'champion' && this.units.some((u) => u.side === side && u.card === def.id && u.hp > 0)) {
+      return null;
+    }
+
+    // Evolution cycle: bank normal plays from an Evolution slot until the evolved form is ready.
+    const need = evoNeedFor(p.deck, deckIdx);
+    let evolved = false;
+    if (need > 0) {
+      if (p.evoCharge[deckIdx] >= need) {
+        evolved = true;
+        p.evoCharge[deckIdx] = 0;
+      } else {
+        p.evoCharge[deckIdx] += 1;
+      }
+    }
+    this.lastEvolved = evolved;
+    const mods = evolved ? evoMods(def.id) : evoMods('');
 
     p.elixir = Math.max(0, p.elixir - def.cost);
     const nextIdx = p.queue.shift()!;
@@ -265,7 +313,7 @@ export class LocalBattleEngine {
 
     const lvl = p.levels[cardId] || 1;
     const dmg = scaledStat(def.dmg, lvl);
-    const hp = scaledStat(def.hp, lvl);
+    const hp = Math.round(scaledStat(def.hp, lvl) * mods.hpMult);
 
     if (def.kind === 'spell') {
       const king = this.towers[side === 0 ? 2 : 5];
@@ -335,14 +383,30 @@ export class LocalBattleEngine {
         cooldown: 0.25,
         chargeDist: 0,
         level: lvl,
+        evo: evolved,
+        dmgMult: mods.dmgMult,
+        hsMult: mods.hitSpeedMult,
+        splash: mods.splash,
+        heal: mods.healPerHit,
+        jumpT: 0,
+        jumpCd: 0,
+        jsx: 0,
+        jsy: 0,
+        jtx: 0,
+        jty: 0,
+        shield: 0,
+        abCd: def.abilityCooldown ? 3 : 0,
       });
     }
 
+    if (evolved) {
+      this.effects.push({ id: this.nextId++, kind: 'evolve', x, y, r: 1.8, side, ttl: 0.9 });
+    }
     if (def.deployAoeDmg > 0) {
       this.applyAoe(side, x, y, def.deployAoeRadius, scaledStat(def.deployAoeDmg, lvl), 0.4, 0, 1.0);
       this.effects.push({
         id: this.nextId++,
-        kind: 'caesar_slam',
+        kind: def.jumpDmg ? 'colossus_quake' : 'caesar_slam',
         x,
         y,
         r: def.deployAoeRadius,
@@ -361,6 +425,38 @@ export class LocalBattleEngine {
       });
     }
     return def;
+  }
+
+  /** Activate the side's champion ability (Testudo Wall). Returns true on success. */
+  public activateAbility(side: 0 | 1): boolean {
+    if (this.finished) return false;
+    const p = this.players[side];
+    const champ = this.units.find(
+      (u) => u.side === side && u.hp > 0 && u.dep <= 0 && !!CARD_BY_ID[u.card]?.abilityCost,
+    );
+    if (!champ) return false;
+    const def = CARD_BY_ID[champ.card];
+    const cost = def.abilityCost ?? 0;
+    if (champ.abCd > 0 || p.elixir + 0.001 < cost) return false;
+    p.elixir = Math.max(0, p.elixir - cost);
+    champ.shield = def.abilityDuration ?? 0;
+    champ.abCd = def.abilityCooldown ?? 0;
+    this.effects.push({ id: this.nextId++, kind: 'testudo', x: champ.x, y: champ.y, r: SHIELD_ALLY_RADIUS, side, ttl: 0.8 });
+    return true;
+  }
+
+  private shieldMult(target: InternalUnit): number {
+    if (target.shield > 0) return 0.25;
+    for (const c of this.units) {
+      if (c.side === target.side && c.shield > 0 && c.hp > 0 && Math.hypot(c.x - target.x, c.y - target.y) <= SHIELD_ALLY_RADIUS) {
+        return 0.5;
+      }
+    }
+    return 1;
+  }
+
+  private hitUnit(u: InternalUnit, dmg: number): void {
+    u.hp -= dmg * this.shieldMult(u);
   }
 
   public step(dtIn: number): void {
@@ -396,6 +492,12 @@ export class LocalBattleEngine {
 
   private stepAi(): void {
     const ai = this.players[1];
+    // Champion ability: raise the Testudo when enemies close in.
+    const champ = this.units.find((u) => u.side === 1 && u.hp > 0 && u.dep <= 0 && !!CARD_BY_ID[u.card]?.abilityCost);
+    if (champ && champ.abCd <= 0 && ai.elixir >= 2) {
+      const pressured = this.units.some((u) => u.side === 0 && u.hp > 0 && Math.hypot(u.x - champ.x, u.y - champ.y) < 3.2);
+      if (pressured && this.activateAbility(1)) return;
+    }
     // Find threats crossing into AI territory (y < 16)
     const blueThreats = this.units.filter((u) => u.side === 0 && u.hp > 0 && u.y < 17.5);
     const affordableSlots = [0, 1, 2, 3]
@@ -431,7 +533,12 @@ export class LocalBattleEngine {
     const pushThreshold = this.elixirMult > 1 ? 4.5 : 6.2;
     if (ai.elixir >= pushThreshold) {
       const tank = affordableSlots.find(
-        (s) => s.def.targetMask === 'buildings' || s.def.id === 'julius_caesar' || s.def.id === 'equites_chariot',
+        (s) =>
+          s.def.targetMask === 'buildings' ||
+          s.def.id === 'julius_caesar' ||
+          s.def.id === 'equites_chariot' ||
+          s.def.id === 'bronze_colossus' ||
+          s.def.id === 'legatus_corvinus',
       );
       const pick = tank || affordableSlots[Math.floor(Math.random() * affordableSlots.length)];
       const laneX = Math.random() < 0.5 ? LEFT_BRIDGE_X : RIGHT_BRIDGE_X;
@@ -451,6 +558,24 @@ export class LocalBattleEngine {
         u.dep = Math.max(0, u.dep - dt);
         continue;
       }
+      if (u.shield > 0) u.shield = Math.max(0, u.shield - dt);
+      if (u.abCd > 0) u.abCd = Math.max(0, u.abCd - dt);
+      // Colossus leap in flight: arc toward the landing point, quake on touchdown.
+      if (u.jumpT > 0) {
+        u.jumpT = Math.max(0, u.jumpT - dt);
+        const jp = 1 - u.jumpT / JUMP_DURATION;
+        u.x = u.jsx + (u.jtx - u.jsx) * jp;
+        u.y = u.jsy + (u.jty - u.jsy) * jp;
+        if (u.jumpT <= 0) {
+          const jr = def.jumpRadius ?? 2.4;
+          this.applyAoe(u.side, u.x, u.y, jr, scaledStat(def.jumpDmg ?? 0, u.level), 1, 0, 0.6);
+          this.effects.push({ id: this.nextId++, kind: 'colossus_quake', x: u.x, y: u.y, r: jr, side: u.side, ttl: 0.7 });
+          u.jumpCd = JUMP_COOLDOWN;
+          u.cooldown = Math.max(u.cooldown, 0.4);
+        }
+        continue;
+      }
+      if (u.jumpCd > 0) u.jumpCd = Math.max(0, u.jumpCd - dt);
       if (u.bld && def.lifetime > 0) {
         u.hp -= (u.maxHp / def.lifetime) * dt;
         if (u.hp <= 0) continue;
@@ -502,6 +627,27 @@ export class LocalBattleEngine {
       const dist = pickUnit ? bestUDist : bestTDist;
       const targetRad = pickUnit ? 0.55 : 1.35;
 
+      if (
+        def.jumpDmg &&
+        u.jumpCd <= 0 &&
+        pickUnit &&
+        bestUnit &&
+        !bestUnit.fly &&
+        dist >= JUMP_MIN &&
+        dist <= JUMP_MAX
+      ) {
+        u.jumpT = JUMP_DURATION;
+        u.jsx = u.x;
+        u.jsy = u.y;
+        u.jtx = bestUnit.x;
+        u.jty = bestUnit.y;
+        const n = Math.max(0.001, dist);
+        u.dx = (bestUnit.x - u.x) / n;
+        u.dy = (bestUnit.y - u.y) / n;
+        u.chg = false;
+        continue;
+      }
+
       if ((pickUnit || bestTower) && dist <= def.range + targetRad) {
         const dx = tx - u.x;
         const dy = ty - u.y;
@@ -510,16 +656,20 @@ export class LocalBattleEngine {
         u.dy = dy / n;
 
         if (u.cooldown <= 0) {
-          u.cooldown = def.hitSpeed;
+          u.cooldown = def.hitSpeed * u.hsMult;
           u.atk = 0.28;
           const mult = u.chg ? def.chargeMult : 1;
-          const dmg = scaledStat(def.dmg, u.level) * mult;
+          const dmg = scaledStat(def.dmg, u.level) * mult * u.dmgMult;
           u.chg = false;
           u.chargeDist = 0;
+          if (u.heal > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.heal);
+          const splash = def.splashRadius > 0 ? def.splashRadius : u.splash;
 
           if (def.isRanged) {
             const pkind =
-              def.id === 'onager_catapult'
+              u.evo && def.id === 'velites'
+                ? 'fire_arrow'
+                : def.id === 'onager_catapult'
                 ? 'boulder'
                 : def.id === 'vesta_priestess'
                   ? 'fire'
@@ -538,7 +688,7 @@ export class LocalBattleEngine {
               ty,
               p: 0,
               dur: Math.max(0.12, Math.min(1.0, dist / Math.max(6, def.projSpeed))),
-              r: def.splashRadius,
+              r: splash,
               dmg,
               towerMult: 1,
               stunSec: 0,
@@ -547,19 +697,19 @@ export class LocalBattleEngine {
               targetTowerId: pickUnit ? null : bestTower?.id ?? null,
             });
           } else {
-            if (def.splashRadius > 0) {
-              this.applyAoe(u.side, tx, ty, def.splashRadius, dmg, 1, 0, 0);
+            if (splash > 0) {
+              this.applyAoe(u.side, tx, ty, splash, dmg, 1, 0, 0);
               this.effects.push({
                 id: this.nextId++,
-                kind: 'cleave',
-                x: u.x,
-                y: u.y,
-                r: def.splashRadius,
+                kind: def.jumpDmg ? 'colossus_smash' : 'cleave',
+                x: def.jumpDmg ? tx : u.x,
+                y: def.jumpDmg ? ty : u.y,
+                r: splash,
                 side: u.side,
                 ttl: 0.35,
               });
             } else if (pickUnit && bestUnit) {
-              bestUnit.hp -= dmg;
+              this.hitUnit(bestUnit, dmg);
               if (mult > 1.5) {
                 this.effects.push({
                   id: this.nextId++,
@@ -718,7 +868,7 @@ export class LocalBattleEngine {
           });
         } else if (pr.targetUnitId !== null) {
           const u = this.units.find((x) => x.id === pr.targetUnitId);
-          if (u) u.hp -= pr.dmg;
+          if (u) this.hitUnit(u, pr.dmg);
         } else if (pr.targetTowerId !== null) {
           this.damageTower(pr.targetTowerId, pr.dmg * pr.towerMult);
         }
@@ -743,7 +893,7 @@ export class LocalBattleEngine {
       if (u.side === side || u.hp <= 0) continue;
       const d = Math.hypot(u.x - cx, u.y - cy);
       if (d <= radius + 0.55) {
-        u.hp -= dmg;
+        this.hitUnit(u, dmg);
         if (stunSec > 0) {
           u.stun = Math.max(u.stun, stunSec);
           u.chg = false;
@@ -815,7 +965,7 @@ export class LocalBattleEngine {
       this.winner = null;
       return;
     }
-    if (this.overtime && (bCrowns !== prevB || rCrowns !== prevR)) {
+    if (this.overtime && (bCrowns !== prevB || rCrowns !== prevR) && bCrowns !== rCrowns) {
       this.finished = true;
       this.winner = bCrowns > rCrowns ? 0 : 1;
       return;
@@ -839,6 +989,12 @@ export class LocalBattleEngine {
         this.winner = Math.abs(bMin - rMin) < 1 ? null : bMin > rMin ? 0 : 1;
       }
     }
+  }
+
+  private champInfo(side: 0 | 1): { cd: number; active: number } {
+    const champ = this.units.find((u) => u.side === side && u.hp > 0 && !!CARD_BY_ID[u.card]?.abilityCost);
+    if (!champ) return { cd: -1, active: 0 };
+    return { cd: champ.dep > 0 ? Math.max(champ.abCd, champ.dep) : champ.abCd, active: champ.shield };
   }
 
   public snapshot(): BattleSnapshot {
@@ -865,6 +1021,10 @@ export class LocalBattleEngine {
         p.deck[p.hand[3]],
       ],
       nextCard: p.deck[p.queue[0]],
+      evo: p.hand.map((idx) => p.evoCharge[idx]),
+      evoNeed: p.hand.map((idx) => evoNeedFor(p.deck, idx)),
+      champCd: this.champInfo(0).cd,
+      champActive: this.champInfo(0).active,
       towers: this.towers.map((t) => ({
         id: t.id,
         side: t.side,
@@ -892,6 +1052,9 @@ export class LocalBattleEngine {
         atk: u.atk,
         dx: u.dx,
         dy: u.dy,
+        evo: u.evo,
+        jmp: u.jumpT > 0 ? 1 - u.jumpT / JUMP_DURATION : 0,
+        shd: u.shield,
       })),
       projectiles: this.projectiles.map((pr) => ({
         id: pr.id,
