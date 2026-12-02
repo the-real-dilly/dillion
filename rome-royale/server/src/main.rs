@@ -470,6 +470,44 @@ fn handle_ws_message(state: &Arc<Mutex<HubState>>, cid: u64, text: &str) {
                 }
             }
         }
+        "ability" => {
+            // Champion ability activation (additive message; older clients never send it).
+            let (room_code, side) = match hub.clients.get(&cid) {
+                Some(c) => (c.room_code.clone(), c.side),
+                None => return,
+            };
+            if let (Some(code), Some(s)) = (room_code, side) {
+                if let Some(room) = hub.rooms.get_mut(&code) {
+                    if let Some(sim) = room.sim.as_mut() {
+                        match sim.activate_ability(s) {
+                            Ok(card_id) => {
+                                let host_id = room.host_id;
+                                let guest_id = room.guest_id;
+                                let snap_b = sim.to_snapshot_json(0);
+                                let snap_r = sim.to_snapshot_json(1);
+                                let used = format!(
+                                    "{{\"type\":\"ability_used\",\"side\":{},\"card\":\"{}\"}}",
+                                    s, card_id
+                                );
+                                send_to_client(&mut hub, host_id, &used);
+                                send_to_client(&mut hub, host_id, &snap_b);
+                                if let Some(gid) = guest_id {
+                                    send_to_client(&mut hub, gid, &used);
+                                    send_to_client(&mut hub, gid, &snap_r);
+                                }
+                            }
+                            Err(reason) => {
+                                let msg = format!(
+                                    "{{\"type\":\"play_rejected\",\"reason\":\"{}\"}}",
+                                    reason
+                                );
+                                send_to_client(&mut hub, cid, &msg);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         "emote" => {
             let emote = json_str(text, "emote").unwrap_or_else(|| "salute".into());
             let (room_code, side) = match hub.clients.get(&cid) {
