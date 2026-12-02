@@ -10,7 +10,7 @@ const bestOf = (H, k) => H.store.get("games", {})[k];
 V.games = H => {
   const g = [
     ["dillyexchange", "Dilly Exchange (DX)", "Live Global Stock Exchange & DillyCast Prediction Arena — Trade #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) & #3 Dilly Deli ($DELI), watch DX-TV Fake Press Conferences, bet YES/NO contracts & buy shares in live Empire Tycoon players on a dedicated Rust backend.", "📈", "dilly-exchange/index.html"],
-    ["imperiumroyale", "Imperium Royale", "Clash Royale of Rome — 16 illustrated Roman Face Cards, twin-bridge Colosseum arena, tactical AI Legates & authoritative Rust WebSocket 1v1 PvP.", "⚔️", "rome-royale/index.html"],
+    ["imperiumroyale", "Imperium Royale", "Roman arena card battler — 18 illustrated Face Cards, Bronze Colossus mega unit, Evolutions, a Champion, 3 arenas, tactical AI Legates & Rust WebSocket 1v1 PvP.", "⚔️", "rome-royale/index.html"],
     ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Rust Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html"],
     ["lastzone", "Dillion: Last Zone", "3D Battle Royale (Solo & Trios) — 12 guns, vehicles, Buy Stations, Contracts, UAVs, Airstrikes & The Pit 1v1.", "🪂", "last-zone.html"],
     ["dillystrike", "Dilly Strike", "CS:GO + Valorant-style 3D tactical FPS with buy menu, abilities, tactical bots & Rust WebSocket multiplayer.", "🎯", "dilly-strike/index.html"],

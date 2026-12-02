@@ -81,6 +81,29 @@ class RomanSoundEngine {
     }
   }
 
+  public playQuake(): void {
+    // Bronze colossus landing: deep thud + rumble
+    this.tone(90, 0.5, 'sine', 0.24, 0, 32);
+    this.tone(55, 0.7, 'triangle', 0.2, 0.03, 28);
+    this.tone(180, 0.18, 'square', 0.06, 0, 60);
+  }
+
+  public playEvolve(): void {
+    [392, 523.25, 698.46, 932.33].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.11, i * 0.06));
+    this.tone(1396.9, 0.4, 'sine', 0.07, 0.24);
+  }
+
+  public playAbility(): void {
+    this.tone(220, 0.16, 'square', 0.09, 0, 330);
+    this.tone(440, 0.3, 'triangle', 0.12, 0.08);
+    this.tone(660, 0.36, 'triangle', 0.1, 0.16);
+  }
+
+  public playAlert(urgent: boolean): void {
+    const notes = urgent ? [440, 440, 587.33] : [523.25, 659.25];
+    notes.forEach((n, i) => this.tone(n, 0.18, 'sawtooth', 0.09, i * 0.16));
+  }
+
   public playCrown(): void {
     [523.25, 659.25, 783.99, 1046.5].forEach((n, i) =>
       this.tone(n, 0.3, 'triangle', 0.15, i * 0.08),
