@@ -436,7 +436,7 @@ fn handle_client(mut stream: TcpStream, hub_arc: Arc<Mutex<Hub>>) {
             &mut stream,
             "200 OK",
             "text/plain",
-            "Empire Tycoon Rust Multiplayer Server (connect via WebSocket)\n",
+            "Empire Tycoon — Powered by Dilly Cloud\n",
         );
         return;
     }

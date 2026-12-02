@@ -36,7 +36,7 @@ export function createDefaultProfile(): PlayerProfile {
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? 'ws://127.0.0.1:8085'
-      : 'ws://localhost:8085';
+      : 'wss://apibuild.dillonmay.com/rome';
 
   return {
     name: 'Legate',
@@ -76,9 +76,20 @@ export function loadProfile(): PlayerProfile {
       parsed.deck.every((id) => !!CARD_BY_ID[id])
         ? parsed.deck
         : base.deck;
+    const isProd =
+      typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1';
+    const safeServerUrl =
+      typeof parsed.serverUrl === 'string' &&
+      parsed.serverUrl.trim() &&
+      !(isProd && /^ws:\/\/(localhost|127\.0\.0\.1)/i.test(parsed.serverUrl.trim()))
+        ? parsed.serverUrl.trim()
+        : base.serverUrl;
     return {
       ...base,
       ...parsed,
+      serverUrl: safeServerUrl,
       deck: validDeck,
       collection: mergedCol,
     };

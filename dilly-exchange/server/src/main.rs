@@ -1145,7 +1145,7 @@ fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
             &mut stream,
             "200 OK",
             "text/plain",
-            "Dilly Exchange (DX) Rust Stock & Prediction Engine (connect via WebSocket)\n",
+            "Dilly Exchange (DX) — Powered by Dilly Cloud\n",
         );
         return;
     }

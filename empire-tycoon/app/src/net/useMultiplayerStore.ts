@@ -385,7 +385,7 @@ export const useMultiplayerStore = create<MultiplayerState>((set, get) => ({
               break;
             }
             case 'error':
-              set({ error: msg.message || 'Multiplayer server error' });
+              set({ error: msg.message || 'Dilly Cloud error' });
               break;
             default:
               break;
@@ -397,7 +397,7 @@ export const useMultiplayerStore = create<MultiplayerState>((set, get) => ({
 
       sock.onerror = () => {
         set({
-          error: `Could not reach Rust server at ${url}. Start it with "cargo run --release" or try Local Multi-Tab Mode!`,
+          error: 'Could not reach Dilly Cloud right now — please try again or use Local Multi-Tab Mode!',
         });
       };
 
@@ -407,7 +407,7 @@ export const useMultiplayerStore = create<MultiplayerState>((set, get) => ({
         set({ status: 'disconnected', synergyPct: 0, pingMs: null });
       };
     } catch {
-      set({ status: 'disconnected', error: 'Invalid WebSocket URL.' });
+      set({ status: 'disconnected', error: 'Could not connect to Dilly Cloud.' });
     }
   },
 

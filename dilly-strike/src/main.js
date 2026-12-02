@@ -1209,7 +1209,7 @@ function connectMultiplayer(name) {
       }
     };
     ws.onerror = () => {
-      if (!settled) { settled = true; clearTimeout(timer); reject(new Error('Rust server unreachable at ' + DILLY_STRIKE_WS)); }
+      if (!settled) { settled = true; clearTimeout(timer); reject(new Error('Dilly Cloud is currently unreachable.')); }
     };
   });
 }
@@ -1401,7 +1401,7 @@ function enterMatch(mpMode, serverMap) {
   inMatch = true; paused = false; buyOpen = false; chatOpen = false;
   $('modal-lobby').classList.remove('open');
   $('hud').classList.add('active');
-  $('sc-mode').textContent = mpMode ? 'RUST · ' + CUR_MAP.title : CUR_MAP.title;
+  $('sc-mode').textContent = mpMode ? 'DILLY CLOUD · ' + CUR_MAP.title : CUR_MAP.title;
   syncHud();
   canvas.requestPointerLock?.();
 }

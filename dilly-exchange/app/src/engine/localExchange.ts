@@ -42,7 +42,7 @@ export function createDefaultProfile(): TraderProfile {
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? 'ws://127.0.0.1:8087'
-      : 'ws://localhost:8087';
+      : 'wss://apibuild.dillonmay.com/dx';
 
   return {
     name: 'Dilly Trader',
@@ -66,9 +66,20 @@ export function loadProfile(): TraderProfile {
     const raw = localStorage.getItem(PROFILE_KEY);
     if (!raw) return base;
     const p = JSON.parse(raw) as Partial<TraderProfile>;
+    const isProd =
+      typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1';
+    const safeServerUrl =
+      typeof p.serverUrl === 'string' &&
+      p.serverUrl.trim() &&
+      !(isProd && /^ws:\/\/(localhost|127\.0\.0\.1)/i.test(p.serverUrl.trim()))
+        ? p.serverUrl.trim()
+        : base.serverUrl;
     return {
       ...base,
       ...p,
+      serverUrl: safeServerUrl,
       cash: Number.isFinite(p.cash) ? Math.max(0, Number(p.cash)) : base.cash,
       longs: p.longs && typeof p.longs === 'object' ? p.longs : {},
       shorts: p.shorts && typeof p.shorts === 'object' ? p.shorts : {},

@@ -189,12 +189,12 @@ async function signIn(callsign, pin) {
     const r = await fetch(HUB_API + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ callsign, pin, rp_job: (S.account && S.account.rp_job) || 'Civilian' }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { S.error = j.error || ('Sign-in failed (' + r.status + ')'); render(); return; }
-    if (!j.token) { S.error = 'The hub did not issue a session token (DILLY_SESSION_SECRET not configured on the hub).'; render(); return; }
+    if (!j.token) { S.error = 'Dilly Cloud sign-in is temporarily unavailable.'; render(); return; }
     S.account = j;
     lsSet('dilly_account_v1', JSON.stringify(j)); lsSet('dgm_mp_name', j.callsign);
     const nm = $('agent-name'); if (nm) nm.value = String(j.callsign).slice(0, 16);
     render(); refreshProfile();
-  } catch (_) { S.error = 'Could not reach the Dilly Online Hub at ' + HUB_API + '.'; render(); }
+  } catch (_) { S.error = 'Could not reach Dilly Cloud right now.'; render(); }
 }
 function signOut() {
   disconnect(); S.account = null; S.profile = null; S.history = [];
@@ -211,7 +211,7 @@ function connect() {
     try { ws = new WebSocket(WS_URL); } catch (e) { return reject(e); }
     S.ws = ws;
     const fail = (msg) => { if (!done) { done = true; reject(new Error(msg)); } };
-    const to = setTimeout(() => { fail('Ranked server unreachable'); try { ws.close(); } catch (_) {} }, 5000);
+    const to = setTimeout(() => { fail('Dilly Cloud ranked service unreachable'); try { ws.close(); } catch (_) {} }, 5000);
     ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: S.account.token }));
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
@@ -219,7 +219,7 @@ function connect() {
       else if (m.type === 'error' && !S.wsReady) { clearTimeout(to); fail(m.msg || m.code); }
       onMsg(m);
     };
-    ws.onerror = () => { clearTimeout(to); fail('Ranked server unreachable at ' + WS_URL); };
+    ws.onerror = () => { clearTimeout(to); fail('Dilly Cloud ranked service unreachable'); };
     ws.onclose = () => {
       clearTimeout(to); const was = S.wsReady; S.ws = null; S.wsReady = false; clearInterval(pingT);
       fail('Connection closed');
@@ -694,14 +694,12 @@ function signInCard() {
   </div>`;
 }
 function serverCard() {
-  if (S.server === 'checking') return '<div class="rk-card rk-state"><span class="rk-spin"></span> Contacting the ranked server…</div>';
-  if (S.server === 'disabled') return '<div class="rk-card rk-state warn"><h3>Ranked is switched off on this server</h3><p class="rk-muted">The server is online but has no <code>DILLY_SESSION_SECRET</code> configured, so it cannot verify hub accounts.</p></div>';
+  if (S.server === 'checking') return '<div class="rk-card rk-state"><span class="rk-spin"></span> Connecting to Dilly Cloud…</div>';
+  if (S.server === 'disabled') return '<div class="rk-card rk-state warn"><h3>Ranked matchmaking paused</h3><p class="rk-muted">Ranked matchmaking is temporarily paused on Dilly Cloud. Solo and casual modes are still live.</p></div>';
   if (S.server === 'unreachable') return `<div class="rk-card rk-state bad" id="rk-unreachable">
-    <h3>Ranked server unreachable</h3>
-    <p>Ranked matches are run by the Dilly Strike Rust server at <code>${esc(WS_URL)}</code>, which isn't responding.
-    This site is static hosting, so it can't run the server itself.</p>
-    <p class="rk-muted">To play locally: <code>DILLY_SESSION_SECRET=… docker compose -f deploy/docker-compose.ha.yml up --build</code>, then open this page with
-    <code>?ranked=ws://localhost:8081/ranked&amp;hub=http://localhost:8083</code>. Solo and casual modes still work.</p>
+    <h3>Dilly Cloud ranked offline</h3>
+    <p>Ranked matchmaking runs on Dilly Cloud and isn't responding right now. Please try again shortly.</p>
+    <p class="rk-muted">Solo and casual modes still work offline.</p>
     <button class="rk-btn ghost" id="rk-retry">Retry</button>
   </div>`;
   return '';

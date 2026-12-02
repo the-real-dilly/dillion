@@ -460,13 +460,13 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         gs.setMultiplayerProfile(data.user.displayName, gs.game.multiplayerServerUrl);
       }
 
-      // Immediately upload current Empire Tycoon progress to Spring Boot cloud!
+      // Immediately upload current Empire Tycoon progress to Dilly Cloud!
       await get().pushCloudSave(true);
       useGameStore
         .getState()
         .pushNotification(
           'Dilly ID Created!',
-          `Signed in as @${data.user.username}. Your Empire is now synced to the cloud.`,
+          `Signed in as @${data.user.username}. Your Empire is now synced to Dilly Cloud.`,
           'emerald',
         );
       return true;
@@ -474,7 +474,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       set({
         busy: false,
         syncState: 'offline',
-        error: `Could not reach Spring Boot Auth Server at ${serverUrl}. Check the server URL in Advanced Settings.`,
+        error: 'Could not reach Dilly Cloud right now. Please try again in a moment.',
       });
       return false;
     }
@@ -520,7 +520,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           .getState()
           .pushNotification(
             `Welcome back, ${data.user.displayName}!`,
-            'Local Empire uploaded as your initial cloud save.',
+            'Local Empire uploaded as your initial Dilly Cloud save.',
             'emerald',
           );
       }
@@ -529,7 +529,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       set({
         busy: false,
         syncState: 'offline',
-        error: `Could not reach Spring Boot Auth Server at ${serverUrl}.`,
+        error: 'Could not reach Dilly Cloud right now. Please try again in a moment.',
       });
       return false;
     }
@@ -621,7 +621,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         .pushNotification('Profile Updated', `Display name: ${data.user.displayName}`, 'emerald');
       return true;
     } catch {
-      set({ busy: false, error: 'Failed to reach auth server.' });
+      set({ busy: false, error: 'Could not reach Dilly Cloud right now.' });
       return false;
     }
   },
@@ -686,8 +686,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         useGameStore
           .getState()
           .pushNotification(
-            'Synced to Cloud',
-            `Empire Tycoon revision #${data.revision} backed up to Spring Boot.`,
+            'Synced to Dilly Cloud',
+            `Empire Tycoon revision #${data.revision} saved to Dilly Cloud.`,
             'emerald',
           );
       }

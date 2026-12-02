@@ -167,7 +167,7 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? 'ws://127.0.0.1:8087'
-      : 'ws://localhost:8087',
+      : 'wss://apibuild.dillonmay.com/dx',
   online: 1,
   pingMs: null,
   error: null,
@@ -320,7 +320,7 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
         sock.send(JSON.stringify({ type: 'register_tycoon_player', ...vp }));
         useGameStore.getState().pushNotification(
           'Dilly Exchange Live!',
-          `Connected to Rust Exchange (${url}) — your Empire is now IPO-listed!`,
+          'Connected to Dilly Cloud — your Empire is now IPO-listed!',
           'gold',
         );
       };
@@ -364,14 +364,14 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
       };
 
       sock.onerror = () => {
-        set({ error: `Dilly Exchange Rust server not reachable at ${url} — using built-in market.` });
+        set({ error: 'Dilly Cloud is currently offline — using built-in market simulation.' });
       };
 
       sock.onclose = () => {
         set({ status: 'local', pingMs: null });
       };
     } catch {
-      set({ status: 'local', error: 'Invalid Dilly Exchange WebSocket URL.' });
+      set({ status: 'local', error: 'Could not connect to Dilly Cloud.' });
     }
   },
 
