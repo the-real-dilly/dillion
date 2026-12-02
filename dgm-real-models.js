@@ -915,7 +915,16 @@ export function makeRealKit(C) {
       lerx: [{ x: 1.0, y: 0.25, zLE: 6.4, zTE: 0.5, t: 0.14 }, { x: 3.2, y: 0.25, zLE: 0.6, zTE: -1.4, t: 0.22 }],
       tailp: [{ x: 2.6, y: 0.1, zLE: -7.6, zTE: -10.4, t: 0.14 }, { x: 6.2, y: 0.1, zLE: -9.8, zTE: -10.8, t: 0.06 }],
       fins: { x: 1.9, cant: 0.08, st: [{ y: 0.4, zLE: -4.6, zTE: -8.6, t: 0.22 }, { y: 3.9, zLE: -7.4, zTE: -9.0, t: 0.07 }] },
-      canopy: [0.55, 0.62, 2.8, 5.2, 1.1], twoSeat: true }
+      canopy: [0.55, 0.62, 2.8, 5.2, 1.1], twoSeat: true },
+    hornet: { // twin-engine naval strike fighter — "PK-18 'Dillhornet'"
+      mat: "air", c1: 0x97a1ab, c2: 0x86909a, nose: 0x9da5ad, side: "pickle", num: "201",
+      fus: [[8.6, 0.04, 0.04, 0.35], [7.6, 0.4, 0.42, 0.35], [5.6, 0.72, 0.75, 0.42], [3.4, 0.85, 0.9, 0.5], [1.0, 1.5, 0.75, 0.35], [-2, 1.9, 0.6, 0.3], [-5, 1.7, 0.5, 0.25], [-7.4, 1.2, 0.42, 0.2], [-8.4, 0.9, 0.35, 0.15]],
+      nac: { x: 0.75, z0: 1.6, z1: -8.2, r: 0.55, y: -0.45, nozR: 0.52 }, sq: 0.8,
+      wing: [{ x: 1.8, y: 0.1, zLE: 0.4, zTE: -3.6, t: 0.32 }, { x: 6.9, y: 0.05, zLE: -2.6, zTE: -4.0, t: 0.07 }],
+      lerx: [{ x: 0.7, y: 0.25, zLE: 5.4, zTE: 0.0, t: 0.12 }, { x: 1.9, y: 0.15, zLE: 0.6, zTE: -1.0, t: 0.16 }],
+      tailp: [{ x: 1.4, y: 0.0, zLE: -5.8, zTE: -8.4, t: 0.12 }, { x: 4.0, y: 0.0, zLE: -7.4, zTE: -8.6, t: 0.05 }],
+      fins: { x: 1.25, cant: 0.35, st: [{ y: 0.3, zLE: -3.8, zTE: -6.6, t: 0.18 }, { y: 2.9, zLE: -5.8, zTE: -7.0, t: 0.06 }] },
+      canopy: [0.5, 0.55, 2.4, 4.0, 0.95] }
   };
   function fighterParts(B, S, lo = false) {
     B.use(S.mat);
@@ -1274,7 +1283,9 @@ export function makeRealKit(C) {
   const kit = {
     allyDestroyer, tomatoDestroyer, tomatoFrigate, tomatoCarrier, tomatoSub, tomatoDockShip, tomatoHovercraft,
     fighter, fighterLo, bomber, attackHeli, heavyHeli, tomatoTank, allyTank, tomatoAPC, trooper, samBattery, aaGun,
-    M, TX, CROWD, FX, tick
+    M, TX, CROWD, FX, tick,
+    // builder internals for add-on modules (dgm-supercarrier.js, dgm-invasion-epic.js)
+    lib: { Builder, GEO, MX, UVS, shipHull, mergeParts, boxUV, decal, decalMat, textTex, cachedMat, plane, prism, loft, ell, fuseSec, rod, disc, edgeBox, oriM, ciws, navalGun, quadLauncher, funnel, navLight, register, wakeFX, fires, railMesh, deckRails, FIGHTERS, fighterParts, wingGeo, finGeo, flag, insig, mkTex, cv, noise, rotor, canopyGeo, shipRadar }
   };
   C.__realKit = kit;
   return kit;
