@@ -22,6 +22,7 @@ import { sfx } from './audio/sfx';
 import { AccountModal, type DxSyncState } from './components/AccountModal';
 import { CandlestickChart } from './components/CandlestickChart';
 import { PressConferenceBanner } from './components/PressConferenceBanner';
+import { SchwabTradeTicket, type PendingStockOrder } from './components/SchwabTradeTicket';
 import {
   LocalExchangeEngine,
   formatUsd,
@@ -100,6 +101,7 @@ export default function App() {
   const [leverage, setLeverage] = useState<number>(1);
   const [kalshiStake, setKalshiStake] = useState<number>(500);
   const [mobileBookTab, setMobileBookTab] = useState<'book' | 'tape'>('book');
+  const [pendingOrders, setPendingOrders] = useState<PendingStockOrder[]>([]);
 
   // Live Rust WebSocket state
   const [wsStatus, setWsStatus] = useState<'local' | 'connecting' | 'rust'>('local');
@@ -554,6 +556,74 @@ export default function App() {
     },
     [pushToast, sendWsOrLocal],
   );
+
+  // Queue a Limit / Stop / Stop-Limit working order (Schwab Trade Ticket)
+  const submitConditionalOrder = useCallback(
+    (order: Omit<PendingStockOrder, 'id' | 'createdAt'>): PendingStockOrder => {
+      const created: PendingStockOrder = {
+        ...order,
+        id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: Date.now(),
+      };
+      setPendingOrders((prev) => [created, ...prev].slice(0, 20));
+      const targetStr =
+        order.orderType === 'LIMIT'
+          ? `Limit $${(order.limitPrice ?? 0).toFixed(2)}`
+          : order.orderType === 'STOP'
+            ? `Stop $${(order.stopPrice ?? 0).toFixed(2)}`
+            : `Stop $${(order.stopPrice ?? 0).toFixed(2)} / Lmt $${(order.limitPrice ?? 0).toFixed(2)}`;
+      pushToast(
+        `Open Order Placed (${order.ticker})`,
+        `${order.action} ${order.shares} $${order.ticker} · ${targetStr} (${order.timing})`,
+        'sky',
+      );
+      return created;
+    },
+    [pushToast],
+  );
+
+  const cancelPendingOrder = useCallback(
+    (orderId: string) => {
+      setPendingOrders((prev) => prev.filter((o) => o.id !== orderId));
+      pushToast('Order Canceled', 'Working open order removed from Dilly Exchange.', 'gold');
+    },
+    [pushToast],
+  );
+
+  // Automatically trigger resting Limit / Stop / Stop-Limit orders when live price hits target
+  useEffect(() => {
+    if (pendingOrders.length === 0) return;
+    const triggered: PendingStockOrder[] = [];
+    const remaining: PendingStockOrder[] = [];
+
+    for (const o of pendingOrders) {
+      const st = snapshot.stocks.find((s) => s.ticker === o.ticker);
+      if (!st) {
+        remaining.push(o);
+        continue;
+      }
+      const isBuySide = o.action === 'BUY' || o.action === 'COVER';
+      let shouldFire = false;
+      if (o.orderType === 'LIMIT' && o.limitPrice != null) {
+        shouldFire = isBuySide ? st.price <= o.limitPrice : st.price >= o.limitPrice;
+      } else if (o.orderType === 'STOP' && o.stopPrice != null) {
+        shouldFire = isBuySide ? st.price >= o.stopPrice : st.price <= o.stopPrice;
+      } else if (o.orderType === 'STOP_LIMIT' && o.stopPrice != null && o.limitPrice != null) {
+        const stopHit = isBuySide ? st.price >= o.stopPrice : st.price <= o.stopPrice;
+        const limitOk = isBuySide ? st.price <= o.limitPrice : st.price >= o.limitPrice;
+        shouldFire = stopHit && limitOk;
+      }
+      if (shouldFire) triggered.push(o);
+      else remaining.push(o);
+    }
+
+    if (triggered.length > 0) {
+      setPendingOrders(remaining);
+      for (const o of triggered) {
+        executeStockOrder(o.ticker, o.action, o.shares, o.leverage);
+      }
+    }
+  }, [snapshot.stocks, pendingOrders, executeStockOrder]);
 
   // Place Kalshi Binary YES/NO Prediction Bet ($1.00 payout per winning contract!)
   const placeKalshiBet = useCallback(
@@ -1421,7 +1491,7 @@ export default function App() {
                       }}
                       className={`w-full text-left px-2.5 py-2.5 sm:py-2 rounded-xl border transition cursor-pointer ${
                         selected
-                          ? 'bg-emerald-500/15 border-emerald-400/60'
+                          ? 'bg-[#00a0df]/15 border-[#00a0df]'
                           : st.worldRank <= 3
                             ? 'bg-amber-950/15 border-amber-500/25 hover:border-amber-400/50'
                             : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
@@ -1474,7 +1544,7 @@ export default function App() {
             </aside>
 
             {/* Center on Desktop / Order 1 on Mobile: Interactive Candlestick Chart + Level-2 Order Book + Trade Tape */}
-            <section className="order-1 lg:order-2 lg:col-span-6 space-y-3 sm:space-y-4">
+            <section className="order-1 lg:order-2 lg:col-span-5 space-y-3 sm:space-y-4">
               <div className="dx-panel rounded-2xl p-3 sm:p-4 space-y-2.5 sm:space-y-3">
                 <div className="flex items-start justify-between gap-2 sm:gap-3">
                   <div className="min-w-0">
@@ -1617,191 +1687,35 @@ export default function App() {
               </div>
             </section>
 
-            {/* Right Desk on Desktop / Order 2 on Mobile: Institutional Order Ticket */}
-            <aside className="order-2 lg:order-3 lg:col-span-3 dx-panel rounded-2xl p-3.5 sm:p-4 space-y-3.5 sm:space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-base text-white">Order Ticket</h3>
-                <span className="font-mono-num text-xs text-emerald-400 font-bold">${activeStock.ticker}</span>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs sm:text-[11px] font-black">
-                {(['BUY', 'SELL', 'SHORT', 'COVER'] as OrderMode[]).map((m) => (
-                  <button
-                    key={m}
-                    id={`order-mode-${m}`}
-                    type="button"
-                    onClick={() => setOrderMode(m)}
-                    className={`py-2.5 sm:py-1.5 rounded-lg cursor-pointer transition ${
-                      orderMode === m
-                        ? m === 'BUY' || m === 'COVER'
-                          ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-rose-500 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-
-              {/* Share Quantity (16px font on mobile prevents iOS Safari auto-zoom!) */}
-              <div className="space-y-2">
-                <label className="block text-[10px] uppercase font-bold text-slate-400">Shares</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={5000}
-                  value={shareQty}
-                  onChange={(e) => setShareQty(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono-num text-base sm:text-sm font-bold text-white"
-                />
-                <div className="grid grid-cols-5 gap-1.5 text-xs sm:text-[11px] font-mono-num">
-                  {[1, 10, 50, 100].map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => setShareQty(q)}
-                      className="py-2 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold cursor-pointer"
-                    >
-                      {q}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (orderMode === 'SELL') {
-                        setShareQty(Math.max(1, myLong?.shares || 1));
-                      } else if (orderMode === 'COVER') {
-                        setShareQty(Math.max(1, myShort?.shares || 1));
-                      } else if (orderMode === 'SHORT') {
-                        setShareQty(
-                          Math.max(
-                            1,
-                            Math.min(5000, Math.floor((profile.cash * leverage) / Math.max(0.01, activeStock.price))),
-                          ),
-                        );
-                      } else {
-                        setShareQty(
-                          Math.max(1, Math.min(5000, Math.floor(profile.cash / Math.max(0.01, activeStock.price)))),
-                        );
-                      }
-                    }}
-                    className="py-2 sm:py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-300 font-black cursor-pointer"
-                  >
-                    MAX
-                  </button>
-                </div>
-              </div>
-
-              {/* Short Margin Leverage Selector */}
-              {orderMode === 'SHORT' && (
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-[10px] uppercase font-bold text-amber-300">
-                    <span>Margin Leverage</span>
-                    <span className="font-mono-num">{leverage}× Leverage</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5 font-mono-num text-xs">
-                    {[1, 2, 5].map((lv) => (
-                      <button
-                        key={lv}
-                        type="button"
-                        onClick={() => setLeverage(lv)}
-                        className={`py-2.5 sm:py-1.5 rounded-lg font-extrabold cursor-pointer ${
-                          leverage === lv
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-slate-900 border border-slate-700 text-slate-300'
-                        }`}
-                      >
-                        {lv}×
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Order Summary Box */}
-              <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1.5 text-xs font-mono-num">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Market Price</span>
-                  <span className="text-white font-bold">${activeStock.price.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">
-                    {orderMode === 'SHORT' ? 'Margin Required' : 'Est. Order Total'}
-                  </span>
-                  <span className="text-amber-300 font-extrabold">
-                    {formatUsd(
-                      orderMode === 'SHORT'
-                        ? (activeStock.price * shareQty) / leverage
-                        : activeStock.price * shareQty,
-                    )}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Your Long Position</span>
-                  <span className="text-emerald-300 font-bold">{myLong?.shares || 0} sh</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Your Short Position</span>
-                  <span className="text-rose-300 font-bold">
-                    {myShort ? `${myShort.shares} sh (${myShort.leverage}×)` : '0 sh'}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                id="btn-submit-order"
-                onClick={() => executeStockOrder(activeStock.ticker, orderMode, shareQty, leverage)}
-                className={`w-full py-3.5 sm:py-3 rounded-xl font-display font-black text-sm tracking-wide cursor-pointer transition min-h-[48px] ${
-                  orderMode === 'BUY' || orderMode === 'COVER'
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 hover:brightness-110'
-                    : 'bg-gradient-to-r from-rose-600 to-pink-500 text-white hover:brightness-110'
-                }`}
-              >
-                {orderMode === 'COVER'
-                  ? `COVER ALL $${activeStock.ticker} SHORTS`
-                  : `${orderMode} ${shareQty} $${activeStock.ticker}`}
-              </button>
-
-              {/* Current Stock Position Live P&L Card */}
-              {(myLong || myShort) && (
-                <div className="rounded-xl bg-slate-950/75 border border-sky-500/30 p-3 space-y-1.5 text-xs">
-                  <div className="text-[10px] uppercase font-bold text-sky-300">Open Position P&amp;L</div>
-                  {myLong && (
-                    <div className="flex justify-between font-mono-num">
-                      <span className="text-slate-300">Long ({myLong.shares} @ ${myLong.avgCost.toFixed(2)})</span>
-                      <span
-                        className={
-                          activeStock.price >= myLong.avgCost
-                            ? 'text-emerald-400 font-bold'
-                            : 'text-rose-400 font-bold'
-                        }
-                      >
-                        {activeStock.price >= myLong.avgCost ? '+' : ''}
-                        {formatUsd((activeStock.price - myLong.avgCost) * myLong.shares)}
-                      </span>
-                    </div>
-                  )}
-                  {myShort && (
-                    <div className="flex justify-between font-mono-num">
-                      <span className="text-slate-300">Short ({myShort.shares} @ ${myShort.entryPrice.toFixed(2)})</span>
-                      <span
-                        className={
-                          myShort.entryPrice >= activeStock.price
-                            ? 'text-emerald-400 font-bold'
-                            : 'text-rose-400 font-bold'
-                        }
-                      >
-                        {myShort.entryPrice >= activeStock.price ? '+' : ''}
-                        {formatUsd((myShort.entryPrice - activeStock.price) * myShort.shares * myShort.leverage)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </aside>
+            {/* Right Desk on Desktop / Order 2 on Mobile: Charles Schwab-Style All-in-One Trade Ticket */}
+            <div className="order-2 lg:order-3 lg:col-span-4">
+              <SchwabTradeTicket
+                stocks={snapshot.stocks}
+                activeStock={activeStock}
+                onSelectTicker={(tk) => setSelectedTicker(tk)}
+                accountName={authUser ? authUser.displayName : profile.name}
+                cash={profile.cash}
+                myLong={myLong}
+                myShort={myShort}
+                bidPrice={orderBook.bids[0]?.price ?? +(activeStock.price * 0.999).toFixed(2)}
+                bidSize={orderBook.bids[0]?.size ?? 150}
+                askPrice={
+                  orderBook.asks[orderBook.asks.length - 1]?.price ??
+                  +(activeStock.price * 1.001).toFixed(2)
+                }
+                askSize={orderBook.asks[orderBook.asks.length - 1]?.size ?? 160}
+                orderMode={orderMode}
+                onChangeOrderMode={setOrderMode}
+                shareQty={shareQty}
+                onChangeShareQty={setShareQty}
+                leverage={leverage}
+                onChangeLeverage={setLeverage}
+                pendingOrders={pendingOrders}
+                onCancelPendingOrder={cancelPendingOrder}
+                onSubmitMarketOrder={executeStockOrder}
+                onSubmitConditionalOrder={submitConditionalOrder}
+              />
+            </div>
             </div>
           </div>
         )}
