@@ -1,6 +1,6 @@
 // =====================================================================
-// DILLY GONE MAD — Playable Warship (USS Dill Burke DDG-42),
-// Flyable AH-64D Apache (30mm + Hellfires + FLIR) & B-2 Spirit Stealth Bomber (JDAM Bombsight)
+// DILLY GONE MAD — Playable Warship (DNS Dill Burke PD-42),
+// Flyable PH-64D Picklehawk (30mm + Hellbrines + FLIR) & PB-2 Shadow Stealth Bomber (PDAM Bombsight)
 // Exposes: window.DGM_WARSHIPS
 // =====================================================================
 const EK_MOD = await import("./dgm-enemy-models.js" + new URL(import.meta.url).search);
@@ -20,7 +20,7 @@ function initWarshipsAir() {
   const EK = EK_MOD.makeEnemyKit(C);
 
   // -------------------------------------------------------------------
-  // 1. TACTICAL OPTICS HUD OVERLAY (Apache FLIR Thermal & B-2 JDAM Bombsight!)
+  // 1. TACTICAL OPTICS HUD OVERLAY (Picklehawk FLIR Thermal & PB-2 PDAM Bombsight!)
   // -------------------------------------------------------------------
   const opticHud = document.createElement("div");
   opticHud.id = "dgm-optic-hud";
@@ -47,7 +47,7 @@ function initWarshipsAir() {
   const $optTop = opticHud.querySelector("#dgm-optic-top");
   const $optBot = opticHud.querySelector("#dgm-optic-bot");
 
-  // 3D Live B-2 JDAM Ground Impact Prediction Ring!
+  // 3D Live PB-2 PDAM Ground Impact Prediction Ring!
   const aimRing = new THREE.Mesh(
     new THREE.RingGeometry(4.2, 5.4, 32),
     new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false })
@@ -70,12 +70,12 @@ function initWarshipsAir() {
     return g;
   }
 
-  // A. Playable USS DILL BURKE (DDG-42) Arleigh Burke AEGIS Destroyer!
+  // A. Playable DNS DILL BURKE (PD-42) Dill Burke BRINEGIS Destroyer!
   const ddgRef = () => (window.DGM_BATTLE && window.DGM_BATTLE.dillyNavy && window.DGM_BATTLE.dillyNavy[0]) || null;
   const initDdg = ddgRef();
   const ddgStartX = initDdg ? initDdg.x : -720, ddgStartZ = initDdg ? initDdg.z : 600, ddgStartH = initDdg ? initDdg.h : 0;
   const destroyerVeh = {
-    id: "destroyer", setpiece: true, warship: true, name: "USS DILL BURKE (DDG-42)", icon: "🚢",
+    id: "destroyer", setpiece: true, warship: true, name: "DNS DILL BURKE (PD-42)", icon: "🚢",
     x: ddgStartX, y: 0, z: ddgStartZ, h: ddgStartH, vx: 0, vy: 0, vz: 0, speed: 0, pitch: 0, roll: 0,
     mesh: initDdg ? initDdg.mesh : new THREE.Group(), pad: null,
     home: { x: ddgStartX, y: 0, z: ddgStartZ, h: ddgStartH },
@@ -83,28 +83,28 @@ function initWarshipsAir() {
   };
   EXP.vehs.destroyer = destroyerVeh;
 
-  // B. Flyable AH-64D APACHE ("PICKLE APACHE") at Fort Brinewater Helipad!
+  // B. Flyable PH-64D PICKLEHAWK ("PICKLEHAWK") at Fort Brinewater Helipad!
   const apMesh = EK.apacheModel();
   const apX = 1230, apZ = -885, apY = Math.max(0.2, groundH(apX, apZ)) + 1.4;
   apMesh.position.set(apX, apY, apZ);
   scene.add(apMesh);
   const apPad = makePad(0x4ade80, 6.2); apPad.position.set(apX, groundH(apX, apZ), apZ); scene.add(apPad);
   const apacheVeh = {
-    id: "apache", setpiece: true, aircraft: true, name: "AH-64D PICKLE APACHE", icon: "🚁",
+    id: "apache", setpiece: true, aircraft: true, name: "PH-64D PICKLEHAWK", icon: "🚁",
     x: apX, y: apY, z: apZ, h: Math.PI, vx: 0, vy: 0, vz: 0, speed: 0, pitch: 0, roll: 0,
     mesh: apMesh, pad: apPad, home: { x: apX, y: apY, z: apZ, h: Math.PI },
     gunCd: 0, mslCd: 0, hellfires: 16, ammoGun: 600, flir: false
   };
   EXP.vehs.apache = apacheVeh;
 
-  // C. Flyable B-2 SPIRIT STEALTH BOMBER ("STEALTH PICKLE") at Gherkin Field Apron!
+  // C. Flyable PB-2 SHADOW STEALTH BOMBER ("STEALTH PICKLE") at Gherkin Field Apron!
   const b2Mesh = EK.b2Model();
   const b2X = 1320, b2Z = -972, b2Y = Math.max(0.2, groundH(b2X, b2Z)) + 1.2;
   b2Mesh.position.set(b2X, b2Y, b2Z);
   scene.add(b2Mesh);
   const b2Pad = makePad(0x38bdf8, 9.5); b2Pad.position.set(b2X, groundH(b2X, b2Z), b2Z); scene.add(b2Pad);
   const b2Veh = {
-    id: "b2", setpiece: true, aircraft: true, name: "B-2 SPIRIT STEALTH BOMBER", icon: "🖤",
+    id: "b2", setpiece: true, aircraft: true, name: "PB-2 SHADOW STEALTH BOMBER", icon: "🖤",
     x: b2X, y: b2Y, z: b2Z, h: Math.PI, vx: 0, vy: 0, vz: 0, speed: 0, pitch: 0, roll: 0,
     mesh: b2Mesh, pad: b2Pad, home: { x: b2X, y: b2Y, z: b2Z, h: Math.PI },
     bayT: 0, stickLeft: 0, stickStep: 0, bombCd: 0, jdams: 24, bombsight: false
@@ -112,7 +112,7 @@ function initWarshipsAir() {
   EXP.vehs.b2 = b2Veh;
 
   // -------------------------------------------------------------------
-  // 3. SHARED PLAYER WARSHIP / APACHE / B-2 MUNITIONS (Shells, CIWS, Hellfires, Tomahawks, JDAMs!)
+  // 3. SHARED PLAYER WARSHIP / PICKLEHAWK / PB-2 MUNITIONS (Shells, CIWS, Hellbrines, Dillahawks, PDAMs!)
   // -------------------------------------------------------------------
   const ORDNANCE = [];
   const ciwsGeo = new THREE.BoxGeometry(0.16, 0.16, 3.0);
@@ -161,7 +161,7 @@ function initWarshipsAir() {
     if (window.__dgmOctoHitArea) window.__dgmOctoHitArea(x, y, z, radius, dmg);
   }
 
-  // USS Dill Burke 5-inch Naval Deck Gun!
+  // DNS Dill Burke 5-inch Naval Deck Gun!
   function fireNavalGun() {
     if (destroyerVeh.gunCd > 0) return;
     destroyerVeh.gunCd = 0.85;
@@ -184,7 +184,7 @@ function initWarshipsAir() {
     if (AU && AU.ctx) noiseHit(AU.ctx.currentTime, 0.34, 0.32, "lowpass", 420, AU.sfx);
   }
 
-  // USS Dill Burke Phalanx CIWS 20mm Anti-Air Rotary Stream!
+  // DNS Dill Burke Brinelanx CIWS 20mm Anti-Air Rotary Stream!
   function fireCIWS() {
     if (destroyerVeh.ciwsCd > 0) return;
     destroyerVeh.ciwsCd = 0.065;
@@ -204,10 +204,10 @@ function initWarshipsAir() {
     if (AU && AU.ctx) tone(195 + rnd(-20, 20), AU.ctx.currentTime, 0.055, 0.08, "sawtooth", AU.sfx);
   }
 
-  // USS Dill Burke Manual VLS Tomahawk Cruise Missile!
+  // DNS Dill Burke Manual VLS Dillahawk Cruise Missile!
   function fireTomahawk() {
     if (destroyerVeh.vlsCd > 0) return;
-    if (destroyerVeh.tomahawks <= 0) { toast("⚓ VLS CELLS RELOADING TOMAHAWKS!", "gold"); destroyerVeh.tomahawks = 16; return; }
+    if (destroyerVeh.tomahawks <= 0) { toast("⚓ VLS CELLS RELOADING DILLAHAWKS!", "gold"); destroyerVeh.tomahawks = 16; return; }
     destroyerVeh.vlsCd = 1.1;
     destroyerVeh.tomahawks--;
     const fx = Math.sin(destroyerVeh.h), fz = Math.cos(destroyerVeh.h);
@@ -225,10 +225,10 @@ function initWarshipsAir() {
     });
     emitSmoke(sx, sy, sz, 1.5, 4.2, 1.2, 0.55);
     if (AU && AU.ctx) noiseHit(AU.ctx.currentTime, 0.35, 0.24, "bandpass", 1250, AU.sfx);
-    if (window.DGM_COMMS) window.DGM_COMMS.say("USS DILL BURKE", "VLS Tomahawk away! Tracking hostile surface contact!", "navy", 3.6);
+    if (window.DGM_COMMS) window.DGM_COMMS.say("DNS DILL BURKE", "VLS Dillahawk away! Tracking hostile surface contact!", "navy", 3.6);
   }
 
-  // Apache M230 30mm Chain Gun!
+  // Picklehawk PM-230 30mm Chain Gun!
   function fireApacheGun() {
     if (apacheVeh.gunCd > 0) return;
     apacheVeh.gunCd = 0.085;
@@ -247,10 +247,10 @@ function initWarshipsAir() {
     if (Math.random() < 0.45) sfxGun();
   }
 
-  // Apache AGM-114 Hellfire Homing Missile!
+  // Picklehawk PGM-114 Hellbrine Homing Missile!
   function fireHellfire() {
     if (apacheVeh.mslCd > 0) return;
-    if (apacheVeh.hellfires <= 0) { apacheVeh.hellfires = 16; toast("🚁 APACHE HELLFIRE RAILS REARMED!", "gold"); }
+    if (apacheVeh.hellfires <= 0) { apacheVeh.hellfires = 16; toast("🚁 PICKLEHAWK HELLBRINE RAILS REARMED!", "gold"); }
     apacheVeh.mslCd = 0.55;
     apacheVeh.hellfires--;
     const fx = Math.sin(apacheVeh.h), fz = Math.cos(apacheVeh.h);
@@ -271,15 +271,15 @@ function initWarshipsAir() {
     if (AU && AU.ctx) noiseHit(AU.ctx.currentTime, 0.28, 0.22, "bandpass", 1500, AU.sfx);
   }
 
-  // B-2 Spirit 6-Bomb Precision JDAM Carpet Stick!
+  // PB-2 Shadow 6-Bomb Precision PDAM Carpet Stick!
   function triggerB2BombStick() {
     if (b2Veh.bombCd > 0 || b2Veh.stickLeft > 0) return;
-    if (b2Veh.jdams <= 0) { b2Veh.jdams = 24; toast("🖤 B-2 ROTARY LAUNCHER REARMED (24× JDAM)!", "gold"); }
+    if (b2Veh.jdams <= 0) { b2Veh.jdams = 24; toast("🖤 PB-2 ROTARY LAUNCHER REARMED (24× PDAM)!", "gold"); }
     b2Veh.stickLeft = Math.min(6, b2Veh.jdams);
     b2Veh.stickStep = 0;
     b2Veh.bayT = 2.6;
     b2Veh.bombCd = 2.4;
-    if (window.DGM_COMMS) window.DGM_COMMS.say("SPIRIT-1 (B-2)", "Bomb bay doors open — 6× 2000-lb JDAM stick away!", "gold", 3.8);
+    if (window.DGM_COMMS) window.DGM_COMMS.say("SHADOW-1 (PB-2)", "Bomb bay doors open — 6× 2000-lb PDAM stick away!", "gold", 3.8);
   }
 
   function dropSingleJdam() {
@@ -306,10 +306,10 @@ function initWarshipsAir() {
     if (e.code === "KeyC" || e.code === "KeyV") {
       if (v === apacheVeh) {
         apacheVeh.flir = !apacheVeh.flir;
-        toast(apacheVeh.flir ? "🟢 APACHE FLIR THERMAL OPTICS ENGAGED!" : "🚁 APACHE STANDARD GUNSHIP VIEW", "gold");
+        toast(apacheVeh.flir ? "🟢 PICKLEHAWK FLIR THERMAL OPTICS ENGAGED!" : "🚁 PICKLEHAWK STANDARD GUNSHIP VIEW", "gold");
       } else if (v === b2Veh) {
         b2Veh.bombsight = !b2Veh.bombsight;
-        toast(b2Veh.bombsight ? "🎯 B-2 OVERHEAD JDAM BOMBSIGHT ENGAGED!" : "🖤 B-2 EXTERNAL STEALTH VIEW", "gold");
+        toast(b2Veh.bombsight ? "🎯 PB-2 OVERHEAD PDAM BOMBSIGHT ENGAGED!" : "🖤 PB-2 EXTERNAL STEALTH VIEW", "gold");
       } else if (v === destroyerVeh) {
         destroyerVeh.camMode = (destroyerVeh.camMode + 1) % 2;
       }
@@ -321,7 +321,7 @@ function initWarshipsAir() {
   });
 
   // -------------------------------------------------------------------
-  // 4. PER-FRAME SIMULATION FOR WARSHIP, APACHE, B-2 & ORDNANCE
+  // 4. PER-FRAME SIMULATION FOR WARSHIP, PICKLEHAWK, PB-2 & ORDNANCE
   // -------------------------------------------------------------------
   let flirCssOn = false;
   function setFlirCss(on) {
@@ -331,7 +331,7 @@ function initWarshipsAir() {
   }
 
   function updateWarshipsAndAir(dt) {
-    // Sync USS Dill Burke position when AI controls it vs when Dilly captains it!
+    // Sync DNS Dill Burke position when AI controls it vs when Dilly captains it!
     const dn = ddgRef();
     if (dn) {
       destroyerVeh.mesh = dn.mesh;
@@ -343,13 +343,13 @@ function initWarshipsAir() {
       }
     }
 
-    // Idle rotor spin on Apache when parked
+    // Idle rotor spin on Picklehawk when parked
     if (EXP.veh !== apacheVeh && apMesh.userData.mainRot) {
       apMesh.userData.mainRot.rotation.y += dt * 3.5;
       apMesh.userData.tailRot.rotation.x += dt * 10;
     }
 
-    // Step active weapons cooldowns & B-2 bomb-bay doors
+    // Step active weapons cooldowns & PB-2 bomb-bay doors
     destroyerVeh.gunCd = Math.max(0, destroyerVeh.gunCd - dt);
     destroyerVeh.ciwsCd = Math.max(0, destroyerVeh.ciwsCd - dt);
     destroyerVeh.vlsCd = Math.max(0, destroyerVeh.vlsCd - dt);
@@ -371,7 +371,7 @@ function initWarshipsAir() {
       }
     }
 
-    // Step flying Ordnance (5-inch shells, CIWS, Hellfires, Tomahawks, B-2 JDAMs!)
+    // Step flying Ordnance (5-inch shells, CIWS, Hellbrines, Dillahawks, PB-2 PDAMs!)
     for (let i = ORDNANCE.length - 1; i >= 0; i--) {
       const o = ORDNANCE[i];
       o.life -= dt;
@@ -428,7 +428,7 @@ function initWarshipsAir() {
     const turn = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0);
     const up = (keys.shift ? 1 : 0) - (keys.q || keys.control ? 1 : 0);
 
-    // --- 1. DRIVABLE USS DILL BURKE (DDG-42) DESTROYER ---
+    // --- 1. DRIVABLE DNS DILL BURKE (PD-42) DESTROYER ---
     if (v === destroyerVeh) {
       opticHud.style.display = "none"; aimRing.visible = false; setFlirCss(false);
       const topSpd = keys.shift ? 42 : 28;
@@ -459,11 +459,11 @@ function initWarshipsAir() {
       const dist = v.camMode === 1 ? 115 : 74, hCam = v.camMode === 1 ? 42 : 25;
       C.camOverride = [v.x - fx * dist, hCam, v.z - fz * dist, v.x + fx * 38, 8.5, v.z + fz * 38, 58];
       const kts = Math.round(Math.abs(v.speed) * 1.94);
-      showPrompt(`🚢 ${v.name} · ${kts} KTS · VLS TOMAHAWKS ${v.tomahawks} · [WASD] Helm · [F/LMB] 5" Deck Gun · [Space] Phalanx CIWS · [R] Tomahawk · [C] Cam · [E] Exit`);
+      showPrompt(`🚢 ${v.name} · ${kts} KTS · VLS DILLAHAWKS ${v.tomahawks} · [WASD] Helm · [F/LMB] 5" Deck Gun · [Space] Brinelanx CIWS · [R] Dillahawk · [C] Cam · [E] Exit`);
       return;
     }
 
-    // --- 2. FLYABLE AH-64D PICKLE APACHE ATTACK HELICOPTER ---
+    // --- 2. FLYABLE PH-64D PICKLEHAWK ATTACK HELICOPTER ---
     if (v === apacheVeh) {
       aimRing.visible = false;
       v.h += turn * dt * 1.75;
@@ -491,18 +491,18 @@ function initWarshipsAir() {
         const tgt = nearestTarget(v.x, v.y, v.z, 850, false);
         const lx = tgt ? tgt.x : v.x + fx * 180, ly = tgt ? (tgt.y || 2) + 2 : Math.max(0, v.y - 36), lz = tgt ? tgt.z : v.z + fz * 180;
         C.camOverride = [v.x + fx * 6.8, v.y - 1.0, v.z + fz * 6.8, lx, ly, lz, 38];
-        $optTop.textContent = `AH-64D TADS/FLIR · WHOT THERMAL · LOCK: ${tgt ? (tgt.name || tgt.kind || "HOSTILE").toUpperCase() : "SCANNING"}`;
-        $optBot.textContent = `ALT ${Math.round(v.y)}m · ${Math.round(Math.abs(v.speed) * 1.94)} KTS · M230 30MM [F/LMB] · HELLFIRE ${v.hellfires} [SPACE/R] · [C] EXIT FLIR`;
+        $optTop.textContent = `PH-64D TADS/FLIR · WHOT THERMAL · LOCK: ${tgt ? (tgt.name || tgt.kind || "HOSTILE").toUpperCase() : "SCANNING"}`;
+        $optBot.textContent = `ALT ${Math.round(v.y)}m · ${Math.round(Math.abs(v.speed) * 1.94)} KTS · PM-230 30MM [F/LMB] · HELLBRINE ${v.hellfires} [SPACE/R] · [C] EXIT FLIR`;
       } else {
         setFlirCss(false);
         opticHud.style.display = "none";
         C.camOverride = [v.x - fx * 17.5, v.y + 6.2, v.z - fz * 17.5, v.x + fx * 14, v.y + 0.5, v.z + fz * 14, 62];
       }
-      showPrompt(`🚁 ${v.name} · ALT ${Math.round(v.y)}m · HELLFIRES ${v.hellfires} · [WASD] Fly · [Shift/Ctrl] Alt+/- · [F/LMB] 30mm · [Space/R] Hellfire · [C] FLIR · [E] Exit`);
+      showPrompt(`🚁 ${v.name} · ALT ${Math.round(v.y)}m · HELLBRINES ${v.hellfires} · [WASD] Fly · [Shift/Ctrl] Alt+/- · [F/LMB] 30mm · [Space/R] Hellbrine · [C] FLIR · [E] Exit`);
       return;
     }
 
-    // --- 3. FLYABLE B-2 SPIRIT STEALTH BOMBER ---
+    // --- 3. FLYABLE PB-2 SHADOW STEALTH BOMBER ---
     if (v === b2Veh) {
       setFlirCss(false);
       // Automatically accelerate into smooth flying-wing cruise once airborne or throttling!
@@ -522,7 +522,7 @@ function initWarshipsAir() {
       v.mesh.position.set(v.x, v.y, v.z);
       v.mesh.rotation.set(v.pitch, v.h, v.roll, "YXZ");
       if (mouseDown || keys.f || keys[" "]) triggerB2BombStick();
-      // Predict JDAM ballistic drop point on ground/sea!
+      // Predict PDAM ballistic drop point on ground/sea!
       const hAbove = Math.max(2, v.y - Math.max(0, groundH(v.x, v.z)));
       const fallT = (-8 + Math.sqrt(64 + 56 * hAbove)) / 28;
       const impX = v.x + fx * v.speed * 0.85 * fallT;
@@ -534,13 +534,13 @@ function initWarshipsAir() {
       if (v.bombsight) {
         opticHud.style.display = "block";
         C.camOverride = [v.x, v.y - 2.2, v.z, impX, impY, impZ, 52];
-        $optTop.textContent = `B-2 SPIRIT STEALTH BOMBSIGHT · JDAM IMPACT PREDICTION LOCKED`;
+        $optTop.textContent = `PB-2 SHADOW STEALTH BOMBSIGHT · PDAM IMPACT PREDICTION LOCKED`;
         $optBot.textContent = `ALT ${Math.round(v.y)}m · ${Math.round(v.speed * 1.94)} KTS · JDAMS ${v.jdams} [SPACE/LMB] · [SHIFT/CTRL] ALT+/- · [C] EXT CAM`;
       } else {
         opticHud.style.display = "none";
         C.camOverride = [v.x - fx * 30, v.y + 9.5, v.z - fz * 30, v.x + fx * 18, v.y - 1.0, v.z + fz * 18, 60];
       }
-      showPrompt(`🖤 ${v.name} · ALT ${Math.round(v.y)}m · ${Math.round(v.speed * 1.94)} KTS · JDAMS ${v.jdams} · [WASD] Fly · [Shift/Ctrl] Alt+/- · [Space/LMB] 6× JDAMs · [C] Bombsight · [E] Exit`);
+      showPrompt(`🖤 ${v.name} · ALT ${Math.round(v.y)}m · ${Math.round(v.speed * 1.94)} KTS · JDAMS ${v.jdams} · [WASD] Fly · [Shift/Ctrl] Alt+/- · [Space/LMB] 6× PDAMs · [C] Bombsight · [E] Exit`);
     }
   }
 
@@ -578,7 +578,7 @@ function initWarshipsAir() {
       };
     }
   };
-  console.info("[dgm-warships-air] Playable USS Dill Burke (DDG-42), AH-64D Pickle Apache & B-2 Spirit Stealth Bomber ready!");
+  console.info("[dgm-warships-air] Playable DNS Dill Burke (PD-42), PH-64D Picklehawk & PB-2 Shadow Stealth Bomber ready!");
 }
 
 if (window.DGM_CORE) initWarshipsAir();
