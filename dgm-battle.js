@@ -2532,6 +2532,7 @@ function initBattleMode() {
     damageEnemy(idx = 0, dmg = 999) { const e = B.enemies[idx]; if (e) damageUnit(e, dmg, true); },
     navalBase: NAVAL_BASE,
     dillyNavy: DILLY_NAVY,
+    get raw() { return B; }, // live battle state for the visual layer (dgm-invasion-epic.js)
     get enemyNavy() { return B.enemyNavy; },
     get landingCraft() { return B.landingCraft; },
     get patriots() { return B.patriots; },
@@ -2589,6 +2590,8 @@ function initBattleMode() {
 
 // story layer: briefing cutscene, named characters, radio beats & epilogue (dgm-invasion-story.js)
 import("./dgm-invasion-story.js" + new URL(import.meta.url).search).catch((e) => console.warn("[dgm-battle] story module", e));
+// massive-scale visual layer: horizon fleet, landing waves, crowds, air battle, naval gunfire, FX (dgm-invasion-epic.js)
+import("./dgm-invasion-epic.js" + new URL(import.meta.url).search).catch((e) => console.warn("[dgm-battle] epic module", e));
 
 if (window.DGM_CORE) initBattleMode();
 else window.addEventListener("dgm-core-ready", initBattleMode, { once: true });

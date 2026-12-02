@@ -197,7 +197,7 @@ export function makeRealKit(C) {
       s.moveTo(-hw + k, -hh); s.lineTo(hw - k, -hh); s.lineTo(hw, -hh + k); s.lineTo(hw, hh - k); s.lineTo(hw - k, hh); s.lineTo(-hw + k, hh); s.lineTo(-hw, hh - k); s.lineTo(-hw, -hh + k); s.lineTo(-hw + k, -hh);
       g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - 2 * c), bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelSegments: 1, curveSegments: 1 });
       g.translate(0, 0, -(d - 2 * c) / 2);
-      g = g.toNonIndexed(); g.computeVertexNormals();
+      if (g.index) g = g.toNonIndexed(); g.computeVertexNormals();
       bevCache.set(key, g);
     }
     return g;
@@ -714,13 +714,15 @@ export function makeRealKit(C) {
     // elevators
     x.strokeStyle = "rgba(250,204,21,0.8)"; x.lineWidth = 3; x.strokeRect(X(10), Z(-36), X(19) - X(10), Z(-50) - Z(-36)); x.strokeRect(X(10), Z(56), X(19) - X(10), Z(44) - Z(56));
     // big deck number
-    x.save(); x.translate(X(-4), Z(66)); x.fillStyle = "rgba(245,245,240,0.85)"; x.font = "900 150px 'Barlow Condensed', Impact"; x.textAlign = "center"; x.fillText("063", 0, 0); x.restore();
+    x.save(); x.translate(X(-4), Z(66)); x.scale(-1, 1); x.fillStyle = "rgba(245,245,240,0.85)"; x.font = "900 150px 'Barlow Condensed', Impact"; x.textAlign = "center"; x.fillText("063", 0, 0); x.restore();
     // tyre marks / exhaust soot along the landing area
     for (let i = 0; i < 160; i++) { const t = Math.random(); x.fillStyle = `rgba(10,10,10,${rnd(0.04, 0.12)})`; x.fillRect(X(-6 - t * 21) + rnd(-30, 30), Z(-124 + t * 160), rnd(2, 6), rnd(20, 70)); }
     return mkTex(c, true, false);
   })();
   function tomatoCarrier() {
-    const root = new THREE.Group(), CG = 0x7d8893, CG_LT = 0x8a95a0, DK = 0x3f4349;
+    // built in a mirrored inner group so the island sits to starboard and the angled deck to port, like the real ski-jump carriers
+    const outer = new THREE.Group(), root = new THREE.Group(); root.scale.x = -1; outer.add(root);
+    const CG = 0x7d8893, CG_LT = 0x8a95a0, DK = 0x3f4349;
     const H = shipHull({ L: 250, B: 33, T: 9, D: 14.5, sheer: 1.0, knuckle: false, hull: CG, boot: TBOOT, deck: DK, entry: 1.6, deckEntry: 1.9, bowStart: 0.5, transom: 0.86, rake: 0.6, stripeTop: 1.6, bootTop: 0.5 });
     const B = Builder().use("hull"); B.geo(H.geo, null, null);
     const yF = 16.4;
@@ -748,18 +750,30 @@ export function makeRealKit(C) {
     const { hi } = B.build(root, 1200);
     // deck markings (one transparent decal across the deck)
     const deckDec = new THREE.Mesh(plane, decalMat(carrierDeckTex, 0.95)); deckDec.rotation.x = -HP; deckDec.scale.set(62, 212, 1); deckDec.position.set(-9, yF + 0.06, -22); deckDec.renderOrder = 2; root.add(deckDec);
-    for (const s of [-1, 1]) { const z = 106, y = 10.5; decal(root, hullNumMat("063"), s * (H.sideX(z, y) + 0.2), y, z, 11, 5.5, 0, s * HP, s * 0.08); }
-    decal(root, nameMat("ADMIRAL KETCHUPOV"), 0, 6.5, -125.2, 34, 2.6, 0, PI, 0);
-    // parked jets on deck (low-detail fighter copies)
-    const fl = fighterLo("flanker");
-    for (const [x, z, h] of [[12, -64, -2.4], [12, -82, -2.4], [12, -100, -2.4], [-2, 56, 0.4], [6, 44, 0.3]]) { const m = new THREE.Mesh(fl.geo, fl.mat); m.position.set(x, yF + 1.6, z); m.rotation.y = h; hi.add(m); }
+    for (const s of [-1, 1]) { const z = 106, y = 10.5; decal(outer, hullNumMat("063"), s * (H.sideX(z, y) + 0.2), y, z, 11, 5.5, 0, s * HP, s * 0.08); }
+    decal(outer, nameMat("ADMIRAL KETCHUPOV"), 0, 6.5, -125.2, 34, 2.6, 0, PI, 0);
+    // parked air group: fighters (instanced), deck helicopters, tractors, crew & arresting wires
+    const fl = fighterLo("flanker"), spots = [[12, -64, -2.4], [12, -80, -2.4], [12, -96, -2.4], [12, -112, -2.4], [-2, 56, 0.4], [6, 44, 0.3], [14, 66, -2.6], [14, 80, -2.6], [-30, -8, 0.9], [-30, 8, 0.9]];
+    { const im = new THREE.InstancedMesh(fl.geo, fl.mat, spots.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      spots.forEach(([x, z, h], i) => im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, yF + 1.6, z), q.setFromEuler(e.set(0, h, 0)), new THREE.Vector3(1, 1, 1)))); im.castShadow = true; hi.add(im); }
+    { const D = Builder().use("paint");
+      for (let w = 0; w < 4; w++) { const z = -96 + w * 11; D.cyl(-14 - w * 1.4, yF + 0.12, z, 0.07, 30, 0x9aa0a6, 0, 0.13, HP, 0.07, 6); } // cross-deck pendants on the angled deck
+      for (const [x, z, h] of [[4, -118, 0.3], [14, 30, 1.2], [-20, 70, 0.4], [9, -40, 0.1]]) { D.box(x, yF + 0.55, z, 1.7, 0.8, 2.6, 0xd6b11a, 0, h); D.box(x, yF + 1.15, z - Math.cos(h) * 0.6, 1.4, 0.55, 0.9, 0x2a2e33, 0, h); } // tow tractors
+      for (const [x, z] of [[2, -104], [2, -88], [-8, 62], [6, 38], [16, -30], [8, 22], [-24, 0], [-18, -60], [0, 80], [10, -10], [-10, 30], [17, 96]]) { D.box(x, yF + 0.95, z, 0.5, 0.95, 0.3, [0xdc2626, 0xf2c318, 0x22a447, 0x7c3aed, 0x2563eb, 0xe5e7eb][(Math.abs(x + z) | 0) % 6]); D.box(x, yF + 0.25, z, 0.42, 0.5, 0.25, 0x2a2b24); D.sph(x, yF + 1.55, z, 0.15, 0.17, 0.15, 0xd2a47f); } // deck crew
+      // two shipborne coaxial helicopters with folded blades near the stern
+      for (const z of [-118, -104]) { D.loft([ell(z + 6, 0.4, 0.6, yF + 1.6, 10, -20), ell(z + 4, 1.4, 1.4, yF + 1.8, 10, -20), ell(z - 1, 1.4, 1.5, yF + 2.0, 10, -20), ell(z - 3, 0.6, 0.8, yF + 2.4, 10, -20)], 0x6b7a5a); D.box(-20, yF + 2.6, z - 5.5, 0.5, 0.6, 5, 0x6b7a5a); D.box(-20, yF + 3.8, z + 0.5, 0.4, 0.1, 7.5, 0x2a2e33); D.box(-20, yF + 4.2, z + 0.5, 0.4, 0.1, 7.5, 0x2a2e33); }
+      // Kashtan-style gun/missile mounts + anchors + radar mast lattice
+      for (const [x, z] of [[18, -100], [-26, -86], [16, 70]]) { D.box(x, yF - 2.4, z, 5, 1.2, 5, CG); D.cyl(x, yF - 1.2, z, 1.4, 1.2, 0xd9dde2); D.box(x, yF - 0.3, z, 2.2, 1.2, 2.2, 0xd9dde2); for (const s of [-0.6, 0.6]) D.cyl(x + s, yF - 0.2, z + 1.6, 0.12, 2.0, 0x2a2e33, HP); }
+      for (const s of [-1, 1]) D.box(s * 6.5, 9.5, 112, 1.6, 2.2, 0.8, 0x15171a);
+      D.cyl(16, yF + 30, 14, 0.4, 10, 0x9aa1aa); D.box(16, yF + 33.5, 14, 0.4, 0.3, 8, 0x9aa1aa);
+      D.build(root, 900); }
     const radar = new THREE.Group(); radar.position.set(16, yF + 26.4, 14); root.add(radar);
     { const R = Builder().use("steel"); R.box(0, 1.3, 0.4, 6.5, 2.6, 0.3, 0x3a4048); R.box(0, 1.3, -0.4, 6.5, 2.6, 0.3, 0x3a4048); R.cyl(0, 0.1, 0, 0.5, 0.5, 0x3a4048); R.build(radar); }
     const flagG = flag(root, "tomato", 16, yF + 33, 14, 2.4);
     const lights = [navLight(root, M.navR, -38, yF + 0.6, 22, 0.4), navLight(root, M.navG, 21, yF + 0.6, 60, 0.4), navLight(root, M.navW, 16, yF + 32, 14, 0.4, 1.4)];
-    register(root, { kind: "ship", wake: wakeFX(root, 250, 33, { sprayH: 6 }), smokeAt: [[16, yF + 20, -12], [-10, yF + 1, -40], [0, yF + 1, 60]], fires: fires(root, [[-10, yF, -40, 9], [4, yF, 60, 8]]), lights });
-    root.userData.radar = radar; root.userData.flag = flagG; root.userData.funnel = new THREE.Vector3(16, yF + 22, -14);
-    return root;
+    register(outer, { kind: "ship", wake: wakeFX(root, 250, 33, { sprayH: 6 }), smokeAt: [[-16, yF + 20, -12], [10, yF + 1, -40], [0, yF + 1, 60]], fires: fires(root, [[-10, yF, -40, 9], [4, yF, 60, 8]]), lights });
+    outer.userData.radar = radar; outer.userData.flag = flagG; outer.userData.funnel = new THREE.Vector3(-16, yF + 22, -14);
+    return outer;
   }
 
   // ================================================================== TOMATO HEAVY MISSILE SUB (twin-pressure-hull giant look) — "Red Octomato"
@@ -915,7 +929,16 @@ export function makeRealKit(C) {
       lerx: [{ x: 1.0, y: 0.25, zLE: 6.4, zTE: 0.5, t: 0.14 }, { x: 3.2, y: 0.25, zLE: 0.6, zTE: -1.4, t: 0.22 }],
       tailp: [{ x: 2.6, y: 0.1, zLE: -7.6, zTE: -10.4, t: 0.14 }, { x: 6.2, y: 0.1, zLE: -9.8, zTE: -10.8, t: 0.06 }],
       fins: { x: 1.9, cant: 0.08, st: [{ y: 0.4, zLE: -4.6, zTE: -8.6, t: 0.22 }, { y: 3.9, zLE: -7.4, zTE: -9.0, t: 0.07 }] },
-      canopy: [0.55, 0.62, 2.8, 5.2, 1.1], twoSeat: true }
+      canopy: [0.55, 0.62, 2.8, 5.2, 1.1], twoSeat: true },
+    hornet: { // twin-engine naval strike fighter — "PK-18 'Dillhornet'"
+      mat: "air", c1: 0x97a1ab, c2: 0x86909a, nose: 0x9da5ad, side: "pickle", num: "201",
+      fus: [[8.6, 0.04, 0.04, 0.35], [7.6, 0.4, 0.42, 0.35], [5.6, 0.72, 0.75, 0.42], [3.4, 0.85, 0.9, 0.5], [1.0, 1.5, 0.75, 0.35], [-2, 1.9, 0.6, 0.3], [-5, 1.7, 0.5, 0.25], [-7.4, 1.2, 0.42, 0.2], [-8.4, 0.9, 0.35, 0.15]],
+      nac: { x: 0.75, z0: 1.6, z1: -8.2, r: 0.55, y: -0.45, nozR: 0.52 }, sq: 0.8,
+      wing: [{ x: 1.8, y: 0.1, zLE: 0.4, zTE: -3.6, t: 0.32 }, { x: 6.9, y: 0.05, zLE: -2.6, zTE: -4.0, t: 0.07 }],
+      lerx: [{ x: 0.7, y: 0.25, zLE: 5.4, zTE: 0.0, t: 0.12 }, { x: 1.9, y: 0.15, zLE: 0.6, zTE: -1.0, t: 0.16 }],
+      tailp: [{ x: 1.4, y: 0.0, zLE: -5.8, zTE: -8.4, t: 0.12 }, { x: 4.0, y: 0.0, zLE: -7.4, zTE: -8.6, t: 0.05 }],
+      fins: { x: 1.25, cant: 0.35, st: [{ y: 0.3, zLE: -3.8, zTE: -6.6, t: 0.18 }, { y: 2.9, zLE: -5.8, zTE: -7.0, t: 0.06 }] },
+      canopy: [0.5, 0.55, 2.4, 4.0, 0.95] }
   };
   function fighterParts(B, S, lo = false) {
     B.use(S.mat);
@@ -1274,7 +1297,9 @@ export function makeRealKit(C) {
   const kit = {
     allyDestroyer, tomatoDestroyer, tomatoFrigate, tomatoCarrier, tomatoSub, tomatoDockShip, tomatoHovercraft,
     fighter, fighterLo, bomber, attackHeli, heavyHeli, tomatoTank, allyTank, tomatoAPC, trooper, samBattery, aaGun,
-    M, TX, CROWD, FX, tick
+    M, TX, CROWD, FX, tick,
+    // builder internals for add-on modules (dgm-supercarrier.js, dgm-invasion-epic.js)
+    lib: { Builder, GEO, MX, UVS, shipHull, mergeParts, boxUV, decal, decalMat, textTex, cachedMat, plane, prism, loft, ell, fuseSec, rod, disc, edgeBox, oriM, ciws, navalGun, quadLauncher, funnel, navLight, register, wakeFX, fires, railMesh, deckRails, FIGHTERS, fighterParts, wingGeo, finGeo, flag, insig, mkTex, cv, noise, rotor, canopyGeo, shipRadar }
   };
   C.__realKit = kit;
   return kit;
