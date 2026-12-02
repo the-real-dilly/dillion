@@ -1,4 +1,5 @@
-//! Canonical catalog of all 16 Roman Face Cards shared identically with the client.
+//! Canonical catalog of all Roman Face Cards shared identically with the client
+//! (`rome-royale/app/src/data/cards.ts`; a unit test checks the two stay in sync).
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CardKind {
@@ -38,6 +39,15 @@ pub struct CardDef {
     pub knockback: f64,
     pub is_ranged: bool,
     pub proj_speed: f64,
+    /// Heavyweight leap damage / radius (Bronze Colossus). 0 = no leap.
+    pub jump_dmg: f64,
+    pub jump_radius: f64,
+    /// Plays needed from an Evolution slot (deck index 0/1) before the evolved form. 0 = no evolution.
+    pub evo_cycles: u32,
+    /// Champion ability (Testudo Wall). 0 cost = not a champion.
+    pub ability_cost: f64,
+    pub ability_duration: f64,
+    pub ability_cooldown: f64,
 }
 
 pub const CARDS: &[CardDef] = &[
@@ -64,6 +74,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 1,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "velites",
@@ -88,6 +104,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: true,
         proj_speed: 15.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 1,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "centurion",
@@ -112,6 +134,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "praetorian_titan",
@@ -136,6 +164,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "gladiator",
@@ -160,6 +194,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 2,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "war_elephant",
@@ -184,6 +224,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "equites_chariot",
@@ -208,6 +254,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "aquila_eagles",
@@ -232,6 +284,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "onager_catapult",
@@ -256,6 +314,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: true,
         proj_speed: 9.5,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "vesta_priestess",
@@ -280,6 +344,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: true,
         proj_speed: 13.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "plebeian_mob",
@@ -304,6 +374,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "julius_caesar",
@@ -328,6 +404,72 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
+    },
+    CardDef {
+        id: "bronze_colossus",
+        cost: 7.0,
+        kind: CardKind::Troop,
+        count: 1,
+        hp: 3300.0,
+        dmg: 240.0,
+        hit_speed: 1.7,
+        range: 1.3,
+        speed: 1.15,
+        flying: false,
+        target_mask: TargetMask::Ground,
+        splash_radius: 1.5,
+        charge_mult: 1.0,
+        deploy_aoe_dmg: 280.0,
+        deploy_aoe_radius: 2.8,
+        aura_haste: 0.0,
+        lifetime: 0.0,
+        spell_delay: 0.0,
+        stun_sec: 0.0,
+        knockback: 0.0,
+        is_ranged: false,
+        proj_speed: 0.0,
+        jump_dmg: 320.0,
+        jump_radius: 2.4,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
+    },
+    CardDef {
+        id: "legatus_corvinus",
+        cost: 5.0,
+        kind: CardKind::Troop,
+        count: 1,
+        hp: 1650.0,
+        dmg: 170.0,
+        hit_speed: 1.15,
+        range: 1.4,
+        speed: 1.75,
+        flying: false,
+        target_mask: TargetMask::Ground,
+        splash_radius: 0.0,
+        charge_mult: 1.0,
+        deploy_aoe_dmg: 0.0,
+        deploy_aoe_radius: 0.0,
+        aura_haste: 0.0,
+        lifetime: 0.0,
+        spell_delay: 0.0,
+        stun_sec: 0.0,
+        knockback: 0.0,
+        is_ranged: false,
+        proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 2.0,
+        ability_duration: 4.5,
+        ability_cooldown: 15.0,
     },
     CardDef {
         id: "pilum_barrage",
@@ -352,6 +494,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "greek_fire",
@@ -376,6 +524,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 1.6,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "jupiters_bolt",
@@ -400,6 +554,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: false,
         proj_speed: 0.0,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
     CardDef {
         id: "scorpio_ballista",
@@ -424,6 +584,12 @@ pub const CARDS: &[CardDef] = &[
         knockback: 0.0,
         is_ranged: true,
         proj_speed: 17.5,
+        jump_dmg: 0.0,
+        jump_radius: 0.0,
+        evo_cycles: 0,
+        ability_cost: 0.0,
+        ability_duration: 0.0,
+        ability_cooldown: 0.0,
     },
 ];
 
@@ -440,4 +606,74 @@ pub const DEFAULT_DECK: [&str; 8] = [
 
 pub fn card_by_id(id: &str) -> Option<&'static CardDef> {
     CARDS.iter().find(|c| c.id == id)
+}
+
+/// Only the first two deck slots are Evolution slots.
+pub const EVO_SLOTS: usize = 2;
+
+/// Stat modifiers for evolved units: (hp_mult, dmg_mult, hit_speed_mult, splash, heal_per_hit).
+/// Mirrors `evoMods()` in the client's `data/cards.ts`.
+pub fn evo_mods(card_id: &str) -> (f64, f64, f64, f64, f64) {
+    match card_id {
+        "legionaries" => (1.4, 1.2, 1.0, 0.0, 0.0),
+        "velites" => (1.0, 1.1, 1.0, 0.9, 0.0),
+        "gladiator" => (1.0, 1.0, 0.7, 0.0, 0.06),
+        _ => (1.0, 1.0, 1.0, 0.0, 0.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Parse `field: number` out of one card block of the client's cards.ts.
+    fn ts_num(block: &str, field: &str) -> Option<f64> {
+        let key = format!("\n    {}: ", field);
+        let i = block.find(&key)? + key.len();
+        let rest = &block[i..];
+        let end = rest.find(',')?;
+        rest[..end].trim().parse().ok()
+    }
+
+    #[test]
+    fn catalog_matches_client_cards_ts() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/data/cards.ts");
+        let Ok(src) = std::fs::read_to_string(path) else {
+            eprintln!("client cards.ts not found, skipping parity check");
+            return;
+        };
+        let catalog = &src[..src.find("export const CARD_BY_ID").expect("CARD_BY_ID marker")];
+        let mut seen = 0;
+        for chunk in catalog.split("\n  {\n    id: '").skip(1) {
+            let id = &chunk[..chunk.find('\'').unwrap()];
+            let block = &chunk[..chunk.find("\n  },").unwrap_or(chunk.len())];
+            let def = card_by_id(id).unwrap_or_else(|| panic!("server is missing card {id}"));
+            for (field, val) in [
+                ("cost", def.cost),
+                ("hp", def.hp),
+                ("dmg", def.dmg),
+                ("hitSpeed", def.hit_speed),
+                ("range", def.range),
+                ("speed", def.speed),
+                ("splashRadius", def.splash_radius),
+                ("deployAoeDmg", def.deploy_aoe_dmg),
+                ("lifetime", def.lifetime),
+            ] {
+                let client = ts_num(block, field).unwrap_or_else(|| panic!("{id}.{field} missing"));
+                assert!((client - val).abs() < 1e-9, "{id}.{field}: client {client} vs server {val}");
+            }
+            for (field, val) in [
+                ("jumpDmg", def.jump_dmg),
+                ("evoCycles", def.evo_cycles as f64),
+                ("abilityCost", def.ability_cost),
+                ("abilityDuration", def.ability_duration),
+                ("abilityCooldown", def.ability_cooldown),
+            ] {
+                let client = ts_num(block, field).unwrap_or(0.0);
+                assert!((client - val).abs() < 1e-9, "{id}.{field}: client {client} vs server {val}");
+            }
+            seen += 1;
+        }
+        assert_eq!(seen, CARDS.len(), "client and server card counts differ");
+    }
 }

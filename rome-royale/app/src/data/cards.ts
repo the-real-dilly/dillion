@@ -1,4 +1,4 @@
-import type { AiDifficulty, CardDef } from '../engine/types';
+import type { AiDifficulty, ArenaId, CardDef } from '../engine/types';
 
 export const ROMAN_CARDS: CardDef[] = [
   {
@@ -29,6 +29,9 @@ export const ROMAN_CARDS: CardDef[] = [
     projSpeed: 0,
     accent: '#dc2626',
     description: 'Three disciplined Roman infantrymen marching behind tall iron-rimmed scutum shields.',
+    evoCycles: 1,
+    evoName: 'Evolved Legionaries',
+    evoDescription: 'EVOLUTION · Gilded shield-wall: +40% hitpoints and +20% damage for every legionary.',
   },
   {
     id: 'velites',
@@ -58,6 +61,9 @@ export const ROMAN_CARDS: CardDef[] = [
     projSpeed: 15,
     accent: '#22c55e',
     description: 'Wolf-hooded Roman skirmishers firing rapid feathered volleys at both ground and flying foes.',
+    evoCycles: 1,
+    evoName: 'Evolved Velites',
+    evoDescription: 'EVOLUTION · Burning pitch arrows that splash (0.9 tiles) and hit 10% harder.',
   },
   {
     id: 'centurion',
@@ -145,6 +151,9 @@ export const ROMAN_CARDS: CardDef[] = [
     projSpeed: 0,
     accent: '#f97316',
     description: 'Undefeated Colosseum champion unleashing a devastating 360° spinning cleave that shreds swarms.',
+    evoCycles: 2,
+    evoName: 'Gladiator Invictus',
+    evoDescription: 'EVOLUTION · Swings 30% faster and regains 6% of max HP with every cleave.',
   },
   {
     id: 'war_elephant',
@@ -350,6 +359,71 @@ export const ROMAN_CARDS: CardDef[] = [
     description: 'LEGENDARY EMPEROR! Arrives with a golden shockwave slam (220 AoE) and rallies nearby allies (+25% attack speed).',
   },
   {
+    id: 'bronze_colossus',
+    name: 'Bronze Colossus',
+    latinTitle: 'Colossus Aeneus',
+    cost: 7,
+    rarity: 'legendary',
+    kind: 'troop',
+    count: 1,
+    hp: 3300,
+    dmg: 240,
+    hitSpeed: 1.7,
+    range: 1.3,
+    speed: 1.15,
+    flying: false,
+    targetMask: 'ground',
+    splashRadius: 1.5,
+    chargeMult: 1,
+    deployAoeDmg: 280,
+    deployAoeRadius: 2.8,
+    auraHaste: 0,
+    lifetime: 0,
+    spellDelay: 0,
+    stunSec: 0,
+    knockback: 0,
+    isRanged: false,
+    projSpeed: 0,
+    accent: '#f59e0b',
+    description: 'MEGA UNIT! A towering bronze war-statue that crashes down with a 280 shockwave, then LEAPS onto troops 3–5.5 tiles away for 320 quake damage.',
+    jumpDmg: 320,
+    jumpRadius: 2.4,
+  },
+  {
+    id: 'legatus_corvinus',
+    name: 'Legatus Corvinus',
+    latinTitle: 'Dux Testudinis',
+    cost: 5,
+    rarity: 'champion',
+    kind: 'troop',
+    count: 1,
+    hp: 1650,
+    dmg: 170,
+    hitSpeed: 1.15,
+    range: 1.4,
+    speed: 1.75,
+    flying: false,
+    targetMask: 'ground',
+    splashRadius: 0,
+    chargeMult: 1,
+    deployAoeDmg: 0,
+    deployAoeRadius: 0,
+    auraHaste: 0,
+    lifetime: 0,
+    spellDelay: 0,
+    stunSec: 0,
+    knockback: 0,
+    isRanged: false,
+    projSpeed: 0,
+    accent: '#a3e635',
+    description: 'CHAMPION · Raven-crested legate. Only one may command the field at a time. Activate TESTUDO WALL to shield himself and nearby allies.',
+    abilityName: 'Testudo Wall',
+    abilityCost: 2,
+    abilityDuration: 4.5,
+    abilityCooldown: 15,
+    abilityDescription: 'For 4.5s the Legatus takes 75% less damage and allies within 3.5 tiles take 50% less. 2 Aureus · 15s cooldown.',
+  },
+  {
     id: 'pilum_barrage',
     name: 'Pilum Barrage',
     latinTitle: 'Imber Pilorum',
@@ -512,8 +586,8 @@ export const AI_OPPONENTS: Record<
     goldReward: 240,
     thinkInterval: 1.5,
     elixirScale: 1.0,
-    deck: ['legionaries', 'velites', 'gladiator', 'praetorian_titan', 'equites_chariot', 'vesta_priestess', 'pilum_barrage', 'greek_fire'],
-    desc: 'Builds coordinated tank + ranged pushes and counters swarms with Pilum Barrage.',
+    deck: ['legionaries', 'velites', 'gladiator', 'praetorian_titan', 'equites_chariot', 'vesta_priestess', 'pilum_barrage', 'legatus_corvinus'],
+    desc: 'Builds tank + ranged pushes led by Champion Legatus Corvinus and counters swarms with Pilum Barrage.',
   },
   imperator: {
     name: 'Imperator Augustus',
@@ -522,8 +596,8 @@ export const AI_OPPONENTS: Record<
     goldReward: 420,
     thinkInterval: 1.05,
     elixirScale: 1.08,
-    deck: ['julius_caesar', 'war_elephant', 'equites_chariot', 'vesta_priestess', 'onager_catapult', 'aquila_eagles', 'jupiters_bolt', 'greek_fire'],
-    desc: 'Relentless Roman mastermind deploying Caesar, War Elephants, and opposite-lane pressure.',
+    deck: ['gladiator', 'velites', 'bronze_colossus', 'war_elephant', 'julius_caesar', 'vesta_priestess', 'jupiters_bolt', 'greek_fire'],
+    desc: 'Relentless mastermind fielding the Bronze Colossus, Caesar, War Elephants and evolved Gladiators.',
   },
 };
 
@@ -564,4 +638,75 @@ export function cardCopiesNeeded(level: number): number {
 
 export function scaledStat(base: number, level: number): number {
   return Math.round(base * (1 + (level - 1) * 0.08));
+}
+
+/** Stat modifiers applied to evolved units (shared 1:1 with the Rust server). */
+export interface EvoMods {
+  hpMult: number;
+  dmgMult: number;
+  hitSpeedMult: number;
+  splash: number;
+  healPerHit: number;
+}
+
+export function evoMods(cardId: string): EvoMods {
+  switch (cardId) {
+    case 'legionaries':
+      return { hpMult: 1.4, dmgMult: 1.2, hitSpeedMult: 1, splash: 0, healPerHit: 0 };
+    case 'velites':
+      return { hpMult: 1, dmgMult: 1.1, hitSpeedMult: 1, splash: 0.9, healPerHit: 0 };
+    case 'gladiator':
+      return { hpMult: 1, dmgMult: 1, hitSpeedMult: 0.7, splash: 0, healPerHit: 0.06 };
+    default:
+      return { hpMult: 1, dmgMult: 1, hitSpeedMult: 1, splash: 0, healPerHit: 0 };
+  }
+}
+
+/** Only the first two deck slots are Evolution slots. */
+export const EVO_SLOTS = 2;
+
+export interface ArenaDef {
+  id: ArenaId;
+  name: string;
+  latin: string;
+  minTrophies: number;
+  river: string;
+  blurb: string;
+}
+
+export const ARENAS: ArenaDef[] = [
+  {
+    id: 'colosseum',
+    name: 'The Colosseum',
+    latin: 'Amphitheatrum Flavium',
+    minTrophies: 0,
+    river: 'Tiber Channel',
+    blurb: 'Raked golden sand, travertine stands and flaming braziers.',
+  },
+  {
+    id: 'forum',
+    name: 'Forum Romanum',
+    latin: 'Forum Magnum',
+    minTrophies: 250,
+    river: 'Cloaca Canal',
+    blurb: 'Marble-paved plaza lined with temple columns, statues and garden lawns.',
+  },
+  {
+    id: 'castra',
+    name: 'Legion Camp',
+    latin: 'Castra Legionis',
+    minTrophies: 500,
+    river: 'Frontier Ford',
+    blurb: 'Muddy frontier fort ringed by timber palisades, leather tents and campfires.',
+  },
+];
+
+export const ARENA_BY_ID: Record<ArenaId, ArenaDef> = Object.fromEntries(
+  ARENAS.map((a) => [a.id, a]),
+) as Record<ArenaId, ArenaDef>;
+
+export function bestUnlockedArena(trophies: number): ArenaId {
+  let best: ArenaId = 'colosseum';
+  for (const a of ARENAS) if (trophies >= a.minTrophies) best = a.id;
+  return best;
 }

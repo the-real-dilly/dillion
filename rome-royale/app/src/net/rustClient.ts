@@ -10,6 +10,7 @@ export interface RustClientCallbacks {
   onSnapshot: (snap: BattleSnapshot) => void;
   onCardPlayed: (side: 0 | 1, card: string, x: number, y: number) => void;
   onEmote: (side: 0 | 1, emote: string) => void;
+  onAbility?: (side: 0 | 1, card: string) => void;
   onMatchOver: (winner: 0 | 1 | null, crowns: [number, number], reason?: string) => void;
   onLeaderboard: (players: LeaderEntry[]) => void;
   onError: (msg: string) => void;
@@ -77,6 +78,9 @@ export class RustMultiplayerClient {
               break;
             case 'card_played':
               this.cb.onCardPlayed(msg.side === 1 ? 1 : 0, msg.card, msg.x, msg.y);
+              break;
+            case 'ability_used':
+              this.cb.onAbility?.(msg.side === 1 ? 1 : 0, msg.card);
               break;
             case 'emote':
               this.cb.onEmote(msg.side === 1 ? 1 : 0, msg.emote);
@@ -168,6 +172,10 @@ export class RustMultiplayerClient {
 
   public playCard(slot: number, x: number, y: number): void {
     this.send({ type: 'play_card', slot, x, y });
+  }
+
+  public activateAbility(): void {
+    this.send({ type: 'ability' });
   }
 
   public sendEmote(emote: string): void {
