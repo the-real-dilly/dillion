@@ -1,6 +1,7 @@
-//! Authoritative 20Hz Roman Clash Royale battle simulation engine in pure Rust.
+//! Authoritative 20Hz Roman arena card-battle simulation engine in pure Rust.
+//! Mirrors the client's single-player engine in `app/src/engine/sim.ts`.
 
-use crate::cards::{card_by_id, CardKind, TargetMask, DEFAULT_DECK};
+use crate::cards::{card_by_id, evo_mods, CardKind, TargetMask, DEFAULT_DECK, EVO_SLOTS};
 use crate::ws::json_esc;
 
 pub const ARENA_W: f64 = 18.0;
@@ -11,6 +12,11 @@ pub const RIGHT_BRIDGE_X: f64 = 14.5;
 pub const REGULATION_SEC: f64 = 180.0;
 pub const OVERTIME_SEC: f64 = 60.0;
 pub const MAX_ELIXIR: f64 = 10.0;
+pub const JUMP_DURATION: f64 = 0.8;
+pub const JUMP_COOLDOWN: f64 = 4.0;
+pub const JUMP_MIN: f64 = 3.0;
+pub const JUMP_MAX: f64 = 5.5;
+pub const SHIELD_ALLY_RADIUS: f64 = 3.5;
 
 #[derive(Clone, Debug)]
 pub struct Tower {
@@ -50,6 +56,19 @@ pub struct Unit {
     pub attack_anim: f64,
     pub dir_x: f64,
     pub dir_y: f64,
+    pub evolved: bool,
+    pub dmg_mult: f64,
+    pub hs_mult: f64,
+    pub evo_splash: f64,
+    pub heal_per_hit: f64,
+    /// Remaining leap time (Bronze Colossus) and leap start/end points.
+    pub jump_t: f64,
+    pub jump_cd: f64,
+    pub jump_from: (f64, f64),
+    pub jump_to: (f64, f64),
+    /// Remaining Testudo shield time and champion ability cooldown.
+    pub shield: f64,
+    pub ability_cd: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -93,6 +112,8 @@ pub struct PlayerHand {
     pub hand: [usize; 4], // indices into deck
     pub queue: Vec<usize>,
     pub crowns: u8,
+    /// Evolution charge per deck index.
+    pub evo_charge: [u32; 8],
 }
 
 impl PlayerHand {
@@ -130,7 +151,16 @@ impl PlayerHand {
             hand: [order[0], order[1], order[2], order[3]],
             queue: vec![order[4], order[5], order[6], order[7]],
             crowns: 0,
+            evo_charge: [0; 8],
         }
+    }
+
+    /// Plays needed before the evolved form of the card at `deck_idx` (0 = cannot evolve).
+    pub fn evo_need(&self, deck_idx: usize) -> u32 {
+        if deck_idx >= EVO_SLOTS {
+            return 0;
+        }
+        card_by_id(self.deck[deck_idx]).map_or(0, |d| d.evo_cycles)
     }
 
     pub fn next_card_id(&self) -> &'static str {
@@ -335,6 +365,25 @@ impl BattleSim {
         if !self.can_deploy(side, def.kind, x, y) {
             return Err("invalid_position");
         }
+        if def.ability_cost > 0.0
+            && self.units.iter().any(|u| u.side == side && u.card_id == def.id && u.hp > 0.0)
+        {
+            return Err("champion_active");
+        }
+
+        // Evolution cycle: bank normal plays from an Evolution slot until the evolved form is ready.
+        let need = self.players[side as usize].evo_need(deck_idx);
+        let mut evolved = false;
+        if need > 0 {
+            if self.players[side as usize].evo_charge[deck_idx] >= need {
+                evolved = true;
+                self.players[side as usize].evo_charge[deck_idx] = 0;
+            } else {
+                self.players[side as usize].evo_charge[deck_idx] += 1;
+            }
+        }
+        let (hp_mult, dmg_mult, hs_mult, evo_splash, heal_per_hit) =
+            if evolved { evo_mods(def.id) } else { (1.0, 1.0, 1.0, 0.0, 0.0) };
 
         // Spend elixir & cycle hand cleanly
         self.players[side as usize].elixir = (self.players[side as usize].elixir - def.cost).max(0.0);
@@ -402,8 +451,8 @@ impl BattleSim {
                 side,
                 x: ux,
                 y: uy,
-                hp: def.hp,
-                max_hp: def.hp,
+                hp: (def.hp * hp_mult).round(),
+                max_hp: (def.hp * hp_mult).round(),
                 is_building: def.kind == CardKind::Building,
                 flying: def.flying,
                 deploy_timer: 0.85,
@@ -414,16 +463,31 @@ impl BattleSim {
                 attack_anim: 0.0,
                 dir_x: 0.0,
                 dir_y: fwd_y,
+                evolved,
+                dmg_mult,
+                hs_mult,
+                evo_splash,
+                heal_per_hit,
+                jump_t: 0.0,
+                jump_cd: 0.0,
+                jump_from: (0.0, 0.0),
+                jump_to: (0.0, 0.0),
+                shield: 0.0,
+                ability_cd: if def.ability_cooldown > 0.0 { 3.0 } else { 0.0 },
             });
         }
 
-        // Julius Caesar Spawn Shockwave!
+        if evolved {
+            let eid = self.alloc_id();
+            self.effects.push(EffectEvent { id: eid, kind: "evolve", x, y, radius: 1.8, side, ttl: 0.9 });
+        }
+        // Julius Caesar / Bronze Colossus spawn shockwave!
         if def.deploy_aoe_dmg > 0.0 {
             self.apply_aoe(side, x, y, def.deploy_aoe_radius, def.deploy_aoe_dmg, 0.4, 0.0, 1.0);
             let eid = self.alloc_id();
             self.effects.push(EffectEvent {
                 id: eid,
-                kind: "caesar_slam",
+                kind: if def.jump_dmg > 0.0 { "colossus_quake" } else { "caesar_slam" },
                 x,
                 y,
                 radius: def.deploy_aoe_radius,
@@ -444,6 +508,69 @@ impl BattleSim {
         }
 
         Ok(card_id)
+    }
+
+    /// Activate the side's champion ability (Testudo Wall).
+    pub fn activate_ability(&mut self, side: u8) -> Result<&'static str, &'static str> {
+        if self.finished {
+            return Err("match_finished");
+        }
+        if side > 1 {
+            return Err("invalid_side");
+        }
+        let idx = self
+            .units
+            .iter()
+            .position(|u| {
+                u.side == side
+                    && u.hp > 0.0
+                    && u.deploy_timer <= 0.0
+                    && card_by_id(u.card_id).map_or(false, |d| d.ability_cost > 0.0)
+            })
+            .ok_or("no_champion")?;
+        let def = card_by_id(self.units[idx].card_id).ok_or("unknown_card")?;
+        if self.units[idx].ability_cd > 0.0 {
+            return Err("ability_cooldown");
+        }
+        if self.players[side as usize].elixir + 0.001 < def.ability_cost {
+            return Err("insufficient_elixir");
+        }
+        self.players[side as usize].elixir = (self.players[side as usize].elixir - def.ability_cost).max(0.0);
+        self.units[idx].shield = def.ability_duration;
+        self.units[idx].ability_cd = def.ability_cooldown;
+        let (x, y) = (self.units[idx].x, self.units[idx].y);
+        let eid = self.alloc_id();
+        self.effects.push(EffectEvent { id: eid, kind: "testudo", x, y, radius: SHIELD_ALLY_RADIUS, side, ttl: 0.8 });
+        Ok(def.id)
+    }
+
+    /// Damage multiplier for a unit at (x, y) given active Testudo shields.
+    fn shield_mult(shields: &[(u32, u8, f64, f64)], uid: u32, side: u8, x: f64, y: f64) -> f64 {
+        let mut m = 1.0_f64;
+        for &(sid, sside, sx, sy) in shields {
+            if sid == uid {
+                return 0.25;
+            }
+            if sside == side && hypot2(sx - x, sy - y) <= SHIELD_ALLY_RADIUS {
+                m = 0.5;
+            }
+        }
+        m
+    }
+
+    fn active_shields(&self) -> Vec<(u32, u8, f64, f64)> {
+        self.units
+            .iter()
+            .filter(|u| u.shield > 0.0 && u.hp > 0.0)
+            .map(|u| (u.id, u.side, u.x, u.y))
+            .collect()
+    }
+
+    fn hit_unit(&mut self, uid: u32, dmg: f64) {
+        let shields = self.active_shields();
+        if let Some(u) = self.units.iter_mut().find(|x| x.id == uid) {
+            u.hp -= dmg * Self::shield_mult(&shields, u.id, u.side, u.x, u.y);
+        }
     }
 
     pub fn step(&mut self, dt: f64) {
@@ -510,6 +637,8 @@ impl BattleSim {
         let mut pending_melee: Vec<(u8, Option<u32>, Option<u32>, f64, f64, f64, f64)> = Vec::new();
         let mut pending_proj: Vec<Projectile> = Vec::new();
         let mut pending_fx: Vec<(&'static str, f64, f64, f64, u8)> = Vec::new();
+        // Leap landings: (side, x, y, radius, dmg)
+        let mut pending_quakes: Vec<(u8, f64, f64, f64, f64)> = Vec::new();
 
         for idx in 0..len {
             let def = match card_by_id(self.units[idx].card_id) {
@@ -525,6 +654,29 @@ impl BattleSim {
             if self.units[idx].deploy_timer > 0.0 {
                 self.units[idx].deploy_timer = (self.units[idx].deploy_timer - dt).max(0.0);
                 continue;
+            }
+            if self.units[idx].shield > 0.0 {
+                self.units[idx].shield = (self.units[idx].shield - dt).max(0.0);
+            }
+            if self.units[idx].ability_cd > 0.0 {
+                self.units[idx].ability_cd = (self.units[idx].ability_cd - dt).max(0.0);
+            }
+            // Colossus leap in flight: arc toward the landing point, quake on touchdown.
+            if self.units[idx].jump_t > 0.0 {
+                let u = &mut self.units[idx];
+                u.jump_t = (u.jump_t - dt).max(0.0);
+                let jp = 1.0 - u.jump_t / JUMP_DURATION;
+                u.x = u.jump_from.0 + (u.jump_to.0 - u.jump_from.0) * jp;
+                u.y = u.jump_from.1 + (u.jump_to.1 - u.jump_from.1) * jp;
+                if u.jump_t <= 0.0 {
+                    pending_quakes.push((u.side, u.x, u.y, def.jump_radius, def.jump_dmg));
+                    u.jump_cd = JUMP_COOLDOWN;
+                    u.cooldown = u.cooldown.max(0.4);
+                }
+                continue;
+            }
+            if self.units[idx].jump_cd > 0.0 {
+                self.units[idx].jump_cd = (self.units[idx].jump_cd - dt).max(0.0);
             }
             if self.units[idx].is_building && def.lifetime > 0.0 {
                 self.units[idx].hp -= (self.units[idx].max_hp / def.lifetime) * dt;
@@ -607,6 +759,24 @@ impl BattleSim {
                 Target::Tower(id, x, y, d) => (x, y, d, 1.35, None, Some(id)),
             };
 
+            // Bronze Colossus: leap onto ground troops 3–5.5 tiles away.
+            if def.jump_dmg > 0.0 && self.units[idx].jump_cd <= 0.0 && dist >= JUMP_MIN && dist <= JUMP_MAX {
+                if let Some(tid) = t_uid {
+                    let target_flying = snap_units.iter().any(|s| s.0 == tid && s.5);
+                    if !target_flying {
+                        let u = &mut self.units[idx];
+                        u.jump_t = JUMP_DURATION;
+                        u.jump_from = (ux, uy);
+                        u.jump_to = (tx, ty);
+                        let n = dist.max(0.001);
+                        u.dir_x = (tx - ux) / n;
+                        u.dir_y = (ty - uy) / n;
+                        u.charging = false;
+                        continue;
+                    }
+                }
+            }
+
             if dist <= def.range + target_rad {
                 // In Attack Range!
                 let dx = tx - ux;
@@ -616,15 +786,22 @@ impl BattleSim {
                 self.units[idx].dir_y = dy / n;
 
                 if self.units[idx].cooldown <= 0.0 {
-                    self.units[idx].cooldown = def.hit_speed;
+                    self.units[idx].cooldown = def.hit_speed * self.units[idx].hs_mult;
                     self.units[idx].attack_anim = 0.28;
                     let dmg_mult = if self.units[idx].charging { def.charge_mult } else { 1.0 };
-                    let dmg = def.dmg * dmg_mult;
+                    let dmg = def.dmg * dmg_mult * self.units[idx].dmg_mult;
                     self.units[idx].charging = false;
                     self.units[idx].charge_dist = 0.0;
+                    if self.units[idx].heal_per_hit > 0.0 {
+                        let u = &mut self.units[idx];
+                        u.hp = (u.hp + u.max_hp * u.heal_per_hit).min(u.max_hp);
+                    }
+                    let splash = if def.splash_radius > 0.0 { def.splash_radius } else { self.units[idx].evo_splash };
+                    let evolved = self.units[idx].evolved;
 
                     if def.is_ranged {
                         let pkind = match def.id {
+                            "velites" if evolved => "fire_arrow",
                             "onager_catapult" => "boulder",
                             "vesta_priestess" => "fire",
                             "scorpio_ballista" => "bolt",
@@ -645,16 +822,18 @@ impl BattleSim {
                             duration: dur,
                             dmg,
                             tower_dmg_mult: 1.0,
-                            splash_radius: def.splash_radius,
+                            splash_radius: splash,
                             stun_sec: 0.0,
                             knockback: 0.0,
                             target_unit_id: t_uid,
                             target_tower_id: t_tid,
                         });
                     } else {
-                        pending_melee.push((u_side, t_uid, t_tid, tx, ty, dmg, def.splash_radius));
-                        if def.splash_radius > 0.0 {
-                            pending_fx.push(("cleave", ux, uy, def.splash_radius, u_side));
+                        pending_melee.push((u_side, t_uid, t_tid, tx, ty, dmg, splash));
+                        if def.jump_dmg > 0.0 {
+                            pending_fx.push(("colossus_smash", tx, ty, splash, u_side));
+                        } else if splash > 0.0 {
+                            pending_fx.push(("cleave", ux, uy, splash, u_side));
                         } else if dmg_mult > 1.5 {
                             pending_fx.push(("charge_hit", tx, ty, 1.5, u_side));
                         }
@@ -733,12 +912,15 @@ impl BattleSim {
             if splash > 0.0 {
                 self.apply_aoe(side, tx, ty, splash, dmg, 1.0, 0.0, 0.0);
             } else if let Some(uid) = t_uid {
-                if let Some(u) = self.units.iter_mut().find(|x| x.id == uid) {
-                    u.hp -= dmg;
-                }
+                self.hit_unit(uid, dmg);
             } else if let Some(tid) = t_tid {
                 self.damage_tower(tid, dmg);
             }
+        }
+        for (side, x, y, r, dmg) in pending_quakes {
+            self.apply_aoe(side, x, y, r, dmg, 1.0, 0.0, 0.6);
+            let eid = self.alloc_id();
+            self.effects.push(EffectEvent { id: eid, kind: "colossus_quake", x, y, radius: r, side, ttl: 0.7 });
         }
         for mut p in pending_proj {
             p.id = self.alloc_id();
@@ -868,9 +1050,7 @@ impl BattleSim {
                     ttl: 0.6,
                 });
             } else if let Some(uid) = p.target_unit_id {
-                if let Some(u) = self.units.iter_mut().find(|x| x.id == uid) {
-                    u.hp -= p.dmg;
-                }
+                self.hit_unit(uid, p.dmg);
             } else if let Some(tid) = p.target_tower_id {
                 self.damage_tower(tid, p.dmg * p.tower_dmg_mult);
             }
@@ -888,13 +1068,14 @@ impl BattleSim {
         stun_sec: f64,
         knockback: f64,
     ) {
+        let shields = self.active_shields();
         for u in &mut self.units {
             if u.side == attacker_side || u.hp <= 0.0 {
                 continue;
             }
             let d = hypot2(u.x - cx, u.y - cy);
             if d <= radius + 0.55 {
-                u.hp -= dmg;
+                u.hp -= dmg * Self::shield_mult(&shields, u.id, u.side, u.x, u.y);
                 if stun_sec > 0.0 {
                     u.stun = u.stun.max(stun_sec);
                     u.charging = false;
@@ -1101,7 +1282,31 @@ impl BattleSim {
         }
         s.push_str("\"],\"nextCard\":\"");
         s.push_str(p.next_card_id());
-        s.push_str("\",\"towers\":[");
+        s.push('"');
+        // Evolution charge / requirement per hand slot and the viewer's champion ability state.
+        s.push_str(",\"evo\":[");
+        for i in 0..4 {
+            if i > 0 {
+                s.push(',');
+            }
+            s.push_str(&p.evo_charge[p.hand[i]].to_string());
+        }
+        s.push_str("],\"evoNeed\":[");
+        for i in 0..4 {
+            if i > 0 {
+                s.push(',');
+            }
+            s.push_str(&p.evo_need(p.hand[i]).to_string());
+        }
+        let champ = self.units.iter().find(|u| {
+            u.side == viewer_side && u.hp > 0.0 && card_by_id(u.card_id).map_or(false, |d| d.ability_cost > 0.0)
+        });
+        let (champ_cd, champ_active) = match champ {
+            Some(c) => (c.ability_cd.max(c.deploy_timer), c.shield),
+            None => (-1.0, 0.0),
+        };
+        s.push_str(&format!("],\"champCd\":{:.2},\"champActive\":{:.2}", champ_cd, champ_active));
+        s.push_str(",\"towers\":[");
         for (i, t) in self.towers.iter().enumerate() {
             if i > 0 {
                 s.push(',');
@@ -1117,8 +1322,11 @@ impl BattleSim {
                 s.push(',');
             }
             s.push_str(&format!(
-                "{{\"id\":{},\"card\":\"{}\",\"side\":{},\"x\":{:.2},\"y\":{:.2},\"hp\":{:.0},\"maxHp\":{:.0},\"fly\":{},\"bld\":{},\"dep\":{:.2},\"stun\":{:.2},\"chg\":{},\"atk\":{:.2},\"dx\":{:.2},\"dy\":{:.2}}}",
-                u.id, u.card_id, u.side, u.x, u.y, u.hp, u.max_hp, u.flying, u.is_building, u.deploy_timer, u.stun, u.charging, u.attack_anim, u.dir_x, u.dir_y
+                "{{\"id\":{},\"card\":\"{}\",\"side\":{},\"x\":{:.2},\"y\":{:.2},\"hp\":{:.0},\"maxHp\":{:.0},\"fly\":{},\"bld\":{},\"dep\":{:.2},\"stun\":{:.2},\"chg\":{},\"atk\":{:.2},\"dx\":{:.2},\"dy\":{:.2},\"evo\":{},\"jmp\":{:.2},\"shd\":{:.2}}}",
+                u.id, u.card_id, u.side, u.x, u.y, u.hp, u.max_hp, u.flying, u.is_building, u.deploy_timer, u.stun, u.charging, u.attack_anim, u.dir_x, u.dir_y,
+                u.evolved,
+                if u.jump_t > 0.0 { 1.0 - u.jump_t / JUMP_DURATION } else { 0.0 },
+                u.shield
             ));
         }
         s.push_str("],\"projectiles\":[");
@@ -1179,6 +1387,100 @@ mod tests {
         }
         assert!(sim.match_time >= 24.9);
         assert!(sim.players[0].elixir <= MAX_ELIXIR);
+    }
+
+    fn deck(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn slot_of(sim: &BattleSim, side: usize, card: &str) -> Option<usize> {
+        (0..4).find(|&i| sim.players[side].deck[sim.players[side].hand[i]] == card)
+    }
+
+    /// Cycle cards until `card` is in hand, playing other cards harmlessly in the back corner.
+    fn bring_to_hand(sim: &mut BattleSim, side: usize, card: &str) -> usize {
+        for _ in 0..16 {
+            if let Some(s) = slot_of(sim, side, card) {
+                return s;
+            }
+            sim.players[side].elixir = MAX_ELIXIR;
+            let y = if side == 0 { 30.0 } else { 2.0 };
+            let other = (0..4).find(|&i| card_by_id(sim.players[side].deck[sim.players[side].hand[i]]).unwrap().kind != CardKind::Spell).unwrap_or(0);
+            let _ = sim.play_card(side as u8, other, 1.0, y);
+        }
+        panic!("{card} never reached the hand");
+    }
+
+    #[test]
+    fn evolution_slot_cycles_into_evolved_form() {
+        let d = deck(&["legionaries", "velites", "centurion", "gladiator", "praetorian_titan", "aquila_eagles", "greek_fire", "julius_caesar"]);
+        let mut sim = BattleSim::new("Blue".into(), &d, "Red".into(), &[], 3);
+        assert_eq!(sim.players[0].evo_need(0), 1);
+        assert_eq!(sim.players[0].evo_need(4), 0, "gladiator outside the evo slots cannot evolve");
+        let s = bring_to_hand(&mut sim, 0, "legionaries");
+        sim.players[0].elixir = MAX_ELIXIR;
+        sim.play_card(0, s, 9.0, 22.0).unwrap();
+        assert!(sim.units.iter().filter(|u| u.card_id == "legionaries").all(|u| !u.evolved));
+        sim.units.clear();
+        let s = bring_to_hand(&mut sim, 0, "legionaries");
+        sim.players[0].elixir = MAX_ELIXIR;
+        sim.play_card(0, s, 9.0, 22.0).unwrap();
+        let evo: Vec<&Unit> = sim.units.iter().filter(|u| u.card_id == "legionaries").collect();
+        assert_eq!(evo.len(), 3);
+        assert!(evo.iter().all(|u| u.evolved && (u.max_hp - 476.0).abs() < 0.5));
+        assert!(sim.to_snapshot_json(0).contains("\"evo\":true"));
+    }
+
+    #[test]
+    fn colossus_leaps_onto_distant_troops() {
+        let d = deck(&["bronze_colossus", "legionaries", "velites", "centurion", "gladiator", "aquila_eagles", "greek_fire", "julius_caesar"]);
+        let mut sim = BattleSim::new("Blue".into(), &d, "Red".into(), &d, 5);
+        let s = bring_to_hand(&mut sim, 0, "bronze_colossus");
+        sim.units.clear();
+        sim.players[0].elixir = MAX_ELIXIR;
+        sim.play_card(0, s, 9.0, 24.0).unwrap();
+        let s = bring_to_hand(&mut sim, 1, "centurion");
+        sim.units.retain(|u| u.card_id == "bronze_colossus");
+        sim.players[1].elixir = MAX_ELIXIR;
+        // Knock out Blue's left tower so Red may drop a troop in the pocket near the colossus.
+        sim.towers[0].hp = 0.0;
+        sim.play_card(1, s, 8.0, 19.6).unwrap();
+        let mut leapt = false;
+        for _ in 0..60 {
+            sim.step(0.05);
+            if sim.units.iter().any(|u| u.card_id == "bronze_colossus" && u.jump_t > 0.0) {
+                leapt = true;
+            }
+        }
+        assert!(leapt, "colossus should leap at a troop 3-5.5 tiles away");
+        assert!(sim.effects.iter().any(|e| e.kind == "colossus_quake") || sim.units.iter().all(|u| u.card_id != "centurion" || u.hp < u.max_hp));
+    }
+
+    #[test]
+    fn champion_is_unique_and_testudo_reduces_damage() {
+        let d = deck(&["legatus_corvinus", "legionaries", "velites", "centurion", "gladiator", "aquila_eagles", "greek_fire", "julius_caesar"]);
+        let mut sim = BattleSim::new("Blue".into(), &d, "Red".into(), &[], 11);
+        assert_eq!(sim.activate_ability(0), Err("no_champion"));
+        let s = bring_to_hand(&mut sim, 0, "legatus_corvinus");
+        sim.units.clear();
+        sim.players[0].elixir = MAX_ELIXIR;
+        sim.play_card(0, s, 9.0, 27.0).unwrap();
+        for _ in 0..80 {
+            sim.step(0.05);
+        }
+        assert!(sim.to_snapshot_json(0).contains("\"champCd\":0.00"));
+        sim.players[0].elixir = MAX_ELIXIR;
+        assert_eq!(sim.activate_ability(0), Ok("legatus_corvinus"));
+        assert_eq!(sim.activate_ability(0), Err("ability_cooldown"));
+        let champ_id = sim.units.iter().find(|u| u.card_id == "legatus_corvinus").unwrap().id;
+        let before = sim.units.iter().find(|u| u.id == champ_id).unwrap().hp;
+        sim.hit_unit(champ_id, 400.0);
+        let after = sim.units.iter().find(|u| u.id == champ_id).unwrap().hp;
+        assert!((before - after - 100.0).abs() < 0.01, "Testudo should block 75%");
+        // A second copy cannot be deployed while the first is alive.
+        let s2 = bring_to_hand(&mut sim, 0, "legatus_corvinus");
+        sim.players[0].elixir = MAX_ELIXIR;
+        assert_eq!(sim.play_card(0, s2, 9.0, 27.0), Err("champion_active"));
     }
 
     #[test]
