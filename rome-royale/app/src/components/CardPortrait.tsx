@@ -3,12 +3,14 @@ import React from 'react';
 interface CardPortraitProps {
   cardId: string;
   className?: string;
+  /** Adds the Evolution aura & sigil over the portrait. */
+  evolved?: boolean;
 }
 
 /**
- * Handcrafted high-craft illustrated SVG face portraits for all 16 Roman Face Cards.
+ * Handcrafted illustrated SVG face portraits for every Roman Face Card.
  */
-export const CardPortrait: React.FC<CardPortraitProps> = ({ cardId, className = 'w-full h-full' }) => {
+export const CardPortrait: React.FC<CardPortraitProps> = ({ cardId, className = 'w-full h-full', evolved = false }) => {
   const uid = `rr_${cardId}`;
 
   const renderArt = () => {
@@ -498,6 +500,128 @@ export const CardPortrait: React.FC<CardPortraitProps> = ({ cardId, className = 
           </>
         );
 
+      case 'bronze_colossus':
+        return (
+          <>
+            <defs>
+              <radialGradient id={`${uid}_bg`} cx="50%" cy="30%" r="80%">
+                <stop offset="0%" stopColor="#fde68a" />
+                <stop offset="35%" stopColor="#c2410c" />
+                <stop offset="100%" stopColor="#1c0a03" />
+              </radialGradient>
+              <linearGradient id={`${uid}_bronze`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#fcd9a0" />
+                <stop offset="45%" stopColor="#c27c35" />
+                <stop offset="100%" stopColor="#5c3210" />
+              </linearGradient>
+              <linearGradient id={`${uid}_patina`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#5eead4" stopOpacity="0.0" />
+                <stop offset="100%" stopColor="#2dd4bf" stopOpacity="0.35" />
+              </linearGradient>
+            </defs>
+            <rect width="120" height="140" fill={`url(#${uid}_bg)`} />
+            {/* Shockwave rings & flying rubble */}
+            <ellipse cx="60" cy="132" rx="58" ry="10" fill="none" stroke="#fde68a" strokeWidth="2" opacity="0.6" />
+            <ellipse cx="60" cy="132" rx="40" ry="6" fill="none" stroke="#fff7cc" strokeWidth="1.5" opacity="0.7" />
+            <g fill="#57311a">
+              <rect x="10" y="108" width="7" height="5" transform="rotate(-20 13 110)" />
+              <rect x="102" y="104" width="8" height="5" transform="rotate(25 106 106)" />
+              <rect x="20" y="96" width="5" height="4" transform="rotate(40 22 98)" />
+              <rect x="96" y="92" width="5" height="4" />
+            </g>
+            {/* Massive bronze shoulders & chest */}
+            <path d="M6 140 Q10 92 60 86 Q110 92 114 140 Z" fill={`url(#${uid}_bronze)`} stroke="#3b1d07" strokeWidth="2" />
+            <path d="M6 140 Q10 92 60 86 Q110 92 114 140 Z" fill={`url(#${uid}_patina)`} />
+            <path d="M34 108 Q60 98 86 108 L84 132 Q60 124 36 132 Z" fill="#a8622a" stroke="#fcd9a0" strokeWidth="1.5" />
+            <circle cx="60" cy="116" r="7" fill="#fde68a" stroke="#7c3f12" strokeWidth="2" />
+            {/* Team cloth sash */}
+            <path d="M18 104 L98 136 L92 140 L14 112 Z" fill="#b91c1c" opacity="0.9" />
+            {/* Radiant crown spikes */}
+            <g fill="#f4b860" stroke="#7c3f12" strokeWidth="1">
+              <polygon points="30,34 22,10 38,30" />
+              <polygon points="44,26 42,2 52,24" />
+              <polygon points="60,24 60,0 66,24" transform="translate(-3 0)" />
+              <polygon points="76,26 78,2 68,24" />
+              <polygon points="90,34 98,10 82,30" />
+            </g>
+            {/* Statue head */}
+            <path d="M32 48 Q32 22 60 20 Q88 22 88 48 L86 76 Q76 92 60 92 Q44 92 34 76 Z" fill={`url(#${uid}_bronze)`} stroke="#3b1d07" strokeWidth="2" />
+            <path d="M32 48 Q32 22 60 20 Q88 22 88 48 L86 76 Q76 92 60 92 Q44 92 34 76 Z" fill={`url(#${uid}_patina)`} />
+            <path d="M30 44 Q60 30 90 44" fill="none" stroke="#7c3f12" strokeWidth="4" />
+            {/* Glowing molten eyes */}
+            <path d="M42 56 L55 58" stroke="#3b1d07" strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M78 56 L65 58" stroke="#3b1d07" strokeWidth="3.5" strokeLinecap="round" />
+            <ellipse cx="49" cy="63" rx="5" ry="2.6" fill="#fef08a" />
+            <ellipse cx="71" cy="63" rx="5" ry="2.6" fill="#fef08a" />
+            <ellipse cx="49" cy="63" rx="9" ry="5" fill="#facc15" opacity="0.35" />
+            <ellipse cx="71" cy="63" rx="9" ry="5" fill="#facc15" opacity="0.35" />
+            <path d="M60 60 L57 74 L63 74" fill="none" stroke="#5c3210" strokeWidth="2" />
+            <path d="M49 82 Q60 78 71 82" fill="none" stroke="#3b1d07" strokeWidth="2.5" strokeLinecap="round" />
+            {/* Cracks of molten light */}
+            <path d="M80 36 L74 46 L78 50" fill="none" stroke="#fde047" strokeWidth="1.4" />
+            {/* Great bronze war hammer */}
+            <rect x="99" y="34" width="6" height="80" rx="2" fill="#5c3210" />
+            <rect x="88" y="22" width="28" height="18" rx="3" fill={`url(#${uid}_bronze)`} stroke="#fde68a" strokeWidth="1.5" />
+            <text x="60" y="137" textAnchor="middle" fontFamily="Cinzel, Georgia, serif" fontWeight="900" fontSize="9" fill="#fff7cc" letterSpacing="2">MEGA</text>
+          </>
+        );
+
+      case 'legatus_corvinus':
+        return (
+          <>
+            <defs>
+              <linearGradient id={`${uid}_bg`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#3f6212" />
+                <stop offset="60%" stopColor="#1a2e05" />
+                <stop offset="100%" stopColor="#0a1002" />
+              </linearGradient>
+              <linearGradient id={`${uid}_steel`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#e5e7eb" />
+                <stop offset="50%" stopColor="#6b7280" />
+                <stop offset="100%" stopColor="#1f2937" />
+              </linearGradient>
+            </defs>
+            <rect width="120" height="140" fill={`url(#${uid}_bg)`} />
+            {/* Ghostly testudo shields behind */}
+            <g opacity="0.3" fill="#a3e635">
+              <rect x="4" y="60" width="22" height="34" rx="3" />
+              <rect x="94" y="60" width="22" height="34" rx="3" />
+              <rect x="14" y="28" width="20" height="30" rx="3" />
+              <rect x="86" y="28" width="20" height="30" rx="3" />
+            </g>
+            {/* Raven-black cloak with lime trim */}
+            <path d="M10 140 Q16 94 60 92 Q104 94 110 140 Z" fill="#111827" stroke="#a3e635" strokeWidth="2" />
+            <path d="M30 140 L42 100 L78 100 L90 140 Z" fill={`url(#${uid}_steel)`} />
+            <path d="M36 112 L84 112 M34 124 L86 124" stroke="#1f2937" strokeWidth="2" />
+            <circle cx="60" cy="104" r="5" fill="#a3e635" stroke="#1a2e05" strokeWidth="1.5" />
+            {/* Raven-feather crest */}
+            <g fill="#0b0f19">
+              <ellipse cx="38" cy="22" rx="5" ry="16" transform="rotate(-35 38 22)" />
+              <ellipse cx="48" cy="14" rx="5" ry="16" transform="rotate(-15 48 14)" />
+              <ellipse cx="60" cy="11" rx="5" ry="16" />
+              <ellipse cx="72" cy="14" rx="5" ry="16" transform="rotate(15 72 14)" />
+              <ellipse cx="82" cy="22" rx="5" ry="16" transform="rotate(35 82 22)" />
+            </g>
+            {/* Dark steel helmet */}
+            <path d="M33 54 Q34 26 60 25 Q86 26 87 54 Z" fill={`url(#${uid}_steel)`} stroke="#0b0f19" strokeWidth="1.5" />
+            <path d="M31 52 Q60 45 89 52 L88 58 Q60 51 32 58 Z" fill="#a3e635" />
+            {/* Calm commanding face */}
+            <path d="M39 56 L81 56 L79 82 Q70 95 60 95 Q50 95 41 82 Z" fill="#dca37c" />
+            <path d="M35 56 L45 64 L44 88 L36 80 Z" fill="#4b5563" stroke="#a3e635" strokeWidth="1" />
+            <path d="M85 56 L75 64 L76 88 L84 80 Z" fill="#4b5563" stroke="#a3e635" strokeWidth="1" />
+            <path d="M45 63 L56 65" stroke="#111827" strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M75 63 L64 65" stroke="#111827" strokeWidth="2.8" strokeLinecap="round" />
+            <circle cx="51" cy="69" r="2.4" fill="#111827" />
+            <circle cx="69" cy="69" r="2.4" fill="#111827" />
+            <path d="M60 67 L58 78 L62 78" fill="none" stroke="#9a5b35" strokeWidth="1.6" />
+            <path d="M52 85 Q60 88 68 85" fill="none" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" />
+            {/* Raven perched on the shoulder */}
+            <path d="M88 96 Q96 84 106 88 L112 84 L108 92 Q104 100 92 102 Z" fill="#0b0f19" />
+            <circle cx="104" cy="88" r="1.3" fill="#a3e635" />
+            <text x="60" y="137" textAnchor="middle" fontFamily="Cinzel, Georgia, serif" fontWeight="900" fontSize="8" fill="#d9f99d" letterSpacing="1.5">CHAMPION</text>
+          </>
+        );
+
       case 'scorpio_ballista':
       default:
         return (
@@ -527,6 +651,24 @@ export const CardPortrait: React.FC<CardPortraitProps> = ({ cardId, className = 
   return (
     <svg viewBox="0 0 120 140" className={className} preserveAspectRatio="xMidYMid slice">
       {renderArt()}
+      {evolved && (
+        <g>
+          <defs>
+            <radialGradient id={`${uid}_evo`} cx="50%" cy="50%" r="70%">
+              <stop offset="55%" stopColor="#e879f9" stopOpacity="0" />
+              <stop offset="100%" stopColor="#c026d3" stopOpacity="0.75" />
+            </radialGradient>
+          </defs>
+          <rect width="120" height="140" fill={`url(#${uid}_evo)`} />
+          <rect x="3" y="3" width="114" height="134" rx="6" fill="none" stroke="#f0abfc" strokeWidth="3" />
+          <rect x="7" y="7" width="106" height="126" rx="4" fill="none" stroke="#fde68a" strokeWidth="1" strokeDasharray="4 3" />
+          {/* Evolution sigil: twin laurels around a star */}
+          <g transform="translate(98 22)">
+            <circle r="13" fill="#581c87" stroke="#f0abfc" strokeWidth="2" />
+            <polygon points="0,-8 2.4,-2.4 8,-2.4 3.4,1.2 5,7 0,3.6 -5,7 -3.4,1.2 -8,-2.4 -2.4,-2.4" fill="#fde68a" />
+          </g>
+        </g>
+      )}
     </svg>
   );
 };

@@ -7,13 +7,18 @@ import { MultiplayerLobby } from './components/MultiplayerLobby';
 import { RomanFaceCard } from './components/RomanFaceCard';
 import {
   AI_OPPONENTS,
+  ARENAS,
+  ARENA_BY_ID,
   CARD_BY_ID,
   EMOTES,
+  ROMAN_CARDS,
   ROMAN_RANKS,
+  bestUnlockedArena,
   cardCopiesNeeded,
   cardUpgradeCost,
   getRomanRank,
 } from './data/cards';
+import { ArenaPreview } from './components/ArenaPreview';
 import {
   LocalBattleEngine,
   MAX_ELIXIR,
@@ -24,6 +29,7 @@ import {
 } from './engine/sim';
 import type {
   AiDifficulty,
+  ArenaId,
   BattleSnapshot,
   LeaderEntry,
   PlayerProfile,
@@ -43,6 +49,13 @@ interface MatchSummary {
   goldEarned: number;
   chestEarned: boolean;
   reason?: string;
+}
+
+interface BattleBanner {
+  id: number;
+  text: string;
+  sub: string;
+  color: string;
 }
 
 interface FloatingEmote {
@@ -80,6 +93,9 @@ export default function App() {
   const [chestModal, setChestModal] = useState<ChestReward | null>(null);
   const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
   const [floatingEmotes, setFloatingEmotes] = useState<FloatingEmote[]>([]);
+  const [banner, setBanner] = useState<BattleBanner | null>(null);
+  const bannerPhaseRef = useRef<string>('');
+  const soundFxSeenRef = useRef<Set<number>>(new Set());
 
   // Multiplayer State
   const [netStatus, setNetStatus] = useState<NetStatus>('disconnected');
@@ -228,6 +244,9 @@ export default function App() {
       onEmote: (side, emote) => {
         pushEmoteBubble(side !== pvpSideRef.current, emote);
       },
+      onAbility: () => {
+        /* sound plays from the Testudo effect in the snapshot */
+      },
       onMatchOver: (winner, crowns, reason) => {
         applyMatchResult(
           'pvp',
@@ -320,6 +339,52 @@ export default function App() {
     }
   }, []);
 
+  const activateAbility = useCallback(() => {
+    if (battleModeRef.current === 'solo' && soloEngineRef.current) {
+      if (soloEngineRef.current.activateAbility(0)) setSnapshot(soloEngineRef.current.snapshot());
+    } else if (battleModeRef.current === 'pvp') {
+      clientRef.current?.activateAbility();
+    }
+  }, []);
+
+  // Announcer banners (battle start, 2x Aureus, sudden death) & effect-driven sounds
+  useEffect(() => {
+    if (!snapshot || battleMode === 'none') {
+      bannerPhaseRef.current = '';
+      return;
+    }
+    const phase = snapshot.finished ? 'end' : snapshot.overtime ? 'ot' : snapshot.elixirMult >= 2 ? 'x2' : 'start';
+    if (phase !== bannerPhaseRef.current) {
+      const prev = bannerPhaseRef.current;
+      bannerPhaseRef.current = phase;
+      const id = Date.now();
+      if (phase === 'start' && (prev === '' || prev === 'end')) {
+        setBanner({ id, text: 'AD ARMA!', sub: 'Battle begins', color: '#fde68a' });
+      } else if (phase === 'x2') {
+        setBanner({ id, text: '2× AUREUS', sub: 'Final minute — Aureus flows twice as fast', color: '#f0abfc' });
+        soundEngine.playAlert(false);
+      } else if (phase === 'ot') {
+        setBanner({ id, text: 'SUDDEN DEATH', sub: 'Overtime · 3× Aureus · next crown wins', color: '#fca5a5' });
+        soundEngine.playAlert(true);
+      }
+    }
+    const seen = soundFxSeenRef.current;
+    for (const e of snapshot.effects) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      if (e.kind === 'colossus_quake') soundEngine.playQuake();
+      else if (e.kind === 'evolve') soundEngine.playEvolve();
+      else if (e.kind === 'testudo') soundEngine.playAbility();
+    }
+    if (seen.size > 2000) soundFxSeenRef.current = new Set(snapshot.effects.map((e) => e.id));
+  }, [snapshot, battleMode]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const h = window.setTimeout(() => setBanner((b) => (b && b.id === banner.id ? null : b)), 2700);
+    return () => window.clearTimeout(h);
+  }, [banner]);
+
   const handleCanvasDeploy = useCallback(
     (x: number, y: number) => {
       if (selectedSlot === null) return;
@@ -334,13 +399,15 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key >= '1' && e.key <= '4') {
         setSelectedSlot(Number(e.key) - 1);
+      } else if (e.key === 'e' || e.key === 'E') {
+        activateAbility();
       } else if (e.key === 'Escape') {
         setSelectedSlot(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [battleMode]);
+  }, [battleMode, activateAbility]);
 
   const handleSwapDeckCard = useCallback((slotIndex: number, newCardId: string) => {
     setProfile((prev) => {
@@ -448,7 +515,8 @@ export default function App() {
         return snap;
       },
       playCard: (slot: number, x: number, y: number) => deploySlotAt(slot, x, y),
-      getSnapshot: () => snapRef.current,
+      getSnapshot: () =>
+        battleModeRef.current === 'solo' && soloEngineRef.current ? soloEngineRef.current.snapshot() : snapRef.current,
       setTab: (t: AppTab) => setTab(t),
       openChest: () => handleOpenChest(),
       connect: (url?: string) => {
@@ -469,13 +537,21 @@ export default function App() {
         clientRef.current?.queueMatch(name || p.name, p.deck);
       },
       sendEmote: (id: string) => sendEmote(id),
+      ability: () => activateAbility(),
+      /** Test hook: jump the local match clock (e.g. to verify overtime). */
+      setClock: (sec: number) => {
+        if (soloEngineRef.current) soloEngineRef.current.matchTime = Math.max(0, sec);
+      },
+      setArena: (id: ArenaId) => setProfile((p) => ({ ...p, arena: id })),
       getRoomCode: () => roomCodeRef.current,
       getNetStatus: () => netStatusRef.current,
     };
     (window as unknown as { RR: typeof api }).RR = api;
-  }, [startSoloBattle, deploySlotAt, handleOpenChest, sendEmote]);
+  }, [startSoloBattle, deploySlotAt, handleOpenChest, sendEmote, activateAbility]);
 
   const rank = useMemo(() => getRomanRank(profile.trophies), [profile.trophies]);
+  const arenaId: ArenaId = profile.arena ?? bestUnlockedArena(profile.trophies);
+  const arenaDef = ARENA_BY_ID[arenaId] ?? ARENAS[0];
   const selectedCardId =
     snapshot && selectedSlot !== null ? snapshot.hand[selectedSlot] ?? null : null;
   const selectedDef = selectedCardId ? CARD_BY_ID[selectedCardId] : null;
@@ -509,20 +585,29 @@ export default function App() {
           </div>
 
           <div className="flex flex-col items-center shrink-0">
+            <div className="text-[8px] uppercase tracking-[0.2em] font-black text-amber-300/70 leading-none mb-0.5">
+              {snapshot.overtime ? 'Overtime' : 'Time Left'}
+            </div>
             <div
-              className={`font-mono-num text-sm sm:text-base font-black px-2.5 py-0.5 rounded-lg border ${
+              className={`hud-timer font-mono-num text-sm sm:text-lg font-black px-3 py-0.5 rounded-lg ${
                 snapshot.overtime
-                  ? 'bg-rose-950 border-rose-400 text-rose-200 animate-pulse'
+                  ? 'text-rose-200 border-rose-400 animate-pulse'
                   : snapshot.elixirMult >= 2
-                    ? 'bg-purple-950 border-fuchsia-400 text-fuchsia-200'
-                    : 'bg-black/55 border-amber-500/40 text-amber-200'
+                    ? 'text-fuchsia-200 border-fuchsia-400'
+                    : snapshot.remaining <= 10
+                      ? 'text-rose-300'
+                      : 'text-amber-100'
               }`}
             >
               {formatClock(snapshot.remaining)}
             </div>
             {snapshot.elixirMult > 1 && (
-              <span className="text-[9px] font-black uppercase tracking-wider text-fuchsia-300 mt-0.5">
-                {snapshot.overtime ? '3× Sudden Death' : '2× Aureus'}
+              <span
+                className={`text-[9px] font-black uppercase tracking-wider mt-0.5 ${
+                  snapshot.overtime ? 'text-rose-300' : 'text-fuchsia-300'
+                }`}
+              >
+                {snapshot.overtime ? '3× · Sudden Death' : '2× Aureus'}
               </span>
             )}
           </div>
@@ -559,7 +644,7 @@ export default function App() {
               <div className="flex items-center justify-between border-b border-amber-500/25 pb-2.5">
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.2em] text-amber-400 font-extrabold">
-                    SPQR Colosseum
+                    {arenaDef.name}
                   </div>
                   <div className="font-roman text-base font-black text-amber-100">
                     {battleMode === 'pvp' ? 'Dilly Cloud 1v1' : 'Roman Campaign'}
@@ -620,9 +705,22 @@ export default function App() {
               snapshot={snapshot}
               selectedCardId={selectedCardId}
               canAffordSelected={canAffordSelected}
+              arena={arenaId}
               onDeploy={handleCanvasDeploy}
               onDropCard={deploySlotAt}
             />
+
+            {banner && (
+              <div
+                key={banner.id}
+                className="battle-banner z-20 text-center"
+                style={{ color: banner.color }}
+                data-testid="battle-banner"
+              >
+                <div className="font-roman text-3xl sm:text-5xl font-black">{banner.text}</div>
+                <div className="mt-1 text-[11px] sm:text-sm font-bold text-amber-50/90 tracking-wide">{banner.sub}</div>
+              </div>
+            )}
 
             {/* Floating Roman Emote Bubbles */}
             <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3">
@@ -676,6 +774,16 @@ export default function App() {
                 <p className="text-[11px] text-amber-100/80 leading-relaxed text-center">
                   {selectedDef.description}
                 </p>
+                {selectedDef.evoDescription && (
+                  <p className="text-[10px] text-fuchsia-200/90 leading-relaxed text-center">
+                    {selectedDef.evoDescription}
+                  </p>
+                )}
+                {selectedDef.abilityDescription && (
+                  <p className="text-[10px] text-lime-200/90 leading-relaxed text-center">
+                    {selectedDef.abilityName}: {selectedDef.abilityDescription}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-1.5 text-xs">
                   {selectedDef.hp > 0 && (
                     <div className="rounded-lg bg-black/40 border border-amber-500/20 px-2.5 py-1.5">
@@ -725,49 +833,74 @@ export default function App() {
           )}
         </div>
 
-        {/* Bottom Dock: 10-Elixir Bar + 4-Card Hand + Next Card */}
-        <footer className="w-full max-w-[520px] imperial-panel rounded-2xl px-2.5 pt-2 pb-2 shrink-0 space-y-2">
-          {/* 10 Aureus Elixir Bar */}
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-fuchsia-400 via-purple-600 to-indigo-800 border-2 border-fuchsia-200 flex items-center justify-center font-mono-num text-xs font-black text-white shadow-md shrink-0">
-              {Math.floor(snapshot.elixir)}
-            </div>
-            <div className="relative flex-1 h-4 rounded-full bg-black/70 border border-fuchsia-400/40 overflow-hidden">
-              <div
-                className="h-full elixir-shimmer transition-[width] duration-75"
-                style={{ width: `${Math.min(100, (snapshot.elixir / MAX_ELIXIR) * 100)}%` }}
-              />
-              {/* 10 Segment Ticks */}
-              <div className="pointer-events-none absolute inset-0 grid grid-cols-10">
-                {Array.from({ length: 10 }).map((_, idx) => (
-                  <div key={idx} className="border-r border-black/45 last:border-r-0" />
-                ))}
-              </div>
-            </div>
-            <span className="font-mono-num text-[10px] font-bold text-fuchsia-200 w-10 text-right shrink-0">
-              {snapshot.elixir.toFixed(1)}/10
-            </span>
-          </div>
-
-          {/* 4-Card Hand + Next Preview */}
+        {/* Bottom Dock: Aureus bar + 4-card hand + champion ability + next card */}
+        <footer className="w-full max-w-[540px] imperial-panel rounded-2xl px-2.5 pt-2 pb-2 shrink-0 space-y-2">
           <div className="flex items-end justify-between gap-1.5">
+            {snapshot.champCd !== undefined && snapshot.champCd >= 0 && (() => {
+              const champ = ROMAN_CARDS.find((c) => c.rarity === 'champion');
+              const cost = champ?.abilityCost ?? 2;
+              const cdMax = champ?.abilityCooldown ?? 15;
+              const active = (snapshot.champActive ?? 0) > 0;
+              const ready = snapshot.champCd <= 0 && snapshot.elixir + 0.001 >= cost;
+              const pct = snapshot.champCd > 0 ? Math.min(1, snapshot.champCd / cdMax) : 0;
+              return (
+                <button
+                  type="button"
+                  onClick={activateAbility}
+                  title={`${champ?.abilityName ?? 'Ability'} (E) — ${champ?.abilityDescription ?? ''}`}
+                  data-testid="ability-button"
+                  className={`relative w-14 sm:w-16 shrink-0 self-stretch rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
+                    active
+                      ? 'bg-yellow-900/70 border-yellow-300'
+                      : ready
+                        ? 'bg-lime-950/80 border-lime-300 ability-ready'
+                        : 'bg-black/50 border-white/15 opacity-80'
+                  }`}
+                >
+                  <span className="text-xl leading-none">🛡️</span>
+                  <span className="font-roman text-[8px] font-black uppercase text-lime-100 leading-tight text-center">
+                    {active ? 'Active' : 'Testudo'}
+                  </span>
+                  <span className="font-mono-num text-[9px] font-black text-fuchsia-200">{cost}⚡</span>
+                  {pct > 0 && (
+                    <span
+                      className="pointer-events-none absolute inset-0 rounded-[10px] bg-black/65"
+                      style={{ clipPath: `inset(${(1 - pct) * 100}% 0 0 0)` }}
+                    />
+                  )}
+                  {snapshot.champCd > 0 && (
+                    <span className="absolute inset-0 flex items-center justify-center font-mono-num text-sm font-black text-white drop-shadow">
+                      {Math.ceil(snapshot.champCd)}
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
             <div className="flex items-end justify-center gap-1.5 sm:gap-2 flex-1">
-              {snapshot.hand.map((cid, idx) => (
-                <RomanFaceCard
-                  key={`${cid}-${idx}`}
-                  cardId={cid}
-                  compact
-                  level={profile.collection[cid]?.level ?? 1}
-                  elixirAvailable={snapshot.elixir}
-                  selected={selectedSlot === idx}
-                  hotkey={String(idx + 1)}
-                  onClick={() => setSelectedSlot(idx)}
-                  onDragStart={(e) => {
-                    setSelectedSlot(idx);
-                    e.dataTransfer.setData('text/plain', String(idx));
-                  }}
-                />
-              ))}
+              {snapshot.hand.map((cid, idx) => {
+                const def = CARD_BY_ID[cid];
+                const champLocked =
+                  def?.rarity === 'champion' && snapshot.champCd !== undefined && snapshot.champCd >= 0;
+                return (
+                  <RomanFaceCard
+                    key={`${cid}-${idx}`}
+                    cardId={cid}
+                    compact
+                    level={profile.collection[cid]?.level ?? 1}
+                    elixirAvailable={snapshot.elixir}
+                    selected={selectedSlot === idx}
+                    hotkey={String(idx + 1)}
+                    evoCharge={snapshot.evo?.[idx] ?? 0}
+                    evoNeed={snapshot.evoNeed?.[idx] ?? 0}
+                    lockedLabel={champLocked ? 'On the field' : undefined}
+                    onClick={() => setSelectedSlot(idx)}
+                    onDragStart={(e) => {
+                      setSelectedSlot(idx);
+                      e.dataTransfer.setData('text/plain', String(idx));
+                    }}
+                  />
+                );
+              })}
             </div>
 
             {/* Next Card Mini Preview */}
@@ -783,36 +916,72 @@ export default function App() {
               </span>
             </div>
           </div>
+
+          {/* 10-pip Aureus bar */}
+          <div className="flex items-center gap-2">
+            <div className="aureus-drop w-8 h-8 rounded-full border-2 border-fuchsia-200 flex items-center justify-center font-mono-num text-sm font-black text-white shrink-0">
+              {Math.floor(snapshot.elixir)}
+            </div>
+            <div className="aureus-bar relative flex-1 h-5 rounded-full border border-fuchsia-400/50 overflow-hidden">
+              <div
+                className="h-full elixir-shimmer transition-[width] duration-75"
+                style={{ width: `${Math.min(100, (snapshot.elixir / MAX_ELIXIR) * 100)}%` }}
+              />
+              <div className="pointer-events-none absolute inset-0 grid grid-cols-10">
+                {Array.from({ length: 10 }).map((_, idx) => (
+                  <div key={idx} className="border-r border-black/50 last:border-r-0 flex items-center justify-center">
+                    <span className="font-mono-num text-[8px] font-black text-white/45">{idx + 1}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-white/10 rounded-t-full" />
+            </div>
+            <span className="font-mono-num text-[10px] font-bold text-fuchsia-200 w-12 text-right shrink-0">
+              {snapshot.elixirMult > 1 ? `${snapshot.elixirMult}× ` : ''}
+              {snapshot.elixir.toFixed(1)}
+            </span>
+          </div>
         </footer>
 
         {/* Match Results 3-Crown Modal */}
         {summary && (
-          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="imperial-panel rounded-3xl max-w-md w-full p-6 text-center space-y-5 border-2 border-amber-400/70">
-              <div className="text-xs uppercase tracking-[0.25em] font-black text-amber-400">
-                {summary.mode === 'pvp' ? 'Online Multiplayer Duel Complete' : 'Colosseum Skirmish Complete'}
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden" data-testid="result-screen">
+            <div
+              className={`pointer-events-none absolute left-1/2 top-1/2 w-[160vmax] h-[160vmax] -translate-x-1/2 -translate-y-1/2 ${
+                summary.won === false ? 'defeat-rays' : 'victory-rays'
+              }`}
+            />
+            <div className="result-pop relative imperial-panel rounded-3xl max-w-md w-full p-6 text-center space-y-4 border-2 border-amber-400/70">
+              <div className="text-[10px] uppercase tracking-[0.3em] font-black text-amber-400">
+                {summary.mode === 'pvp' ? 'Online Multiplayer Duel' : `${arenaDef.name} · Skirmish`}
               </div>
-              <h2
-                className={`font-roman text-3xl font-black tracking-wide ${
-                  summary.won === true
-                    ? 'text-yellow-300'
+              <div className="relative">
+                <div className="text-4xl">{summary.won === true ? '🏆' : summary.won === false ? '🛡️' : '⚖️'}</div>
+                <h2
+                  className={`font-roman text-4xl font-black tracking-wide drop-shadow-[0_4px_0_rgba(0,0,0,0.6)] ${
+                    summary.won === true ? 'text-yellow-300' : summary.won === false ? 'text-rose-400' : 'text-amber-200'
+                  }`}
+                >
+                  {summary.won === true ? 'VICTORIA!' : summary.won === false ? 'DEFEAT' : 'DRAW'}
+                </h2>
+                <div className="text-xs text-amber-100/75 mt-1">
+                  {summary.won === true
+                    ? 'The legions march in triumph.'
                     : summary.won === false
-                      ? 'text-rose-400'
-                      : 'text-amber-200'
-                }`}
-              >
-                {summary.won === true ? 'VICTORIA ROMA!' : summary.won === false ? 'DEFEAT' : 'HONORABLE DRAW'}
-              </h2>
+                      ? 'Regroup the cohorts and strike again.'
+                      : 'Both standards still fly.'}
+                </div>
+              </div>
 
-              {/* 3-Crown Score Row */}
-              <div className="flex items-center justify-center gap-6 py-2">
+              {/* Crown tally */}
+              <div className="flex items-center justify-center gap-5 py-1">
                 <div>
-                  <div className="text-xs text-sky-300 font-bold mb-1">Your Crowns</div>
-                  <div className="flex items-center justify-center gap-1 text-2xl">
+                  <div className="text-[11px] text-sky-300 font-bold mb-1">You</div>
+                  <div className="flex items-center justify-center gap-1 text-3xl">
                     {[0, 1, 2].map((i) => (
                       <span
                         key={i}
-                        className={i < summary.myCrowns ? 'crown-drop opacity-100' : 'opacity-20 grayscale'}
+                        className={i < summary.myCrowns ? `crown-drop crown-slot-${i}` : 'opacity-20 grayscale'}
                       >
                         👑
                       </span>
@@ -821,12 +990,12 @@ export default function App() {
                 </div>
                 <div className="font-roman text-xl font-black text-amber-400">VS</div>
                 <div>
-                  <div className="text-xs text-rose-300 font-bold mb-1">{summary.oppName}</div>
-                  <div className="flex items-center justify-center gap-1 text-2xl">
+                  <div className="text-[11px] text-rose-300 font-bold mb-1 truncate max-w-[120px]">{summary.oppName}</div>
+                  <div className="flex items-center justify-center gap-1 text-3xl">
                     {[0, 1, 2].map((i) => (
                       <span
                         key={i}
-                        className={i < summary.oppCrowns ? 'crown-drop opacity-100' : 'opacity-20 grayscale'}
+                        className={i < summary.oppCrowns ? `crown-drop crown-slot-${i}` : 'opacity-20 grayscale'}
                       >
                         👑
                       </span>
@@ -835,33 +1004,28 @@ export default function App() {
                 </div>
               </div>
 
-              {summary.reason && (
-                <p className="text-xs text-amber-200/75">Outcome: {summary.reason}</p>
-              )}
+              {summary.reason && <p className="text-xs text-amber-200/75">Outcome: {summary.reason}</p>}
 
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="rounded-xl bg-black/45 border border-amber-500/30 p-2.5">
                   <div className="text-amber-200/60 text-[10px]">Trophies</div>
-                  <div
-                    className={`font-mono-num text-base font-black ${
-                      summary.trophyDelta >= 0 ? 'text-emerald-300' : 'text-rose-400'
-                    }`}
-                  >
-                    {summary.trophyDelta >= 0 ? `+${summary.trophyDelta}` : summary.trophyDelta}
+                  <div className={`font-mono-num text-base font-black ${summary.trophyDelta >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
+                    {summary.trophyDelta >= 0 ? `+${summary.trophyDelta}` : summary.trophyDelta} 🏆
                   </div>
                 </div>
                 <div className="rounded-xl bg-black/45 border border-amber-500/30 p-2.5">
                   <div className="text-amber-200/60 text-[10px]">Denarii</div>
-                  <div className="font-mono-num text-base font-black text-yellow-300">
-                    +{summary.goldEarned} 🪙
-                  </div>
+                  <div className="font-mono-num text-base font-black text-yellow-300">+{summary.goldEarned} 🪙</div>
                 </div>
                 <div className="rounded-xl bg-black/45 border border-amber-500/30 p-2.5">
                   <div className="text-amber-200/60 text-[10px]">Spoils</div>
-                  <div className="font-mono-num text-base font-black text-amber-200">
+                  <div className={`font-mono-num text-base font-black text-amber-200 ${summary.chestEarned ? 'chest-shake' : ''}`}>
                     {summary.chestEarned ? '+1 🧰' : '—'}
                   </div>
                 </div>
+              </div>
+              <div className="text-[11px] text-amber-200/70">
+                Now at <b className="text-yellow-300">{profile.trophies} 🏆</b> · {rank.badge} {rank.title}
               </div>
 
               <div className="flex gap-2.5 pt-1">
@@ -907,7 +1071,7 @@ export default function App() {
                 IMPERIUM ROYALE
               </h1>
               <div className="text-[10px] uppercase tracking-[0.2em] text-amber-300/70 hidden sm:block">
-                Clash of Rome · Single-Player &amp; Online PvP
+                Battle for Rome · Single-Player &amp; Online PvP
               </div>
             </div>
           </div>
@@ -980,9 +1144,9 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                 <div className="lg:col-span-7 space-y-3">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[11px] font-bold text-amber-300">
-                    <span>🏛️ COLOSSEUM SEASON I</span>
+                    <span>🏛️ SEASON II · BRONZE &amp; GLORY</span>
                     <span>•</span>
-                    <span>16 ILLUSTRATED ROMAN FACE CARDS</span>
+                    <span>{ROMAN_CARDS.length} ILLUSTRATED ROMAN FACE CARDS</span>
                   </div>
                   <h2 className="font-roman text-2xl sm:text-4xl font-black text-amber-100 leading-tight">
                     Command the Legions.
@@ -992,8 +1156,22 @@ export default function App() {
                     </span>
                   </h2>
                   <p className="text-sm text-amber-100/80 max-w-xl leading-relaxed">
-                    Deploy Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire across the twin bridges of the Tiber River. Battle tactical Roman AI Legates solo or duel players live on Dilly Cloud.
+                    Drop the towering Bronze Colossus, cycle Evolution slots into gilded war-forms, and raise Legatus Corvinus&apos;s Testudo Wall. Battle tactical Roman AI Legates across three arenas or duel players live on Dilly Cloud.
                   </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                    {[
+                      ['🗿', 'Mega Colossus', 'Leaps & quakes'],
+                      ['✨', 'Evolutions', 'Deck slots 1–2'],
+                      ['🛡️', 'Champion', 'Testudo ability'],
+                      ['🏟️', '3 Arenas', 'Trophy unlocks'],
+                    ].map(([icon, title, sub]) => (
+                      <div key={title} className="rounded-xl bg-black/40 border border-amber-500/25 px-2.5 py-2">
+                        <div className="text-base leading-none">{icon}</div>
+                        <div className="font-roman font-black text-amber-100 mt-1">{title}</div>
+                        <div className="text-amber-200/60">{sub}</div>
+                      </div>
+                    ))}
+                  </div>
                   <div className="flex flex-wrap gap-2.5 pt-1">
                     <button
                       type="button"
@@ -1045,6 +1223,52 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            {/* Arena selection */}
+            <section className="space-y-3" data-testid="arena-picker">
+              <div className="flex items-center justify-between">
+                <h3 className="font-roman text-lg font-extrabold text-amber-200">Battlegrounds</h3>
+                <span className="text-xs text-amber-200/65">Unlock new arenas on the Trophy Road</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {ARENAS.map((a) => {
+                  const unlocked = profile.trophies >= a.minTrophies;
+                  const active = arenaId === a.id;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => setProfile((p) => ({ ...p, arena: a.id }))}
+                      className={`relative text-left rounded-2xl overflow-hidden border-2 transition cursor-pointer disabled:cursor-not-allowed ${
+                        active ? 'border-yellow-300 shadow-[0_0_24px_rgba(250,204,21,0.45)]' : 'border-amber-500/30 hover:border-amber-400/70'
+                      }`}
+                    >
+                      <div className="flex h-28">
+                        <ArenaPreview arena={a.id} className="h-full aspect-[9/16] shrink-0" />
+                        <div className="flex-1 p-3 bg-gradient-to-br from-[#2a1a10] to-[#140b07] space-y-1">
+                          <div className="text-[10px] uppercase tracking-wider font-black text-amber-400">{a.latin}</div>
+                          <div className="font-roman font-black text-amber-50 leading-tight">{a.name}</div>
+                          <div className="text-[11px] text-amber-100/70 leading-snug">{a.blurb}</div>
+                        </div>
+                      </div>
+                      {!unlocked && (
+                        <div className="absolute inset-0 bg-black/65 flex items-center justify-center">
+                          <span className="px-3 py-1 rounded-lg bg-black/80 border border-amber-500/50 font-mono-num text-xs font-black text-amber-200">
+                            🔒 {a.minTrophies} 🏆
+                          </span>
+                        </div>
+                      )}
+                      {active && (
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-yellow-400 text-[#1a0d06] text-[10px] font-black uppercase">
+                          Selected
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </section>
 
@@ -1158,6 +1382,27 @@ export default function App() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {ARENAS.map((a) => {
+                const unlocked = profile.trophies >= a.minTrophies;
+                return (
+                  <div
+                    key={a.id}
+                    className={`rounded-2xl overflow-hidden border flex ${unlocked ? 'border-amber-400/60' : 'border-white/10 opacity-70'}`}
+                  >
+                    <ArenaPreview arena={a.id} className="h-24 aspect-[9/16] shrink-0" />
+                    <div className="p-3 bg-black/40 flex-1">
+                      <div className="font-roman font-black text-amber-100 text-sm">{a.name}</div>
+                      <div className="font-mono-num text-xs text-amber-300/75">{a.minTrophies}+ 🏆</div>
+                      <div className={`mt-1 text-[10px] font-black uppercase ${unlocked ? 'text-emerald-300' : 'text-amber-200/40'}`}>
+                        {unlocked ? 'Arena unlocked' : 'Locked'}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {ROMAN_RANKS.map((r) => {
                 const unlocked = profile.trophies >= r.min;
@@ -1200,7 +1445,7 @@ export default function App() {
       {chestModal && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="imperial-panel rounded-3xl max-w-md w-full p-6 text-center space-y-5 border-2 border-yellow-400/75">
-            <div className="text-4xl">🧰✨</div>
+            <div className="text-5xl chest-shake inline-block">🧰</div>
             <div>
               <h3 className="font-roman text-2xl font-black text-yellow-300">
                 Roman Spoils Chest!
@@ -1213,12 +1458,13 @@ export default function App() {
               +{chestModal.gold} Denarii Gold 🪙
             </div>
             <div className="grid grid-cols-3 gap-2.5">
-              {chestModal.cards.map((item) => {
+              {chestModal.cards.map((item, i) => {
                 const def = CARD_BY_ID[item.cardId];
                 return (
                   <div
                     key={item.cardId}
-                    className="rounded-xl bg-black/45 border border-amber-400/45 p-2 space-y-1"
+                    className="card-reveal rounded-xl bg-black/45 border border-amber-400/45 p-2 space-y-1"
+                    style={{ animationDelay: `${0.35 + i * 0.18}s` }}
                   >
                     <div className="rounded-lg overflow-hidden">
                       <CardPortrait cardId={item.cardId} className="w-full h-auto block" />
