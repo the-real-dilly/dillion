@@ -140,11 +140,22 @@ fn main() {
 
 fn handle_client(mut stream: TcpStream, state: Arc<Mutex<WorldState>>, ha_ctx: HaContext) {
     let _ = stream.set_nodelay(true);
-    let mut buf = [0u8; 4096];
-    let n = match stream.read(&mut buf) {
-        Ok(n) if n > 0 => n,
-        _ => return,
-    };
+    // Read until the blank line that ends the headers: behind a proxy the handshake can
+    // arrive in several packets, and a partial read lost the Sec-WebSocket-Key.
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+    let mut buf = [0u8; 8192];
+    let mut n = 0;
+    loop {
+        match stream.read(&mut buf[n..]) {
+            Ok(0) | Err(_) if n == 0 => return,
+            Ok(0) | Err(_) => break,
+            Ok(m) => n += m,
+        }
+        if buf[..n].windows(4).any(|w| w == b"\r\n\r\n") || n == buf.len() {
+            break;
+        }
+    }
+    let _ = stream.set_read_timeout(None);
     let req = String::from_utf8_lossy(&buf[..n]);
 
     let ws_key = req.lines().find_map(|line| {
