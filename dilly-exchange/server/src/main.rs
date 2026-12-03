@@ -67,23 +67,7 @@ impl ExchangeState {
         let mut rng = seed ^ 0x9E3779B97F4A7C15;
         let stocks = build_initial_stocks(&mut rng);
         let ventures = build_default_ventures();
-
-        let mut leaderboard = HashMap::new();
-        for (name, nw, rank) in [
-            ("Dill Buffett", 2_450_000.0, "Exchange Sovereign"),
-            ("Brine Capital LP", 1_180_000.0, "Hedge Fund Titan"),
-            ("DillyCast Queen", 640_000.0, "Quant Shark"),
-            ("Option Pickle", 315_000.0, "Floor Trader"),
-        ] {
-            leaderboard.insert(
-                name.to_string(),
-                LeaderRow {
-                    name: name.to_string(),
-                    net_worth: nw,
-                    rank_title: rank.to_string(),
-                },
-            );
-        }
+        let leaderboard = HashMap::new();
 
         let admin_secret = std::env::var("DX_ADMIN_SHARED_SECRET")
             .ok()
@@ -94,7 +78,7 @@ impl ExchangeState {
             next_client_id: 1,
             next_market_id: 101,
             next_press_id: 1,
-            tick_sec: 32,
+            tick_sec: 12,
             rng,
             market_halted: false,
             volatility_scale: 1.0,
@@ -104,7 +88,7 @@ impl ExchangeState {
             predictions: Vec::new(),
             active_press: None,
             last_press_bullish: None,
-            next_press_countdown: 24,
+            next_press_countdown: 0,
             tape: Vec::new(),
             clients: HashMap::new(),
             leaderboard,
@@ -285,25 +269,12 @@ impl ExchangeState {
         let new_candle = self.tick_sec % 6 == 0;
         let mut events = Vec::new();
 
-        // 1. Step all global equities (unless global market circuit breaker is halted)
+        // 1. Pure order-driven equities: advance candle intervals without any synthetic price drift or fake volume
         let mut rng = self.rng;
         if !self.market_halted {
             let vscale = self.volatility_scale;
             for st in &mut self.stocks {
                 st.step(self.tick_sec, new_candle, vscale, &mut rng);
-            }
-
-            // 2. Organic drift on AI Empire Tycoon ventures so the Venture Board is always alive
-            for v in &mut self.ventures {
-                if !v.is_live_player {
-                    let u = next_rand_signed(&mut rng);
-                    let delta = 0.002 + u * 0.015 * vscale;
-                    v.share_price = (v.share_price * (1.0 + delta)).clamp(15.0, 2500.0);
-                    v.history.push((v.share_price * 100.0).round() / 100.0);
-                    if v.history.len() > 20 {
-                        v.history.remove(0);
-                    }
-                }
             }
         }
         self.rng = rng;
@@ -313,8 +284,7 @@ impl ExchangeState {
         self.ventures
             .retain(|v| !v.is_live_player || now_tick.saturating_sub(v.last_seen_tick) <= 90);
 
-        // 3. Step Televised Fake Press Conferences (rumor -> verdict shock -> clear)
-        let mut trigger_auto = false;
+        // 2. Step explicitly-launched Press Conferences only (no random background auto-press shocks)
         let mut shock_to_apply: Option<(String, f64)> = None;
         let mut press_broadcast: Option<String> = None;
 
@@ -334,12 +304,6 @@ impl ExchangeState {
                 self.active_press = None;
                 press_broadcast = Some("{\"type\":\"press_conference\",\"event\":null}".to_string());
             }
-        } else if !self.market_halted {
-            if self.next_press_countdown > 1 {
-                self.next_press_countdown -= 1;
-            } else {
-                trigger_auto = true;
-            }
         }
 
         if let Some((ticker, shock)) = shock_to_apply {
@@ -349,24 +313,8 @@ impl ExchangeState {
                     break;
                 }
             }
-            let px = self.stock_price(&ticker);
-            self.tape.insert(
-                0,
-                TapePrint {
-                    ticker,
-                    side: if shock >= 0.0 { "BUY".to_string() } else { "SELL".to_string() },
-                    shares: 1500.0,
-                    price: px,
-                    trader: "DX-TV CATALYST".to_string(),
-                },
-            );
-            self.tape.truncate(24);
         }
         if let Some(pb) = press_broadcast {
-            events.push(pb);
-        }
-        if trigger_auto {
-            let pb = self.trigger_press_conference(None);
             events.push(pb);
         }
 
@@ -1353,6 +1301,60 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
                 ex.broadcast(&snap);
             }
         }
+        "trade_option" => {
+            let ticker = json_str(msg, "ticker").unwrap_or_default().to_ascii_uppercase();
+            let opt_type = json_str(msg, "optionType").unwrap_or_else(|| "CALL".to_string()).to_ascii_uppercase();
+            let action = json_str(msg, "action").unwrap_or_else(|| "BTO".to_string()).to_ascii_uppercase();
+            let contracts = json_f64(msg, "contracts").unwrap_or(1.0).clamp(1.0, 500.0);
+            let delta = json_f64(msg, "delta").unwrap_or(0.5).abs().clamp(0.05, 1.0);
+            let trader = ex
+                .clients
+                .get(&client_id)
+                .map(|c| c.name.clone())
+                .unwrap_or_else(|| "Trader".to_string());
+            // Delta-hedging order flow: BTO Call / STO Put / BTC Put / STC Put = bullish; BTO Put / STO Call / STC Call = bearish
+            let is_call = opt_type == "CALL";
+            let is_long_flow = action == "BTO" || action == "BTC";
+            let bullish = (is_call && is_long_flow) || (!is_call && !is_long_flow);
+            let equiv_shares = (contracts * 100.0 * delta * 0.35).clamp(1.0, 5000.0);
+            let mut exec_price = None;
+            for st in &mut ex.stocks {
+                if st.ticker == ticker {
+                    st.apply_order_impact(bullish, equiv_shares);
+                    exec_price = Some(st.price);
+                    break;
+                }
+            }
+            if let Some(price) = exec_price {
+                let side_label = format!("{} {}", action, if is_call { "CALL" } else { "PUT" });
+                redis_bus::emit(
+                    "OPTION_TRADE",
+                    "INFO",
+                    &format!("{} {} {}x ${} (spot ${:.2})", trader, side_label, contracts as u64, ticker, price),
+                    &format!(
+                        "{{\"ticker\":\"{}\",\"action\":\"{}\",\"optionType\":\"{}\",\"contracts\":{},\"spot\":{:.2}}}",
+                        json_esc(&ticker),
+                        json_esc(&action),
+                        json_esc(&opt_type),
+                        contracts,
+                        price
+                    ),
+                );
+                ex.tape.insert(
+                    0,
+                    TapePrint {
+                        ticker,
+                        side: if bullish { "BUY".to_string() } else { "SELL".to_string() },
+                        shares: equiv_shares.round(),
+                        price,
+                        trader: format!("{} (OPT)", trader),
+                    },
+                );
+                ex.tape.truncate(24);
+                let snap = ex.snapshot_json();
+                ex.broadcast(&snap);
+            }
+        }
         "bet_kalshi" => {
             let market_id = json_f64(msg, "marketId").unwrap_or(0.0) as u32;
             let side = json_str(msg, "side").unwrap_or_else(|| "YES".to_string()).to_ascii_uppercase();
@@ -1694,6 +1696,39 @@ mod tests {
         // Delist
         assert!(ex.admin_delist_stock(r#"{"ticker":"PIKL"}"#).is_ok());
         assert_eq!(ex.stocks.len(), before);
+    }
+
+    #[test]
+    fn cloud_prices_stay_flat_without_orders_and_move_only_on_real_trades() {
+        let mut ex = ExchangeState::new();
+        let start_prices: Vec<(String, f64)> = ex
+            .stocks
+            .iter()
+            .map(|s| (s.ticker.clone(), s.price))
+            .collect();
+        // Run 30 seconds with zero orders: prices and volumes must remain 100% unchanged (no fake ticks)
+        for _ in 0..30 {
+            let _ = ex.step_one_second();
+        }
+        for (tk, p0) in &start_prices {
+            let st = ex.stocks.iter().find(|s| &s.ticker == tk).unwrap();
+            assert!((st.price - p0).abs() < 1e-9, "{} drifted without orders!", tk);
+            assert_eq!(st.volume_24h, 0.0, "{} had fake volume without orders!", tk);
+        }
+        assert!(ex.tape.is_empty());
+
+        // Now apply a real BUY order on DLAI -> price moves strictly UP with exact real volume
+        let dlai_before = ex.stock_price("DLAI");
+        ex.stocks[0].apply_order_impact(true, 25.0);
+        let dlai_after_buy = ex.stock_price("DLAI");
+        assert!(dlai_after_buy > dlai_before);
+        assert!((ex.stocks[0].volume_24h - 25.0).abs() < 1e-6);
+
+        // Apply a real SELL order on DLAI -> price moves strictly DOWN
+        ex.stocks[0].apply_order_impact(false, 40.0);
+        let dlai_after_sell = ex.stock_price("DLAI");
+        assert!(dlai_after_sell < dlai_after_buy);
+        assert!((ex.stocks[0].volume_24h - 65.0).abs() < 1e-6);
     }
 }
 

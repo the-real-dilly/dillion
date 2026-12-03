@@ -46,23 +46,20 @@ impl Stock {
         base_price: f64,
         volatility: f64,
         dividend_yield: f64,
-        rng: &mut u64,
+        _rng: &mut u64,
     ) -> Self {
-        let mut candles = Vec::with_capacity(40);
-        let mut p = base_price * 0.96;
-        for i in 0..32u64 {
-            let r1 = next_rand_signed(rng);
-            let r2 = next_rand_signed(rng);
-            let o = p;
-            let c = (o * (1.0 + r1 * volatility * 1.15 + (base_price - o) / base_price * 0.06))
-                .clamp(base_price * 0.45, base_price * 2.5);
-            let h = o.max(c) * (1.0 + r2.abs() * volatility * 0.65);
-            let l = o.min(c) * (1.0 - r2.abs() * volatility * 0.65);
-            let v = (1200.0 + r1.abs() * 8500.0) * (12.0 - world_rank as f64).max(1.0);
-            candles.push(Candle { t: i, o, h, l, c, v });
-            p = c;
+        // Pure order-driven market: start cleanly at the true listing price with zero synthetic noise or fake volume.
+        let mut candles = Vec::with_capacity(48);
+        for i in 0..12u64 {
+            candles.push(Candle {
+                t: i,
+                o: base_price,
+                h: base_price,
+                l: base_price,
+                c: base_price,
+                v: 0.0,
+            });
         }
-        let open_price = candles.first().map(|c| c.o).unwrap_or(base_price);
         Self {
             ticker: ticker.into(),
             name: name.into(),
@@ -72,13 +69,13 @@ impl Stock {
             world_rank,
             shares_billion,
             dividend_yield,
-            price: p,
-            open_price,
-            prev_price: p,
+            price: base_price,
+            open_price: base_price,
+            prev_price: base_price,
             base_price,
             volatility,
             momentum: 0.0,
-            volume_24h: 45_000.0 * (12.0 - world_rank as f64).max(1.0),
+            volume_24h: 0.0,
             halted: false,
             candles,
         }
@@ -88,39 +85,23 @@ impl Stock {
         self.price * self.shares_billion
     }
 
-    pub fn step(&mut self, tick_sec: u64, new_candle: bool, vol_scale: f64, rng: &mut u64) {
+    /// Pure order-driven clock tick: advances candle buckets over time without injecting any fake price movement or volume.
+    pub fn step(&mut self, tick_sec: u64, new_candle: bool, _vol_scale: f64, _rng: &mut u64) {
         if self.halted {
             return;
         }
-        let u = next_rand_signed(rng);
-        let revert = (self.base_price - self.price) / self.base_price * 0.014;
-        let delta = revert + u * self.volatility * vol_scale + self.momentum;
-        self.momentum *= 0.68;
-        if self.momentum.abs() < 0.0005 {
-            self.momentum = 0.0;
-        }
-        self.prev_price = self.price;
-        self.price = (self.price * (1.0 + delta)).clamp(self.base_price * 0.2, self.base_price * 8.0);
-        let vol_add = (240.0 + u.abs() * 1800.0) * (12.0 - self.world_rank as f64).max(1.0);
-        self.volume_24h += vol_add;
-
         if new_candle || self.candles.is_empty() {
             self.candles.push(Candle {
                 t: tick_sec,
-                o: self.prev_price,
-                h: self.prev_price.max(self.price),
-                l: self.prev_price.min(self.price),
+                o: self.price,
+                h: self.price,
+                l: self.price,
                 c: self.price,
-                v: vol_add,
+                v: 0.0,
             });
-            if self.candles.len() > 42 {
+            if self.candles.len() > 60 {
                 self.candles.remove(0);
             }
-        } else if let Some(last) = self.candles.last_mut() {
-            last.h = last.h.max(self.price);
-            last.l = last.l.min(self.price);
-            last.c = self.price;
-            last.v += vol_add;
         }
     }
 
@@ -129,35 +110,41 @@ impl Stock {
             return;
         }
         let clamped = shares.clamp(1.0, 5000.0);
-        let pct = (0.003 + clamped.ln_1p() * 0.0045).min(0.065);
+        let pct = (0.0025 + clamped.ln_1p() * 0.0042).min(0.065);
         self.prev_price = self.price;
         if is_buy {
             self.price *= 1.0 + pct;
-            self.momentum += pct * 0.25;
         } else {
             self.price *= (1.0 - pct).max(0.25);
-            self.momentum -= pct * 0.25;
         }
-        self.price = self.price.clamp(self.base_price * 0.2, self.base_price * 8.0);
-        self.volume_24h += clamped * 15.0;
+        self.price = (self.price.clamp(self.base_price * 0.1, self.base_price * 20.0) * 100.0).round() / 100.0;
+        self.momentum = 0.0;
+        self.volume_24h += clamped;
         if let Some(last) = self.candles.last_mut() {
             last.h = last.h.max(self.price);
             last.l = last.l.min(self.price);
             last.c = self.price;
-            last.v += clamped * 15.0;
+            last.v += clamped;
+        } else {
+            self.candles.push(Candle {
+                t: 0,
+                o: self.prev_price,
+                h: self.prev_price.max(self.price),
+                l: self.prev_price.min(self.price),
+                c: self.price,
+                v: clamped,
+            });
         }
     }
 
     pub fn apply_press_shock(&mut self, shock_pct: f64) {
         self.prev_price = self.price;
-        self.price = (self.price * (1.0 + shock_pct)).clamp(self.base_price * 0.1, self.base_price * 12.0);
-        self.momentum += shock_pct * 0.32;
-        self.volume_24h += 95_000.0;
+        self.price = ((self.price * (1.0 + shock_pct)).clamp(self.base_price * 0.1, self.base_price * 20.0) * 100.0).round() / 100.0;
+        self.momentum = 0.0;
         if let Some(last) = self.candles.last_mut() {
             last.h = last.h.max(self.price);
             last.l = last.l.min(self.price);
             last.c = self.price;
-            last.v += 95_000.0;
         }
     }
 

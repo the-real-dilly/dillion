@@ -161,13 +161,14 @@ function buildVenturePayload(ventureId: string) {
   };
 }
 
+const CLOUD_DX_WS_URL = 'wss://apibuild.dillonmay.com/dx';
+let manualLocal = false;
+let reconnectTimer: number | null = null;
+let reconnectAttempts = 0;
+
 export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get) => ({
-  status: 'local',
-  serverUrl:
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? 'ws://127.0.0.1:8087'
-      : 'wss://apibuild.dillonmay.com/dx',
+  status: 'connecting',
+  serverUrl: CLOUD_DX_WS_URL,
   online: 1,
   pingMs: null,
   error: null,
@@ -205,12 +206,14 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
       bridgeBc = new BroadcastChannel('dilly_exchange_bridge_v1');
     }
 
-    // Auto-connect ?dx=ws://... query parameter if passed!
+    // Always connect to Dilly Cloud first on startup (or explicit ?dx=ws://... override)
     if (typeof window !== 'undefined') {
       const dxParam = new URLSearchParams(window.location.search).get('dx');
       if (dxParam && (dxParam.startsWith('ws://') || dxParam.startsWith('wss://'))) {
         set({ serverUrl: dxParam });
         get().connectRust(dxParam);
+      } else {
+        get().connectRust(CLOUD_DX_WS_URL);
       }
     }
 
@@ -293,6 +296,11 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
   setServerUrl: (serverUrl) => set({ serverUrl }),
 
   disconnectRust: () => {
+    manualLocal = true;
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
     if (dxWs) {
       try {
         dxWs.close();
@@ -305,14 +313,28 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
   },
 
   connectRust: (urlOverride) => {
-    get().disconnectRust();
-    const url = (urlOverride || get().serverUrl || 'ws://127.0.0.1:8087').trim();
+    manualLocal = false;
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (dxWs) {
+      try {
+        dxWs.close();
+      } catch {
+        /* ignore */
+      }
+      dxWs = null;
+    }
+    const url = (urlOverride || get().serverUrl || CLOUD_DX_WS_URL).trim();
     set({ serverUrl: url, status: 'connecting', error: null });
     try {
       const sock = new WebSocket(url);
       dxWs = sock;
 
       sock.onopen = () => {
+        if (dxWs !== sock) return;
+        reconnectAttempts = 0;
         set({ status: 'rust', error: null });
         pingAt = performance.now();
         sock.send(JSON.stringify({ type: 'ping' }));
@@ -326,6 +348,7 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
       };
 
       sock.onmessage = (ev) => {
+        if (dxWs !== sock) return;
         try {
           const msg = JSON.parse(String(ev.data));
           if (msg.type === 'pong') {
@@ -364,11 +387,23 @@ export const useDillyExchangeBridge = create<DillyExchangeBridgeState>((set, get
       };
 
       sock.onerror = () => {
+        if (dxWs !== sock) return;
         set({ error: 'Dilly Cloud is currently offline — using built-in market simulation.' });
       };
 
       sock.onclose = () => {
+        if (dxWs !== sock) return;
+        dxWs = null;
         set({ status: 'local', pingMs: null });
+        if (!manualLocal) {
+          const delayMs = Math.min(30_000, 10_000 + reconnectAttempts * 10_000);
+          reconnectAttempts++;
+          reconnectTimer = window.setTimeout(() => {
+            if (!manualLocal && get().status === 'local') {
+              get().connectRust(get().serverUrl);
+            }
+          }, delayMs);
+        }
       };
     } catch {
       set({ status: 'local', error: 'Could not connect to Dilly Cloud.' });

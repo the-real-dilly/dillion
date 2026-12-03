@@ -37,13 +37,9 @@ export function formatUsd(n: number): string {
   return `${sign}$${abs.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function createDefaultProfile(): TraderProfile {
-  const defaultWs =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? 'ws://127.0.0.1:8087'
-      : 'wss://apibuild.dillonmay.com/dx';
+export const CLOUD_DX_WS_URL = 'wss://apibuild.dillonmay.com/dx';
 
+export function createDefaultProfile(): TraderProfile {
   return {
     name: 'Dilly Trader',
     cash: 100_000,
@@ -57,7 +53,7 @@ export function createDefaultProfile(): TraderProfile {
     kalshiWins: 0,
     kalshiLosses: 0,
     dividendsEarned: 0,
-    serverUrl: defaultWs,
+    serverUrl: CLOUD_DX_WS_URL,
     muted: false,
   };
 }
@@ -68,16 +64,10 @@ export function loadProfile(): TraderProfile {
     const raw = localStorage.getItem(PROFILE_KEY);
     if (!raw) return base;
     const p = JSON.parse(raw) as Partial<TraderProfile>;
-    const isProd =
-      typeof window !== 'undefined' &&
-      window.location.hostname !== 'localhost' &&
-      window.location.hostname !== '127.0.0.1';
-    const safeServerUrl =
-      typeof p.serverUrl === 'string' &&
-      p.serverUrl.trim() &&
-      !(isProd && /^ws:\/\/(localhost|127\.0\.0\.1)/i.test(p.serverUrl.trim()))
-        ? p.serverUrl.trim()
-        : base.serverUrl;
+    // Always prefer Dilly Cloud unless a non-localhost custom wss:// URL was saved
+    const saved = typeof p.serverUrl === 'string' ? p.serverUrl.trim() : '';
+    const isLocalLoopback = /^ws:\/\/(localhost|127\.0\.0\.1)/i.test(saved);
+    const safeServerUrl = saved && !isLocalLoopback ? saved : CLOUD_DX_WS_URL;
     return {
       ...base,
       ...p,
