@@ -366,12 +366,15 @@ export default function App() {
                 const nextSnap: ExchangeSnapshot = {
                   tick: msg.tick,
                   online: msg.online,
+                  marketHalted: !!msg.marketHalted,
+                  volatilityScale: Number(msg.volatilityScale) || 1,
                   nextPressIn: msg.nextPressIn,
                   press: msg.press ?? null,
                   stocks: Array.isArray(msg.stocks) ? msg.stocks : [],
                   ventures: Array.isArray(msg.ventures) ? msg.ventures : [],
                   predictions: Array.isArray(msg.predictions) ? msg.predictions : [],
                   tape: Array.isArray(msg.tape) ? msg.tape : [],
+                  restingOrders: Array.isArray(msg.restingOrders) ? msg.restingOrders : [],
                 };
                 if (nextSnap.press) {
                   const key = `${nextSnap.press.id}:${nextSnap.press.phase}`;
@@ -460,16 +463,49 @@ export default function App() {
     }
   }, []);
 
-  // Always connect to Dilly Cloud FIRST on startup (or explicit ?ws= override) + pull live leaderboard
+  // Immediately hydrate live cloud stocks, IPOs, halts & resting order book via GET /api/market
+  const fetchLiveMarket = useCallback(async (urlOverride?: string) => {
+    const rawWs = (urlOverride || profileRef.current.serverUrl || CLOUD_DX_WS_URL).trim();
+    const httpBase = rawWs
+      .replace(/^wss:\/\//i, 'https://')
+      .replace(/^ws:\/\//i, 'http://')
+      .replace(/\/+$/, '');
+    try {
+      const res = await fetch(`${httpBase}/api/market`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const msg = (await res.json()) as Partial<ExchangeSnapshot>;
+      if (Array.isArray(msg.stocks) && msg.stocks.length > 0) {
+        setSnapshot({
+          tick: Number(msg.tick) || 0,
+          online: Number(msg.online) || 0,
+          marketHalted: !!msg.marketHalted,
+          volatilityScale: Number(msg.volatilityScale) || 1,
+          nextPressIn: Number(msg.nextPressIn) || 0,
+          press: msg.press ?? null,
+          stocks: msg.stocks,
+          ventures: Array.isArray(msg.ventures) ? msg.ventures : [],
+          predictions: Array.isArray(msg.predictions) ? msg.predictions : [],
+          tape: Array.isArray(msg.tape) ? msg.tape : [],
+          restingOrders: Array.isArray(msg.restingOrders) ? msg.restingOrders : [],
+        });
+      }
+    } catch {
+      /* ignore when cloud is unreachable */
+    }
+  }, []);
+
+  // Always connect to Dilly Cloud FIRST on startup (or explicit ?ws= override) + hydrate live market & leaderboard
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const q = new URLSearchParams(window.location.search).get('ws');
       if (q && (q.startsWith('ws://') || q.startsWith('wss://'))) {
         connectRust(q);
+        void fetchLiveMarket(q);
         void fetchLiveLeaderboard(q);
       } else {
         const target = profileRef.current.serverUrl || CLOUD_DX_WS_URL;
         connectRust(target);
+        void fetchLiveMarket(target);
         void fetchLiveLeaderboard(target);
       }
     }
@@ -485,7 +521,27 @@ export default function App() {
         wsRef.current = null;
       }
     };
-  }, [connectRust, clearReconnectTimer, fetchLiveLeaderboard]);
+  }, [connectRust, clearReconnectTimer, fetchLiveMarket, fetchLiveLeaderboard]);
+
+  // Sync verified Dilly ID display name onto trader profile + cloud leaderboard automatically
+  useEffect(() => {
+    if (!authUser) return;
+    const desired = (authUser.displayName || authUser.username || '').trim().slice(0, 26);
+    if (desired && profileRef.current.name === 'Dilly Trader') {
+      setProfile((p) => ({ ...p, name: desired }));
+    }
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      const nw = computeNetWorth(profileRef.current, snapRef.current);
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'sync_trader',
+          name: desired || profileRef.current.name,
+          netWorth: nw,
+          rankTitle: getTraderRank(nw).title,
+        }),
+      );
+    }
+  }, [authUser, computeNetWorth]);
 
   useEffect(() => {
     if (tab !== 'pit') return;
@@ -559,6 +615,21 @@ export default function App() {
     }
   }, []);
 
+  const syncTraderNow = useCallback(() => {
+    window.setTimeout(() => {
+      if (wsRef.current?.readyState !== WebSocket.OPEN) return;
+      const nw = computeNetWorth(profileRef.current, snapRef.current);
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'sync_trader',
+          name: profileRef.current.name,
+          netWorth: nw,
+          rankTitle: getTraderRank(nw).title,
+        }),
+      );
+    }, 60);
+  }, [computeNetWorth]);
+
   // Execute Stock Order (BUY / SELL / SHORT / COVER with 1x-5x Margin!)
   const executeStockOrder = useCallback(
     (
@@ -568,8 +639,16 @@ export default function App() {
       lev = 1,
       orderType: OrderHistoryEntry['orderType'] = 'MARKET',
     ): boolean => {
+      if (snapRef.current.marketHalted) {
+        pushToast('Exchange Circuit Breaker Active', 'Market trading is temporarily halted by Dilly Exchange.', 'rose');
+        return false;
+      }
       const st = snapRef.current.stocks.find((s) => s.ticker === ticker);
       if (!st || qty <= 0) return false;
+      if (st.halted) {
+        pushToast(`$${ticker} Trading Halted`, 'Trading on this security is temporarily suspended.', 'rose');
+        return false;
+      }
       const p = profileRef.current;
       const ordId = `stk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -722,12 +801,13 @@ export default function App() {
         { type: 'trade_stock', ticker, side: mode, shares: qty },
         () => localEngineRef.current?.tradeStock(ticker, mode, qty, profileRef.current.name),
       );
+      syncTraderNow();
       return true;
     },
-    [pushToast, sendWsOrLocal],
+    [pushToast, sendWsOrLocal, syncTraderNow],
   );
 
-  // Queue a Limit / Stop / Stop-Limit working order (Schwab Trade Ticket)
+  // Queue a Limit / Stop / Stop-Limit working order (Schwab Trade Ticket) + broadcast to live Dilly Cloud Level-2 book
   const submitConditionalOrder = useCallback(
     (order: Omit<PendingStockOrder, 'id' | 'createdAt'>): PendingStockOrder => {
       const created: PendingStockOrder = {
@@ -735,7 +815,30 @@ export default function App() {
         id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         createdAt: Date.now(),
       };
+      if (snapRef.current.marketHalted) {
+        pushToast('Exchange Circuit Breaker Active', 'Cannot queue new orders while market is halted.', 'rose');
+        return created;
+      }
+      const st = snapRef.current.stocks.find((s) => s.ticker === order.ticker);
+      if (st?.halted) {
+        pushToast(`$${order.ticker} Trading Halted`, 'Cannot queue orders on a halted stock.', 'rose');
+        return created;
+      }
       setPendingOrders((prev) => [created, ...prev].slice(0, 20));
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            type: 'place_limit_order',
+            orderId: created.id,
+            ticker: created.ticker,
+            side: created.action,
+            orderType: created.orderType,
+            shares: created.shares,
+            limitPrice: created.limitPrice ?? null,
+            stopPrice: created.stopPrice ?? null,
+          }),
+        );
+      }
       const targetStr =
         order.orderType === 'LIMIT'
           ? `Limit $${(order.limitPrice ?? 0).toFixed(2)}`
@@ -754,6 +857,14 @@ export default function App() {
 
   const cancelPendingOrder = useCallback(
     (orderId: string) => {
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            type: 'cancel_limit_order',
+            orderId,
+          }),
+        );
+      }
       setPendingOrders((prev) => {
         const target = prev.find((o) => o.id === orderId);
         if (target) {
@@ -827,6 +938,15 @@ export default function App() {
       overrideFillPrice?: number,
     ): boolean => {
       if (contracts <= 0) return false;
+      if (snapRef.current.marketHalted) {
+        pushToast('Exchange Circuit Breaker Active', 'Options trading is halted while the market circuit breaker is active.', 'rose');
+        return false;
+      }
+      const underlying = snapRef.current.stocks.find((s) => s.ticker === contract.ticker);
+      if (underlying?.halted) {
+        pushToast(`$${contract.ticker} Options Halted`, 'Underlying security trading is temporarily suspended.', 'rose');
+        return false;
+      }
       const p = profileRef.current;
       const fillPx =
         overrideFillPrice != null && overrideFillPrice > 0
@@ -851,6 +971,7 @@ export default function App() {
             }),
           );
         }
+        syncTraderNow();
       };
 
       if (action === 'BTO') {
@@ -1092,7 +1213,7 @@ export default function App() {
 
       return false;
     },
-    [pushToast],
+    [pushToast, syncTraderNow],
   );
 
   const queueOptionLimitOrder = useCallback(
@@ -1411,9 +1532,10 @@ export default function App() {
         { type: 'bet_kalshi', marketId, side, contracts },
         () => localEngineRef.current?.betKalshi(marketId, side === 'YES', contracts),
       );
+      syncTraderNow();
       return true;
     },
-    [pushToast, sendWsOrLocal],
+    [pushToast, sendWsOrLocal, syncTraderNow],
   );
 
   // Trade Live Empire Tycoon Player Ventures!
@@ -1464,9 +1586,10 @@ export default function App() {
         { type: 'trade_venture', ventureId, action: isBuy ? 'buy' : 'sell', shares },
         () => localEngineRef.current?.tradeVenture(ventureId, isBuy, shares, profileRef.current.name),
       );
+      syncTraderNow();
       return true;
     },
-    [pushToast, sendWsOrLocal],
+    [pushToast, sendWsOrLocal, syncTraderNow],
   );
 
   const triggerPressConf = useCallback(
@@ -1958,21 +2081,54 @@ export default function App() {
     }, 40);
   }, []);
 
-  // Synthetic realistic Level-2 Order Book ladder around live spread
+  // Real live Dilly Cloud Level-2 Order Book from resting player limit/stop orders (synthetic fallback only in offline Local Mode)
   const orderBook = useMemo(() => {
-    if (!activeStock) return { asks: [], bids: [] };
+    type BookRow = {
+      id?: string;
+      price: number;
+      size: number;
+      trader?: string;
+      orderType?: string;
+      side?: string;
+    };
+    if (!activeStock) {
+      return { asks: [] as BookRow[], bids: [] as BookRow[], isCloudBook: wsStatus === 'rust', totalResting: 0 };
+    }
+    if (wsStatus === 'rust') {
+      const resting = (snapshot.restingOrders || []).filter((o) => o.ticker === activeStock.ticker);
+      const asks: BookRow[] = [];
+      const bids: BookRow[] = [];
+      for (const o of resting) {
+        const px = o.limitPrice ?? o.stopPrice ?? activeStock.price;
+        const row: BookRow = {
+          id: o.id,
+          price: +px.toFixed(2),
+          size: Math.round(o.shares),
+          trader: o.trader,
+          orderType: o.orderType,
+          side: o.side,
+        };
+        if (o.side === 'SELL' || o.side === 'SHORT') asks.push(row);
+        else bids.push(row);
+      }
+      // Asks sorted highest -> lowest (closest ask sits just above the spread line)
+      asks.sort((a, b) => b.price - a.price);
+      // Bids sorted highest -> lowest (best bid sits just below the spread line)
+      bids.sort((a, b) => b.price - a.price);
+      return { asks, bids, isCloudBook: true, totalResting: resting.length };
+    }
     const p = activeStock.price;
     const step = Math.max(0.05, +(p * 0.0012).toFixed(2));
-    const asks = [5, 4, 3, 2, 1].map((i) => ({
+    const asks: BookRow[] = [5, 4, 3, 2, 1].map((i) => ({
       price: +(p + step * i).toFixed(2),
       size: Math.round(120 + ((i * 73 + snapshot.tick * 17) % 420)),
     }));
-    const bids = [1, 2, 3, 4, 5].map((i) => ({
+    const bids: BookRow[] = [1, 2, 3, 4, 5].map((i) => ({
       price: +(p - step * i).toFixed(2),
       size: Math.round(130 + ((i * 61 + snapshot.tick * 23) % 440)),
     }));
-    return { asks, bids };
-  }, [activeStock, snapshot.tick]);
+    return { asks, bids, isCloudBook: false, totalResting: 0 };
+  }, [activeStock, snapshot.tick, snapshot.restingOrders, wsStatus]);
 
   const unrealizedStockPnl = useMemo(() => {
     let total = 0;
@@ -2239,6 +2395,21 @@ export default function App() {
         {/* ==================== TAB 1: GLOBAL STOCK MARKET TERMINAL (CHARLES SCHWAB STYLE) ==================== */}
         {tab === 'stocks' && activeStock && (
           <div className="space-y-3 sm:space-y-4">
+            {snapshot.marketHalted && (
+              <div
+                id="dx-market-halt-banner"
+                className="rounded-xl bg-rose-950/90 border border-rose-500/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-100 shadow-lg"
+              >
+                <div className="flex items-center gap-2 font-bold">
+                  <span className="inline-flex h-2.5 w-2.5 rounded-full bg-rose-400 animate-pulse" />
+                  <span>🚨 EXCHANGE CIRCUIT BREAKER ACTIVE — Market trading is temporarily halted by Dilly Exchange</span>
+                </div>
+                <span className="font-mono-num text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500/30 border border-rose-400/50 text-rose-200 font-black">
+                  ORDERS PAUSED
+                </span>
+              </div>
+            )}
+
             {/* Top Charles Schwab Account Balances & Quick Jump Bar */}
             <SchwabAccountStrip
               balances={schwabBalances}
@@ -2265,9 +2436,11 @@ export default function App() {
                     className={`shrink-0 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
                       selected
                         ? 'bg-[#00a0df]/20 border-[#00a0df] shadow-sm'
-                        : st.worldRank <= 3
-                          ? 'bg-amber-950/20 border-amber-500/30'
-                          : 'bg-slate-900/90 border-slate-800'
+                        : st.halted
+                          ? 'bg-rose-950/30 border-rose-500/50'
+                          : st.worldRank <= 3
+                            ? 'bg-amber-950/20 border-amber-500/30'
+                            : 'bg-slate-900/90 border-slate-800'
                     }`}
                   >
                     <div className="flex items-center gap-1 font-mono-num text-[11px] font-black">
@@ -2277,6 +2450,9 @@ export default function App() {
                         </span>
                       )}
                       <span className="text-white">${st.ticker}</span>
+                      {st.halted && (
+                        <span className="px-1 rounded bg-rose-500 text-white text-[8px] font-black">HALT</span>
+                      )}
                       {(held > 0 || shorted > 0 || optCount > 0) && (
                         <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
                       )}
@@ -2300,7 +2476,9 @@ export default function App() {
                   <span className="text-[10px] font-black uppercase tracking-widest text-[#38bdf8]">
                     Schwab Watchlist
                   </span>
-                  <span className="text-[10px] text-slate-400">Live 1Hz</span>
+                  <span className="text-[10px] text-slate-400">
+                    {wsStatus === 'rust' ? 'Dilly Cloud' : 'Local Sim'}
+                  </span>
                 </div>
                 <div className="space-y-1.5 max-h-[380px] lg:max-h-[545px] overflow-y-auto pr-0.5">
                   {snapshot.stocks.map((st) => {
@@ -2325,9 +2503,11 @@ export default function App() {
                         className={`w-full text-left px-2.5 py-2.5 sm:py-2 rounded-xl border transition cursor-pointer ${
                           selected
                             ? 'bg-[#00a0df]/15 border-[#00a0df]'
-                            : st.worldRank <= 3
-                              ? 'bg-amber-950/15 border-amber-500/25 hover:border-amber-400/50'
-                              : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
+                            : st.halted
+                              ? 'bg-rose-950/20 border-rose-500/45 hover:border-rose-400/70'
+                              : st.worldRank <= 3
+                                ? 'bg-amber-950/15 border-amber-500/25 hover:border-amber-400/50'
+                                : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -2345,6 +2525,11 @@ export default function App() {
                             <span className="font-mono-num font-black text-xs text-white">
                               ${st.ticker}
                             </span>
+                            {st.halted && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-500/90 text-white font-mono-num text-[9px] font-black">
+                                HALTED
+                              </span>
+                            )}
                           </div>
                           <span className="font-mono-num text-xs font-extrabold text-white">
                             ${st.price.toFixed(2)}
@@ -2392,6 +2577,14 @@ export default function App() {
                         {activeStock.worldRank <= 3 && (
                           <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono-num text-[9px] sm:text-[10px] font-black">
                             #{activeStock.worldRank} TITAN
+                          </span>
+                        )}
+                        {activeStock.halted && (
+                          <span
+                            id="dx-stock-halt-badge"
+                            className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono-num text-[10px] font-black animate-pulse"
+                          >
+                            ⛔ TRADING HALTED
                           </span>
                         )}
                       </div>
@@ -2601,35 +2794,145 @@ export default function App() {
 
                 {schwabDockTab === 'depth' && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-xl bg-[#07101f] border border-slate-800 p-3.5 space-y-2">
-                      <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
-                        Level-2 Order Book · ${activeStock.ticker}
-                      </div>
-                      <div className="space-y-1 font-mono-num text-xs">
-                        {orderBook.asks.map((a, i) => (
-                          <div key={`ask-${i}`} className="relative flex justify-between px-2 py-0.5 rounded overflow-hidden">
-                            <div
-                              className="absolute inset-y-0 right-0 bg-rose-500/15"
-                              style={{ width: `${Math.min(100, (a.size / 520) * 100)}%` }}
-                            />
-                            <span className="relative text-rose-400 font-bold">${a.price.toFixed(2)}</span>
-                            <span className="relative text-slate-300">{a.size}</span>
-                          </div>
-                        ))}
-                        <div className="border-y border-slate-800 py-1 text-center text-[11px] font-extrabold text-amber-300">
-                          SPREAD · ${activeStock.price.toFixed(2)}
+                    <div
+                      id="dx-level2-book"
+                      className="rounded-xl bg-[#07101f] border border-slate-800 p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[10px] uppercase tracking-widest font-black text-slate-400">
+                          Level-2 Order Book · ${activeStock.ticker}
                         </div>
-                        {orderBook.bids.map((b, i) => (
-                          <div key={`bid-${i}`} className="relative flex justify-between px-2 py-0.5 rounded overflow-hidden">
-                            <div
-                              className="absolute inset-y-0 right-0 bg-emerald-500/15"
-                              style={{ width: `${Math.min(100, (b.size / 520) * 100)}%` }}
-                            />
-                            <span className="relative text-emerald-400 font-bold">${b.price.toFixed(2)}</span>
-                            <span className="relative text-slate-300">{b.size}</span>
-                          </div>
-                        ))}
+                        <span
+                          className={`text-[9.5px] font-mono-num font-black px-2 py-0.5 rounded-full border ${
+                            orderBook.isCloudBook
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-slate-800 border-slate-700 text-slate-400'
+                          }`}
+                        >
+                          {orderBook.isCloudBook
+                            ? `LIVE CLOUD BOOK (${orderBook.totalResting} RESTING)`
+                            : 'LOCAL SIM DEPTH'}
+                        </span>
                       </div>
+                      {orderBook.isCloudBook && orderBook.totalResting === 0 ? (
+                        <div className="py-6 px-3 text-center space-y-1.5 rounded-lg bg-slate-950/60 border border-slate-800/80">
+                          <div className="text-xs font-bold text-slate-200">
+                            No resting limit orders on ${activeStock.ticker} yet
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            Submit a <b>Limit</b> or <b>Stop</b> order in the Schwab Trade Ticket to post real liquidity to the live Dilly Cloud order book.
+                          </div>
+                          <div className="pt-1 font-mono-num text-[11px] font-extrabold text-amber-300">
+                            LAST TRADE · ${activeStock.price.toFixed(2)}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1 font-mono-num text-xs">
+                          {orderBook.asks.length > 0 ? (
+                            orderBook.asks.map((a, i) => {
+                              const isMe =
+                                !!a.trader &&
+                                a.trader.toLowerCase() === (profile.name || '').toLowerCase();
+                              const maxSize = Math.max(
+                                100,
+                                ...orderBook.asks.map((x) => x.size),
+                                ...orderBook.bids.map((x) => x.size),
+                              );
+                              return (
+                                <div
+                                  key={a.id || `ask-${i}`}
+                                  data-book-side="ask"
+                                  className="relative flex items-center justify-between gap-2 px-2 py-1 rounded overflow-hidden"
+                                >
+                                  <div
+                                    className="absolute inset-y-0 right-0 bg-rose-500/15"
+                                    style={{ width: `${Math.min(100, (a.size / maxSize) * 100)}%` }}
+                                  />
+                                  <div className="relative flex items-center gap-1.5 min-w-0">
+                                    <span className="text-rose-400 font-bold">${a.price.toFixed(2)}</span>
+                                    {a.orderType && (
+                                      <span className="text-[9px] px-1 rounded bg-rose-500/20 text-rose-200 font-bold">
+                                        {a.orderType}
+                                      </span>
+                                    )}
+                                    {a.trader && (
+                                      <span className="text-[10px] text-slate-400 truncate max-w-[110px]">
+                                        {a.trader}
+                                      </span>
+                                    )}
+                                    {isMe && (
+                                      <span className="text-[8.5px] px-1 rounded bg-sky-500/30 border border-sky-400/50 text-sky-200 font-black">
+                                        YOU
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="relative text-slate-200 font-bold shrink-0">
+                                    {a.size.toLocaleString()} sh
+                                  </span>
+                                </div>
+                              );
+                            })
+                          ) : orderBook.isCloudBook ? (
+                            <div className="text-[10px] text-slate-500 text-center py-1">
+                              No resting asks above market
+                            </div>
+                          ) : null}
+
+                          <div className="border-y border-slate-800 py-1 text-center text-[11px] font-extrabold text-amber-300">
+                            LAST / SPREAD · ${activeStock.price.toFixed(2)}
+                          </div>
+
+                          {orderBook.bids.length > 0 ? (
+                            orderBook.bids.map((b, i) => {
+                              const isMe =
+                                !!b.trader &&
+                                b.trader.toLowerCase() === (profile.name || '').toLowerCase();
+                              const maxSize = Math.max(
+                                100,
+                                ...orderBook.asks.map((x) => x.size),
+                                ...orderBook.bids.map((x) => x.size),
+                              );
+                              return (
+                                <div
+                                  key={b.id || `bid-${i}`}
+                                  data-book-side="bid"
+                                  className="relative flex items-center justify-between gap-2 px-2 py-1 rounded overflow-hidden"
+                                >
+                                  <div
+                                    className="absolute inset-y-0 right-0 bg-emerald-500/15"
+                                    style={{ width: `${Math.min(100, (b.size / maxSize) * 100)}%` }}
+                                  />
+                                  <div className="relative flex items-center gap-1.5 min-w-0">
+                                    <span className="text-emerald-400 font-bold">${b.price.toFixed(2)}</span>
+                                    {b.orderType && (
+                                      <span className="text-[9px] px-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">
+                                        {b.orderType}
+                                      </span>
+                                    )}
+                                    {b.trader && (
+                                      <span className="text-[10px] text-slate-400 truncate max-w-[110px]">
+                                        {b.trader}
+                                      </span>
+                                    )}
+                                    {isMe && (
+                                      <span className="text-[8.5px] px-1 rounded bg-sky-500/30 border border-sky-400/50 text-sky-200 font-black">
+                                        YOU
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="relative text-slate-200 font-bold shrink-0">
+                                    {b.size.toLocaleString()} sh
+                                  </span>
+                                </div>
+                              );
+                            })
+                          ) : orderBook.isCloudBook ? (
+                            <div className="text-[10px] text-slate-500 text-center py-1">
+                              No resting bids below market
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
                     </div>
 
                     <div className="rounded-xl bg-[#07101f] border border-slate-800 p-3.5 space-y-2">
@@ -2645,16 +2948,25 @@ export default function App() {
                           snapshot.tape.slice(0, 16).map((t, i) => (
                             <div
                               key={`${t.ticker}-${i}`}
-                              className="flex items-center justify-between px-2 py-1 rounded bg-slate-950/65 border border-slate-800/70"
+                              className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-slate-950/65 border border-slate-800/70"
                             >
-                              <span
-                                className={`font-black ${
-                                  t.side === 'BUY' || t.side === 'COVER' ? 'text-emerald-400' : 'text-rose-400'
-                                }`}
-                              >
-                                {t.side} ${t.ticker}
-                              </span>
-                              <span className="text-slate-300">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`font-black shrink-0 ${
+                                    t.side === 'BUY' || t.side === 'COVER' || t.side === 'OPT_BUY'
+                                      ? 'text-emerald-400'
+                                      : 'text-rose-400'
+                                  }`}
+                                >
+                                  {t.side} ${t.ticker}
+                                </span>
+                                {t.trader && (
+                                  <span className="text-[10px] text-slate-400 truncate max-w-[100px]">
+                                    · {t.trader}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-slate-300 shrink-0">
                                 {Math.round(t.shares)} @ ${t.price.toFixed(2)}
                               </span>
                             </div>

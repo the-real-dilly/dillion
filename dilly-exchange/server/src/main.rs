@@ -40,6 +40,42 @@ struct LeaderRow {
     rank_title: String,
 }
 
+#[derive(Clone)]
+struct RestingOrder {
+    id: String,
+    ticker: String,
+    side: String,       // BUY | SELL | SHORT | COVER
+    order_type: String, // LIMIT | STOP | STOP_LIMIT
+    shares: f64,
+    limit_price: Option<f64>,
+    stop_price: Option<f64>,
+    trader: String,
+}
+
+impl RestingOrder {
+    fn to_json(&self) -> String {
+        let lp = self
+            .limit_price
+            .map(|v| format!("{:.2}", v))
+            .unwrap_or_else(|| "null".to_string());
+        let sp = self
+            .stop_price
+            .map(|v| format!("{:.2}", v))
+            .unwrap_or_else(|| "null".to_string());
+        format!(
+            "{{\"id\":\"{}\",\"ticker\":\"{}\",\"side\":\"{}\",\"orderType\":\"{}\",\"shares\":{:.0},\"limitPrice\":{},\"stopPrice\":{},\"trader\":\"{}\"}}",
+            json_esc(&self.id),
+            json_esc(&self.ticker),
+            json_esc(&self.side),
+            json_esc(&self.order_type),
+            self.shares,
+            lp,
+            sp,
+            json_esc(&self.trader)
+        )
+    }
+}
+
 struct ExchangeState {
     next_client_id: u64,
     next_market_id: u32,
@@ -56,6 +92,7 @@ struct ExchangeState {
     last_press_bullish: Option<bool>,
     next_press_countdown: u32,
     tape: Vec<TapePrint>,
+    resting_orders: Vec<RestingOrder>,
     clients: HashMap<u64, TraderClient>,
     leaderboard: HashMap<String, LeaderRow>,
 }
@@ -92,11 +129,83 @@ impl ExchangeState {
             last_press_bullish: None,
             next_press_countdown: 0,
             tape: Vec::new(),
+            resting_orders: Vec::new(),
             clients: HashMap::new(),
             leaderboard,
         };
         ex.ensure_prediction_markets();
         ex
+    }
+
+    fn persist_prices_to_redis(&self) {
+        let lines: Vec<String> = self
+            .stocks
+            .iter()
+            .map(|s| format!("{}|{:.2}|{:.0}", s.ticker, s.price, s.volume_24h))
+            .collect();
+        redis_bus::set_kv("dilly:dx:prices", lines.join("\n"));
+    }
+
+    fn persist_leaderboard_to_redis(&self) {
+        let lines: Vec<String> = self
+            .leaderboard
+            .values()
+            .map(|r| {
+                format!(
+                    "{}|{:.2}|{}",
+                    r.name.replace('|', " ").replace('\n', " "),
+                    r.net_worth,
+                    r.rank_title.replace('|', " ").replace('\n', " ")
+                )
+            })
+            .collect();
+        redis_bus::set_kv("dilly:dx:leaderboard", lines.join("\n"));
+    }
+
+    fn hydrate_from_redis(&mut self) {
+        if let Some(raw_prices) = redis_bus::get_kv_sync("dilly:dx:prices") {
+            for line in raw_prices.lines() {
+                let parts: Vec<&str> = line.split('|').collect();
+                if parts.len() >= 3 {
+                    if let (Ok(px), Ok(vol)) = (parts[1].parse::<f64>(), parts[2].parse::<f64>()) {
+                        if let Some(st) = self.stocks.iter_mut().find(|s| s.ticker == parts[0]) {
+                            if px.is_finite() && px > 0.0 {
+                                st.price = px;
+                                st.prev_price = px;
+                                st.volume_24h = vol.max(0.0);
+                                if let Some(last) = st.candles.last_mut() {
+                                    last.c = px;
+                                    last.h = last.h.max(px);
+                                    last.l = last.l.min(px);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(raw_lb) = redis_bus::get_kv_sync("dilly:dx:leaderboard") {
+            for line in raw_lb.lines() {
+                let parts: Vec<&str> = line.split('|').collect();
+                if parts.len() >= 3 {
+                    let name = parts[0].trim();
+                    if !name.is_empty() {
+                        if let Ok(nw) = parts[1].parse::<f64>() {
+                            if nw.is_finite() && nw >= 0.0 {
+                                self.leaderboard.insert(
+                                    name.to_string(),
+                                    LeaderRow {
+                                        name: name.to_string(),
+                                        net_worth: nw,
+                                        rank_title: parts[2].trim().to_string(),
+                                    },
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fn stock_price(&self, ticker: &str) -> f64 {
@@ -474,13 +583,14 @@ impl ExchangeState {
         let ventures_j: Vec<String> = self.ventures.iter().map(|v| v.to_json()).collect();
         let preds_j: Vec<String> = self.predictions.iter().map(|p| p.to_json()).collect();
         let tape_j: Vec<String> = self.tape.iter().take(16).map(|t| t.to_json()).collect();
+        let resting_j: Vec<String> = self.resting_orders.iter().take(60).map(|o| o.to_json()).collect();
         let press_j = self
             .active_press
             .as_ref()
             .map(|p| p.to_json())
             .unwrap_or_else(|| "null".to_string());
         format!(
-            "{{\"type\":\"exchange_tick\",\"tick\":{},\"online\":{},\"marketHalted\":{},\"volatilityScale\":{:.2},\"nextPressIn\":{},\"press\":{},\"stocks\":[{}],\"ventures\":[{}],\"predictions\":[{}],\"tape\":[{}]}}",
+            "{{\"type\":\"exchange_tick\",\"tick\":{},\"online\":{},\"marketHalted\":{},\"volatilityScale\":{:.2},\"nextPressIn\":{},\"press\":{},\"stocks\":[{}],\"ventures\":[{}],\"predictions\":[{}],\"tape\":[{}],\"restingOrders\":[{}]}}",
             self.tick_sec,
             self.clients.len(),
             self.market_halted,
@@ -490,7 +600,8 @@ impl ExchangeState {
             stocks_j.join(","),
             ventures_j.join(","),
             preds_j.join(","),
-            tape_j.join(",")
+            tape_j.join(","),
+            resting_j.join(",")
         )
     }
 
@@ -1254,10 +1365,75 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
                 });
             }
             if let Some(r) = row {
+                let changed = ex
+                    .leaderboard
+                    .get(&r.name)
+                    .map(|prev| (prev.net_worth - r.net_worth).abs() >= 1.0 || prev.rank_title != r.rank_title)
+                    .unwrap_or(true);
                 ex.leaderboard.insert(r.name.clone(), r);
+                if changed {
+                    ex.persist_leaderboard_to_redis();
+                    let lb = format!("{{\"type\":\"leaderboard\",\"data\":{}}}", ex.leaderboard_json());
+                    ex.broadcast(&lb);
+                }
+            }
+        }
+        "place_limit_order" => {
+            if ex.market_halted {
+                return;
+            }
+            let id = json_str(msg, "orderId").unwrap_or_else(|| format!("ord_{}", ex.tick_sec));
+            let ticker = json_str(msg, "ticker").unwrap_or_default().to_ascii_uppercase();
+            let side = json_str(msg, "side").unwrap_or_else(|| "BUY".to_string()).to_ascii_uppercase();
+            let order_type = json_str(msg, "orderType").unwrap_or_else(|| "LIMIT".to_string()).to_ascii_uppercase();
+            let shares = json_f64(msg, "shares").unwrap_or(1.0).clamp(1.0, 5000.0);
+            let limit_price = json_f64(msg, "limitPrice").filter(|v| v.is_finite() && *v > 0.0);
+            let stop_price = json_f64(msg, "stopPrice").filter(|v| v.is_finite() && *v > 0.0);
+            let trader = ex
+                .clients
+                .get(&client_id)
+                .map(|c| c.name.clone())
+                .unwrap_or_else(|| "Trader".to_string());
+            if ex.stocks.iter().any(|s| s.ticker == ticker && !s.halted) {
+                ex.resting_orders.retain(|o| o.id != id);
+                ex.resting_orders.insert(
+                    0,
+                    RestingOrder {
+                        id,
+                        ticker: ticker.clone(),
+                        side: side.clone(),
+                        order_type: order_type.clone(),
+                        shares,
+                        limit_price,
+                        stop_price,
+                        trader: trader.clone(),
+                    },
+                );
+                ex.resting_orders.truncate(80);
+                redis_bus::emit(
+                    "ORDER_PLACED",
+                    "INFO",
+                    &format!("{} queued {} {} {} ${}", trader, order_type, side, shares as u64, ticker),
+                    &format!("{{\"ticker\":\"{}\",\"side\":\"{}\",\"shares\":{:.0}}}", json_esc(&ticker), json_esc(&side), shares),
+                );
+                let snap = ex.snapshot_json();
+                ex.broadcast(&snap);
+            }
+        }
+        "cancel_limit_order" => {
+            if let Some(id) = json_str(msg, "orderId") {
+                let before = ex.resting_orders.len();
+                ex.resting_orders.retain(|o| o.id != id);
+                if ex.resting_orders.len() != before {
+                    let snap = ex.snapshot_json();
+                    ex.broadcast(&snap);
+                }
             }
         }
         "trade_stock" => {
+            if ex.market_halted {
+                return;
+            }
             let ticker = json_str(msg, "ticker").unwrap_or_default().to_ascii_uppercase();
             let side = json_str(msg, "side").unwrap_or_else(|| "BUY".to_string()).to_ascii_uppercase();
             let shares = json_f64(msg, "shares").unwrap_or(1.0).clamp(1.0, 5000.0);
@@ -1270,12 +1446,33 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
             let mut exec_price = None;
             for st in &mut ex.stocks {
                 if st.ticker == ticker {
+                    if st.halted {
+                        return;
+                    }
                     st.apply_order_impact(is_buy, shares);
                     exec_price = Some(st.price);
                     break;
                 }
             }
             if let Some(price) = exec_price {
+                // Prune any resting orders on this ticker that have now crossed into fill territory
+                ex.resting_orders.retain(|o| {
+                    if o.ticker != ticker {
+                        return true;
+                    }
+                    let buy_side = o.side == "BUY" || o.side == "COVER";
+                    if o.order_type == "LIMIT" {
+                        if let Some(lp) = o.limit_price {
+                            return !(if buy_side { price <= lp } else { price >= lp });
+                        }
+                    } else if o.order_type == "STOP" {
+                        if let Some(sp) = o.stop_price {
+                            return !(if buy_side { price >= sp } else { price <= sp });
+                        }
+                    }
+                    true
+                });
+                ex.persist_prices_to_redis();
                 redis_bus::emit(
                     "STOCK_TRADE",
                     "INFO",
@@ -1304,6 +1501,9 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
             }
         }
         "trade_option" => {
+            if ex.market_halted {
+                return;
+            }
             let ticker = json_str(msg, "ticker").unwrap_or_default().to_ascii_uppercase();
             let opt_type = json_str(msg, "optionType").unwrap_or_else(|| "CALL".to_string()).to_ascii_uppercase();
             let action = json_str(msg, "action").unwrap_or_else(|| "BTO".to_string()).to_ascii_uppercase();
@@ -1314,7 +1514,6 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
                 .get(&client_id)
                 .map(|c| c.name.clone())
                 .unwrap_or_else(|| "Trader".to_string());
-            // Delta-hedging order flow: BTO Call / STO Put / BTC Put / STC Put = bullish; BTO Put / STO Call / STC Call = bearish
             let is_call = opt_type == "CALL";
             let is_long_flow = action == "BTO" || action == "BTC";
             let bullish = (is_call && is_long_flow) || (!is_call && !is_long_flow);
@@ -1322,12 +1521,16 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
             let mut exec_price = None;
             for st in &mut ex.stocks {
                 if st.ticker == ticker {
+                    if st.halted {
+                        return;
+                    }
                     st.apply_order_impact(bullish, equiv_shares);
                     exec_price = Some(st.price);
                     break;
                 }
             }
             if let Some(price) = exec_price {
+                ex.persist_prices_to_redis();
                 let side_label = format!("{} {}", action, if is_call { "CALL" } else { "PUT" });
                 redis_bus::emit(
                     "OPTION_TRADE",
@@ -1787,6 +1990,7 @@ fn main() {
     }
 
     let bus = redis_bus::init_global("dilly-exchange", "Dilly Exchange (DX)", port, true);
+    ex.lock().unwrap().hydrate_from_redis();
     {
         let st = Arc::clone(&ex);
         redis_bus::spawn_heartbeat(move || {
@@ -2052,6 +2256,41 @@ mod tests {
         let dlai_after_sell = ex.stock_price("DLAI");
         assert!(dlai_after_sell < dlai_after_buy);
         assert!((ex.stocks[0].volume_24h - 65.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn resting_limit_orders_and_market_halt_enforcement() {
+        let state = Arc::new(Mutex::new(ExchangeState::new()));
+        // Place a resting limit buy on DLAI
+        handle_message(
+            &state,
+            42,
+            r#"{"type":"place_limit_order","orderId":"ord_1","ticker":"DLAI","side":"BUY","orderType":"LIMIT","shares":50,"limitPrice":600.0}"#,
+        );
+        {
+            let ex = state.lock().unwrap();
+            assert_eq!(ex.resting_orders.len(), 1);
+            assert_eq!(ex.resting_orders[0].ticker, "DLAI");
+            assert!(ex.snapshot_json().contains("\"restingOrders\":[{"));
+        }
+        // Cancel resting limit order
+        handle_message(&state, 42, r#"{"type":"cancel_limit_order","orderId":"ord_1"}"#);
+        {
+            let ex = state.lock().unwrap();
+            assert!(ex.resting_orders.is_empty());
+        }
+        // Market halt blocks trades completely
+        let p_before = {
+            let mut ex = state.lock().unwrap();
+            ex.market_halted = true;
+            ex.stock_price("DLAI")
+        };
+        handle_message(&state, 42, r#"{"type":"trade_stock","ticker":"DLAI","side":"BUY","shares":100}"#);
+        {
+            let ex = state.lock().unwrap();
+            assert!((ex.stock_price("DLAI") - p_before).abs() < 1e-9);
+            assert!(ex.tape.is_empty());
+        }
     }
 }
 

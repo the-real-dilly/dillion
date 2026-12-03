@@ -20,6 +20,7 @@ export interface StockData {
   marketCapB: number;
   dividendYield: number;
   volume: number;
+  halted?: boolean;
   candles: Candle[];
 }
 
@@ -74,15 +75,29 @@ export interface TapePrint {
   trader: string;
 }
 
+export interface RestingOrderBookEntry {
+  id: string;
+  ticker: string;
+  side: string;
+  orderType: string;
+  shares: number;
+  limitPrice: number | null;
+  stopPrice: number | null;
+  trader: string;
+}
+
 export interface ExchangeSnapshot {
   tick: number;
   online: number;
+  marketHalted?: boolean;
+  volatilityScale?: number;
   nextPressIn: number;
   press: PressConfEvent | null;
   stocks: StockData[];
   ventures: PlayerVenture[];
   predictions: PredictionMarket[];
   tape: TapePrint[];
+  restingOrders?: RestingOrderBookEntry[];
 }
 
 export interface LongPosition {
