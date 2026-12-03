@@ -2,6 +2,8 @@
 
 Deploy **ALL 9** or any **SINGLE** backend (7 Rust WebSocket servers + 2 Spring Boot servers: public `dilly-auth` + locked-down loopback-only `dilly-admin-auth`) to a **Raspberry Pi** (native `systemd` or ARM64 Docker) or a **CIS-Hardened Kubernetes Cluster** (K3s on Raspberry Pi / VPS or upstream `kubeadm`).
 
+> **Architecture & Diagrams**: See [`docs/BACKEND_ARCHITECTURE.md`](../docs/BACKEND_ARCHITECTURE.md) for system architecture, Redis Live Ops bus, trading/persistence sequences, Zero-Trust K8s NetworkPolicies, data models, and API/WebSocket protocol specs.
+
 ---
 
 ## Backend Service Catalog (`deploy/scripts/deploy-pi.sh list`)
