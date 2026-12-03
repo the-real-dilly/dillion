@@ -49,6 +49,8 @@ export const App: React.FC = () => {
         const wsParam = new URLSearchParams(window.location.search).get('ws');
         if (wsParam && (wsParam.startsWith('ws://') || wsParam.startsWith('wss://'))) {
           useMultiplayerStore.getState().connectRust(wsParam);
+        } else {
+          useMultiplayerStore.getState().connectRust();
         }
       }
     });

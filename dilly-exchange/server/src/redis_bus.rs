@@ -89,6 +89,43 @@ where
     });
 }
 
+/// Asynchronously persist a key/value in Redis via the background bus writer thread (non-blocking).
+pub fn set_kv(key: &str, val: String) {
+    if let Some(bus) = GLOBAL_BUS.get() {
+        if let Some(ref tx) = bus.inner.tx {
+            let _ = tx.try_send(BusOp::SetKv {
+                key: key.to_string(),
+                val,
+            });
+        }
+    }
+}
+
+/// Synchronously read a persisted key from Redis at startup (returns None if Redis unavailable or key absent).
+pub fn get_kv_sync(key: &str) -> Option<String> {
+    let bus = GLOBAL_BUS.get()?;
+    let url = bus.inner.redis_url.as_ref()?;
+    let mut stream = redis_connect(url).ok()?;
+    let cmd = resp_cmd(&["GET", key]);
+    stream.write_all(&cmd).ok()?;
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    if reader.read_line(&mut line).ok()? == 0 {
+        return None;
+    }
+    if !line.starts_with('$') {
+        return None;
+    }
+    let len = line[1..].trim().parse::<isize>().ok()?;
+    if len < 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; (len as usize) + 2];
+    reader.read_exact(&mut buf).ok()?;
+    buf.truncate(len as usize);
+    String::from_utf8(buf).ok()
+}
+
 enum BusOp {
     Heartbeat {
         pod_key: String,
@@ -98,6 +135,10 @@ enum BusOp {
     },
     Event {
         json: String,
+    },
+    SetKv {
+        key: String,
+        val: String,
     },
 }
 
@@ -384,6 +425,7 @@ fn writer_loop(url: String, rx: mpsc::Receiver<BusOp>, inner: Arc<BusInner>) {
                         && exec_cmd(reader, &["LTRIM", KEY_EVENT_LOG, "0", "199"])
                         && exec_cmd(reader, &["PUBLISH", CH_EVENTS, &json])
                 }
+                BusOp::SetKv { key, val } => exec_cmd(reader, &["SET", &key, &val]),
             }
         } else {
             false

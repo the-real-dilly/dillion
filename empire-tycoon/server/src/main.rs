@@ -32,6 +32,7 @@ struct StockQuote {
     price: f64,
     prev_price: f64,
     base_price: f64,
+    #[allow(dead_code)]
     volatility: f64,
     history: Vec<f64>,
 }
@@ -66,6 +67,7 @@ impl StockQuote {
         }
     }
 
+    #[allow(dead_code)]
     fn step(&mut self, rng: &mut u64) {
         *rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         let u = ((*rng >> 33) as f64) / ((1u64 << 31) as f64) * 2.0 - 1.0; // -1..1
@@ -894,20 +896,7 @@ fn spawn_ticker_thread(hub_arc: Arc<Mutex<Hub>>) {
             tick_count += 1;
             let mut hub = hub_arc.lock().unwrap();
 
-            // Step shared 5-stock Wall Street exchange every 2 seconds
-            if tick_count % 2 == 0 {
-                let mut rng = hub.rng;
-                for st in &mut hub.stocks {
-                    st.step(&mut rng);
-                }
-                hub.rng = rng;
-                if !hub.clients.is_empty() {
-                    let market = hub.market_json();
-                    hub.broadcast_all(&market);
-                }
-            }
-
-            // Broadcast refreshed leaderboard every 6 seconds
+            // Broadcast live leaderboard every 6 seconds (stocks only move when players actually trade!)
             if tick_count % 6 == 0 && !hub.clients.is_empty() {
                 let lb = format!("{{\"type\":\"leaderboard\",\"data\":{}}}", hub.leaderboard_json());
                 hub.broadcast_all(&lb);
