@@ -31,6 +31,7 @@ import {
 } from './components/SchwabPortfolioDock';
 import { SchwabTradeTicket, type PendingStockOrder } from './components/SchwabTradeTicket';
 import {
+  CLOUD_DX_WS_URL,
   LocalExchangeEngine,
   formatUsd,
   getTraderRank,
@@ -124,8 +125,8 @@ export default function App() {
   const [pendingOptionOrders, setPendingOptionOrders] = useState<PendingOptionOrder[]>([]);
   const schwabDockRef = useRef<HTMLDivElement | null>(null);
 
-  // Live Rust WebSocket state
-  const [wsStatus, setWsStatus] = useState<'local' | 'connecting' | 'rust'>('local');
+  // Live Dilly Cloud WebSocket state (always connects to cloud first)
+  const [wsStatus, setWsStatus] = useState<'local' | 'connecting' | 'rust'>('connecting');
   const [wsError, setWsError] = useState<string | null>(null);
   const [pingMs, setPingMs] = useState<number | null>(null);
   const [leaderboard, setLeaderboard] = useState<TraderLeaderRow[]>([
@@ -287,23 +288,47 @@ export default function App() {
   const netWorth = useMemo(() => computeNetWorth(profile, snapshot), [profile, snapshot, computeNetWorth]);
   const rank = useMemo(() => getTraderRank(netWorth), [netWorth]);
 
+  const manualLocalRef = useRef(false);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const reconnectAttemptRef = useRef(0);
+
+  const clearReconnectTimer = useCallback(() => {
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+  }, []);
+
   const disconnectRust = useCallback(() => {
+    manualLocalRef.current = true;
+    clearReconnectTimer();
     if (wsRef.current) {
+      const old = wsRef.current;
+      wsRef.current = null;
       try {
-        wsRef.current.close();
+        old.close();
       } catch {
         /* ignore */
       }
-      wsRef.current = null;
     }
     setWsStatus('local');
     setPingMs(null);
-  }, []);
+  }, [clearReconnectTimer]);
 
   const connectRust = useCallback(
     (urlOverride?: string) => {
-      disconnectRust();
-      const target = (urlOverride || profileRef.current.serverUrl || 'ws://127.0.0.1:8087').trim();
+      manualLocalRef.current = false;
+      clearReconnectTimer();
+      if (wsRef.current) {
+        const old = wsRef.current;
+        wsRef.current = null;
+        try {
+          old.close();
+        } catch {
+          /* ignore */
+        }
+      }
+      const target = (urlOverride || profileRef.current.serverUrl || CLOUD_DX_WS_URL).trim();
       if (urlOverride) {
         setProfile((p) => ({ ...p, serverUrl: target }));
       }
@@ -314,8 +339,12 @@ export default function App() {
         wsRef.current = ws;
 
         ws.onopen = () => {
+          if (wsRef.current !== ws) return;
+          reconnectAttemptRef.current = 0;
           setWsStatus('rust');
           setWsError(null);
+          // Clear local-only placeholder leaderboard so only real Dilly Cloud traders display
+          setLeaderboard([]);
           pingSentRef.current = performance.now();
           ws.send(JSON.stringify({ type: 'ping' }));
           const nw = computeNetWorth(profileRef.current, snapRef.current);
@@ -327,10 +356,11 @@ export default function App() {
               rankTitle: getTraderRank(nw).title,
             }),
           );
-          pushToast('Dilly Cloud Connected!', 'Live global market feed streaming via Dilly Cloud', 'sky');
+          pushToast('Dilly Cloud Connected!', 'Live order-driven market streaming via Dilly Cloud', 'sky');
         };
 
         ws.onmessage = (ev) => {
+          if (wsRef.current !== ws) return;
           try {
             const msg = JSON.parse(String(ev.data));
             switch (msg.type) {
@@ -388,33 +418,57 @@ export default function App() {
         };
 
         ws.onerror = () => {
-          setWsError('Dilly Cloud is currently offline — running local simulation seamlessly!');
+          if (wsRef.current !== ws) return;
+          setWsError('Dilly Cloud is currently offline — running local simulation & retrying automatically.');
         };
 
         ws.onclose = () => {
+          if (wsRef.current !== ws) return;
+          wsRef.current = null;
           setWsStatus('local');
           setPingMs(null);
+          if (!manualLocalRef.current) {
+            const delayMs = Math.min(30_000, 10_000 + reconnectAttemptRef.current * 10_000);
+            reconnectAttemptRef.current += 1;
+            clearReconnectTimer();
+            reconnectTimerRef.current = window.setTimeout(() => {
+              if (!manualLocalRef.current && wsStatusRef.current === 'local') {
+                connectRust(profileRef.current.serverUrl || CLOUD_DX_WS_URL);
+              }
+            }, delayMs);
+          }
         };
       } catch {
         setWsStatus('local');
         setWsError('Could not connect to Dilly Cloud.');
       }
     },
-    [disconnectRust, computeNetWorth, pushToast, settleKalshiOutcome, payQuarterlyDividends],
+    [clearReconnectTimer, computeNetWorth, pushToast, settleKalshiOutcome, payQuarterlyDividends],
   );
 
-  // Auto-connect if ?ws= query param is provided
+  // Always connect to Dilly Cloud FIRST on startup (or explicit ?ws= override)
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const q = new URLSearchParams(window.location.search).get('ws');
       if (q && (q.startsWith('ws://') || q.startsWith('wss://'))) {
         connectRust(q);
+      } else {
+        connectRust(profileRef.current.serverUrl || CLOUD_DX_WS_URL);
       }
     }
     return () => {
-      if (wsRef.current) wsRef.current.close();
+      manualLocalRef.current = true;
+      clearReconnectTimer();
+      if (wsRef.current) {
+        try {
+          wsRef.current.close();
+        } catch {
+          /* ignore */
+        }
+        wsRef.current = null;
+      }
     };
-  }, [connectRust]);
+  }, [connectRust, clearReconnectTimer]);
 
   // Local 1Hz simulation tick (runs when NOT connected to live Rust WS) + Cross-Tab Empire Tycoon Bridge!
   useEffect(() => {
@@ -758,6 +812,21 @@ export default function App() {
       const sym = formatOptionSymbol(contract.ticker, contract.expiryLabel, contract.strike, contract.type);
       const ordId = `opt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
+      const relayOptionFlow = () => {
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(
+            JSON.stringify({
+              type: 'trade_option',
+              ticker: contract.ticker,
+              optionType: contract.type,
+              action,
+              contracts,
+              delta: contract.delta,
+            }),
+          );
+        }
+      };
+
       if (action === 'BTO') {
         if (p.cash < totalUsd) return false;
         const hist: OrderHistoryEntry = {
@@ -813,6 +882,7 @@ export default function App() {
             orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
+        relayOptionFlow();
         sfx.fillOrder(true);
         pushToast(`Bought ${contracts}× ${sym}`, `Filled @ $${fillPx.toFixed(2)} (${formatUsd(totalUsd)})`, 'emerald');
         return true;
@@ -856,6 +926,7 @@ export default function App() {
             orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
+        relayOptionFlow();
         sfx.fillOrder(pnl >= 0);
         pushToast(
           `Closed ${contracts}× ${sym}`,
@@ -928,6 +999,7 @@ export default function App() {
             orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
+        relayOptionFlow();
         sfx.fillOrder(true);
         pushToast(
           `Sold to Open ${contracts}× ${sym}`,
@@ -982,6 +1054,7 @@ export default function App() {
             orderHistory: [hist, ...(prev.orderHistory || [])].slice(0, 80),
           };
         });
+        relayOptionFlow();
         sfx.fillOrder(pnl >= 0);
         pushToast(
           `Bought to Close ${contracts}× ${sym}`,
@@ -1970,15 +2043,29 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setTab('pit')}
+                onClick={() => (wsStatus === 'local' ? connectRust() : setTab('pit'))}
                 className={`px-2 py-1.5 rounded-xl border text-[11px] font-mono-num font-bold inline-flex items-center gap-1 cursor-pointer ${
                   wsStatus === 'rust'
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-slate-900 border-slate-700 text-slate-300'
+                    : wsStatus === 'connecting'
+                      ? 'bg-sky-500/15 border-sky-400/40 text-sky-300 animate-pulse'
+                      : 'bg-slate-900 border-slate-700 text-slate-300'
                 }`}
               >
-                {wsStatus === 'rust' ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3 text-amber-400" />}
-                <span>{wsStatus === 'rust' ? `${pingMs ?? 1}ms` : 'Local'}</span>
+                {wsStatus === 'rust' ? (
+                  <Wifi className="w-3 h-3" />
+                ) : wsStatus === 'connecting' ? (
+                  <Cloud className="w-3 h-3 text-sky-300" />
+                ) : (
+                  <WifiOff className="w-3 h-3 text-amber-400" />
+                )}
+                <span>
+                  {wsStatus === 'rust'
+                    ? `${pingMs ?? 1}ms`
+                    : wsStatus === 'connecting'
+                      ? 'Cloud…'
+                      : 'Local'}
+                </span>
               </button>
               <button
                 type="button"
@@ -2037,15 +2124,30 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setTab('pit')}
+              id="dx-cloud-status"
+              onClick={() => (wsStatus === 'local' ? connectRust() : setTab('pit'))}
               className={`hidden lg:inline-flex px-2.5 py-1.5 rounded-xl border text-xs font-mono-num font-bold items-center gap-1.5 cursor-pointer ${
                 wsStatus === 'rust'
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-slate-900 border-slate-700 text-slate-300'
+                  : wsStatus === 'connecting'
+                    ? 'bg-sky-500/15 border-sky-400/40 text-sky-300 animate-pulse'
+                    : 'bg-slate-900 border-slate-700 text-slate-300'
               }`}
             >
-              {wsStatus === 'rust' ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5 text-amber-400" />}
-              <span>{wsStatus === 'rust' ? `Dilly Cloud · ${pingMs ?? 1}ms` : 'Local Mode'}</span>
+              {wsStatus === 'rust' ? (
+                <Wifi className="w-3.5 h-3.5" />
+              ) : wsStatus === 'connecting' ? (
+                <Cloud className="w-3.5 h-3.5 text-sky-300" />
+              ) : (
+                <WifiOff className="w-3.5 h-3.5 text-amber-400" />
+              )}
+              <span>
+                {wsStatus === 'rust'
+                  ? `Dilly Cloud · ${pingMs ?? 1}ms`
+                  : wsStatus === 'connecting'
+                    ? 'Connecting to Cloud…'
+                    : 'Local Mode · Retry Cloud'}
+              </span>
             </button>
 
             <a
