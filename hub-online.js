@@ -131,7 +131,7 @@
       });
       if (res.ok) profile = await res.json();
       // Wrong PIN / reserved callsign / throttled: don't sign in locally.
-      else if (res.status === 401 || res.status === 403 || res.status === 429) {
+      else if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 429) {
         let msg = "Sign-in failed";
         try { msg = (await res.json()).error || msg; } catch (_) {}
         alert("Dilly Online Hub: " + msg);
