@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "dilly-core"
+version = "0.1.0"
+
+[[package]]
 name = "dilly-hub-server"
 version = "1.0.0"
+dependencies = [
+ "dilly-core",
+]

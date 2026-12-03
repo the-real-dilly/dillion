@@ -1,0 +1,52 @@
+name: Sign-in monitor
+# Every 10 minutes, signs in to the live Dilly Cloud the way a player does (deploy/scripts/signin_monitor.py):
+# health of every server, hub sign-in, hub token on Dilly Strike ranked, Dilly ID sign-in.
+#
+# Set these repository secrets (Settings > Secrets and variables > Actions):
+#   MONITOR_HUB_PIN            PIN for the hub callsign "DillyMonitor" (claimed on first run)
+#   MONITOR_DILLYID_PASSWORD   password for the Dilly ID user "dillymonitor"
+#                              (create it once: python3 deploy/scripts/signin_monitor.py --register)
+#   MONITOR_ALERT_WEBHOOK      optional Discord / Slack / ntfy URL for alerts
+# Without the PIN/password only the health checks run. A failing run also shows up as a
+# failed workflow (GitHub emails you about failed scheduled runs).
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: signin-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy/scripts/signin_monitor.py
+          sparse-checkout-cone-mode: false
+      # Remembers the previous result so alerts go out on changes, not every 10 minutes.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .monitor-state
+          key: signin-monitor-state-${{ github.run_id }}
+          restore-keys: signin-monitor-state-
+      - name: Sign in to Dilly Cloud
+        env:
+          MONITOR_HUB_PIN: ${{ secrets.MONITOR_HUB_PIN }}
+          MONITOR_DILLYID_PASSWORD: ${{ secrets.MONITOR_DILLYID_PASSWORD }}
+          MONITOR_ALERT_WEBHOOK: ${{ secrets.MONITOR_ALERT_WEBHOOK }}
+          MONITOR_STATE_FILE: .monitor-state/state.json
+        run: |
+          skip=""
+          [ -n "$MONITOR_HUB_PIN" ] || skip="hub,ranked"
+          [ -n "$MONITOR_DILLYID_PASSWORD" ] || skip="${skip:+$skip,}dillyid"
+          [ -z "$skip" ] || echo "::notice::Monitor secrets missing; skipping: $skip"
+          MONITOR_SKIP="$skip" python3 deploy/scripts/signin_monitor.py
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .monitor-state
+          key: signin-monitor-state-${{ github.run_id }}

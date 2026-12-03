@@ -41,7 +41,9 @@ services:
       retries: 10
 
   dillyverse-server:
-    build: ../dillyverse/server
+    build:
+      context: ..   # repo root: the shared dilly-core crate is part of the build
+      dockerfile: dillyverse/server/Dockerfile
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]
@@ -61,7 +63,9 @@ services:
         condition: service_healthy
 
   dilly-strike-server:
-    build: ../dilly-strike/server
+    build:
+      context: ..   # repo root: the shared dilly-core crate is part of the build
+      dockerfile: dilly-strike/server/Dockerfile
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]
@@ -85,7 +89,9 @@ services:
         condition: service_healthy
 
   dilly-gone-mad-server:
-    build: ../dilly-gone-mad/server
+    build:
+      context: ..   # repo root: the shared dilly-core crate is part of the build
+      dockerfile: dilly-gone-mad/server/Dockerfile
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]
@@ -104,7 +110,9 @@ services:
         condition: service_healthy
 
   dilly-hub-server:
-    build: ../dilly-hub/server
+    build:
+      context: ..   # repo root: the shared dilly-core crate is part of the build
+      dockerfile: dilly-hub/server/Dockerfile
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]
@@ -126,7 +134,9 @@ services:
         condition: service_healthy
 
   rome-royale-server:
-    build: ../rome-royale/server
+    build:
+      context: ..   # repo root: the shared dilly-core crate is part of the build
+      dockerfile: rome-royale/server/Dockerfile
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]
@@ -138,7 +148,9 @@ services:
       - "127.0.0.1:8085:8085"
 
   empire-tycoon-server:
-    build: ../empire-tycoon/server
+    build:
+      context: ..   # repo root: the shared dilly-core crate is part of the build
+      dockerfile: empire-tycoon/server/Dockerfile
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]
@@ -150,7 +162,9 @@ services:
       - "127.0.0.1:8086:8086"
 
   dilly-exchange-server:
-    build: ../dilly-exchange/server
+    build:
+      context: ..   # repo root: the shared dilly-core crate is part of the build
+      dockerfile: dilly-exchange/server/Dockerfile
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]

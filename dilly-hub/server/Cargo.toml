@@ -8,3 +8,7 @@ description = "HA Rust REST API for Dilly Gaming Accounts, Global Leaderboards, 
 opt-level = 3
 lto = true
 strip = true
+
+[dependencies]
+# Shared std-only code (HTTP reading, WebSocket, JSON, Redis bus, HA clients).
+dilly-core = { path = "../../dilly-core" }
