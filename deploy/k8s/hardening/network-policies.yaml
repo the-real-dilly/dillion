@@ -75,7 +75,7 @@ spec:
           port: 8088
 ---
 # 4. Allow ONLY Stateful DB-Backed Rust Servers -> PostgreSQL (5432) & Redis (6379)
-#    Zero-dependency backends (rome-royale, empire-tycoon, dilly-exchange) CANNOT reach DB or Redis!
+#    rome-royale and empire-tycoon CANNOT reach DB or Redis; dilly-exchange may (it saves its market to PostgreSQL).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

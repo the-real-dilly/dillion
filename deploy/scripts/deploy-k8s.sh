@@ -197,6 +197,8 @@ deploy_datastores() {
   step "Deploying PostgreSQL 16 & Redis 7 (${PROFILE} profile)"
   apply_rendered_manifest "${ROOT_DIR}/deploy/k8s/postgres-ha.yaml"
   apply_rendered_manifest "${ROOT_DIR}/deploy/k8s/redis-ha.yaml"
+  # nightly pg_dump CronJob + backup PVC (see deploy/README.md "Backups")
+  apply_rendered_manifest "${ROOT_DIR}/deploy/k8s/postgres-backup.yaml"
 
   if [[ "${PROFILE}" == "pi" ]]; then
     info "Applying Raspberry Pi single-node sizing to PostgreSQL & Redis (1 replica, lightweight RAM)..."

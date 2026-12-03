@@ -117,12 +117,13 @@ apply_hardening() {
 
   if [[ "${need_create}" -eq 1 ]]; then
     if [[ "${DRY_RUN}" == "1" ]]; then
-      info "[DRY-RUN] Would generate random 32-byte POSTGRES_PASSWORD, REDIS_PASSWORD, and DILLY_SESSION_SECRET into Secret dilly-ha-secrets"
+      info "[DRY-RUN] Would generate random POSTGRES_PASSWORD, REDIS_PASSWORD, DILLY_SESSION_SECRET and DILLY_AUTH_JWT_SECRET into Secret dilly-ha-secrets"
     else
-      local pg_pass redis_pass sess_secret
+      local pg_pass redis_pass sess_secret jwt_secret
       pg_pass="$(gen_secret 24)"
       redis_pass="$(gen_secret 24)"
       sess_secret="$(gen_secret 32)"
+      jwt_secret="$(gen_secret 32)"
       kubectl -n "${NAMESPACE}" create secret generic dilly-ha-secrets \
         --from-literal=POSTGRES_USER="dilly" \
         --from-literal=POSTGRES_PASSWORD="${pg_pass}" \
@@ -131,6 +132,7 @@ apply_hardening() {
         --from-literal=DATABASE_URL="postgres://dilly:${pg_pass}@postgres-ha-primary.${NAMESPACE}.svc.cluster.local:5432/dillygaming" \
         --from-literal=REDIS_URL="redis://:${redis_pass}@redis-ha.${NAMESPACE}.svc.cluster.local:6379" \
         --from-literal=DILLY_SESSION_SECRET="${sess_secret}" \
+        --from-literal=DILLY_AUTH_JWT_SECRET="${jwt_secret}" \
         --dry-run=client -o yaml | kubectl apply -f -
       ok "Created/rotated strong random 'dilly-ha-secrets' in namespace '${NAMESPACE}'."
     fi

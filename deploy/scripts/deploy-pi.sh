@@ -170,6 +170,20 @@ BIN_DIR="/opt/dilly-gaming/bin"
 ensure_pi_env_file() {
   if [[ -f "${ENV_FILE}" ]]; then
     ok "Using existing credentials in ${ENV_FILE}"
+    # Older installs reused the session secret for Dilly ID JWTs; give Dilly ID its own.
+    # (Dilly ID users sign in once more after this; hub/ranked sessions are unaffected.)
+    if [[ "${DRY_RUN}" != "1" ]]; then
+      local s j
+      s="$(grep -E '^DILLY_SESSION_SECRET=' "${ENV_FILE}" | cut -d= -f2-)"
+      j="$(grep -E '^DILLY_AUTH_JWT_SECRET=' "${ENV_FILE}" | cut -d= -f2-)"
+      if [[ -z "${j}" || "${j}" == "${s}" ]]; then
+        sed -i '/^DILLY_AUTH_JWT_SECRET=/d' "${ENV_FILE}"
+        echo "DILLY_AUTH_JWT_SECRET=$(gen_secret 32)" >> "${ENV_FILE}"
+        warn "Gave Dilly ID (dilly-auth) its own JWT secret in ${ENV_FILE}."
+      fi
+      grep -q '^HUB_TRUST_PROXY=' "${ENV_FILE}" || echo "HUB_TRUST_PROXY=1" >> "${ENV_FILE}"
+      grep -q '^DILLY_AUTH_TRUST_PROXY=' "${ENV_FILE}" || echo "DILLY_AUTH_TRUST_PROXY=true" >> "${ENV_FILE}"
+    fi
     return 0
   fi
   if [[ "${DRY_RUN}" == "1" ]]; then
@@ -177,10 +191,11 @@ ensure_pi_env_file() {
     return 0
   fi
   mkdir -p "$(dirname "${ENV_FILE}")"
-  local pg_pass redis_pass sess_secret
+  local pg_pass redis_pass sess_secret jwt_secret
   pg_pass="$(gen_secret 24)"
   redis_pass="$(gen_secret 24)"
   sess_secret="$(gen_secret 32)"
+  jwt_secret="$(gen_secret 32)"
   cat > "${ENV_FILE}" <<EOF
 # Managed by Dilly Gaming deploy-pi.sh (chmod 600)
 POSTGRES_USER=dilly
@@ -190,7 +205,9 @@ REDIS_PASSWORD=${redis_pass}
 DATABASE_URL=postgres://dilly:${pg_pass}@127.0.0.1:5432/dillygaming
 REDIS_URL=redis://:${redis_pass}@127.0.0.1:6379
 DILLY_SESSION_SECRET=${sess_secret}
-DILLY_AUTH_JWT_SECRET=${sess_secret}
+DILLY_AUTH_JWT_SECRET=${jwt_secret}
+HUB_TRUST_PROXY=1
+DILLY_AUTH_TRUST_PROXY=true
 DILLYVERSE_SEED=DILLYVERSE-MP-01
 RANKED_TRUST_PROXY=1
 EOF
@@ -498,6 +515,18 @@ EOF
       run_cmd install -m 0755 -o root -g root "${sdir}/target/release/${bin}" "${BIN_DIR}/${bin}"
     fi
 
+    # Dilly Exchange keeps its market between restarts: in PostgreSQL when this Pi runs it,
+    # otherwise in a state file under /var/lib/dilly-gaming/dilly-exchange.
+    local extra_env=""
+    if [[ "${s}" == "dilly-exchange" ]]; then
+      local dx_store="file"
+      systemctl is-active --quiet postgresql 2>/dev/null && dx_store="postgres"
+      extra_env="Environment=DX_STATE_STORE=${dx_store}
+Environment=DX_STATE_FILE=/var/lib/dilly-gaming/dilly-exchange/state.dxsnap
+StateDirectory=dilly-gaming/dilly-exchange
+StateDirectoryMode=0700"
+    fi
+
     if [[ "${DRY_RUN}" != "1" ]]; then
       cat > "${unit_file}" <<EOF
 [Unit]
@@ -511,6 +540,7 @@ User=dilly
 Group=dilly
 EnvironmentFile=-${ENV_FILE}
 Environment=PORT=${port}
+${extra_env}
 ExecStart=${BIN_DIR}/${bin}
 Restart=always
 RestartSec=3
