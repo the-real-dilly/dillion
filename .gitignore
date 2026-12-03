@@ -13,3 +13,6 @@ rome-royale/server/target/
 dilly-auth/target/
 dilly-auth/data/
 dilly-admin-auth/target/
+
+# Generated secrets for docker compose (deploy/scripts/gen-env.sh)
+deploy/.env

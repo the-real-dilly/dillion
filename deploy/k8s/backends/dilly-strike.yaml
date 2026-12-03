@@ -70,6 +70,12 @@ spec:
                 secretKeyRef:
                   name: dilly-ha-secrets
                   key: DILLY_SESSION_SECRET
+            - name: DILLY_SESSION_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DILLY_SESSION_SECRET_PREVIOUS
+                  optional: true
             - name: RANKED_TRUST_PROXY
               value: "1"
           readinessProbe:

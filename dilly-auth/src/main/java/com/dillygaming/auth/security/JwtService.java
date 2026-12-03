@@ -24,15 +24,30 @@ public class JwtService {
         .encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
 
     private final byte[] secretBytes;
+    /** Previous signing secret, still accepted for verification during a rotation window (may be null). */
+    private final byte[] previousSecretBytes;
     private final long ttlSeconds;
     private final ObjectMapper mapper;
 
     public JwtService(
         @Value("${dilly.auth.jwt-secret}") String secret,
+        @Value("${dilly.auth.jwt-secret-previous:}") String previousSecret,
+        @Value("${dilly.auth.env:}") String env,
         @Value("${dilly.auth.token-ttl-seconds:604800}") long ttlSeconds,
         ObjectMapper mapper
     ) {
+        boolean dev = isDevEnv(env);
+        if (!dev && !strongSecret(secret)) {
+            throw new IllegalStateException(
+                "REFUSING TO START: DILLY_AUTH_JWT_SECRET must be at least 32 characters and not a placeholder. "
+                    + "Generate one with deploy/scripts/gen-env.sh, or set DILLY_ENV=dev for local testing.");
+        }
+        boolean hasPrev = previousSecret != null && !previousSecret.isBlank();
+        if (hasPrev && !dev && !strongSecret(previousSecret)) {
+            throw new IllegalStateException("REFUSING TO START: DILLY_AUTH_JWT_SECRET_PREVIOUS is too short or a placeholder.");
+        }
         this.secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+        this.previousSecretBytes = hasPrev ? previousSecret.trim().getBytes(StandardCharsets.UTF_8) : null;
         this.ttlSeconds = ttlSeconds;
         this.mapper = mapper;
     }
@@ -52,7 +67,7 @@ public class JwtService {
                 .withoutPadding()
                 .encodeToString(mapper.writeValueAsBytes(payload));
             String signingInput = HEADER_B64 + "." + payloadB64;
-            String sigB64 = hmacSha256(signingInput);
+            String sigB64 = hmacSha256(secretBytes, signingInput);
             return signingInput + "." + sigB64;
         } catch (Exception e) {
             throw new IllegalStateException("Failed to sign JWT", e);
@@ -66,9 +81,12 @@ public class JwtService {
         if (!HEADER_B64.equals(parts[0])) return null;
 
         String signingInput = parts[0] + "." + parts[1];
-        byte[] expected = hmacSha256(signingInput).getBytes(StandardCharsets.UTF_8);
         byte[] provided = parts[2].getBytes(StandardCharsets.UTF_8);
-        if (!MessageDigest.isEqual(expected, provided)) return null;
+        boolean ok = MessageDigest.isEqual(hmacSha256(secretBytes, signingInput).getBytes(StandardCharsets.UTF_8), provided);
+        if (!ok && previousSecretBytes != null) {
+            ok = MessageDigest.isEqual(hmacSha256(previousSecretBytes, signingInput).getBytes(StandardCharsets.UTF_8), provided);
+        }
+        if (!ok) return null;
 
         try {
             byte[] json = Base64.getUrlDecoder().decode(parts[1]);
@@ -90,10 +108,24 @@ public class JwtService {
         return ttlSeconds;
     }
 
-    private String hmacSha256(String input) {
+    static boolean isDevEnv(String env) {
+        String e = env == null ? "" : env.trim().toLowerCase();
+        return e.equals("dev") || e.equals("development") || e.equals("local") || e.equals("test");
+    }
+
+    static boolean strongSecret(String s) {
+        if (s == null || s.trim().length() < 32) return false;
+        String l = s.toLowerCase();
+        for (String p : new String[] {"change_me", "change-me", "changeme", "change-in-production", "dilly-dev-local", "dilly_dev_pass"}) {
+            if (l.contains(p)) return false;
+        }
+        return true;
+    }
+
+    private static String hmacSha256(byte[] key, String input) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secretBytes, "HmacSHA256"));
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
             byte[] raw = mac.doFinal(input.getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         } catch (Exception e) {

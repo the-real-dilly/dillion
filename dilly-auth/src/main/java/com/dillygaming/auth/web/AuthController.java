@@ -36,6 +36,7 @@ public class AuthController {
     private final AuthRateLimiter rateLimiter;
     private final GameCatalog gameCatalog;
     private final RedisBusService redisBus;
+    private final boolean trustProxy;
 
     public AuthController(
         UserAccountRepository userRepo,
@@ -45,8 +46,10 @@ public class AuthController {
         AuthSessionService sessionService,
         AuthRateLimiter rateLimiter,
         GameCatalog gameCatalog,
-        RedisBusService redisBus
+        RedisBusService redisBus,
+        @org.springframework.beans.factory.annotation.Value("${dilly.auth.trust-proxy:false}") boolean trustProxy
     ) {
+        this.trustProxy = trustProxy;
         this.userRepo = userRepo;
         this.saveRepo = saveRepo;
         this.sessionRepo = sessionRepo;
@@ -137,10 +140,16 @@ public class AuthController {
         }
         String username = req.username() == null ? "" : req.username().trim();
         String password = req.password() == null ? "" : req.password();
-        Optional<UserAccount> optUser = userRepo.findByUsernameLower(username.toLowerCase());
+        String userKey = username.toLowerCase();
+        if (rateLimiter.accountLocked(userKey)) {
+            return error(HttpStatus.TOO_MANY_REQUESTS, "Too many wrong passwords for this account — please wait 10 minutes.");
+        }
+        Optional<UserAccount> optUser = userRepo.findByUsernameLower(userKey);
         if (optUser.isEmpty() || !passwordEncoder.matches(password, optUser.get().getPasswordHash())) {
+            rateLimiter.recordFailure(userKey);
             return error(HttpStatus.UNAUTHORIZED, "Invalid username or password.");
         }
+        rateLimiter.clearFailures(userKey);
 
         UserAccount user = optUser.get();
         user.setLastLoginAt(Instant.now());
@@ -287,10 +296,18 @@ public class AuthController {
         return ResponseEntity.status(status).body(Map.of("ok", false, "error", message));
     }
 
+    /**
+     * Client IP for rate limiting. Only behind our own proxy (dilly.auth.trust-proxy=true) is
+     * X-Forwarded-For used, and then only its LAST entry: the one the proxy appended.
+     * Earlier entries are sent by the client and can be forged to dodge the limiter.
+     */
     private String clientIp(HttpServletRequest req) {
-        String xff = req.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) {
-            return xff.split(",")[0].trim();
+        if (trustProxy) {
+            String xff = req.getHeader("X-Forwarded-For");
+            if (xff != null && !xff.isBlank()) {
+                String[] parts = xff.split(",");
+                return parts[parts.length - 1].trim();
+            }
         }
         return req.getRemoteAddr();
     }

@@ -742,7 +742,16 @@ impl Ranked {
         let mut acc: Vec<u8> = Vec::with_capacity(MAX_FRAME);
         let Some(first) = read_text(&mut stream, &mut acc) else { return };
         let claims = match Json::parse(&first).filter(|v| v.str_of("type") == Some("hello")).and_then(|v| v.str_of("token").map(|s| s.to_string())) {
-            Some(tok) => verify_token(self.cfg.secret.as_ref().unwrap(), &tok, now_ms() / 1000),
+            Some(tok) => {
+                let now = now_ms() / 1000;
+                match verify_token(self.cfg.secret.as_ref().unwrap(), &tok, now) {
+                    // rotation window: tokens signed with the previous secret stay valid until they expire
+                    Err(crate::auth::AuthError::BadSignature) if self.cfg.secret_prev.is_some() => {
+                        verify_token(self.cfg.secret_prev.as_ref().unwrap(), &tok, now)
+                    }
+                    r => r,
+                }
+            }
             None => {
                 send_ws(&mut stream, &err_json("auth_required", "Send hello with your Dilly Online Hub session token first."));
                 return;

@@ -3,6 +3,8 @@
 //! Default Port: 8087 (ws://127.0.0.1:8087, GET /health, GET /api/market, GET /api/leaderboard)
 
 mod admin_auth;
+mod ha;
+mod persist;
 mod market;
 mod redis_bus;
 mod ws;
@@ -1490,6 +1492,253 @@ fn spawn_exchange_loop(ex_arc: Arc<Mutex<ExchangeState>>) {
     });
 }
 
+// ---------- Persistence (see persist.rs) ----------
+impl ExchangeState {
+    fn to_snapshot(&self) -> String {
+        use persist::Line;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let mut o = String::with_capacity(64 * 1024);
+        Line::new("DXSNAP").u(persist::VERSION as u64).u(now).end(&mut o);
+        Line::new("META")
+            .u(self.next_market_id as u64)
+            .u(self.next_press_id as u64)
+            .u(self.tick_sec)
+            .b(self.market_halted)
+            .f(self.volatility_scale)
+            .u(match self.last_press_bullish { None => 0, Some(false) => 1, Some(true) => 2 })
+            .u(self.next_press_countdown as u64)
+            .end(&mut o);
+        for st in &self.stocks {
+            Line::new("STOCK")
+                .s(&st.ticker).s(&st.name).s(&st.sector).s(&st.ceo).s(&st.ceo_avatar)
+                .u(st.world_rank as u64)
+                .f(st.shares_billion).f(st.dividend_yield)
+                .f(st.price).f(st.open_price).f(st.prev_price).f(st.base_price)
+                .f(st.volatility).f(st.momentum).f(st.volume_24h)
+                .b(st.halted)
+                .end(&mut o);
+            for c in &st.candles {
+                Line::new("CANDLE").s(&st.ticker).u(c.t).f(c.o).f(c.h).f(c.l).f(c.c).f(c.v).end(&mut o);
+            }
+        }
+        for v in &self.ventures {
+            let hist: Vec<String> = v.history.iter().map(|x| format!("{:?}", x)).collect();
+            Line::new("VENTURE")
+                .s(&v.id).s(&v.ticker).s(&v.player_name).s(&v.company_name).s(&v.suit)
+                .b(v.is_live_player)
+                .f(v.valuation_log).s(&v.valuation_display).s(&v.rps_display)
+                .u(v.prestige_count as u64)
+                .f(v.share_price).f(v.open_price)
+                .s(&hist.join(","))
+                .u(v.last_seen_tick)
+                .end(&mut o);
+        }
+        for p in &self.predictions {
+            let l = Line::new("PRED")
+                .u(p.id as u64).s(&p.category).s(&p.title).s(&p.subtitle)
+                .f(p.yes_price).f(p.volume_usd).u(p.remaining_sec as u64);
+            let l = match &p.rule {
+                PredictionRule::PriceAbove { ticker, target } => l.s("price_above").s(ticker).f(*target),
+                PredictionRule::NextPressBullish => l.s("next_press_bullish"),
+                PredictionRule::TitanOutperform { a, b, start_a, start_b } => {
+                    l.s("titan_outperform").s(a).s(b).f(*start_a).f(*start_b)
+                }
+                PredictionRule::TycoonVentureSurge { venture_id, start_price, target_pct } => {
+                    l.s("venture_surge").s(venture_id).f(*start_price).f(*target_pct)
+                }
+                PredictionRule::BigThreeGreen { start_sum } => l.s("big_three_green").f(*start_sum),
+                PredictionRule::ManualEvent => l.s("manual"),
+            };
+            l.end(&mut o);
+        }
+        for r in self.leaderboard.values() {
+            Line::new("LEADER").s(&r.name).f(r.net_worth).s(&r.rank_title).end(&mut o);
+        }
+        for t in &self.tape {
+            Line::new("TAPE").s(&t.ticker).s(&t.side).f(t.shares).f(t.price).s(&t.trader).end(&mut o);
+        }
+        Line::new("END").end(&mut o);
+        o
+    }
+
+    /// Restores a snapshot. Returns false (and changes nothing) if it is unreadable or truncated.
+    fn apply_snapshot(&mut self, body: &str) -> bool {
+        use persist::Fields;
+        let mut lines = body.lines();
+        let Some(first) = lines.next() else { return false };
+        let (k, mut f) = Fields::parse(first);
+        if k != "DXSNAP" || f.u() == 0 {
+            return false;
+        }
+        if !body.trim_end().ends_with("END") {
+            return false; // partial write: keep the fresh market instead
+        }
+        let mut stocks: Vec<Stock> = Vec::new();
+        let mut ventures: Vec<PlayerVenture> = Vec::new();
+        let mut predictions: Vec<PredictionMarket> = Vec::new();
+        let mut leaderboard: HashMap<String, LeaderRow> = HashMap::new();
+        let mut tape: Vec<TapePrint> = Vec::new();
+        let mut meta: Option<Fields> = None;
+        for line in lines {
+            let (kind, mut f) = Fields::parse(line);
+            match kind.as_str() {
+                "META" => meta = Some(f),
+                "STOCK" if f.len() >= 16 => {
+                    let ticker = f.s();
+                    // start from the built-in definition when there is one (keeps code-side fields)
+                    let mut st = self.stocks.iter().find(|s| s.ticker == ticker).cloned().unwrap_or_else(|| Stock {
+                        ticker: ticker.clone(),
+                        name: String::new(),
+                        sector: String::new(),
+                        ceo: String::new(),
+                        ceo_avatar: String::new(),
+                        world_rank: 0,
+                        shares_billion: 1.0,
+                        dividend_yield: 0.0,
+                        price: 100.0,
+                        open_price: 100.0,
+                        prev_price: 100.0,
+                        base_price: 100.0,
+                        volatility: 0.01,
+                        momentum: 0.0,
+                        volume_24h: 0.0,
+                        halted: false,
+                        candles: Vec::new(),
+                    });
+                    st.name = f.s();
+                    st.sector = f.s();
+                    st.ceo = f.s();
+                    st.ceo_avatar = f.s();
+                    st.world_rank = f.u().min(255) as u8;
+                    st.shares_billion = f.f();
+                    st.dividend_yield = f.f();
+                    st.price = f.f();
+                    st.open_price = f.f();
+                    st.prev_price = f.f();
+                    st.base_price = f.f();
+                    st.volatility = f.f();
+                    st.momentum = f.f();
+                    st.volume_24h = f.f();
+                    st.halted = f.b();
+                    st.candles.clear();
+                    if st.price > 0.0 {
+                        stocks.push(st);
+                    }
+                }
+                "CANDLE" => {
+                    let ticker = f.s();
+                    if let Some(st) = stocks.iter_mut().find(|s| s.ticker == ticker) {
+                        st.candles.push(market::Candle { t: f.u(), o: f.f(), h: f.f(), l: f.f(), c: f.f(), v: f.f() });
+                    }
+                }
+                "VENTURE" => {
+                    let id = f.s();
+                    let ticker = f.s();
+                    let player_name = f.s();
+                    let company_name = f.s();
+                    let suit = f.s();
+                    let is_live_player = f.b();
+                    let valuation_log = f.f();
+                    let valuation_display = f.s();
+                    let rps_display = f.s();
+                    let prestige_count = f.u() as u32;
+                    let share_price = f.f();
+                    let open_price = f.f();
+                    let history = f.s().split(',').filter_map(|x| x.parse::<f64>().ok()).collect();
+                    let last_seen_tick = f.u();
+                    ventures.push(PlayerVenture {
+                        id, ticker, player_name, company_name, suit, is_live_player, valuation_log,
+                        valuation_display, rps_display, prestige_count, share_price, open_price, history,
+                        last_seen_tick,
+                    });
+                }
+                "PRED" => {
+                    let id = f.u() as u32;
+                    let category = f.s();
+                    let title = f.s();
+                    let subtitle = f.s();
+                    let yes_price = f.f().clamp(0.05, 0.95);
+                    let volume_usd = f.f();
+                    let remaining_sec = f.u() as u32;
+                    let rule = match f.s().as_str() {
+                        "price_above" => PredictionRule::PriceAbove { ticker: f.s(), target: f.f() },
+                        "next_press_bullish" => PredictionRule::NextPressBullish,
+                        "titan_outperform" => PredictionRule::TitanOutperform { a: f.s(), b: f.s(), start_a: f.f(), start_b: f.f() },
+                        "venture_surge" => PredictionRule::TycoonVentureSurge { venture_id: f.s(), start_price: f.f(), target_pct: f.f() },
+                        "big_three_green" => PredictionRule::BigThreeGreen { start_sum: f.f() },
+                        "manual" => PredictionRule::ManualEvent,
+                        _ => continue,
+                    };
+                    predictions.push(PredictionMarket { id, category, title, subtitle, yes_price, volume_usd, remaining_sec, rule });
+                }
+                "LEADER" => {
+                    let name = f.s();
+                    let net_worth = f.f();
+                    let rank_title = f.s();
+                    leaderboard.insert(name.clone(), LeaderRow { name, net_worth, rank_title });
+                }
+                "TAPE" => tape.push(TapePrint { ticker: f.s(), side: f.s(), shares: f.f(), price: f.f(), trader: f.s() }),
+                _ => {}
+            }
+        }
+        if stocks.is_empty() {
+            return false;
+        }
+        if let Some(mut m) = meta {
+            self.next_market_id = (m.u() as u32).max(101);
+            self.next_press_id = (m.u() as u32).max(1);
+            self.tick_sec = m.u();
+            self.market_halted = m.b();
+            self.volatility_scale = m.f().clamp(0.05, 10.0);
+            self.last_press_bullish = match m.u() { 1 => Some(false), 2 => Some(true), _ => None };
+            self.next_press_countdown = m.u() as u32;
+        }
+        let max_pred = predictions.iter().map(|p| p.id).max().unwrap_or(0);
+        self.next_market_id = self.next_market_id.max(max_pred + 1);
+        self.stocks = stocks;
+        self.ventures = ventures;
+        self.predictions = predictions;
+        self.leaderboard = leaderboard;
+        self.tape = tape;
+        self.active_press = None;
+        self.ensure_prediction_markets();
+        true
+    }
+}
+
+/// `synced` is false when the saved state could not be read at start (store unreachable):
+/// keep retrying the read, apply it if found, and only then begin saving, so a temporarily
+/// unreachable database never gets overwritten by a fresh market.
+fn spawn_persistence(ex_arc: Arc<Mutex<ExchangeState>>, store: persist::Store, mut synced: bool) {
+    let every = persist::save_interval_secs();
+    thread::spawn(move || {
+        let mut last_err = String::new();
+        loop {
+            thread::sleep(Duration::from_secs(every));
+            if !synced {
+                match store.load() {
+                    Ok(Some(body)) => {
+                        let ok = ex_arc.lock().unwrap().apply_snapshot(&body);
+                        println!("[DX persist] store reachable again; {} saved market", if ok { "restored" } else { "could not read" });
+                        synced = true;
+                    }
+                    Ok(None) => synced = true,
+                    Err(_) => continue,
+                }
+            }
+            let body = ex_arc.lock().unwrap().to_snapshot(); // serialize under the lock, write outside it
+            match store.save(&body) {
+                Ok(()) => last_err.clear(),
+                Err(e) if e != last_err => {
+                    eprintln!("[DX persist] save failed: {}", e);
+                    last_err = e;
+                }
+                Err(_) => {}
+            }
+        }
+    });
+}
+
 fn main() {
     let port = std::env::args()
         .nth(1)
@@ -1504,8 +1753,38 @@ fn main() {
         port
     );
 
-    let ex = Arc::new(Mutex::new(ExchangeState::new()));
+    let ha_ctx = ha::HaContext::from_env("dilly-exchange");
+    if let Ok(s) = std::env::var("DX_ADMIN_SHARED_SECRET") {
+        if !s.trim().is_empty() && !ha::dev_mode() && (s.trim().len() < 32 || ha::looks_like_placeholder(&s)) {
+            eprintln!("[dilly-exchange] REFUSING TO START: DX_ADMIN_SHARED_SECRET must be at least 32 characters and not a placeholder (deploy/scripts/gen-env.sh), or set DILLY_ENV=dev.");
+            std::process::exit(78);
+        }
+    }
+    let store = persist::Store::from_env(&ha_ctx);
+    let mut state = ExchangeState::new();
+    let mut synced = true;
+    match store.load() {
+        Ok(Some(body)) => {
+            if state.apply_snapshot(&body) {
+                println!(
+                    "[DX persist] restored {} stocks, {} ventures, {} DillyCast markets, {} leaderboard rows from {}",
+                    state.stocks.len(), state.ventures.len(), state.predictions.len(), state.leaderboard.len(), store.describe()
+                );
+            } else {
+                eprintln!("[DX persist] saved state in {} was unreadable; starting a fresh market", store.describe());
+            }
+        }
+        Ok(None) => println!("[DX persist] state store: {} (nothing saved yet)", store.describe()),
+        Err(e) => {
+            synced = false;
+            eprintln!("[DX persist] could not read {} ({}); trading on a fresh market, saving paused until it is reachable", store.describe(), e);
+        }
+    }
+    let ex = Arc::new(Mutex::new(state));
     spawn_exchange_loop(Arc::clone(&ex));
+    if store.enabled() {
+        spawn_persistence(Arc::clone(&ex), store, synced);
+    }
 
     let bus = redis_bus::init_global("dilly-exchange", "Dilly Exchange (DX)", port, true);
     {
@@ -1577,6 +1856,50 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn strip_header(s: &str) -> String {
+        s.lines().skip(1).collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn snapshot_roundtrip_restores_market() {
+        let mut a = ExchangeState::new();
+        for _ in 0..40 {
+            a.step_one_second();
+        }
+        a.market_halted = true;
+        a.volatility_scale = 1.75;
+        a.leaderboard.insert(
+            "Pickle\tTrader".into(),
+            LeaderRow { name: "Pickle\tTrader".into(), net_worth: 1_234_567.891, rank_title: "Brine \"Baron\"".into() },
+        );
+        if let Some(st) = a.stocks.first_mut() {
+            st.price = 123.456789012345;
+        }
+        let snap = a.to_snapshot();
+        assert!(snap.ends_with("END\n"));
+
+        let mut b = ExchangeState::new();
+        assert!(b.apply_snapshot(&snap), "snapshot should load");
+        assert_eq!(strip_header(&b.to_snapshot()), strip_header(&snap), "restored state re-serializes identically");
+        assert!(b.market_halted);
+        assert_eq!(b.stocks[0].price, 123.456789012345);
+        assert_eq!(b.leaderboard["Pickle\tTrader"].rank_title, "Brine \"Baron\"");
+        assert_eq!(b.stocks[0].candles.len(), a.stocks[0].candles.len());
+    }
+
+    #[test]
+    fn truncated_or_garbage_snapshot_is_ignored() {
+        let a = ExchangeState::new();
+        let snap = a.to_snapshot();
+        let cut = &snap[..snap.len() / 2];
+        let mut b = ExchangeState::new();
+        let before = strip_header(&b.to_snapshot());
+        assert!(!b.apply_snapshot(cut));
+        assert!(!b.apply_snapshot("hello world"));
+        assert_eq!(strip_header(&b.to_snapshot()), before, "failed loads leave the market untouched");
+    }
+
 
     #[test]
     fn big_three_dilly_companies_lead_the_world() {
