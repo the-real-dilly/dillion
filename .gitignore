@@ -17,3 +17,5 @@ dilly-admin-auth/target/
 
 # Generated secrets for docker compose (deploy/scripts/gen-env.sh)
 deploy/.env
+__pycache__/
+*.pyc
