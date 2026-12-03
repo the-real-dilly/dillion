@@ -221,3 +221,49 @@ sudo ./deploy/scripts/restore-postgres.sh /var/backups/dilly-gaming/postgres/dil
 - **Off-site copy:** a backup on the same SD card dies with it. Install `rclone`, configure a remote (for example Cloudflare R2 or Backblaze B2), and put `BACKUP_RCLONE_REMOTE=r2:dilly-backups/postgres` in `/etc/dilly-gaming/backup.env` (or export it before a manual run). Each new backup is copied there.
 - **Kubernetes:** `deploy-k8s.sh` installs the `postgres-backup` CronJob (`deploy/k8s/postgres-backup.yaml`, 04:17 UTC, 10 Gi PVC, 14 days). Run one now with `kubectl -n dilly-gaming create job --from=cronjob/postgres-backup pg-backup-manual`. Restore with `restore-postgres.sh --mode k8s <file>` after copying the dump out (`kubectl cp`), and scale the game Deployments to 0 first.
 - **Test a restore** every few months on a spare machine: a backup you have never restored is not a backup yet.
+
+## 10. Shared Rust code (`dilly-core`)
+
+All seven Rust servers use one std-only crate, `dilly-core/` at the repository root, for the
+code they used to copy between them: reading a complete HTTP request (`http`), the WebSocket
+handshake and frames (`ws`), JSON field helpers (`json`), the Redis/PostgreSQL clients and
+startup checks (`ha`) and the Redis bus (`redis_bus`). Fix a bug there once and every server
+gets it on its next build. There are still no outside libraries.
+
+- Native builds (`cargo build` in `<game>/server`, `deploy-pi.sh`) find it via `path = "../../dilly-core"`.
+- Docker builds now use the **repository root** as build context:
+  `docker build -f dilly-hub/server/Dockerfile .` (compose and `deploy-k8s.sh` already do this).
+  The root `.dockerignore` sends only `dilly-core/` and the `*/server/` sources.
+
+## 11. Tests behind a packet-splitting proxy
+
+```bash
+python3 tests/backend/proxy_test.py --build     # all servers, plus Dilly ID if its jar is built
+python3 tests/backend/proxy_test.py --only dilly-hub,dilly-strike
+```
+
+Starts the real server binaries, each behind a proxy that hands every request over in tiny,
+delayed pieces (and holds the body back after the headers), like Cloudflare + the ingress do.
+It checks health, WebSocket handshakes, hub sign-in (right account, wrong PIN, missing fields),
+the hub token on Dilly Strike ranked, and Dilly ID register/sign-in. The **Backend tests**
+GitHub workflow runs it plus every `cargo test` and the Java tests on each push that touches
+a server.
+
+## 12. Sign-in monitor
+
+`deploy/scripts/signin_monitor.py` signs in for real every few minutes through the public URL:
+health of every server, hub sign-in, the hub token on ranked, and Dilly ID sign-in. It alerts
+a Discord / Slack / ntfy webhook when something breaks and again when it recovers.
+
+```bash
+# once: create the Dilly ID monitor account (any password you like)
+MONITOR_DILLYID_PASSWORD='...' python3 deploy/scripts/signin_monitor.py --register
+# Raspberry Pi / Linux: every 5 minutes (writes /etc/dilly-gaming/monitor.env to fill in)
+sudo python3 deploy/scripts/signin_monitor.py --install-timer
+sudo bash -c 'set -a; . /etc/dilly-gaming/monitor.env; python3 /opt/dilly-gaming/bin/signin_monitor.py --test-alert'
+```
+
+From outside your network, the **Sign-in monitor** GitHub workflow runs it every 10 minutes.
+Add the repository secrets `MONITOR_HUB_PIN`, `MONITOR_DILLYID_PASSWORD` and (optionally)
+`MONITOR_ALERT_WEBHOOK`; until then it only runs the health checks. The monitor's hub
+callsign `DillyMonitor` is kept off the hub leaderboard (add more with `HUB_HIDDEN_CALLSIGNS`).

@@ -4,12 +4,13 @@
    Run: cargo run --release --manifest-path dilly-gone-mad/server/Cargo.toml
    ========================================================================== */
 
-mod ha;
-mod redis_bus;
+use dilly_core::ha;
+use dilly_core::redis_bus;
 
 use ha::{pg_escape, HaContext};
 use std::collections::HashMap;
 use std::env;
+use dilly_core::ws::compute_ws_accept;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -140,23 +141,11 @@ fn main() {
 
 fn handle_client(mut stream: TcpStream, state: Arc<Mutex<WorldState>>, ha_ctx: HaContext) {
     let _ = stream.set_nodelay(true);
-    // Read until the blank line that ends the headers: behind a proxy the handshake can
-    // arrive in several packets, and a partial read lost the Sec-WebSocket-Key.
-    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
-    let mut buf = [0u8; 8192];
-    let mut n = 0;
-    loop {
-        match stream.read(&mut buf[n..]) {
-            Ok(0) | Err(_) if n == 0 => return,
-            Ok(0) | Err(_) => break,
-            Ok(m) => n += m,
-        }
-        if buf[..n].windows(4).any(|w| w == b"\r\n\r\n") || n == buf.len() {
-            break;
-        }
-    }
-    let _ = stream.set_read_timeout(None);
-    let req = String::from_utf8_lossy(&buf[..n]);
+    // Whole request even when the proxy splits it into several packets (dilly_core::http).
+    let req = match dilly_core::http::read_request_string(&mut stream) {
+        Some(r) => r,
+        None => return,
+    };
 
     let ws_key = req.lines().find_map(|line| {
         if line.to_ascii_lowercase().starts_with("sec-websocket-key:") {
@@ -446,55 +435,3 @@ fn escape_json(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-fn compute_ws_accept(key: &str) -> String {
-    let concat = format!("{}258EAFA5-E914-47DA-95CA-C5AB0DC85B11", key);
-    base64_encode(&sha1(concat.as_bytes()))
-}
-
-fn sha1(data: &[u8]) -> [u8; 20] {
-    let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
-    let bit_len = (data.len() as u64) * 8;
-    let mut msg = data.to_vec();
-    msg.push(0x80);
-    while msg.len() % 64 != 56 { msg.push(0); }
-    msg.extend_from_slice(&bit_len.to_be_bytes());
-    for chunk in msg.chunks_exact(64) {
-        let mut w = [0u32; 80];
-        for i in 0..16 { w[i] = u32::from_be_bytes([chunk[i * 4], chunk[i * 4 + 1], chunk[i * 4 + 2], chunk[i * 4 + 3]]); }
-        for i in 16..80 { w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1); }
-        let (mut a, mut b, mut c, mut d, mut e) = (h[0], h[1], h[2], h[3], h[4]);
-        for i in 0..80 {
-            let (f, k) = match i {
-                0..=19 => ((b & c) | ((!b) & d), 0x5A827999u32),
-                20..=39 => (b ^ c ^ d, 0x6ED9EBA1u32),
-                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDCu32),
-                _ => (b ^ c ^ d, 0xCA62C1D6u32),
-            };
-            let temp = a.rotate_left(5).wrapping_add(f).wrapping_add(e).wrapping_add(k).wrapping_add(w[i]);
-            e = d; d = c; c = b.rotate_left(30); b = a; a = temp;
-        }
-        h[0] = h[0].wrapping_add(a); h[1] = h[1].wrapping_add(b); h[2] = h[2].wrapping_add(c);
-        h[3] = h[3].wrapping_add(d); h[4] = h[4].wrapping_add(e);
-    }
-    let mut out = [0u8; 20];
-    for (i, v) in h.iter().enumerate() { out[i * 4..i * 4 + 4].copy_from_slice(&v.to_be_bytes()); }
-    out
-}
-
-fn base64_encode(input: &[u8]) -> String {
-    const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    let mut i = 0;
-    while i < input.len() {
-        let b0 = input[i] as u32;
-        let b1 = if i + 1 < input.len() { input[i + 1] as u32 } else { 0 };
-        let b2 = if i + 2 < input.len() { input[i + 2] as u32 } else { 0 };
-        let n = (b0 << 16) | (b1 << 8) | b2;
-        out.push(T[((n >> 18) & 63) as usize] as char);
-        out.push(T[((n >> 12) & 63) as usize] as char);
-        out.push(if i + 1 < input.len() { T[((n >> 6) & 63) as usize] as char } else { '=' });
-        out.push(if i + 2 < input.len() { T[(n & 63) as usize] as char } else { '=' });
-        i += 3;
-    }
-    out
-}

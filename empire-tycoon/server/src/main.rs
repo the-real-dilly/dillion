@@ -4,7 +4,7 @@
 //! Exchange with real-time player price impact, Co-op Mega-Projects, Timed Capitalist
 //! Sprints, Player Cash Gifts, Room-Wide EP Bull Market Boosts, and Live Leaderboards.
 
-mod redis_bus;
+use dilly_core::redis_bus;
 mod ws;
 
 use std::collections::HashMap;
@@ -389,12 +389,11 @@ fn send_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &st
 
 fn handle_client(mut stream: TcpStream, hub_arc: Arc<Mutex<Hub>>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let mut header_buf = [0u8; 4096];
-    let n = match stream.read(&mut header_buf) {
-        Ok(n) if n > 0 => n,
-        _ => return,
+    // Whole request even when the proxy splits it into several packets (dilly_core::http).
+    let req = match dilly_core::http::read_request_string(&mut stream) {
+        Some(r) => r,
+        None => return,
     };
-    let req = String::from_utf8_lossy(&header_buf[..n]);
     let first_line = req.lines().next().unwrap_or("");
 
     // HTTP Health & Leaderboard endpoints

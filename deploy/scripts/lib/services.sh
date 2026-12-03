@@ -61,6 +61,15 @@ svc_dir() {
   esac
 }
 
+# Docker build context. Rust servers build from the repository root so they can use the
+# shared dilly-core crate (their Dockerfile is <dir>/Dockerfile); Java services build in their dir.
+svc_build_context() {
+  case "$1" in
+    dilly-auth|dilly-admin-auth) echo "$(svc_dir "$1")" ;;
+    *) echo "." ;;
+  esac
+}
+
 svc_port() {
   case "$1" in
     dillyverse)       echo "8080" ;;

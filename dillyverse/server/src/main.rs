@@ -5,13 +5,14 @@
    Run: cargo run --release -- [port] [seed]
    ========================================================================== */
 
-mod ha;
-mod redis_bus;
+use dilly_core::ha;
+use dilly_core::redis_bus;
 
 use ha::{pg_escape, HaContext};
 use std::collections::HashMap;
 use std::env;
 use std::fs;
+use dilly_core::ws::compute_ws_accept;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -185,12 +186,11 @@ fn main() {
 
 fn handle_connection(mut stream: TcpStream, state: Arc<Mutex<ServerState>>) {
     let _ = stream.set_nodelay(true);
-    let mut header_buf = [0u8; 4096];
-    let n = match stream.read(&mut header_buf) {
-        Ok(n) if n > 0 => n,
-        _ => return,
+    // Whole request even when the proxy splits it into several packets (dilly_core::http).
+    let req = match dilly_core::http::read_request_string(&mut stream) {
+        Some(r) => r,
+        None => return,
     };
-    let req = String::from_utf8_lossy(&header_buf[..n]);
 
     // Extract Sec-WebSocket-Key
     let ws_key = req.lines().find_map(|line| {
@@ -552,101 +552,6 @@ fn try_decode_frame(buf: &mut Vec<u8>) -> Option<(u8, Vec<u8>)> {
 }
 
 /* ---------- Pure-Rust SHA-1 + Base64 for Sec-WebSocket-Accept ---------- */
-
-fn compute_ws_accept(key: &str) -> String {
-    let mut input = key.as_bytes().to_vec();
-    input.extend_from_slice(b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
-    let digest = sha1(&input);
-    base64_encode(&digest)
-}
-
-fn sha1(data: &[u8]) -> [u8; 20] {
-    let mut h0: u32 = 0x67452301;
-    let mut h1: u32 = 0xEFCDAB89;
-    let mut h2: u32 = 0x98BADCFE;
-    let mut h3: u32 = 0x10325476;
-    let mut h4: u32 = 0xC3D2E1F0;
-
-    let bit_len = (data.len() as u64) * 8;
-    let mut msg = data.to_vec();
-    msg.push(0x80);
-    while (msg.len() % 64) != 56 {
-        msg.push(0);
-    }
-    msg.extend_from_slice(&bit_len.to_be_bytes());
-
-    for chunk in msg.chunks_exact(64) {
-        let mut w = [0u32; 80];
-        for i in 0..16 {
-            w[i] = u32::from_be_bytes([
-                chunk[i * 4],
-                chunk[i * 4 + 1],
-                chunk[i * 4 + 2],
-                chunk[i * 4 + 3],
-            ]);
-        }
-        for i in 16..80 {
-            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
-        }
-
-        let (mut a, mut b, mut c, mut d, mut e) = (h0, h1, h2, h3, h4);
-        for (i, &wi) in w.iter().enumerate() {
-            let (f, k) = match i {
-                0..=19 => ((b & c) | ((!b) & d), 0x5A827999u32),
-                20..=39 => (b ^ c ^ d, 0x6ED9EBA1u32),
-                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDCu32),
-                _ => (b ^ c ^ d, 0xCA62C1D6u32),
-            };
-            let temp = a
-                .rotate_left(5)
-                .wrapping_add(f)
-                .wrapping_add(e)
-                .wrapping_add(k)
-                .wrapping_add(wi);
-            e = d;
-            d = c;
-            c = b.rotate_left(30);
-            b = a;
-            a = temp;
-        }
-
-        h0 = h0.wrapping_add(a);
-        h1 = h1.wrapping_add(b);
-        h2 = h2.wrapping_add(c);
-        h3 = h3.wrapping_add(d);
-        h4 = h4.wrapping_add(e);
-    }
-
-    let mut out = [0u8; 20];
-    for (i, h) in [h0, h1, h2, h3, h4].iter().enumerate() {
-        out[i * 4..i * 4 + 4].copy_from_slice(&h.to_be_bytes());
-    }
-    out
-}
-
-fn base64_encode(input: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    for chunk in input.chunks(3) {
-        let b0 = chunk[0] as u32;
-        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
-        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
-        let triple = (b0 << 16) | (b1 << 8) | b2;
-        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
-        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
-        out.push(if chunk.len() > 1 {
-            TABLE[((triple >> 6) & 0x3f) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            TABLE[(triple & 0x3f) as usize] as char
-        } else {
-            '='
-        });
-    }
-    out
-}
 
 /* ---------- Lightweight JSON Helpers & World Persistence ---------- */
 

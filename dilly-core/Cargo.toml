@@ -1,0 +1,8 @@
+[package]
+name = "dilly-core"
+version = "0.1.0"
+edition = "2021"
+description = "Shared, std-only building blocks for the Dilly Cloud Rust servers: HTTP request reading, WebSocket, JSON helpers, Redis bus and HA (Redis/PostgreSQL) clients."
+publish = false
+
+[dependencies]

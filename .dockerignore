@@ -1,0 +1,9 @@
+# Docker builds of the Rust game servers use the repository root as context (so they can
+# reach the shared dilly-core crate). Send only the Rust sources, never the website, assets,
+# build output or secrets.
+*
+!dilly-core/
+!*/server/
+**/target/
+**/node_modules/
+**/.env

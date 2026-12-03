@@ -1,0 +1,102 @@
+name: Backend tests
+# Runs on every push and pull request that touches a Dilly Cloud server:
+#   1. cargo test for the shared dilly-core crate and every Rust game server
+#   2. the Java tests of Dilly ID (dilly-auth) and the admin sign-in (dilly-admin-auth)
+#   3. tests/backend/proxy_test.py: all servers behind a proxy that splits every request
+#      into small, delayed pieces (how Cloudflare + the ingress deliver them in production)
+on:
+  push:
+    paths:
+      - "dilly-core/**"
+      - "*/server/**"
+      - "dilly-auth/**"
+      - "dilly-admin-auth/**"
+      - "tests/backend/**"
+      - ".github/workflows/backend-tests.yml"
+  pull_request:
+    paths:
+      - "dilly-core/**"
+      - "*/server/**"
+      - "dilly-auth/**"
+      - "dilly-admin-auth/**"
+      - "tests/backend/**"
+      - ".github/workflows/backend-tests.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  DILLY_ENV: dev
+
+jobs:
+  rust:
+    name: cargo test (${{ matrix.crate }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        crate:
+          - dilly-core
+          - dillyverse/server
+          - dilly-strike/server
+          - dilly-gone-mad/server
+          - dilly-hub/server
+          - rome-royale/server
+          - empire-tycoon/server
+          - dilly-exchange/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ${{ matrix.crate }}/target
+          key: cargo-${{ matrix.crate }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.crate), 'dilly-core/src/**') }}
+          restore-keys: cargo-${{ matrix.crate }}-
+      - name: cargo test
+        working-directory: ${{ matrix.crate }}
+        run: cargo test --quiet
+
+  java:
+    name: mvn test (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [dilly-auth, dilly-admin-auth]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: mvn test
+        working-directory: ${{ matrix.project }}
+        run: mvn -B -q test
+
+  proxy:
+    name: servers behind a packet-splitting proxy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            */server/target
+          key: cargo-release-${{ hashFiles('*/server/Cargo.lock', 'dilly-core/src/**', '*/server/src/**') }}
+          restore-keys: cargo-release-
+      - name: Build Dilly ID
+        working-directory: dilly-auth
+        run: mvn -B -q -DskipTests package
+      - name: Proxy tests
+        run: python3 tests/backend/proxy_test.py --build --require-auth

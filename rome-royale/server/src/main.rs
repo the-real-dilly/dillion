@@ -9,7 +9,7 @@
 //! Run: cargo run --release --manifest-path rome-royale/server/Cargo.toml -- [port]
 
 mod cards;
-mod redis_bus;
+use dilly_core::redis_bus;
 mod sim;
 mod ws;
 
@@ -570,12 +570,11 @@ fn forfeit_client(hub: &mut HubState, cid: u64) {
 
 fn handle_client(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
     let _ = stream.set_nodelay(true);
-    let mut header_buf = [0u8; 4096];
-    let n = match stream.read(&mut header_buf) {
-        Ok(n) if n > 0 => n,
-        _ => return,
+    // Whole request even when the proxy splits it into several packets (dilly_core::http).
+    let req = match dilly_core::http::read_request_string(&mut stream) {
+        Some(r) => r,
+        None => return,
     };
-    let req = String::from_utf8_lossy(&header_buf[..n]);
 
     // Check for HTTP health / leaderboard endpoints
     let first_line = req.lines().next().unwrap_or("");

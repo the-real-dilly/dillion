@@ -150,10 +150,11 @@ need_cmd kubectl
 build_images() {
   [[ "${DO_BUILD}" -eq 1 ]] || return 0
   need_cmd docker
-  local s bin sdir img
+  local s bin sdir ctx img
   for s in "${RESOLVED_SERVICES[@]}"; do
     bin="$(svc_binary "$s")"
     sdir="${ROOT_DIR}/$(svc_dir "$s")"
+    ctx="${ROOT_DIR}/$(svc_build_context "$s")"
     img="${REGISTRY}/${bin}:${IMAGE_TAG}"
 
     if [[ "${DO_PUSH}" -eq 1 ]]; then
@@ -162,10 +163,10 @@ build_images() {
         --platform "${PLATFORMS}" \
         -t "${img}" \
         --push \
-        "${sdir}"
+        -f "${sdir}/Dockerfile" "${ctx}"
     elif [[ "${K3S_IMPORT}" -eq 1 ]]; then
       step "Building local image & importing directly into K3s containerd: ${img}"
-      run_cmd docker build -t "${img}" "${sdir}"
+      run_cmd docker build -t "${img}" -f "${sdir}/Dockerfile" "${ctx}"
       if [[ "${DRY_RUN}" == "1" ]]; then
         info "[DRY-RUN] Would pipe: docker save ${img} | sudo k3s ctr images import -"
       else
@@ -174,7 +175,7 @@ build_images() {
       fi
     else
       step "Building local image: ${img}"
-      run_cmd docker build -t "${img}" "${sdir}"
+      run_cmd docker build -t "${img}" -f "${sdir}/Dockerfile" "${ctx}"
     fi
   done
 }

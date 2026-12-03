@@ -3,10 +3,10 @@
 //! Default Port: 8087 (ws://127.0.0.1:8087, GET /health, GET /api/market, GET /api/leaderboard)
 
 mod admin_auth;
-mod ha;
+use dilly_core::ha;
 mod persist;
 mod market;
-mod redis_bus;
+use dilly_core::redis_bus;
 mod ws;
 
 use admin_auth::verify_admin_hmac;
@@ -1079,24 +1079,12 @@ fn send_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &st
 }
 
 fn read_http_request(stream: &mut TcpStream) -> Option<(String, String, HashMap<String, String>, String)> {
-    let mut raw = Vec::with_capacity(4096);
-    let mut chunk = [0u8; 4096];
-    let mut header_end = None;
-
-    while header_end.is_none() && raw.len() < 32 * 1024 {
-        match stream.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => {
-                raw.extend_from_slice(&chunk[..n]);
-                if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
-                    header_end = Some(pos + 4);
-                }
-            }
-            Err(_) => return None,
-        }
-    }
-    let hdr_end = header_end?;
-    let header_str = String::from_utf8_lossy(&raw[..hdr_end]).to_string();
+    // Shared reader (dilly_core::http): headers + Content-Length body, packet splits handled.
+    let raw = dilly_core::http::read_request_string(stream)?;
+    let (header_str, body) = match raw.split_once("\r\n\r\n") {
+        Some((h, b)) => (format!("{}\r\n\r\n", h), b.to_string()),
+        None => return None,
+    };
     let mut lines = header_str.lines();
     let first_line = lines.next()?.to_string();
     let mut headers = HashMap::new();
@@ -1105,21 +1093,6 @@ fn read_http_request(stream: &mut TcpStream) -> Option<(String, String, HashMap<
             headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
         }
     }
-    let content_len = headers
-        .get("content-length")
-        .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(0)
-        .min(128 * 1024);
-
-    while raw.len() < hdr_end + content_len {
-        match stream.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => raw.extend_from_slice(&chunk[..n]),
-            Err(_) => break,
-        }
-    }
-    let body_end = (hdr_end + content_len).min(raw.len());
-    let body = String::from_utf8_lossy(&raw[hdr_end..body_end]).to_string();
     Some((first_line, header_str, headers, body))
 }
 

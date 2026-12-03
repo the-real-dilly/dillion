@@ -4,15 +4,15 @@
    Port: 8083 | Ingress: https://apibuild.dillonmay.com/api
    ========================================================================== */
 
-mod ha;
+use dilly_core::ha;
 mod login_guard;
-mod redis_bus;
+use dilly_core::redis_bus;
 mod session;
 
 use ha::{pg_escape, HaContext};
 use std::collections::HashMap;
 use std::env;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -312,7 +312,8 @@ fn main() {
 fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
     let peer = stream.peer_addr().ok();
     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(4)));
-    let raw = match read_http_request(&mut stream) {
+    // Whole request (headers + Content-Length body): see dilly_core::http.
+    let raw = match dilly_core::http::read_request(&mut stream) {
         Some(r) => r,
         None => return,
     };
@@ -463,7 +464,7 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
 
         ("GET", "/api/leaderboard") => {
             let g = state.lock().unwrap();
-            let mut list: Vec<&Account> = g.accounts.values().collect();
+            let mut list: Vec<&Account> = g.accounts.values().filter(|a| !hidden_callsign(&a.callsign)).collect();
             list.sort_by(|a, b| b.xp.cmp(&a.xp));
             let rows: Vec<String> = list.into_iter().take(20).map(account_json).collect();
             send_json(&mut stream, 200, &format!("{{\"players\":[{}]}}", rows.join(",")));
@@ -636,54 +637,6 @@ fn gen_room_code() -> String {
     out
 }
 
-/// Reads one whole HTTP/1.1 request: headers until the blank line, then exactly
-/// Content-Length body bytes (capped). A single `read()` is not enough behind a proxy,
-/// where headers and body often arrive in separate packets; answering before the body
-/// was read made us drop it and close a socket with unread data, which the ingress
-/// reports to the browser as a server error.
-const MAX_HEADER_BYTES: usize = 16 * 1024;
-const MAX_BODY_BYTES: usize = 64 * 1024;
-
-fn read_http_request<R: Read>(stream: &mut R) -> Option<Vec<u8>> {
-    let mut data: Vec<u8> = Vec::with_capacity(2048);
-    let mut chunk = [0u8; 8192];
-    let header_end = loop {
-        if let Some(i) = find_subslice(&data, b"\r\n\r\n") {
-            break i + 4;
-        }
-        if data.len() > MAX_HEADER_BYTES {
-            return None;
-        }
-        match stream.read(&mut chunk) {
-            Ok(0) => {
-                // Peer closed early: serve what we have if it at least has a request line.
-                return if data.is_empty() { None } else { Some(data) };
-            }
-            Ok(n) => data.extend_from_slice(&chunk[..n]),
-            Err(_) => return if data.is_empty() { None } else { Some(data) },
-        }
-    };
-    let head = String::from_utf8_lossy(&data[..header_end]).to_ascii_lowercase();
-    let content_length = head
-        .lines()
-        .find_map(|l| l.strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0)))
-        .unwrap_or(0)
-        .min(MAX_BODY_BYTES);
-    let want = header_end + content_length;
-    while data.len() < want {
-        match stream.read(&mut chunk) {
-            Ok(0) | Err(_) => break,
-            Ok(n) => data.extend_from_slice(&chunk[..n]),
-        }
-    }
-    data.truncate(want.max(header_end));
-    Some(data)
-}
-
-fn find_subslice(h: &[u8], n: &[u8]) -> Option<usize> {
-    h.windows(n.len()).position(|w| w == n)
-}
-
 fn json_str(raw: &str, key: &str) -> Option<String> {
     let pat = format!("\"{}\"", key);
     let idx = raw.find(&pat)?;
@@ -712,55 +665,25 @@ fn json_num(raw: &str, key: &str) -> Option<f64> {
     val[..end].parse().ok()
 }
 
+/// Accounts kept off the public leaderboard: the sign-in monitor (deploy/scripts/signin_monitor.py)
+/// and anything listed in HUB_HIDDEN_CALLSIGNS (comma-separated, any letter case).
+fn hidden_callsign(callsign: &str) -> bool {
+    static HIDDEN: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let list = HIDDEN.get_or_init(|| {
+        let mut v = vec!["dillymonitor".to_string()];
+        v.extend(
+            env::var("HUB_HIDDEN_CALLSIGNS").unwrap_or_default().split(',')
+                .map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()),
+        );
+        v
+    });
+    list.iter().any(|h| *h == callsign.to_lowercase())
+}
+
 fn sanitize(s: &str, max_len: usize) -> String {
     s.chars().filter(|c| !c.is_control() && *c != '<' && *c != '>').take(max_len).collect()
 }
 
 fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
-#[cfg(test)]
-mod http_read_tests {
-    use super::*;
-
-    /// Hands out the request a few bytes at a time, like a proxy splitting packets.
-    struct Trickle<'a> {
-        parts: Vec<&'a [u8]>,
-    }
-    impl Read for Trickle<'_> {
-        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-            if self.parts.is_empty() {
-                return Ok(0);
-            }
-            let p = self.parts.remove(0);
-            let n = p.len().min(buf.len());
-            buf[..n].copy_from_slice(&p[..n]);
-            if n < p.len() {
-                self.parts.insert(0, &p[n..]);
-            }
-            Ok(n)
-        }
-    }
-
-    #[test]
-    fn body_in_separate_packet_is_read() {
-        let body = br#"{"callsign":"Ace","pin":"4821"}"#;
-        let head = format!("POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n", body.len());
-        let mut t = Trickle { parts: vec![&head.as_bytes()[..10], &head.as_bytes()[10..], &body[..5], &body[5..]] };
-        let got = read_http_request(&mut t).unwrap();
-        let s = String::from_utf8(got).unwrap();
-        let b = s.split_once("\r\n\r\n").unwrap().1;
-        assert_eq!(json_str(b, "callsign").as_deref(), Some("Ace"));
-        assert_eq!(json_str(b, "pin").as_deref(), Some("4821"));
-    }
-
-    #[test]
-    fn get_without_body_and_oversized_headers() {
-        let mut t = Trickle { parts: vec![b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n"] };
-        assert!(read_http_request(&mut t).unwrap().ends_with(b"\r\n\r\n"));
-        let big = vec![b'a'; MAX_HEADER_BYTES + 10];
-        let mut t = Trickle { parts: vec![&big] };
-        assert!(read_http_request(&mut t).is_none());
-    }
 }
