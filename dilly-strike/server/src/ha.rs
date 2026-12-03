@@ -28,6 +28,7 @@ pub struct HaContext {
 
 impl HaContext {
     pub fn from_env(service_name: &str) -> Self {
+        enforce_secure_env(service_name);
         let pod_id = env::var("HOSTNAME")
             .or_else(|_| env::var("POD_NAME"))
             .unwrap_or_else(|_| format!("{}-local", service_name));
@@ -453,4 +454,84 @@ fn md5_hex(input: &[u8]) -> String {
         }
     }
     out
+}
+
+// ---------- Startup safety checks (refuse placeholder / missing secrets) ----------
+
+/// True when DILLY_ENV is dev/development/local/test. Everything else counts as production.
+pub fn dev_mode() -> bool {
+    matches!(
+        env::var("DILLY_ENV").unwrap_or_default().trim().to_ascii_lowercase().as_str(),
+        "dev" | "development" | "local" | "test"
+    )
+}
+
+/// Known placeholder / sample values that must never reach production.
+pub fn looks_like_placeholder(v: &str) -> bool {
+    let l = v.to_ascii_lowercase();
+    ["dilly_dev_pass", "dilly_redis_password", "change_me", "change-me", "changeme", "dilly-dev-local"]
+        .iter()
+        .any(|p| l.contains(p))
+}
+
+fn refuse(service: &str, why: &str) -> ! {
+    eprintln!(
+        "[{}] REFUSING TO START: {}\n[{}] Generate real secrets with deploy/scripts/gen-env.sh, or set DILLY_ENV=dev for local testing.",
+        service, why, service
+    );
+    std::process::exit(78); // EX_CONFIG
+}
+
+/// Exits when DATABASE_URL / REDIS_URL carry a sample password (or none) outside dev mode.
+pub fn enforce_secure_env(service: &str) {
+    if dev_mode() {
+        return;
+    }
+    for key in ["DATABASE_URL", "REDIS_URL"] {
+        if let Ok(v) = env::var(key) {
+            if v.trim().is_empty() {
+                continue;
+            }
+            if looks_like_placeholder(&v) {
+                refuse(service, &format!("{} uses a sample/placeholder password", key));
+            }
+            // userinfo = text between "://" and the last '@'; a password follows the first ':'
+            let after = v.split_once("://").map(|(_, r)| r).unwrap_or("");
+            let userinfo = after.rsplit_once('@').map(|(u, _)| u).unwrap_or("");
+            let pass = userinfo.split_once(':').map(|(_, p)| p).unwrap_or("");
+            if pass.len() < 12 {
+                refuse(service, &format!("{} has no password or one shorter than 12 characters", key));
+            }
+        }
+    }
+}
+
+/// Reads DILLY_SESSION_SECRET (+ optional DILLY_SESSION_SECRET_PREVIOUS for rotation).
+/// Outside dev mode a missing, short or placeholder current secret stops the server.
+pub fn session_secrets(service: &str, min_len: usize) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    let read = |k: &str| {
+        env::var(k)
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+    let cur = read("DILLY_SESSION_SECRET");
+    let prev = read("DILLY_SESSION_SECRET_PREVIOUS");
+    let ok = |s: &String| s.len() >= min_len && !looks_like_placeholder(s);
+    if !dev_mode() {
+        match &cur {
+            None => refuse(service, "DILLY_SESSION_SECRET is not set"),
+            Some(s) if !ok(s) => refuse(service, &format!("DILLY_SESSION_SECRET must be at least {} characters and not a placeholder", min_len)),
+            _ => {}
+        }
+        if let Some(p) = &prev {
+            if !ok(p) {
+                refuse(service, "DILLY_SESSION_SECRET_PREVIOUS is too short or a placeholder");
+            }
+        }
+    }
+    (
+        cur.filter(|s| s.len() >= min_len).map(String::into_bytes),
+        prev.filter(|s| s.len() >= min_len).map(String::into_bytes),
+    )
 }

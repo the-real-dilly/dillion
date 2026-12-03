@@ -23,8 +23,14 @@ spring:
 
 dilly:
   auth:
-    # Provide a >=32-char secret in production via DILLY_AUTH_JWT_SECRET (or DILLY_SESSION_SECRET)
-    jwt-secret: ${DILLY_AUTH_JWT_SECRET:${DILLY_SESSION_SECRET:dilly-dev-local-jwt-secret-change-in-production-94f2a8c1}}
+    # Production needs its own >=32-char DILLY_AUTH_JWT_SECRET (separate from the hub's DILLY_SESSION_SECRET);
+    # the server refuses to start with this dev placeholder unless DILLY_ENV=dev.
+    jwt-secret: ${DILLY_AUTH_JWT_SECRET:dilly-dev-local-jwt-secret-change-in-production-94f2a8c1}
+    # Set to the old secret while rotating, so existing sign-ins keep working until they expire.
+    jwt-secret-previous: ${DILLY_AUTH_JWT_SECRET_PREVIOUS:}
+    env: ${DILLY_ENV:}
+    # Only behind Caddy / ingress-nginx: read the client IP from the last X-Forwarded-For entry.
+    trust-proxy: ${DILLY_AUTH_TRUST_PROXY:false}
     token-ttl-seconds: ${DILLY_AUTH_TOKEN_TTL_SECONDS:604800}
     max-save-bytes: ${DILLY_AUTH_MAX_SAVE_BYTES:2097152}
     allowed-origins: ${DILLY_AUTH_ALLOWED_ORIGINS:*}
