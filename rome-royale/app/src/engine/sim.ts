@@ -927,6 +927,12 @@ export class LocalBattleEngine {
     }
   }
 
+  /** Test/verification hook: damage a tower by index (0-2 blue, 3-5 red; 2/5 = kings). */
+  public debugDamageTower(index: number, dmg: number): void {
+    const t = this.towers[index];
+    if (t && !this.finished) this.damageTower(t.id, dmg);
+  }
+
   private damageTower(tid: number, dmg: number): void {
     const t = this.towers.find((x) => x.id === tid);
     if (!t || t.hp <= 0) return;

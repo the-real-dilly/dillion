@@ -60,7 +60,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               </h2>
             </div>
             <p className="text-xs text-amber-100/70 mt-0.5">
-              Live real-time 1v1 Colosseum matchmaking powered by Dilly Cloud with fair-play elixir checks and Senate ELO rankings.
+              Live real-time 1v1 Colosseum matchmaking powered by Dilly Cloud with fair-play Aureus checks and Senate ELO rankings.
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono-num">
@@ -148,7 +148,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               Quick 1v1 PvP Match
             </h3>
             <p className="text-xs text-amber-100/75 mt-1.5 leading-relaxed">
-              Enter the live Dilly Cloud matchmaking queue with your 8-card Roman deck. Both players view the Colosseum facing upward while Dilly Cloud resolves every bridge clash in real time.
+              Enter the live Dilly Cloud matchmaking queue with your 8-card Roman deck. Both players view the Colosseum facing upward while Dilly Cloud resolves every bridge battle in real time.
             </p>
           </div>
           {netStatus === 'queued' ? (
@@ -265,7 +265,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
             ☁️ Powered by Dilly Cloud
           </h3>
           <p className="text-xs text-amber-100/75 leading-relaxed">
-            Every live Colosseum duel, trophy leaderboard, and private room runs on <b>Dilly Cloud</b> for low-latency 1v1 battles with fair-play elixir verification.
+            Every live Colosseum duel, trophy leaderboard, and private room runs on <b>Dilly Cloud</b> for low-latency 1v1 battles with fair-play Aureus verification.
           </p>
           <p className="text-[11px] text-amber-200/60">
             Host a 5-character room code above to challenge friends immediately, or enter Quick 1v1 Matchmaking to climb the Imperial Trophy Road.

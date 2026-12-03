@@ -69,6 +69,31 @@ export const RomanFaceCard: React.FC<RomanFaceCardProps> = ({
       draggable={affordable && !!onDragStart}
       onDragStart={onDragStart}
       onClick={onClick}
+      onPointerMove={
+        compact
+          ? (e) => {
+              const el = e.currentTarget;
+              const r = el.getBoundingClientRect();
+              const px = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
+              const py = (e.clientY - r.top) / Math.max(1, r.height) - 0.5;
+              el.style.setProperty('--ry', `${(px * 22).toFixed(1)}deg`);
+              el.style.setProperty('--rx', `${(-py * 18).toFixed(1)}deg`);
+              el.style.setProperty('--gx', `${((px + 0.5) * 100).toFixed(0)}%`);
+              el.style.setProperty('--gy', `${((py + 0.5) * 100).toFixed(0)}%`);
+              el.style.setProperty('--go', '1');
+            }
+          : undefined
+      }
+      onPointerLeave={
+        compact
+          ? (e) => {
+              const el = e.currentTarget;
+              el.style.setProperty('--ry', '0deg');
+              el.style.setProperty('--rx', '0deg');
+              el.style.setProperty('--go', '0');
+            }
+          : undefined
+      }
       className={`group relative rounded-xl p-[3px] text-left transition-all duration-150 cursor-pointer ${
         evoReady ? 'card-frame-evo' : FRAME_CLASS[def.rarity]
       } ${
@@ -77,9 +102,10 @@ export const RomanFaceCard: React.FC<RomanFaceCardProps> = ({
           : affordable
             ? 'hover:-translate-y-1 hover:brightness-105'
             : 'opacity-80'
-      } ${compact ? 'w-[76px] sm:w-[88px]' : 'w-full'}`}
+      } ${compact ? 'w-[min(76px,15vw)] sm:w-[88px]' : 'w-full'}`}
     >
-      <div className="relative rounded-[9px] overflow-hidden bg-[#160d09]">
+      <div className={`relative rounded-[9px] overflow-hidden bg-[#160d09] ${compact ? 'card-tilt' : ''}`}>
+        {compact && <div className="card-glare pointer-events-none absolute inset-0 z-10" />}
         {/* Illustrated Face Portrait */}
         <div className={`relative w-full overflow-hidden ${compact ? 'aspect-[6/7]' : 'aspect-[6/6.6]'}`}>
           <CardPortrait cardId={def.id} evolved={evoReady} className="w-full h-full block" />

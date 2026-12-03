@@ -49,6 +49,25 @@ export const UNIT_SCALE: Record<string, number> = {
 /** Global sprite magnification relative to the 1-tile simulation grid. */
 export const SPRITE_K = 1.5;
 
+/** Scene lighting for cast shadows (set per frame by the atmosphere pass). */
+export const SUN = {
+  /** Shadow offset in shadow-radius units (screen space). */
+  dx: 0.12,
+  dy: 0.04,
+  /** Elongation of the shadow along its angle. */
+  stretch: 1,
+  angle: 0,
+  alpha: 1,
+};
+
+export function setSun(dx: number, dy: number, stretch: number, alpha: number): void {
+  SUN.dx = dx;
+  SUN.dy = dy;
+  SUN.stretch = stretch;
+  SUN.alpha = alpha;
+  SUN.angle = Math.atan2(dy, dx || 0.0001) * (stretch > 1.05 ? 1 : 0);
+}
+
 export function unitScale(card: string): number {
   return HUMANOIDS[card]?.scale ?? UNIT_SCALE[card] ?? 0.8;
 }
@@ -101,9 +120,21 @@ export function drawUnit(
   // Ground shadow (shrinks while airborne)
   const shR = tile * 0.36 * SPRITE_K * scale * (u.card === 'war_elephant' || u.card === 'equites_chariot' ? 1.35 : 1);
   const shK = 1 / (1 + lift / (tile * 2.2));
-  ctx.fillStyle = `rgba(0,0,0,${0.32 * shK + 0.06})`;
+  ctx.fillStyle = `rgba(0,0,0,${(0.32 * shK + 0.06) * SUN.alpha})`;
   ctx.beginPath();
-  ctx.ellipse(x, y + tile * 0.05, shR * shK, shR * 0.42 * shK, 0, 0, Math.PI * 2);
+  {
+    const st = 1 + (SUN.stretch - 1) * shK;
+    const sl = shR * shK * st;
+    ctx.ellipse(
+      x + shR * SUN.dx * st * (1 + lift / tile),
+      y + tile * 0.05 + shR * SUN.dy * st,
+      sl,
+      shR * 0.42 * shK,
+      SUN.angle,
+      0,
+      Math.PI * 2,
+    );
+  }
   ctx.fill();
 
   // Evolution aura
@@ -1161,6 +1192,7 @@ export function drawTower(
   friendly: boolean,
   flash: number,
   arena: ArenaId,
+  noUi = false,
 ) {
   const team = teamColors(friendly);
   const mat = TOWER_MATERIAL[arena];
@@ -1182,9 +1214,17 @@ export function drawTower(
 
   ctx.save();
   // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.fillStyle = `rgba(0,0,0,${0.38 * SUN.alpha})`;
   ctx.beginPath();
-  ctx.ellipse(x + tile * 0.25, baseY, w * 0.62, tile * 0.45, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    x + tile * 0.25 + w * 0.5 * SUN.dx * SUN.stretch,
+    baseY + w * 0.3 * SUN.dy * SUN.stretch,
+    w * 0.62 * (0.75 + 0.25 * SUN.stretch),
+    tile * 0.45,
+    SUN.angle * 0.6,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
 
   // Front wall with stone courses
@@ -1419,6 +1459,7 @@ export function drawTower(
     ctx.stroke();
   }
   ctx.restore();
+  if (noUi) return;
 
   // HP plate
   const barW = tile * (king ? 2.6 : 2.0);

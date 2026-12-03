@@ -125,6 +125,11 @@ export class FxSystem {
     }
   }
 
+  flashScreen(color: string, a: number): void {
+    this.flash = Math.max(this.flash, a);
+    this.flashColor = color;
+  }
+
   addShake(a: number): void {
     this.shake = Math.min(14, Math.max(this.shake, a));
   }

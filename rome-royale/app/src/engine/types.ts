@@ -150,6 +150,8 @@ export interface PlayerProfile {
   deck: string[];
   collection: Record<string, CardCollectionEntry>;
   muted: boolean;
+  /** Match intro, cinematic camera, slow motion and outro (default on). */
+  cinematics?: boolean;
   serverUrl: string;
   arena?: ArenaId;
 }
