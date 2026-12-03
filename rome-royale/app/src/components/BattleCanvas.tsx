@@ -5,14 +5,18 @@ import type { ArenaId, BattleSnapshot, UnitSnap } from '../engine/types';
 import { drawFires, drawWater, getArenaLayers } from '../render/arenaArt';
 import { FxSystem, drawEffect } from '../render/fx';
 import { drawTower, drawUnit, unitScale, type UnitAnim } from '../render/sprites';
+import { AtmosphereRenderer, type Atmosphere } from '../render/atmosphere';
+import { cinema } from '../render/cinema';
+import { soundEngine } from '../audio/soundEngine';
 
 interface BattleCanvasProps {
   snapshot: BattleSnapshot;
   selectedCardId: string | null;
   canAffordSelected: boolean;
   arena: ArenaId;
-  onDeploy: (x: number, y: number) => void;
-  onDropCard: (slot: number, x: number, y: number) => void;
+  atmo: Atmosphere;
+  onDeploy: (x: number, y: number, clientX: number, clientY: number) => void;
+  onDropCard: (slot: number, x: number, y: number, clientX: number, clientY: number) => void;
 }
 
 interface UnitMem extends UnitAnim {
@@ -29,7 +33,10 @@ interface UnitMem extends UnitAnim {
 interface RenderMem {
   fx: FxSystem;
   units: Map<number, UnitMem>;
-  towers: Map<number, { hp: number; flash: number }>;
+  towers: Map<number, { hp: number; flash: number; fallK: number }>;
+  atmo: AtmosphereRenderer;
+  atmoKey: string;
+  outro: boolean;
   lastT: number;
   frame: number;
 }
@@ -39,6 +46,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   selectedCardId,
   canAffordSelected,
   arena,
+  atmo,
   onDeploy,
   onDropCard,
 }) => {
@@ -47,22 +55,38 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   const selRef = useRef<string | null>(selectedCardId);
   const affordRef = useRef<boolean>(canAffordSelected);
   const arenaRef = useRef<ArenaId>(arena);
+  const atmoRef = useRef<Atmosphere>(atmo);
   const hoverWorldRef = useRef<{ x: number; y: number } | null>(null);
-  const memRef = useRef<RenderMem>({ fx: new FxSystem(), units: new Map(), towers: new Map(), lastT: 0, frame: 0 });
+  const memRef = useRef<RenderMem>({
+    fx: new FxSystem(),
+    units: new Map(),
+    towers: new Map(),
+    atmo: new AtmosphereRenderer(),
+    atmoKey: '',
+    outro: false,
+    lastT: 0,
+    frame: 0,
+  });
   const [draggingOver, setDraggingOver] = useState(false);
 
   snapRef.current = snapshot;
   selRef.current = selectedCardId;
   affordRef.current = canAffordSelected;
   arenaRef.current = arena;
+  atmoRef.current = atmo;
 
   const clientToWorld = (clientX: number, clientY: number): { x: number; y: number } | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const nx = (clientX - rect.left) / rect.width;
-    const ny = (clientY - rect.top) / rect.height;
+    // Undo the cinematic camera (zoom/pan) before mapping to the arena grid
+    const scene = cinema.unproject(
+      ((clientX - rect.left) / rect.width) * cinema.cam.W,
+      ((clientY - rect.top) / rect.height) * cinema.cam.H,
+    );
+    const nx = scene.x / Math.max(1, cinema.cam.W);
+    const ny = scene.y / Math.max(1, cinema.cam.H);
     const wx = Math.max(0.5, Math.min(ARENA_W - 0.5, nx * ARENA_W));
     const rawY = ny * ARENA_H;
     const wy =
@@ -102,6 +126,7 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
               affordRef.current,
               hoverWorldRef.current,
               arenaRef.current,
+              atmoRef.current,
               memRef.current,
             );
             ctx.restore();
@@ -123,9 +148,13 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
   };
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (cinema.introActive()) {
+      cinema.skipIntro();
+      return;
+    }
     const pt = clientToWorld(e.clientX, e.clientY);
     if (!pt) return;
-    onDeploy(pt.x, pt.y);
+    onDeploy(pt.x, pt.y, e.clientX, e.clientY);
   };
 
   const handleDragOver = (e: React.DragEvent<HTMLCanvasElement>) => {
@@ -147,9 +176,9 @@ export const BattleCanvas: React.FC<BattleCanvasProps> = ({
     const slot = Number.parseInt(slotStr, 10);
     const pt = clientToWorld(e.clientX, e.clientY);
     if (pt && !Number.isNaN(slot) && slot >= 0 && slot < 4) {
-      onDropCard(slot, pt.x, pt.y);
+      onDropCard(slot, pt.x, pt.y, e.clientX, e.clientY);
     } else if (pt) {
-      onDeploy(pt.x, pt.y);
+      onDeploy(pt.x, pt.y, e.clientX, e.clientY);
     }
   };
 
@@ -206,6 +235,7 @@ function renderArena(
   canAfford: boolean,
   hoverWorld: { x: number; y: number } | null,
   arena: ArenaId,
+  atmo: Atmosphere,
   mem: RenderMem,
 ) {
   const tile = W / ARENA_W;
@@ -216,9 +246,17 @@ function renderArena(
   const isFriendly = (side: 0 | 1) => side === snap.side;
   const fx = mem.fx;
 
-  const dt = mem.lastT > 0 ? Math.min(0.1, Math.max(0, t - mem.lastT)) : 1 / 60;
+  const realDt = mem.lastT > 0 ? Math.min(0.1, Math.max(0, t - mem.lastT)) : 1 / 60;
   mem.lastT = t;
   mem.frame++;
+  // Slow motion stretches every animation, particle and decal
+  const dt = realDt * cinema.simScale();
+  const uvOf = (wx: number, wy: number): [number, number] => [sx(wx) / W, sy(wy) / H];
+  const atmoKey = `${atmo.arena}|${atmo.rain}`;
+  if (mem.atmoKey !== atmoKey) {
+    mem.atmoKey = atmoKey;
+    mem.atmo.setup(atmo);
+  }
 
   // ---- animation memory: walking, hit flashes, deaths
   for (const u of snap.units) {
@@ -226,6 +264,16 @@ function renderArena(
     if (!m) {
       m = { x: u.x, y: u.y, hp: u.hp, walk: Math.random() * 6, moving: false, flash: 0, moveTimer: 0, seen: mem.frame, card: u.card, fly: u.fly, bld: u.bld };
       mem.units.set(u.id, m);
+      const def = CARD_BY_ID[u.card];
+      if (def && (def.rarity === 'legendary' || def.rarity === 'champion') && u.dep > 0.3 && mem.frame > 3) {
+        const friendly = isFriendly(u.side);
+        const col = def.rarity === 'champion' ? '#bef264' : '#fde047';
+        const [cu, cv] = uvOf(u.x, u.y);
+        cinema.entrance(u.x, u.y, col, def.name.toUpperCase(), def.rarity === 'champion' ? (friendly ? 'Your champion takes the field' : 'Enemy champion takes the field') : friendly ? 'A legend enters the arena' : 'An enemy legend approaches', cv);
+        cinema.focus(cu, cv, 1.16, 1.1, 2, 0.6);
+        fx.burst(u.x, u.y, 18, 'glint', ['#fef9c3', '#ffffff', col], 3, 1.1, 0.07, { vz: 4, z: 0.2 });
+        soundEngine.playEntrance();
+      }
     }
     const moved = Math.hypot(u.x - m.x, u.y - m.y);
     if (moved > 0.0005 && moved < 3) {
@@ -259,15 +307,41 @@ function renderArena(
   for (const tw of snap.towers) {
     let m = mem.towers.get(tw.id);
     if (!m) {
-      m = { hp: tw.hp, flash: 0 };
+      m = { hp: tw.hp, flash: 0, fallK: tw.hp > 0 ? 0 : 1 };
       mem.towers.set(tw.id, m);
     }
+    if (m.hp > 0 && tw.hp <= 0) {
+      // Tower collapse sequence
+      m.fallK = 0.0001;
+      const big = tw.king ? 1.6 : 1;
+      fx.burst(tw.x, tw.y + 0.6, Math.round(26 * big), 'dust', ['#d6c3a0', '#a8a29e', '#e7e5e4', '#78716c'], 4.2 * big, 1.6, 0.4 * big, { grow: 1.3, z: 0.3, vz: 0.8 });
+      fx.burst(tw.x, tw.y, Math.round(22 * big), 'debris', ['#a8a29e', '#78716c', '#d6d3d1', '#57534e'], 6 * big, 1.3, 0.13, { z: 1.4, vz: 6, gravity: 14 });
+      fx.burst(tw.x, tw.y, 12, 'ember', ['#fb923c', '#fde047'], 3, 1.2, 0.05, { z: 1.2, vz: 3 });
+      fx.addShake(tw.king ? 16 : 10);
+      fx.flashScreen(tw.king ? '255,255,255' : '255,236,200', tw.king ? 0.55 : 0.3);
+      const [cu, cv] = uvOf(tw.x, tw.y);
+      if (!tw.king) {
+        cinema.focus(cu, cv - 0.02, 1.38, 1.7, 3, 1);
+        cinema.slowMo(0.3, 1.1);
+        const mine = isFriendly(tw.side);
+        cinema.callout(mine ? 'TOWER LOST' : 'TOWER DESTROYED', mine ? 'Hold the line, legionaries!' : 'The bridge lies open — advance!', mine ? '#fca5a5' : '#fde68a', cv);
+      }
+    }
     if (tw.hp < m.hp - 0.5) {
+      cinema.excitement = Math.min(1, cinema.excitement + (m.hp - tw.hp) / 5000);
       m.flash = 1;
       if (m.hp - tw.hp >= 150) fx.floatText(tw.x, tw.y - 2.3, `-${Math.round(m.hp - tw.hp)}`, '#fecaca', 0.85, 0.9);
     }
     m.flash = Math.max(0, m.flash - dt * 6);
     m.hp = tw.hp;
+    if (m.fallK > 0 && m.fallK < 1) {
+      m.fallK = Math.min(1, m.fallK + dt / (tw.king ? 1.9 : 1.5));
+      // billowing dust from the base while it sinks
+      if (m.fallK < 0.85 && Math.random() < dt * 40) {
+        const a = Math.random() * Math.PI * 2;
+        fx.emit({ x: tw.x + Math.cos(a) * 1.3, y: tw.y + 0.7 + Math.sin(a) * 0.5, z: 0.2, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 0.8, vz: 0.6 + Math.random(), kind: 'dust', color: Math.random() < 0.5 ? '#d6c3a0' : '#a8a29e', size: 0.3, grow: 1.4, life: 1.6, max: 1.6, drag: 1.2 });
+      }
+    }
     // Smoke from badly damaged towers
     if (tw.hp > 0 && tw.hp / tw.maxHp < 0.4 && Math.random() < dt * 9) {
       fx.emit({ x: tw.x + (Math.random() - 0.5) * 1.2, y: tw.y, z: 1.6, vz: 1.1, vx: 0.2, kind: 'smoke', color: '#57534e', size: 0.18, grow: 1.1, life: 1.6, max: 1.6, drag: 0.4 });
@@ -275,6 +349,40 @@ function renderArena(
     if (tw.hp <= 0 && Math.random() < dt * 4) {
       fx.emit({ x: tw.x + (Math.random() - 0.5), y: tw.y + 0.4, z: 0.3, vz: 0.8, kind: 'smoke', color: '#44403c', size: 0.15, grow: 0.9, life: 1.8, max: 1.8, drag: 0.3 });
     }
+  }
+  for (const e of snap.effects) {
+    if (cinema.seenFx.has(e.id)) continue;
+    cinema.seenFx.add(e.id);
+    const [cu, cv] = uvOf(e.x, e.y);
+    if (e.kind === 'colossus_quake') {
+      cinema.focus(cu, cv, 1.22, 0.9, 2, 0.4);
+      cinema.slowMo(0.5, 0.4);
+    } else if (e.kind === 'testudo') {
+      cinema.focus(cu, cv, 1.18, 1.0, 2, 0.5);
+      cinema.callout('TESTUDO!', 'Shields locked — damage reduced', '#bef264', cv);
+    } else if (e.kind === 'evolve') {
+      cinema.focus(cu, cv, 1.12, 0.7, 1, 0);
+      fx.burst(e.x, e.y, 20, 'glint', ['#f0abfc', '#ffffff', '#fde047'], 3.6, 0.9, 0.07, { vz: 3, z: 0.4 });
+      fx.flashScreen('240,171,252', 0.18);
+    } else if (e.kind === 'tower_fall' && e.r > 0) {
+      cinema.excitement = 1;
+    }
+  }
+  if (cinema.seenFx.size > 4000) cinema.seenFx.clear();
+  if (snap.finished && !mem.outro) {
+    mem.outro = true;
+    const won = snap.winner === null ? null : snap.winner === snap.side;
+    let fu = 0.5;
+    let fv = 0.5;
+    if (snap.winner !== null) {
+      const loser = snap.winner === 0 ? 1 : 0;
+      const ts = snap.towers.filter((tw) => tw.side === loser);
+      const king = ts.find((tw) => tw.king && tw.hp <= 0);
+      const focusTw = king ?? ts.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (focusTw) [fu, fv] = uvOf(focusTw.x, focusTw.y);
+    }
+    cinema.startOutro(won, fu, fv);
+    if (won === false) cinema.spawnAsh();
   }
   fx.onEffects(snap.effects, snap.side);
   fx.trackProjectiles(snap.projectiles, dt);
@@ -290,12 +398,14 @@ function renderArena(
     fx.emit({ x: Math.random() * ARENA_W, y: Math.random() * ARENA_H, z: 0.5 + Math.random(), vx: 0.25, vz: 0.1, kind: 'glint', color: '#fff7e0', size: 0.03, life: 2.5, max: 2.5, drag: 0 });
   }
   fx.update(dt);
+  cinema.update(realDt);
 
   // ---- draw
   ctx.fillStyle = '#20140c';
   ctx.fillRect(0, 0, W, H);
   ctx.save();
-  if (fx.shake > 0) {
+  cinema.apply(ctx, W, H);
+  if (fx.shake > 0 && !cinema.reduced) {
     ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
   }
   const layers = getArenaLayers(arena, W, H, dpr);
@@ -371,8 +481,16 @@ function renderArena(
   type Drawable = { y: number; draw: () => void };
   const list: Drawable[] = [];
   for (const tw of snap.towers) {
-    const flash = mem.towers.get(tw.id)?.flash ?? 0;
-    list.push({ y: sy(tw.y) + tile * (tw.king ? 0.95 : 0.75), draw: () => drawTower(ctx, tw, sx(tw.x), sy(tw.y), tile, t, isFriendly(tw.side), flash, arena) });
+    const tm = mem.towers.get(tw.id);
+    const flash = tm?.flash ?? 0;
+    const fallK = tm && tw.hp <= 0 ? tm.fallK : 1;
+    list.push({
+      y: sy(tw.y) + tile * (tw.king ? 0.95 : 0.75),
+      draw: () => {
+        drawTower(ctx, tw, sx(tw.x), sy(tw.y), tile, t, isFriendly(tw.side), flash, arena);
+        if (fallK < 1) drawCollapse(ctx, tw, sx(tw.x), sy(tw.y), tile, t, isFriendly(tw.side), arena, fallK);
+      },
+    });
   }
   const anim = (u: UnitSnap): UnitAnim => mem.units.get(u.id) ?? { walk: 0, moving: false, flash: 0 };
   for (const u of snap.units) {
@@ -453,10 +571,15 @@ function renderArena(
   for (const pr of snap.projectiles) fx.drawProjectile(ctx, pr, sx, sy, tile, isFriendly(pr.side), t);
   for (const e of snap.effects) drawEffect(ctx, e, sx(e.x), sy(e.y), tile, isFriendly(e.side), t);
   fx.drawParticles(ctx, sx, sy, tile);
+  cinema.drawEntrances(ctx, sx, sy, tile);
+  mem.atmo.gather(atmo, snap, sx, sy, tile, fireSpots, t);
+  mem.atmo.drawWorld(ctx, atmo, W, H, t, tile, dt);
   fx.drawFloaters(ctx, sx, sy, tile);
   ctx.restore();
 
-  // Lighting, overtime pulse and impact flash
+  // Lighting, weather, overtime pulse and impact flash
+  mem.atmo.drawScreen(ctx, atmo, W, H, t, realDt, cinema.reduced);
+  if (mem.atmo.thunder) soundEngine.playThunder();
   ctx.drawImage(layers.vignette, 0, 0, W, H);
   if (snap.overtime || snap.elixirMult >= 2) {
     const col = snap.overtime ? '239,68,68' : '217,70,239';
@@ -471,4 +594,50 @@ function renderArena(
     ctx.fillStyle = `rgba(${fx.flashColor},${fx.flash})`;
     ctx.fillRect(0, 0, W, H);
   }
+  if (cinema.outro && cinema.outro.won === false) {
+    // defeat: drain the colour
+    const k = Math.min(1, (cinema.now() - cinema.outro.start) / 1.5);
+    ctx.save();
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.fillStyle = `rgba(128,128,128,${0.75 * k})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+  cinema.drawScreen(ctx, W, H);
+}
+
+/** A tower crumbling into the ground: tilts, sinks and fades behind a dust cloud. */
+function drawCollapse(
+  ctx: CanvasRenderingContext2D,
+  tw: BattleSnapshot['towers'][number],
+  x: number,
+  y: number,
+  tile: number,
+  t: number,
+  friendly: boolean,
+  arena: ArenaId,
+  k: number,
+) {
+  const baseY = y + tile * (tw.king ? 0.95 : 0.75);
+  const sink = k * k * tile * (tw.king ? 4.6 : 3.9);
+  const tilt = (tw.id % 2 ? 1 : -1) * 0.32 * k * k;
+  const wob = Math.sin(t * 60) * tile * 0.05 * (1 - k);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - tile * 4, baseY - tile * 9, tile * 8, tile * 9 + tile * 0.1);
+  ctx.clip();
+  ctx.globalAlpha = 1 - Math.max(0, (k - 0.7) / 0.3);
+  ctx.translate(x + wob, baseY);
+  ctx.rotate(tilt);
+  ctx.translate(-x, -baseY + sink);
+  drawTower(ctx, { ...tw, hp: tw.maxHp * 0.15, stun: 0 }, x, y, tile, t, friendly, 0.2 * (1 - k), arena, true);
+  ctx.restore();
+  // dust skirt hiding the cut line
+  const g = ctx.createRadialGradient(x, baseY, 0, x, baseY, tile * 2.6);
+  g.addColorStop(0, `rgba(214,195,160,${0.75 * (1 - k)})`);
+  g.addColorStop(1, 'rgba(214,195,160,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(x, baseY, tile * 2.6, tile * 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
 }

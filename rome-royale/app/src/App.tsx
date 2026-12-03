@@ -19,6 +19,8 @@ import {
   getRomanRank,
 } from './data/cards';
 import { ArenaPreview } from './components/ArenaPreview';
+import { cinema, INTRO_SWEEP } from './render/cinema';
+import { atmosphereFor, type Atmosphere } from './render/atmosphere';
 import {
   LocalBattleEngine,
   MAX_ELIXIR,
@@ -58,6 +60,25 @@ interface BattleBanner {
   color: string;
 }
 
+interface FlyCard {
+  id: number;
+  cardId: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dx: number;
+  dy: number;
+}
+
+const prefersReducedMotion = (): boolean => {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+};
+
 interface FloatingEmote {
   id: number;
   fromOpp: boolean;
@@ -95,6 +116,13 @@ export default function App() {
   const [floatingEmotes, setFloatingEmotes] = useState<FloatingEmote[]>([]);
   const [banner, setBanner] = useState<BattleBanner | null>(null);
   const bannerPhaseRef = useRef<string>('');
+  const [introOn, setIntroOn] = useState(false);
+  const [outroPlaying, setOutroPlaying] = useState(false);
+  const [rainRoll, setRainRoll] = useState(1);
+  const [flyCards, setFlyCards] = useState<FlyCard[]>([]);
+  const outroStartedRef = useRef(false);
+  const forfeitRef = useRef(false);
+  const outroTimerRef = useRef<number | null>(null);
   const soundFxSeenRef = useRef<Set<number>>(new Set());
 
   // Multiplayer State
@@ -176,7 +204,6 @@ export default function App() {
             : 90;
       const chestEarned = won === true;
 
-      soundEngine.playVictory(won !== false);
       setProfile((prev) => ({
         ...prev,
         trophies: Math.max(0, prev.trophies + trophyDelta),
@@ -201,6 +228,31 @@ export default function App() {
     [],
   );
 
+  /** Reset the cinematic director, weather and ambience for a new battle. */
+  const beginCinematic = useCallback((mode: 'solo' | 'pvp') => {
+    const p = profileRef.current;
+    const enabled = p.cinematics !== false;
+    const reduced = prefersReducedMotion();
+    const intro = !enabled ? 0 : reduced ? 1.8 : mode === 'pvp' ? 3.0 : INTRO_SWEEP + 0.2;
+    cinema.reset({ enabled, reduced, intro });
+    setRainRoll(Math.random());
+    outroStartedRef.current = false;
+    forfeitRef.current = false;
+    if (outroTimerRef.current !== null) window.clearTimeout(outroTimerRef.current);
+    setOutroPlaying(false);
+    setFlyCards([]);
+    bannerPhaseRef.current = '';
+    setBanner(null);
+    setIntroOn(intro > 0);
+    soundEngine.stopDrums();
+    if (intro > 0) {
+      soundEngine.playCrowdRoar(1);
+      if (!reduced) soundEngine.playWhoosh(true);
+    } else {
+      soundEngine.playHorn();
+    }
+  }, []);
+
   // Initialize Rust WebSocket Client once
   useEffect(() => {
     const client = new RustMultiplayerClient({
@@ -220,7 +272,7 @@ export default function App() {
         setSummary(null);
         setSelectedSlot(0);
         setBattleMode('pvp');
-        soundEngine.playHorn();
+        beginCinematic('pvp');
       },
       onSnapshot: (snap) => {
         if (
@@ -275,19 +327,23 @@ export default function App() {
     return () => {
       client.disconnect();
     };
-  }, [applyMatchResult, pushEmoteBubble]);
+  }, [applyMatchResult, pushEmoteBubble, beginCinematic]);
 
   // Single-Player Local Simulation Loop (60Hz RAF)
   useEffect(() => {
     if (battleMode !== 'solo') return;
     let raf = 0;
+    let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const eng = soloEngineRef.current;
-      if (eng) {
-        eng.step(dt);
+      frame++;
+      if (frame % 20 === 0) soundEngine.setCrowd(cinema.excitement);
+      if (eng && !cinema.introActive()) {
+        // Slow motion on big beats (towers falling, colossus landing, the final blow)
+        eng.step(dt * cinema.simScale());
         const snap = eng.snapshot();
         if (
           snap.crowns[0] > prevCrownsRef.current[0] ||
@@ -320,13 +376,27 @@ export default function App() {
     setSelectedSlot(0);
     setSnapshot(eng.snapshot());
     setBattleMode('solo');
-    soundEngine.playHorn();
+    beginCinematic('solo');
+  }, [beginCinematic]);
+
+  const launchFlyCard = useCallback((slot: number, cardId: string | undefined, cx?: number, cy?: number) => {
+    if (!cardId || cx === undefined || cy === undefined || prefersReducedMotion()) return;
+    const el = document.querySelector(`[data-hand-slot="${slot}"]`);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const id = Date.now() + Math.random();
+    const fly: FlyCard = { id, cardId, x: r.left, y: r.top, w: r.width, h: r.height, dx: cx - (r.left + r.width / 2), dy: cy - (r.top + r.height / 2) };
+    setFlyCards((prev) => [...prev.slice(-3), fly]);
+    window.setTimeout(() => setFlyCards((prev) => prev.filter((f) => f.id !== id)), 520);
   }, []);
 
-  const deploySlotAt = useCallback((slot: number, x: number, y: number) => {
+  const deploySlotAt = useCallback((slot: number, x: number, y: number, cx?: number, cy?: number) => {
     if (battleModeRef.current === 'solo' && soloEngineRef.current) {
+      if (cinema.introActive()) return;
+      const cardId = soloEngineRef.current.snapshot().hand[slot];
       const def = soloEngineRef.current.playCard(0, slot, x, y);
       if (def) {
+        launchFlyCard(slot, cardId, cx, cy);
         if (def.kind === 'spell') {
           soundEngine.playSpell(def.id === 'jupiters_bolt' ? 'lightning' : def.id);
         } else {
@@ -335,9 +405,13 @@ export default function App() {
         setSnapshot(soloEngineRef.current.snapshot());
       }
     } else if (battleModeRef.current === 'pvp' && clientRef.current?.isOpen()) {
+      const s = snapRef.current;
+      const cardId = s?.hand[slot];
+      const def = cardId ? CARD_BY_ID[cardId] : undefined;
+      if (s && def && s.elixir + 0.001 >= def.cost) launchFlyCard(slot, cardId, cx, cy);
       clientRef.current.playCard(slot, Number(x.toFixed(2)), Number(y.toFixed(2)));
     }
-  }, []);
+  }, [launchFlyCard]);
 
   const activateAbility = useCallback(() => {
     if (battleModeRef.current === 'solo' && soloEngineRef.current) {
@@ -354,7 +428,7 @@ export default function App() {
       return;
     }
     const phase = snapshot.finished ? 'end' : snapshot.overtime ? 'ot' : snapshot.elixirMult >= 2 ? 'x2' : 'start';
-    if (phase !== bannerPhaseRef.current) {
+    if (phase !== bannerPhaseRef.current && !introOn) {
       const prev = bannerPhaseRef.current;
       bannerPhaseRef.current = phase;
       const id = Date.now();
@@ -363,9 +437,13 @@ export default function App() {
       } else if (phase === 'x2') {
         setBanner({ id, text: '2× AUREUS', sub: 'Final minute — Aureus flows twice as fast', color: '#f0abfc' });
         soundEngine.playAlert(false);
+        soundEngine.startDrums(false);
       } else if (phase === 'ot') {
         setBanner({ id, text: 'SUDDEN DEATH', sub: 'Overtime · 3× Aureus · next crown wins', color: '#fca5a5' });
         soundEngine.playAlert(true);
+        soundEngine.startDrums(true);
+      } else if (phase === 'end') {
+        soundEngine.stopDrums();
       }
     }
     const seen = soundFxSeenRef.current;
@@ -375,8 +453,41 @@ export default function App() {
       if (e.kind === 'colossus_quake') soundEngine.playQuake();
       else if (e.kind === 'evolve') soundEngine.playEvolve();
       else if (e.kind === 'testudo') soundEngine.playAbility();
+      else if (e.kind === 'tower_fall') {
+        const king = snapshot.towers.some((tw) => tw.king && tw.hp <= 0 && Math.hypot(tw.x - e.x, tw.y - e.y) < 0.5);
+        soundEngine.playExplosion(true);
+        soundEngine.playCrowdRoar(king ? 1.5 : 1.1);
+      } else if (e.kind === 'greek_fire_hit') soundEngine.playExplosion(false);
     }
     if (seen.size > 2000) soundFxSeenRef.current = new Set(snapshot.effects.map((e) => e.id));
+  }, [snapshot, battleMode, introOn]);
+
+  // Intro: wait for the sweep (or a skip), then sound the horn and start the banners
+  useEffect(() => {
+    if (!introOn) return;
+    const h = window.setInterval(() => {
+      if (!cinema.introActive()) {
+        setIntroOn(false);
+        soundEngine.playHorn();
+      }
+    }, 80);
+    return () => window.clearInterval(h);
+  }, [introOn]);
+
+  const skipIntro = useCallback(() => {
+    cinema.skipIntro();
+  }, []);
+
+  // Outro: slow-motion push-in and stinger before the result screen
+  useEffect(() => {
+    if (!snapshot?.finished || battleMode === 'none' || outroStartedRef.current) return;
+    outroStartedRef.current = true;
+    soundEngine.stopDrums();
+    const won = snapshot.winner === null ? null : snapshot.winner === snapshot.side;
+    soundEngine.playStinger(forfeitRef.current ? false : won);
+    if (forfeitRef.current || profileRef.current.cinematics === false) return;
+    setOutroPlaying(true);
+    outroTimerRef.current = window.setTimeout(() => setOutroPlaying(false), cinema.reduced ? 2000 : 3800);
   }, [snapshot, battleMode]);
 
   useEffect(() => {
@@ -386,9 +497,9 @@ export default function App() {
   }, [banner]);
 
   const handleCanvasDeploy = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, cx: number, cy: number) => {
       if (selectedSlot === null) return;
-      deploySlotAt(selectedSlot, x, y);
+      deploySlotAt(selectedSlot, x, y, cx, cy);
     },
     [selectedSlot, deploySlotAt],
   );
@@ -402,7 +513,8 @@ export default function App() {
       } else if (e.key === 'e' || e.key === 'E') {
         activateAbility();
       } else if (e.key === 'Escape') {
-        setSelectedSlot(null);
+        if (cinema.introActive()) cinema.skipIntro();
+        else setSelectedSlot(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -465,6 +577,7 @@ export default function App() {
   }, []);
 
   const handleForfeit = useCallback(() => {
+    forfeitRef.current = true;
     if (battleMode === 'solo' && soloEngineRef.current) {
       const snap = soloEngineRef.current.snapshot();
       soloEngineRef.current.finished = true;
@@ -477,6 +590,11 @@ export default function App() {
 
   const leaveBattle = useCallback(() => {
     soloEngineRef.current = null;
+    soundEngine.stopAmbience();
+    soundEngine.stopDrums();
+    if (outroTimerRef.current !== null) window.clearTimeout(outroTimerRef.current);
+    setOutroPlaying(false);
+    setIntroOn(false);
     setBattleMode('none');
     setSnapshot(null);
     setSummary(null);
@@ -538,6 +656,21 @@ export default function App() {
       },
       sendEmote: (id: string) => sendEmote(id),
       ability: () => activateAbility(),
+      skipIntro: () => cinema.skipIntro(),
+      cinemaState: () => ({
+        intro: cinema.introActive(),
+        enabled: cinema.enabled,
+        reduced: cinema.reduced,
+        zoom: cinema.zoom,
+        letterbox: cinema.box,
+        timeScale: cinema.simScale(),
+        outro: Boolean(cinema.outro),
+      }),
+      setCinematics: (on: boolean) => setProfile((p) => ({ ...p, cinematics: on })),
+      /** Force (or clear) the storm at the Legion Camp for the current/next battle. */
+      setRain: (on: boolean) => setRainRoll(on ? 0 : 1),
+      /** Test hook: damage a tower by index (0-2 yours, 3-5 enemy; 2/5 = kings). */
+      debugDamageTower: (index: number, dmg: number) => soloEngineRef.current?.debugDamageTower(index, dmg),
       /** Test hook: jump the local match clock (e.g. to verify overtime). */
       setClock: (sec: number) => {
         if (soloEngineRef.current) soloEngineRef.current.matchTime = Math.max(0, sec);
@@ -552,6 +685,15 @@ export default function App() {
   const rank = useMemo(() => getRomanRank(profile.trophies), [profile.trophies]);
   const arenaId: ArenaId = profile.arena ?? bestUnlockedArena(profile.trophies);
   const arenaDef = ARENA_BY_ID[arenaId] ?? ARENAS[0];
+  const atmo: Atmosphere = useMemo(() => atmosphereFor(arenaId, rainRoll), [arenaId, rainRoll]);
+
+  // Crowd murmur (and rain) ambience for the whole battle
+  useEffect(() => {
+    if (battleMode === 'none') return;
+    soundEngine.startAmbience({ rain: atmo.rain, night: atmo.night });
+    return () => soundEngine.stopAmbience();
+  }, [battleMode, atmo.rain, atmo.night]);
+
   const selectedCardId =
     snapshot && selectedSlot !== null ? snapshot.hand[selectedSlot] ?? null : null;
   const selectedDef = selectedCardId ? CARD_BY_ID[selectedCardId] : null;
@@ -706,9 +848,59 @@ export default function App() {
               selectedCardId={selectedCardId}
               canAffordSelected={canAffordSelected}
               arena={arenaId}
+              atmo={atmo}
               onDeploy={handleCanvasDeploy}
               onDropCard={deploySlotAt}
             />
+
+            {/* Match intro title card */}
+            {introOn && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none" data-testid="intro-card">
+                <div className="intro-card text-center px-4">
+                  <div className="text-[10px] sm:text-xs uppercase tracking-[0.45em] font-black text-amber-300/90">
+                    {battleMode === 'pvp' ? 'Dilly Cloud Duel' : 'Imperium Royale'}
+                  </div>
+                  <div className="intro-arena font-roman text-3xl sm:text-5xl font-black text-amber-50 mt-1">{arenaDef.name}</div>
+                  <div className="intro-sub text-[11px] sm:text-sm italic text-amber-200/85 mt-0.5">
+                    {atmo.night ? (atmo.rain ? 'Night · Storm over the castra' : 'Night · Torches lit') : atmo.arena === 'forum' ? 'High noon · The Senate watches' : 'Sunset · The crowd roars'}
+                  </div>
+                  <div className="intro-vs mt-4 flex items-center justify-center gap-3 sm:gap-5">
+                    <span className="intro-name intro-name-l font-roman text-base sm:text-xl font-black text-sky-200 truncate max-w-[120px] sm:max-w-[140px]">{myName}</span>
+                    <span className="intro-versus font-roman text-xl sm:text-3xl font-black text-yellow-300">VS</span>
+                    <span className="intro-name intro-name-r font-roman text-base sm:text-xl font-black text-rose-200 truncate max-w-[120px] sm:max-w-[140px]">{oppName}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={skipIntro}
+                  data-testid="skip-intro"
+                  className="pointer-events-auto absolute bottom-[11%] right-3 px-3 py-1.5 rounded-lg bg-black/60 border border-amber-400/50 text-[11px] font-black uppercase tracking-wider text-amber-100 hover:bg-black/80 cursor-pointer"
+                >
+                  Skip ▸▸
+                </button>
+              </div>
+            )}
+
+            {/* Outro title: slow-motion final blow before the result screen */}
+            {outroPlaying && snapshot.finished && (() => {
+              const won = snapshot.winner === null ? null : snapshot.winner === snapshot.side;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setOutroPlaying(false)}
+                  className="absolute inset-0 z-20 flex flex-col items-center justify-center cursor-pointer"
+                  data-testid="outro-card"
+                >
+                  <span className={`outro-title font-roman font-black ${won === true ? 'outro-win' : won === false ? 'outro-lose' : 'outro-draw'}`}>
+                    {won === true ? 'VICTORIA!' : won === false ? 'DEFEAT' : 'STALEMATE'}
+                  </span>
+                  <span className="outro-sub mt-2 text-xs sm:text-sm font-bold text-amber-50/90 tracking-wide">
+                    {won === true ? 'Rome triumphs — the citadel falls!' : won === false ? 'Clades — the standard falls' : 'Both standards still fly'}
+                  </span>
+                  <span className="mt-6 text-[10px] uppercase tracking-[0.3em] text-amber-200/60">Tap to continue</span>
+                </button>
+              );
+            })()}
 
             {banner && (
               <div
@@ -849,7 +1041,7 @@ export default function App() {
                   onClick={activateAbility}
                   title={`${champ?.abilityName ?? 'Ability'} (E) — ${champ?.abilityDescription ?? ''}`}
                   data-testid="ability-button"
-                  className={`relative w-14 sm:w-16 shrink-0 self-stretch rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
+                  className={`relative w-12 sm:w-16 shrink-0 self-stretch rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
                     active
                       ? 'bg-yellow-900/70 border-yellow-300'
                       : ready
@@ -882,8 +1074,8 @@ export default function App() {
                 const champLocked =
                   def?.rarity === 'champion' && snapshot.champCd !== undefined && snapshot.champCd >= 0;
                 return (
+                  <div key={`${cid}-${idx}`} data-hand-slot={idx} className="hand-slot">
                   <RomanFaceCard
-                    key={`${cid}-${idx}`}
                     cardId={cid}
                     compact
                     level={profile.collection[cid]?.level ?? 1}
@@ -899,16 +1091,17 @@ export default function App() {
                       e.dataTransfer.setData('text/plain', String(idx));
                     }}
                   />
+                  </div>
                 );
               })}
             </div>
 
             {/* Next Card Mini Preview */}
-            <div className="w-12 sm:w-14 shrink-0 flex flex-col items-center gap-0.5 pl-1 border-l border-amber-500/25">
+            <div className="w-10 sm:w-14 shrink-0 flex flex-col items-center gap-0.5 pl-1 border-l border-amber-500/25">
               <span className="text-[9px] uppercase tracking-wider font-bold text-amber-300/75">
                 Next
               </span>
-              <div className="w-11 sm:w-12 rounded-lg overflow-hidden border border-amber-500/45 bg-[#120906]">
+              <div className="w-9 sm:w-12 rounded-lg overflow-hidden border border-amber-500/45 bg-[#120906]">
                 <CardPortrait cardId={snapshot.nextCard} className="w-full h-auto block" />
               </div>
               <span className="font-mono-num text-[9px] font-bold text-fuchsia-300">
@@ -943,8 +1136,19 @@ export default function App() {
           </div>
         </footer>
 
+        {/* Flying cards: hand -> drop point */}
+        {flyCards.map((f) => (
+          <div
+            key={f.id}
+            className="card-fly pointer-events-none fixed z-40 rounded-xl overflow-hidden border-2 border-amber-300 shadow-2xl bg-[#120906]"
+            style={{ left: f.x, top: f.y, width: f.w, height: f.h, ['--dx' as string]: `${f.dx}px`, ['--dy' as string]: `${f.dy}px` } as React.CSSProperties}
+          >
+            <CardPortrait cardId={f.cardId} className="w-full h-full block" />
+          </div>
+        ))}
+
         {/* Match Results 3-Crown Modal */}
-        {summary && (
+        {summary && !outroPlaying && !(snapshot.finished && !outroStartedRef.current && profile.cinematics !== false && !forfeitRef.current) && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden" data-testid="result-screen">
             <div
               className={`pointer-events-none absolute left-1/2 top-1/2 w-[160vmax] h-[160vmax] -translate-x-1/2 -translate-y-1/2 ${
@@ -1105,6 +1309,17 @@ export default function App() {
               className="w-8 h-8 rounded-xl bg-black/45 border border-amber-500/30 hover:bg-white/10 flex items-center justify-center cursor-pointer"
             >
               {profile.muted ? '🔇' : '🔊'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfile((p) => ({ ...p, cinematics: p.cinematics === false }))}
+              title={profile.cinematics === false ? 'Cinematics off — tap to enable intro, camera & slow-mo' : 'Cinematics on — tap to disable'}
+              data-testid="cinematics-toggle"
+              className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer ${
+                profile.cinematics === false ? 'bg-black/45 border-white/15 opacity-60' : 'bg-amber-900/50 border-amber-400/60'
+              }`}
+            >
+              🎬
             </button>
           </div>
         </div>
