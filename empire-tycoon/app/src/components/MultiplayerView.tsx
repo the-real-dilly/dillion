@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Users,
   Wifi,
@@ -14,6 +14,7 @@ import {
   Copy,
   Check,
   Radio,
+  RefreshCw,
 } from 'lucide-react';
 import { EXECUTIVE_SUIT_BY_ID } from '../data/upgrades';
 import { D, formatMoney } from '../engine/decimal';
@@ -43,6 +44,19 @@ export const MultiplayerView: React.FC = () => {
   const epBal = D(game.empirePoints);
   const cashBal = D(game.cash);
   const suitBadge = (id?: string) => (id && EXECUTIVE_SUIT_BY_ID[id]?.badge) || '🏢';
+
+  // Pull live Global Wall Street Leaderboard immediately & auto-connect to Dilly Cloud
+  useEffect(() => {
+    const store = useMultiplayerStore.getState();
+    void store.fetchLiveLeaderboard();
+    if (store.status === 'disconnected') {
+      store.connectRust();
+    }
+    const timer = window.setInterval(() => {
+      void useMultiplayerStore.getState().fetchLiveLeaderboard();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleSaveAndConnect = () => {
     setMultiplayerProfile(nameInput, game.multiplayerServerUrl);
@@ -617,36 +631,74 @@ export const MultiplayerView: React.FC = () => {
 
         {/* Global Tycoon Leaderboard + Dilly Cloud Network Card */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="panel-surface rounded-2xl p-4 space-y-3">
-            <h3 className="font-display font-bold text-base text-white flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-amber-400" />
-              <span>Global Wall Street Leaderboard</span>
-            </h3>
+          <div id="et-global-leaderboard" className="panel-surface rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display font-bold text-base text-white flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-amber-400" />
+                <span>Global Wall Street Leaderboard</span>
+              </h3>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`px-1.5 py-0.5 rounded font-mono-num text-[10px] font-black ${
+                    connected || mp.leaderboardUpdatedAt
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {connected ? '● LIVE' : mp.leaderboardUpdatedAt ? '● CLOUD' : 'SYNCING'}
+                </span>
+                <button
+                  type="button"
+                  id="btn-et-refresh-lb"
+                  onClick={() => void mp.fetchLiveLeaderboard()}
+                  disabled={mp.leaderboardLoading}
+                  className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${mp.leaderboardLoading ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
             {mp.leaderboard.length === 0 ? (
               <p className="text-xs text-slate-400">
-                Connect to Dilly Cloud to sync live worldwide Valuation &amp; Dynasty rankings.
+                {mp.leaderboardLoading
+                  ? 'Pulling live Global Wall Street rankings from Dilly Cloud…'
+                  : 'No live players ranked yet on Dilly Cloud — connect above to claim #1 on the Global Wall Street Leaderboard!'}
               </p>
             ) : (
               <div className="space-y-1.5">
-                {mp.leaderboard.slice(0, 8).map((row, idx) => (
-                  <div
-                    key={`${row.name}-${idx}`}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/65 border border-slate-800 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono-num font-black text-amber-400 w-6">#{idx + 1}</span>
-                      <span>{suitBadge(row.suit)}</span>
-                      <span className="font-bold text-white truncate">{row.name}</span>
-                      <span className="text-[10px] text-slate-400 hidden sm:inline">
-                        Prestige #{row.prestigeCount}
-                      </span>
+                {mp.leaderboard.slice(0, 10).map((row, idx) => {
+                  const myName = (game.multiplayerName || game.corporate.companyName || '').toLowerCase();
+                  const isMe = myName && row.name.toLowerCase() === myName;
+                  return (
+                    <div
+                      key={`${row.name}-${idx}`}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs ${
+                        isMe
+                          ? 'bg-sky-500/15 border-sky-400/50'
+                          : 'bg-slate-950/65 border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono-num font-black text-amber-400 w-6">#{idx + 1}</span>
+                        <span>{suitBadge(row.suit)}</span>
+                        <span className="font-bold text-white truncate">{row.name}</span>
+                        {isMe && (
+                          <span className="px-1 rounded bg-sky-400 text-slate-950 text-[9px] font-black">
+                            YOU
+                          </span>
+                        )}
+                        <span className="text-[10px] text-slate-400 hidden sm:inline">
+                          Prestige #{row.prestigeCount}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 font-mono-num shrink-0">
+                        <span className="text-emerald-300 hidden sm:inline">{row.rpsDisplay}</span>
+                        <span className="text-amber-300 font-extrabold">{row.valuationDisplay}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3 font-mono-num shrink-0">
-                      <span className="text-emerald-300 hidden sm:inline">{row.rpsDisplay}</span>
-                      <span className="text-amber-300 font-extrabold">{row.valuationDisplay}</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

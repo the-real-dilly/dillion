@@ -129,12 +129,7 @@ export default function App() {
   const [wsStatus, setWsStatus] = useState<'local' | 'connecting' | 'rust'>('connecting');
   const [wsError, setWsError] = useState<string | null>(null);
   const [pingMs, setPingMs] = useState<number | null>(null);
-  const [leaderboard, setLeaderboard] = useState<TraderLeaderRow[]>([
-    { name: 'Dill Buffett', netWorth: 2_450_000, rankTitle: 'Dilly Exchange Sovereign' },
-    { name: 'Brine Capital LP', netWorth: 1_180_000, rankTitle: 'Hedge Fund Titan' },
-    { name: 'DillyCast Queen', netWorth: 640_000, rankTitle: 'Floor Shark' },
-    { name: 'Option Pickle', netWorth: 315_000, rankTitle: 'Day Trader' },
-  ]);
+  const [leaderboard, setLeaderboard] = useState<TraderLeaderRow[]>([]);
   const [chat, setChat] = useState<ChatRow[]>([
     { id: 0, from: 'DX FLOOR', text: 'Welcome to Dilly Exchange! #1 $DLAI Dilly AI, #2 $DLYG Dilly Gaming, #3 $DELI Dilly Deli lead global markets.' },
   ]);
@@ -446,14 +441,36 @@ export default function App() {
     [clearReconnectTimer, computeNetWorth, pushToast, settleKalshiOutcome, payQuarterlyDividends],
   );
 
-  // Always connect to Dilly Cloud FIRST on startup (or explicit ?ws= override)
+  // Pull live Global Wall Street Leaderboard directly from Dilly Cloud /api/leaderboard
+  const fetchLiveLeaderboard = useCallback(async (urlOverride?: string) => {
+    const rawWs = (urlOverride || profileRef.current.serverUrl || CLOUD_DX_WS_URL).trim();
+    const httpBase = rawWs
+      .replace(/^wss:\/\//i, 'https://')
+      .replace(/^ws:\/\//i, 'http://')
+      .replace(/\/+$/, '');
+    try {
+      const res = await fetch(`${httpBase}/api/leaderboard`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { traders?: TraderLeaderRow[] };
+      if (Array.isArray(data.traders)) {
+        setLeaderboard(data.traders);
+      }
+    } catch {
+      /* ignore when cloud is unreachable */
+    }
+  }, []);
+
+  // Always connect to Dilly Cloud FIRST on startup (or explicit ?ws= override) + pull live leaderboard
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const q = new URLSearchParams(window.location.search).get('ws');
       if (q && (q.startsWith('ws://') || q.startsWith('wss://'))) {
         connectRust(q);
+        void fetchLiveLeaderboard(q);
       } else {
-        connectRust(profileRef.current.serverUrl || CLOUD_DX_WS_URL);
+        const target = profileRef.current.serverUrl || CLOUD_DX_WS_URL;
+        connectRust(target);
+        void fetchLiveLeaderboard(target);
       }
     }
     return () => {
@@ -468,7 +485,16 @@ export default function App() {
         wsRef.current = null;
       }
     };
-  }, [connectRust, clearReconnectTimer]);
+  }, [connectRust, clearReconnectTimer, fetchLiveLeaderboard]);
+
+  useEffect(() => {
+    if (tab !== 'pit') return;
+    void fetchLiveLeaderboard();
+    const t = window.setInterval(() => {
+      void fetchLiveLeaderboard();
+    }, 10000);
+    return () => window.clearInterval(t);
+  }, [tab, fetchLiveLeaderboard]);
 
   // Local 1Hz simulation tick (runs when NOT connected to live Rust WS) + Cross-Tab Empire Tycoon Bridge!
   useEffect(() => {
@@ -3050,28 +3076,67 @@ export default function App() {
 
             {/* Leaderboard + Live Trading Pit Chat */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="dx-panel rounded-2xl p-4 space-y-2.5">
-                <h3 className="font-display font-bold text-base text-white flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-amber-400" />
-                  <span>Top Dilly Exchange Traders</span>
-                </h3>
-                <div className="space-y-1.5">
-                  {leaderboard.slice(0, 7).map((r, i) => (
-                    <div
-                      key={`${r.name}-${i}`}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-xs"
+              <div id="dx-global-leaderboard" className="dx-panel rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display font-bold text-base text-white flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    <span>Global Wall Street Leaderboard</span>
+                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono-num text-[10px] font-black ${
+                        wsStatus === 'rust'
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono-num font-black text-amber-400 w-5 shrink-0">#{i + 1}</span>
-                        <span className="font-bold text-white truncate">{r.name}</span>
-                        <span className="text-[10px] text-slate-400 hidden sm:inline truncate">{r.rankTitle}</span>
-                      </div>
-                      <span className="font-mono-num font-extrabold text-emerald-300 shrink-0">
-                        {formatUsd(r.netWorth)}
-                      </span>
-                    </div>
-                  ))}
+                      {wsStatus === 'rust' ? '● LIVE' : 'CLOUD'}
+                    </span>
+                    <button
+                      type="button"
+                      id="btn-dx-refresh-lb"
+                      onClick={() => void fetchLiveLeaderboard()}
+                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300 cursor-pointer"
+                    >
+                      ↻ Refresh
+                    </button>
+                  </div>
                 </div>
+                {leaderboard.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">
+                    Waiting for live traders on Dilly Cloud… Place a trade or sign in to appear on the Global Wall Street Leaderboard!
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {leaderboard.slice(0, 10).map((r, i) => {
+                      const isMe = r.name.toLowerCase() === profile.name.toLowerCase();
+                      return (
+                        <div
+                          key={`${r.name}-${i}`}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                            isMe
+                              ? 'bg-[#00a0df]/15 border-[#00a0df]/50'
+                              : 'bg-slate-950/70 border-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono-num font-black text-amber-400 w-5 shrink-0">#{i + 1}</span>
+                            <span className="font-bold text-white truncate">{r.name}</span>
+                            {isMe && (
+                              <span className="px-1 rounded bg-[#00a0df] text-slate-950 text-[9px] font-black">
+                                YOU
+                              </span>
+                            )}
+                            <span className="text-[10px] text-slate-400 hidden sm:inline truncate">{r.rankTitle}</span>
+                          </div>
+                          <span className="font-mono-num font-extrabold text-emerald-300 shrink-0">
+                            {formatUsd(r.netWorth)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="dx-panel rounded-2xl p-4 space-y-2.5">

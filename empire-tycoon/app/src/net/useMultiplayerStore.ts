@@ -83,11 +83,14 @@ interface MultiplayerState {
   lastSprintWinner: { name: string; earned: string; epReward: number } | null;
   stocks: StockQuote[];
   leaderboard: GlobalLeaderRow[];
+  leaderboardLoading: boolean;
+  leaderboardUpdatedAt: number | null;
   chat: ChatMessage[];
 
   connectRust: (url?: string) => void;
   connectLocalTabs: () => void;
   disconnect: () => void;
+  fetchLiveLeaderboard: (urlOverride?: string) => Promise<void>;
   joinGlobal: () => void;
   createRoom: () => void;
   joinRoom: (code: string) => void;
@@ -167,6 +170,29 @@ function clearTimers(): void {
   }
 }
 
+const CLOUD_TYCOON_WS_URL = 'wss://apibuild.dillonmay.com/tycoon';
+
+function resolveTycoonWsUrl(urlOverride?: string): string {
+  if (urlOverride && urlOverride.trim()) return urlOverride.trim();
+  if (typeof window !== 'undefined') {
+    const qp = new URLSearchParams(window.location.search).get('ws');
+    if (qp && (qp.startsWith('ws://') || qp.startsWith('wss://'))) return qp.trim();
+  }
+  const saved = (useGameStore.getState().game.multiplayerServerUrl || '').trim();
+  if (saved && !/^ws:\/\/(localhost|127\.0\.0\.1)/i.test(saved)) {
+    return saved;
+  }
+  return CLOUD_TYCOON_WS_URL;
+}
+
+function wsUrlToHttpBase(wsUrl: string): string {
+  return wsUrl
+    .trim()
+    .replace(/^wss:\/\//i, 'https://')
+    .replace(/^ws:\/\//i, 'http://')
+    .replace(/\/+$/, '');
+}
+
 export const useMultiplayerStore = create<MultiplayerState>((set, get) => ({
   status: 'disconnected',
   transport: 'none',
@@ -190,7 +216,31 @@ export const useMultiplayerStore = create<MultiplayerState>((set, get) => ({
   lastSprintWinner: null,
   stocks: DEFAULT_STOCKS,
   leaderboard: [],
+  leaderboardLoading: false,
+  leaderboardUpdatedAt: null,
   chat: [],
+
+  fetchLiveLeaderboard: async (urlOverride) => {
+    const wsUrl = resolveTycoonWsUrl(urlOverride);
+    const httpBase = wsUrlToHttpBase(wsUrl);
+    set({ leaderboardLoading: true });
+    try {
+      const res = await fetch(`${httpBase}/api/leaderboard`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as { players?: GlobalLeaderRow[] };
+      if (Array.isArray(json.players)) {
+        set({
+          leaderboard: json.players,
+          leaderboardUpdatedAt: Date.now(),
+          leaderboardLoading: false,
+        });
+        return;
+      }
+      set({ leaderboardLoading: false });
+    } catch {
+      set({ leaderboardLoading: false });
+    }
+  },
 
   disconnect: () => {
     clearTimers();
@@ -225,12 +275,13 @@ export const useMultiplayerStore = create<MultiplayerState>((set, get) => ({
   connectRust: (urlOverride) => {
     get().disconnect();
     const g = useGameStore.getState().game;
-    const url = (urlOverride || g.multiplayerServerUrl || 'ws://127.0.0.1:8086').trim();
+    const url = resolveTycoonWsUrl(urlOverride);
     if (urlOverride) {
       useGameStore.getState().setMultiplayerProfile(g.multiplayerName, url);
     }
 
     set({ status: 'connecting', transport: 'rust', error: null });
+    void get().fetchLiveLeaderboard(url);
     try {
       const sock = new WebSocket(url);
       ws = sock;
@@ -304,7 +355,7 @@ export const useMultiplayerStore = create<MultiplayerState>((set, get) => ({
               break;
             case 'leaderboard':
               if (Array.isArray(msg.data?.players)) {
-                set({ leaderboard: msg.data.players });
+                set({ leaderboard: msg.data.players, leaderboardUpdatedAt: Date.now() });
               }
               break;
             case 'chat_msg':
