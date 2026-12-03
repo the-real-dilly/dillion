@@ -5,6 +5,7 @@
    ========================================================================== */
 
 mod ha;
+mod login_guard;
 mod redis_bus;
 mod session;
 
@@ -22,7 +23,13 @@ const REDIS_CHANNEL: &str = "dilly:hub:rooms";
 const SESSION_TTL_SECS: u64 = 7 * 24 * 3600;
 
 fn session_secret() -> Option<Vec<u8>> {
-    env::var("DILLY_SESSION_SECRET").ok().filter(|s| s.len() >= session::MIN_SECRET_LEN).map(|s| s.into_bytes())
+    static SECRET: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+    SECRET.get_or_init(|| ha::session_secrets("dilly-hub", session::MIN_SECRET_LEN).0).clone()
+}
+
+static LOGIN_GUARD: std::sync::OnceLock<login_guard::LoginGuard> = std::sync::OnceLock::new();
+fn login_guard() -> &'static login_guard::LoginGuard {
+    LOGIN_GUARD.get_or_init(login_guard::LoginGuard::from_env)
 }
 
 #[derive(Clone)]
@@ -53,8 +60,6 @@ struct Room {
 struct HubState {
     accounts: HashMap<String, Account>,
     rooms: HashMap<String, Room>,
-    /// Failed PIN attempts per account key (unix secs), for brute-force throttling.
-    login_fails: HashMap<String, Vec<u64>>,
     ha: HaContext,
 }
 
@@ -67,6 +72,9 @@ fn main() {
         .unwrap_or(8083);
 
     let ha_ctx = HaContext::from_env("dilly-hub");
+    // Fail fast on a missing/placeholder session secret, before accepting traffic.
+    let _ = session_secret();
+    let _ = login_guard();
 
     // Initialize PostgreSQL tables if DATABASE_URL is configured
     let _ = ha_ctx.pg_exec(
@@ -219,7 +227,6 @@ fn main() {
     let state = Arc::new(Mutex::new(HubState {
         accounts,
         rooms,
-        login_fails: HashMap::new(),
         ha: ha_ctx.clone(),
     }));
 
@@ -303,6 +310,7 @@ fn main() {
 }
 
 fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
+    let peer = stream.peer_addr().ok();
     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(4)));
     let mut buf = [0u8; 8192];
     let n = match stream.read(&mut buf) {
@@ -345,8 +353,18 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
                 send_json(&mut stream, 400, "{\"error\":\"invalid callsign or PIN\"}");
                 return;
             }
-            let pin_h = simple_hash(&format!("{}:{}", key, pin));
             let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let guard = login_guard();
+            let headers = req.split_once("\r\n\r\n").map(|(h, _)| h).unwrap_or(&req);
+            let ip = login_guard::client_ip(peer, headers);
+            if guard.ip_blocked(&ip) {
+                send_json(&mut stream, 429, "{\"error\":\"too many sign-in attempts from this network, wait 10 minutes\"}");
+                return;
+            }
+            if guard.account_locked(&key) {
+                send_json(&mut stream, 429, "{\"error\":\"too many wrong PINs for this callsign, wait 10 minutes\"}");
+                return;
+            }
 
             // Accounts created on another replica: hydrate from PostgreSQL before deciding.
             let known = state.lock().unwrap().accounts.contains_key(&key);
@@ -371,32 +389,35 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
                 }
             }
 
-            let verdict = {
+            // Decide outside the state lock: PBKDF2 takes a few ms and must not stall other requests.
+            let stored = state.lock().unwrap().accounts.get(&key).map(|a| a.pin_hash.clone());
+            let new_hash: Option<String> = match stored.as_deref() {
+                // studio showcase accounts can't be signed into
+                Some("seed") => {
+                    send_json(&mut stream, 403, "{\"error\":\"callsign reserved\"}");
+                    return;
+                }
+                // created anonymously via /api/stats: first PIN login claims it
+                Some("guest") | None => Some(login_guard::hash_pin(&key, &pin)),
+                Some(h) => match login_guard::verify_pin(h, &key, &pin) {
+                    login_guard::PinCheck::Ok => None,
+                    login_guard::PinCheck::OkUpgrade(n) => Some(n),
+                    login_guard::PinCheck::Wrong => {
+                        guard.record_failure(&key);
+                        send_json(&mut stream, 401, "{\"error\":\"wrong PIN for this callsign\"}");
+                        return;
+                    }
+                },
+            };
+            let pin_h = new_hash.clone().unwrap_or_default();
+            if let Some(h) = &new_hash {
                 let mut g = state.lock().unwrap();
-                let fails = g.login_fails.entry(key.clone()).or_default();
-                fails.retain(|t| now.saturating_sub(*t) < 600);
-                if fails.len() >= 8 {
-                    Err((429, "{\"error\":\"too many attempts, wait a few minutes\"}"))
-                } else {
-                    match g.accounts.get_mut(&key) {
-                        // studio showcase accounts can't be signed into
-                        Some(a) if a.pin_hash == "seed" => Err((403, "{\"error\":\"callsign reserved\"}")),
-                        // created anonymously via /api/stats: first PIN login claims it
-                        Some(a) if a.pin_hash == "guest" => {
-                            a.pin_hash = pin_h.clone();
-                            Ok(())
-                        }
-                        Some(a) if a.pin_hash != pin_h => Err((401, "{\"error\":\"wrong PIN for this callsign\"}")),
-                        _ => Ok(()),
+                if let Some(a) = g.accounts.get_mut(&key) {
+                    // another request may have claimed a guest account meanwhile; only replace guest/legacy rows
+                    if a.pin_hash == "guest" || !a.pin_hash.starts_with("v2$") {
+                        a.pin_hash = h.clone();
                     }
                 }
-            };
-            if let Err((code, msg)) = verdict {
-                if code == 401 {
-                    state.lock().unwrap().login_fails.entry(key.clone()).or_default().push(now);
-                }
-                send_json(&mut stream, code, msg);
-                return;
             }
 
             let (acc, ha_ctx) = {
@@ -609,15 +630,6 @@ fn gen_room_code() -> String {
         out.push(CHARS[idx] as char);
     }
     out
-}
-
-fn simple_hash(s: &str) -> String {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in s.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    format!("{:016x}", h)
 }
 
 fn json_str(raw: &str, key: &str) -> Option<String> {

@@ -75,7 +75,15 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: dilly-ha-secrets
-                  key: DILLY_SESSION_SECRET
+                  key: DILLY_AUTH_JWT_SECRET
+            - name: DILLY_AUTH_JWT_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DILLY_AUTH_JWT_SECRET_PREVIOUS
+                  optional: true
+            - name: DILLY_AUTH_TRUST_PROXY
+              value: "true"
             - name: REDIS_URL
               valueFrom:
                 secretKeyRef:

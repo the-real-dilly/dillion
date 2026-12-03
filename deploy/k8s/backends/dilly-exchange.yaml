@@ -24,7 +24,7 @@ spec:
       labels:
         app: dilly-exchange-server
         dilly.role: game-backend
-        dilly.datastore-access: "false"
+        dilly.datastore-access: "true"  # saves market state to PostgreSQL (dx_state)
     spec:
       serviceAccountName: dilly-backend-sa
       automountServiceAccountToken: false
@@ -61,6 +61,14 @@ spec:
                 secretKeyRef:
                   name: dilly-ha-secrets
                   key: REDIS_URL
+                  optional: true
+            # Market state survives restarts in PostgreSQL (table dx_state). Single replica only:
+            # two pods would each run their own market and overwrite each other's saves.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DATABASE_URL
                   optional: true
           readinessProbe:
             httpGet:

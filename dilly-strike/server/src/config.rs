@@ -7,6 +7,8 @@ use std::env;
 pub struct RankedConfig {
     /// HMAC secret shared with the hub (DILLY_SESSION_SECRET). Ranked is disabled without it.
     pub secret: Option<Vec<u8>>,
+    /// Previous secret (DILLY_SESSION_SECRET_PREVIOUS), still accepted during a rotation window.
+    pub secret_prev: Option<Vec<u8>>,
     pub team_size: usize,
     pub rounds_to_win: u32,
     pub overtime: bool,
@@ -42,6 +44,7 @@ impl RankedConfig {
     pub fn defaults() -> Self {
         RankedConfig {
             secret: None,
+            secret_prev: None,
             team_size: 5,
             rounds_to_win: 13,
             overtime: true,
@@ -71,10 +74,11 @@ impl RankedConfig {
 
     pub fn from_env() -> Self {
         let d = Self::defaults();
-        let secret = env::var("DILLY_SESSION_SECRET").ok().filter(|s| s.len() >= crate::auth::MIN_SECRET_LEN).map(|s| s.into_bytes());
+        let (secret, secret_prev) = crate::ha::session_secrets("dilly-strike", crate::auth::MIN_SECRET_LEN);
         let secs = |k: &str, dflt: u64| (num::<f64>(k, dflt as f64 / 1000.0) * 1000.0).max(0.0) as u64;
         RankedConfig {
             secret,
+            secret_prev,
             team_size: num("RANKED_TEAM_SIZE", d.team_size).clamp(1, 5),
             rounds_to_win: num("RANKED_ROUNDS_TO_WIN", d.rounds_to_win).clamp(1, 13),
             overtime: num("RANKED_OVERTIME", 1u8) != 0,

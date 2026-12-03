@@ -1,0 +1,101 @@
+# Nightly PostgreSQL backup for the dilly-gaming namespace.
+# Applied automatically by deploy/scripts/deploy-k8s.sh together with postgres-ha.yaml.
+#   Run one now:   kubectl -n dilly-gaming create job --from=cronjob/postgres-backup pg-backup-manual
+#   List backups:  kubectl -n dilly-gaming exec deploy/... or mount the PVC; see deploy/README.md "Backups"
+# Dumps are pg_dump custom format, checked with pg_restore --list, with a .sha256 beside each,
+# kept for 14 days on the PVC below. Copy them off the cluster regularly (README shows how).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-backups
+  namespace: dilly-gaming
+  labels:
+    app: postgres-backup
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: dilly-gaming
+  labels:
+    app: postgres-backup
+spec:
+  schedule: "17 4 * * *"          # 04:17 UTC daily
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+            dilly.datastore-access: "true"   # NetworkPolicy: may reach postgres-ha:5432
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70                     # postgres user in the alpine image
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pg-dump
+              image: postgres:16-alpine
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: PGHOST
+                  value: postgres-ha-primary
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef: { name: dilly-ha-secrets, key: POSTGRES_USER }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: dilly-ha-secrets, key: POSTGRES_PASSWORD }
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef: { name: dilly-ha-secrets, key: POSTGRES_DB }
+                - name: KEEP_DAYS
+                  value: "14"
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+                  out="/backups/${PGDATABASE}-${stamp}.dump"
+                  pg_dump --format=custom --compress=6 --no-owner --file="${out}.partial"
+                  test -s "${out}.partial"
+                  pg_restore --list "${out}.partial" > /dev/null
+                  mv "${out}.partial" "${out}"
+                  cd /backups && sha256sum "$(basename "${out}")" > "$(basename "${out}").sha256"
+                  echo "backup ok: ${out} ($(du -h "${out}" | cut -f1))"
+                  # keep at least the newest 3, delete older than KEEP_DAYS
+                  ls -1t /backups/*.dump | tail -n +4 | while read -r f; do
+                    if [ -n "$(find "$f" -mtime +"${KEEP_DAYS}")" ]; then rm -f "$f" "$f.sha256"; echo "removed $f"; fi
+                  done
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: postgres-backups
+            - name: tmp
+              emptyDir: {}

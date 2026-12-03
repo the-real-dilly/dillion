@@ -143,14 +143,79 @@ sudo ./deploy/scripts/install-k8s.sh \
 
 ---
 
-## 5. Local Full-Stack Dev Test (Docker Compose)
+## 5. Docker Compose (single box, or local test)
 
 ```bash
-export DILLY_SESSION_SECRET=$(openssl rand -hex 32)
+./deploy/scripts/gen-env.sh            # once: writes deploy/.env (mode 600) with strong random secrets
+# local testing only: ./deploy/scripts/gen-env.sh --dev   (sets DILLY_ENV=dev)
 docker compose -f deploy/docker-compose.ha.yml up -d --build
-# Or single backend only:
+# Or a single backend:
 docker compose -f deploy/docker-compose.ha.yml up -d --build dilly-exchange-server
 ```
 
+- Compose refuses to start until `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `DILLY_SESSION_SECRET` and `DILLY_AUTH_JWT_SECRET` are set (that is what `gen-env.sh` writes). There are no built-in sample passwords any more.
+- Every backend port is bound to `127.0.0.1` only. Players reach the servers through Caddy (`deploy-pi.sh --with-caddy`) or another reverse proxy on the same machine, never directly.
 - Every Dockerfile runs as non-root `uid 10001` (`dilly`) on `debian:bookworm-slim` (`amd64` + `arm64`) with read-only root filesystem compatibility and dropped Linux capabilities.
 - For Dilly Strike Ranked details (migrations, Redis keys, session tokens), see [`dilly-strike/server/README.md`](../dilly-strike/server/README.md).
+
+
+---
+
+## 6. Secrets: startup checks and rotation
+
+**Startup checks.** Outside dev mode (`DILLY_ENV` unset or `production`) the servers refuse to start (exit code 78) when:
+
+| Server | Refuses when |
+| :--- | :--- |
+| dilly-hub, dilly-strike | `DILLY_SESSION_SECRET` missing, shorter than 32 characters, or a placeholder |
+| dillyverse, dilly-strike, dilly-gone-mad, dilly-hub, dilly-exchange | `DATABASE_URL` / `REDIS_URL` contain a sample password (`dilly_dev_password`, `CHANGE_ME`, ...) or one shorter than 12 characters |
+| dilly-auth | `DILLY_AUTH_JWT_SECRET` missing, shorter than 32 characters, or a placeholder |
+| dilly-exchange | `DX_ADMIN_SHARED_SECRET` set but shorter than 32 characters or a placeholder |
+
+Set `DILLY_ENV=dev` to run with weak values on your own machine.
+
+**Separate secrets.** `DILLY_SESSION_SECRET` is shared only by dilly-hub (issues hub sign-in tokens) and dilly-strike (checks them for ranked). Dilly ID (dilly-auth) signs with its own `DILLY_AUTH_JWT_SECRET`; it no longer falls back to the session secret. `deploy-pi.sh` gives existing Pi installs a separate Dilly ID secret on its next run (Dilly ID users sign in once more).
+
+**Rotating a secret without signing everyone out** (same steps for `DILLY_SESSION_SECRET` and `DILLY_AUTH_JWT_SECRET`):
+
+1. Copy the current value into `DILLY_SESSION_SECRET_PREVIOUS` (or `DILLY_AUTH_JWT_SECRET_PREVIOUS`).
+2. Set a new current value (`openssl rand -hex 32`).
+3. Restart the services (`docker compose up -d`, `systemctl restart dilly-*`, or `kubectl rollout restart`). New sign-ins use the new secret; tokens signed with the old one keep working.
+4. After 7 days (the token lifetime) remove the `_PREVIOUS` value and restart again.
+
+## 7. Login protection
+
+- **Hub (callsign + PIN):** at most `HUB_LOGIN_IP_MAX` (default 20) sign-in attempts per IP and `HUB_LOGIN_FAIL_MAX` (default 8) wrong PINs per callsign in 10 minutes; both return HTTP 429. Counters live in Redis (`dilly:rl:hub:login:*`) so every hub replica shares them, and fall back to memory without Redis.
+- PINs are stored as salted PBKDF2-HMAC-SHA256 (`v2$...`). Older unsalted hashes still work and are upgraded the next time that player signs in.
+- **Dilly ID:** the existing 25 requests/minute per IP limit, plus a lockout after 8 wrong passwords per account in 10 minutes.
+- Client IPs come from the last `X-Forwarded-For` entry (the one our proxy adds) only when `HUB_TRUST_PROXY=1` / `DILLY_AUTH_TRUST_PROXY=true`; the compose, Pi and Kubernetes configs set these because the servers are only reachable through the proxy. Earlier entries are ignored because clients can forge them.
+
+## 8. Dilly Exchange keeps its market across restarts
+
+Every 5 seconds (`DX_SAVE_INTERVAL_SECS`) Dilly Exchange saves stock prices and candles, admin-listed stocks, player IPOs, DillyCast markets, the leaderboard and market settings, and restores them on start:
+
+| Setup | Where it is saved |
+| :--- | :--- |
+| Docker Compose, Kubernetes | PostgreSQL table `dx_state` (via `DATABASE_URL`) |
+| Raspberry Pi with PostgreSQL | PostgreSQL table `dx_state` |
+| Raspberry Pi without PostgreSQL (`zero-dep`) | `/var/lib/dilly-gaming/dilly-exchange/state.dxsnap` |
+
+`DX_STATE_STORE=postgres|file|none` forces a choice. If the store cannot be read at startup (database down), the exchange trades on a fresh market but does not save until it has read the stored one, so it never overwrites good data. Player portfolios are not stored here; they are in Dilly ID cloud saves.
+
+## 9. Backups and restore
+
+```bash
+# One backup now (detects native / compose / k8s Postgres):
+./deploy/scripts/backup-postgres.sh
+# Raspberry Pi / Linux: nightly at 04:17 UTC, keep 14 days in /var/backups/dilly-gaming/postgres:
+sudo ./deploy/scripts/backup-postgres.sh --install-timer
+./deploy/scripts/backup-postgres.sh --list
+
+# Restore (checks the .sha256, takes a safety backup first, stops the game servers, restores, restarts them):
+sudo ./deploy/scripts/restore-postgres.sh --latest
+sudo ./deploy/scripts/restore-postgres.sh /var/backups/dilly-gaming/postgres/dillygaming-20261203T041700Z.dump
+```
+
+- **Off-site copy:** a backup on the same SD card dies with it. Install `rclone`, configure a remote (for example Cloudflare R2 or Backblaze B2), and put `BACKUP_RCLONE_REMOTE=r2:dilly-backups/postgres` in `/etc/dilly-gaming/backup.env` (or export it before a manual run). Each new backup is copied there.
+- **Kubernetes:** `deploy-k8s.sh` installs the `postgres-backup` CronJob (`deploy/k8s/postgres-backup.yaml`, 04:17 UTC, 10 Gi PVC, 14 days). Run one now with `kubectl -n dilly-gaming create job --from=cronjob/postgres-backup pg-backup-manual`. Restore with `restore-postgres.sh --mode k8s <file>` after copying the dump out (`kubectl cp`), and scale the game Deployments to 0 first.
+- **Test a restore** every few months on a spare machine: a backup you have never restored is not a backup yet.
