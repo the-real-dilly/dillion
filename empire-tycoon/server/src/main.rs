@@ -202,26 +202,7 @@ impl Hub {
             StockQuote::new("AERO", "Helium-3 Galactic", "Space Mining", 890.00, 0.072),
         ];
 
-        let mut leaderboard = HashMap::new();
-        for (name, suit, vlog, vdisp, rdisp, ep, prest) in [
-            ("Apex Sovereign", "suit_quantum_crown", 16.4, "$25.1Qa", "$140T/s", 2400.0, 9),
-            ("Vanderbilt Cloud", "suit_superyacht", 13.8, "$63.0T", "$350B/s", 680.0, 5),
-            ("Helios Orbital", "suit_space_admiral", 11.2, "$158B", "$880M/s", 190.0, 3),
-            ("MainSt Mogul", "suit_gold_tux", 8.9, "$794M", "$4.4M/s", 42.0, 1),
-        ] {
-            leaderboard.insert(
-                name.to_string(),
-                LeaderEntry {
-                    name: name.to_string(),
-                    suit: suit.to_string(),
-                    valuation_log: vlog,
-                    valuation_display: vdisp.to_string(),
-                    rps_display: rdisp.to_string(),
-                    ep_total: ep,
-                    prestige_count: prest,
-                },
-            );
-        }
+        let leaderboard = HashMap::new();
 
         Self {
             next_id: 1,
@@ -642,6 +623,10 @@ fn handle_ws_message(hub_arc: &Arc<Mutex<Hub>>, client_id: u64, msg: &str) {
             hub.record_leader(client_id);
             let rs = hub.room_state_json(&room);
             hub.broadcast_room(&room, &rs);
+            let lb = format!("{{\"type\":\"leaderboard\",\"data\":{}}}", hub.leaderboard_json());
+            if let Some(c) = hub.clients.get_mut(&client_id) {
+                let _ = send_ws_text(&mut c.stream, &lb);
+            }
         }
         "join_global" => {
             let old_room = if let Some(c) = hub.clients.get_mut(&client_id) {
