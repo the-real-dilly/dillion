@@ -9,12 +9,14 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
-    command: ["postgres", "-c", "password_encryption=md5"]
+    # SCRAM-SHA-256 password storage and login (dilly-core's client speaks SCRAM since the pq-crypto change).
+    # Existing databases: re-set the role password once, see deploy/README.md section 14.
+    command: ["postgres", "-c", "password_encryption=scram-sha-256"]
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-dilly}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Run deploy/scripts/gen-env.sh to create deploy/.env}"
       POSTGRES_DB: "${POSTGRES_DB:-dillygaming}"
-      POSTGRES_HOST_AUTH_METHOD: md5
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -200,6 +202,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run deploy/scripts/gen-env.sh to create deploy/.env}
       DILLY_AUTH_JWT_SECRET: ${DILLY_AUTH_JWT_SECRET:?Run deploy/scripts/gen-env.sh to create deploy/.env}
       DILLY_AUTH_JWT_SECRET_PREVIOUS: ${DILLY_AUTH_JWT_SECRET_PREVIOUS:-}
+      # AES-256-GCM key for account e-mails at rest (64 hex chars). Never change it without the rotation steps.
+      DILLY_DATA_KEY: ${DILLY_DATA_KEY:-}
+      DILLY_DATA_KEY_PREVIOUS: ${DILLY_DATA_KEY_PREVIOUS:-}
       DILLY_AUTH_TRUST_PROXY: "true"
       REDIS_URL: "redis://:${REDIS_PASSWORD:?Run deploy/scripts/gen-env.sh to create deploy/.env}@redis:6379"
       DILLY_ENV: ${DILLY_ENV:-production}
@@ -221,8 +226,13 @@ services:
       PORT: "8089"
       SERVER_ADDRESS: "0.0.0.0"
       ADMIN_USERNAME: ${ADMIN_USERNAME:-dillon}
+      # Argon2id hash from --init-owner / --hash-password; the older bcrypt variable still works.
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       ADMIN_PASSWORD_BCRYPT: ${ADMIN_PASSWORD_BCRYPT:-}
       ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:-}
+      # Opens an "enc:v1:" (sealed) ADMIN_TOTP_SECRET.
+      ADMIN_DATA_KEY: ${ADMIN_DATA_KEY:-}
+      ADMIN_DATA_KEY_PREVIOUS: ${ADMIN_DATA_KEY_PREVIOUS:-}
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-}
       ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-127.0.0.1,::1,172.16.0.0/12}
       DX_EXCHANGE_URL: http://dilly-exchange-server:8087

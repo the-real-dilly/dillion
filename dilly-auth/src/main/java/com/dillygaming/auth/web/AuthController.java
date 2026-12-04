@@ -152,6 +152,10 @@ public class AuthController {
         rateLimiter.clearFailures(userKey);
 
         UserAccount user = optUser.get();
+        // Transparent upgrade: a correct password against an older (bcrypt) hash is re-hashed with Argon2id.
+        if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
+            user.setPasswordHash(passwordEncoder.encode(password));
+        }
         user.setLastLoginAt(Instant.now());
         userRepo.save(user);
 

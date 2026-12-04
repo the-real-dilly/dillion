@@ -215,14 +215,14 @@ sequenceDiagram
 
     Note over Player,Auth: 1. Dilly ID Cross-Game Account & Cloud Saves
     Player->>Auth: POST /auth/api/auth/login (username, password)
-    Auth->>Auth: Rate limit (25/min IP, 8 fails/10m lockout) + Argon2/BCrypt verify
+    Auth->>Auth: Rate limit (25/min IP, 8 fails/10m lockout) + Argon2id verify (bcrypt legacy, upgraded on sign-in)
     Auth-->>Player: JWT signed with DILLY_AUTH_JWT_SECRET (7d, supports _PREVIOUS rotation)
     Player->>Auth: PUT /auth/api/saves/{gameId} (Bearer JWT + save JSON)
     Auth-->>Player: Synced across devices (PostgreSQL)
 
     Note over Player,Strike: 2. Hub Callsign+PIN & Dilly Strike Ranked Token
     Player->>Hub: POST /api/login (callsign, PIN)
-    Hub->>Hub: Redis rate limit (dilly:rl:hub:login:*) + PBKDF2-HMAC-SHA256 PIN check
+    Hub->>Hub: Redis rate limit (dilly:rl:hub:login:*) + Argon2id PIN check (PBKDF2 legacy, upgraded on sign-in)
     Hub-->>Player: Session token signed with DILLY_SESSION_SECRET
     Player->>Strike: WS /strike/ranked (Bearer Hub Session Token)
     Strike->>Strike: Verify DILLY_SESSION_SECRET (or _PREVIOUS) -> Join Ranked MMR Queue
@@ -332,7 +332,7 @@ erDiagram
 
     HUB_PLAYERS {
         string callsign PK
-        string pin_hash_pbkdf2
+        string pin_hash_argon2id
         int ranked_mmr
         int wins
         int losses
