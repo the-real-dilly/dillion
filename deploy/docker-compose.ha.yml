@@ -227,7 +227,8 @@ services:
       SERVER_ADDRESS: "0.0.0.0"
       ADMIN_USERNAME: ${ADMIN_USERNAME:-dillon}
       # Argon2id hash from --init-owner / --hash-password; the older bcrypt variable still works.
-      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      # falls back to the bcrypt hash: the app takes an empty ADMIN_PASSWORD_HASH as "no owner"
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-${ADMIN_PASSWORD_BCRYPT:-}}
       ADMIN_PASSWORD_BCRYPT: ${ADMIN_PASSWORD_BCRYPT:-}
       ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:-}
       # Opens an "enc:v1:" (sealed) ADMIN_TOTP_SECRET.
