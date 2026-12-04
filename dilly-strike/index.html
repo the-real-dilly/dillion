@@ -265,10 +265,12 @@
         <!-- Casual lobby: friends with the same code play together on the host's map -->
         <div class="pl-lobby" id="pl-lobby">
           <div class="pl-maps-h">Lobby</div>
-          <input type="text" id="pl-lobby-code" maxlength="12" spellcheck="false" autocomplete="off" placeholder="Code (blank = public room)">
+          <input type="text" id="pl-lobby-code" maxlength="12" spellcheck="false" autocomplete="off" placeholder="Lobby code">
+          <button type="button" id="pl-lobby-join">Join</button>
           <button type="button" id="pl-lobby-new">Create lobby</button>
           <button type="button" id="pl-lobby-copy">Copy invite</button>
-          <small id="pl-lobby-hint">Create a lobby and send the invite. Friends who open it, or type the same code, join your match.</small>
+          <button type="button" id="pl-lobby-leave" hidden>Leave lobby</button>
+          <small id="pl-lobby-hint">Create a lobby and send the invite. Friends who open it, or type the code, appear here and play on your team. Empty slots are filled with bots.</small>
         </div>
         <div class="pl-start">
           <div class="pl-mm" id="pl-mm"><small id="pl-mm-l">Ready</small><b id="pl-mm-t"></b></div>

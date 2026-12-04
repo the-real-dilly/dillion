@@ -787,6 +787,9 @@ function fireWeapon() {
     for (const r of remotes.values()) {
       if (r.team !== me.team) for (const hm of r.model.hitMeshes) { hm.userData.remote = r; targets.push(hm); }
     }
+    for (const b of bots) { // casual match host: the server's bots run here
+      if (b.net && b.hp > 0 && b.team !== me.team) for (const hm of b.model.hitMeshes) { hm.userData.bot = b; targets.push(hm); }
+    }
   }
 
   const hits = raycaster.intersectObjects(targets, false);
@@ -798,7 +801,9 @@ function fireWeapon() {
     showHitmarker(isHS);
     if (isHS) playHeadshot();
 
-    if (hit.object.userData.bot) {
+    if (hit.object.userData.bot && hit.object.userData.bot.net) {
+      if (netLive()) netSend({ type: 'hit', target: hit.object.userData.bot.id, dmg, hs: isHS, weapon: w.name });
+    } else if (hit.object.userData.bot) {
       damageBot(hit.object.userData.bot, dmg, isHS, w.name);
     } else if (hit.object.userData.remote && netLive()) { /* RANKED: netSend */
       netSend({ type: 'hit', target: hit.object.userData.remote.id, dmg, hs: isHS, weapon: rankedNet ? w.id : w.name });
@@ -887,7 +892,7 @@ function navBot(b, dt) {
 }
 
 function updateBots(dt) {
-  if (isMP) return;
+  if (isMP) { if (netBotHost && !rankedNet) updateNetBots(dt); return; }
   for (const b of bots) {
     if (b.respawnTimer > 0) {
       b.respawnTimer -= dt;
@@ -1130,7 +1135,7 @@ function drawRadar() {
   for (const st of CUR_MAP.sites) { const [lx, lz] = toR(st.x, st.z); rctx.fillStyle = st.text || '#fde047'; rctx.fillText(st.letter, lx, lz + 4); }
 
   // Enemies / Teammates
-  const entities = isMP ? Array.from(remotes.values()) : bots.filter(b => b.hp > 0);
+  const entities = isMP ? [...remotes.values(), ...bots.filter(b => b.hp > 0)] : bots.filter(b => b.hp > 0);
   for (const e of entities) {
     const pos = e.pos || e.targetPos;
     if (!pos) continue;
@@ -1161,60 +1166,248 @@ function drawRadar() {
   $('radar-callout').textContent = getCallout(me.pos.x, me.pos.z);
 }
 
-// ---------- Rust WebSocket Multiplayer ----------
-function connectMultiplayer(name) {
-  $('mp-msg').textContent = 'Connecting to ' + DILLY_STRIKE_WS + '...';
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    try { ws = new WebSocket(DILLY_STRIKE_WS); } catch (e) { return reject(e); }
-    const timer = setTimeout(() => {
-      if (!settled) { settled = true; try { ws.close(); } catch (_) {} reject(new Error('Could not reach ' + DILLY_STRIKE_WS)); }
-    }, 4500);
+// ---------- Casual online: lobby (party), matchmaking, bot fill — server side: server/src/party.rs ----------
+// One socket carries the lobby and the match. Everyone in a lobby plays on the same team; when the
+// search can't fill both teams, the server adds bots and the match host's game runs their AI
+// (it has the colliders and line of sight); damage, kills and scores stay on the server.
+let netBotHost = false, lastBotSync = 0, wsOpening = null;
+const casual = { party: null, queue: null };
+const casualEmit = (type, detail) => window.dispatchEvent(new CustomEvent('dillystrike:' + type, { detail }));
 
-    // the server puts us in the room for this map (older servers ignore it and answer dustline)
-    // lobby code (Casual tab): same code = same match, on the map the lobby's first player chose
-    const lobbyEl = document.getElementById('pl-lobby-code');
-    const lobby = lobbyEl ? lobbyEl.value.trim().toUpperCase() : '';
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name, map: selectedMapId, lobby }));
-    ws.onmessage = (ev) => {
-      let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
-      if (m.type === 'welcome') {
-        clearTimeout(timer);
-        me.id = m.id; me.team = m.team || 'alpha';
-        m.map = resolveMapId(m.map); // missing / unknown -> dustline
-        scoreAlpha = m.alpha || 0; scoreOmega = m.omega || 0;
-        for (const p of (m.players || [])) if (p.id !== me.id) addRemote(p);
-        if (!settled) { settled = true; resolve(m); }
-      } else if (m.type === 'player_join') {
-        addRemote(m.player);
-        addChat('SYSTEM', `${m.player.name} joined ${m.player.team.toUpperCase()}.`);
-      } else if (m.type === 'leave') {
-        const r = remotes.get(m.id);
-        if (r) { scene.remove(r.model.group); remotes.delete(m.id); }
-      } else if (m.type === 'state') {
-        const r = remotes.get(m.id);
-        if (r) { r.targetPos.set(m.x, m.y, m.z); r.targetYaw = m.yaw; }
-      } else if (m.type === 'damaged') {
-        me.hp = m.hp; me.shield = m.armor;
-        $('hurt-fx').style.opacity = '1';
-        setTimeout(() => { $('hurt-fx').style.opacity = '0'; }, 160);
-        syncHud();
-      } else if (m.type === 'kill') {
-        scoreAlpha = m.alpha; scoreOmega = m.omega;
-        addKillfeed(m.killer, m.victim, m.weapon, m.hs, 'alpha', 'omega', m.killer === me.name);
-        if (m.victimId === me.id) { me.deaths++; respawnMe(); }
-        if (m.killer === me.name) { me.kills++; me.cash = Math.min(16000, me.cash + 300); }
-        syncHud();
-      } else if (m.type === 'smoke') {
-        spawnSmoke(m.x, m.y, m.z);
-      } else if (m.type === 'chat') {
-        addChat(m.name, m.text);
-      }
-    };
-    ws.onerror = () => {
-      if (!settled) { settled = true; clearTimeout(timer); reject(new Error('Dilly Cloud is currently unreachable.')); }
+function casualSocket() {
+  if (ws && ws.readyState === 1) return Promise.resolve(ws);
+  if (wsOpening) return wsOpening;
+  $('mp-msg').textContent = 'Connecting to Dilly Cloud...';
+  wsOpening = new Promise((resolve, reject) => {
+    let s;
+    try { s = new WebSocket(DILLY_STRIKE_WS); } catch (e) { wsOpening = null; reject(e); return; }
+    let opened = false;
+    const fail = (msg) => { if (!opened) { opened = true; wsOpening = null; reject(new Error(msg)); } };
+    const timer = setTimeout(() => { try { s.close(); } catch (_) {} fail('Could not reach Dilly Cloud.'); }, 6000);
+    s.onopen = () => { clearTimeout(timer); opened = true; ws = s; wsOpening = null; $('mp-msg').textContent = 'Connected to Dilly Cloud'; resolve(s); };
+    s.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (_) { return; } onNetMsg(m); };
+    s.onclose = () => {
+      clearTimeout(timer); fail('Dilly Cloud is currently unreachable.');
+      if (ws !== s) return;
+      ws = null; netBotHost = false;
+      casual.party = null; casual.queue = null;
+      casualEmit('party', null); casualEmit('queue', { queued: false });
+      if (inMatch && isMP && !rankedNet) addChat('SYSTEM', 'Lost connection to Dilly Cloud.');
     };
   });
+  return wsOpening;
+}
+
+const myName = () => $('agent-name').value.trim() || 'DillyAgent';
+
+const casualApi = {
+  state: () => ({ party: casual.party, queue: casual.queue, connected: !!(ws && ws.readyState === 1) }),
+  async join(code, agent) {
+    await casualSocket();
+    netSend({ type: 'party', code, name: myName(), map: selectedMapId, agent: agent || '' });
+  },
+  leave() {
+    if (ws && ws.readyState === 1) netSend({ type: 'party_leave' });
+    casual.party = null; casualEmit('party', null);
+  },
+  async queue(agent) {
+    await casualSocket();
+    netSend({ type: 'queue', name: myName(), map: selectedMapId, agent: agent || '' });
+  },
+  cancel() { if (ws && ws.readyState === 1) netSend({ type: 'queue_cancel' }); },
+  setMap(id) {
+    const p = casual.party;
+    if (p && p.host === p.you && ws && ws.readyState === 1) netSend({ type: 'party_map', map: id });
+  }
+};
+
+function clearNetEntities() {
+  for (const b of bots) scene.remove(b.model.group);
+  bots = [];
+  rkClearRemotes();
+  netBotHost = false;
+}
+
+// a server bot that this game runs (match host)
+function spawnNetBot(p) {
+  if (bots.some((b) => b.id === p.id)) return;
+  const model = createAgentModel(p.name, p.team);
+  model.group.position.set(p.x || 0, 0, p.z || 0);
+  scene.add(model.group);
+  bots.push({
+    id: p.id, name: p.name, team: p.team, model, net: true,
+    pos: new THREE.Vector3(p.x || 0, 0, p.z || 0),
+    hp: 100, kills: p.kills || 0, deaths: p.deaths || 0, cash: 800,
+    wp: botWp(Math.floor(Math.random() * BOT_WAYPOINTS.length)), path: null, pi: 0, stuck: 0,
+    fireCd: 1.2 + Math.random(), respawnTimer: 0, blindTimer: 0, stride: Math.random() * 6
+  });
+}
+
+function removeNetEntity(id) {
+  const r = remotes.get(id);
+  if (r) { scene.remove(r.model.group); remotes.delete(id); }
+  const i = bots.findIndex((b) => b.id === id);
+  if (i >= 0) { scene.remove(bots[i].model.group); bots.splice(i, 1); }
+}
+
+function startCasualMatch(m) {
+  clearNetEntities();
+  me.id = m.id; me.team = m.team || 'alpha';
+  netBotHost = m.host === m.id;
+  enterMatch(true, m.map);
+  scoreAlpha = m.alpha || 0; scoreOmega = m.omega || 0;
+  for (const p of (m.players || [])) if (p.id !== me.id) addRemote(p);
+  for (const b of (m.bots || [])) { if (netBotHost) spawnNetBot(b); else addRemote(b); }
+  casual.queue = null;
+  casualEmit('queue', { queued: false });
+  casualEmit('match', m);
+  const mates = (m.players || []).filter((p) => p.id !== me.id && p.team === me.team).map((p) => p.name);
+  const foes = (m.players || []).filter((p) => p.team !== me.team).length;
+  const nb = (m.bots || []).length;
+  addChat('SYSTEM', `${MAPS[resolveMapId(m.map)].code}: ${mates.length ? 'your team: ' + mates.join(', ') + ' · ' : ''}${foes} enemy player${foes === 1 ? '' : 's'}${nb ? ` · ${nb} bot${nb === 1 ? '' : 's'} fill the empty slots` : ''}.`);
+  syncHud();
+}
+
+function onNetMsg(m) {
+  switch (m.type) {
+    case 'party':
+      casual.party = m.code ? m : null;
+      casualEmit('party', casual.party);
+      break;
+    case 'party_error': casualEmit('partyerror', m.text); break;
+    case 'queue':
+      casual.queue = m.queued ? m : null;
+      casualEmit('queue', m);
+      break;
+    case 'match_start': startCasualMatch(m); break;
+    case 'player_join':
+      addRemote(m.player);
+      addChat('SYSTEM', `${m.player.name} joined ${m.player.team === me.team ? 'your team' : 'the enemy team'}.`);
+      syncHud();
+      break;
+    case 'leave': {
+      const r = remotes.get(m.id);
+      if (r) { scene.remove(r.model.group); remotes.delete(m.id); if (m.name) addChat('SYSTEM', `${m.name} left the match.`); syncHud(); }
+      break;
+    }
+    case 'bot_add':
+      if (m.host === me.id) { netBotHost = true; spawnNetBot(m.bot); } else addRemote(m.bot);
+      syncHud();
+      break;
+    case 'bot_remove': removeNetEntity(m.id); syncHud(); break;
+    case 'bot_host':
+      netBotHost = true;
+      for (const b of (m.bots || [])) {
+        const r = remotes.get(b.id);
+        if (r) { b.x = r.targetPos.x; b.z = r.targetPos.z; scene.remove(r.model.group); remotes.delete(b.id); }
+        spawnNetBot(b);
+      }
+      addChat('SYSTEM', 'The match host left — your game now runs the bots.');
+      break;
+    case 'state': {
+      const r = remotes.get(m.id);
+      if (r) { r.targetPos.set(m.x, m.y, m.z); r.targetYaw = m.yaw; }
+      break;
+    }
+    case 'damaged':
+      me.hp = m.hp; me.shield = m.armor;
+      $('hurt-fx').style.opacity = '1';
+      setTimeout(() => { $('hurt-fx').style.opacity = '0'; }, 160);
+      syncHud();
+      break;
+    case 'kill': {
+      scoreAlpha = m.alpha; scoreOmega = m.omega;
+      const mine = m.killerId ? m.killerId === me.id : m.killer === me.name;
+      const kTeam = m.killerTeam || 'alpha', vTeam = kTeam === 'alpha' ? 'omega' : 'alpha';
+      addKillfeed(m.killer, m.victim, m.weapon, m.hs, kTeam, vTeam, mine);
+      if (m.victimId === me.id) { me.deaths++; respawnMe(); }
+      if (mine) { me.kills++; me.cash = Math.min(16000, me.cash + 300); }
+      const lb = bots.find((b) => b.id === m.victimId);
+      if (lb) { lb.hp = 0; lb.deaths++; lb.respawnTimer = 4.0; if (!lb.model.animate) lb.model.group.visible = false; }
+      const kb = bots.find((b) => b.id === m.killerId);
+      if (kb) kb.kills++;
+      const rv = remotes.get(m.victimId);
+      if (rv) {
+        rv.deaths = (rv.deaths || 0) + 1; rv.hp = 0; rv.model.group.visible = false;
+        setTimeout(() => { rv.hp = 100; rv.model.group.visible = true; syncHud(); }, 3000);
+      }
+      const rk = remotes.get(m.killerId);
+      if (rk) rk.kills = (rk.kills || 0) + 1;
+      syncHud();
+      break;
+    }
+    case 'smoke': spawnSmoke(m.x, m.y, m.z); break;
+    case 'chat': addChat(m.name || m.from, m.text); break;
+  }
+}
+
+// Match host only: run the server's bots against everyone on the other team.
+function netBotFoes(team) {
+  const out = [];
+  if (me.team !== team && me.hp > 0) out.push({ id: me.id, pos: me.pos, h: 1.4 });
+  for (const r of remotes.values()) if (r.team !== team && r.hp !== 0) out.push({ id: r.id, pos: r.model.group.position, h: 1.3 });
+  for (const b of bots) if (b.team !== team && b.hp > 0) out.push({ id: b.id, pos: b.pos, h: 1.3 });
+  return out;
+}
+
+function updateNetBots(dt) {
+  for (const b of bots) {
+    if (b.respawnTimer > 0) {
+      b.respawnTimer -= dt;
+      if (b.model.animate) { b.model.animate(dt, { dead: true }); if (b.respawnTimer < 1.3) b.model.group.visible = false; }
+      if (b.respawnTimer <= 0) {
+        b.hp = 100;
+        const sp = CUR_MAP.playerSpawn(b.team);
+        b.pos.set(sp.x + (Math.random() - 0.5) * 3, 0, sp.z); b.path = null;
+        b.model.group.position.copy(b.pos);
+        b.model.group.visible = true;
+        syncHud();
+      }
+      continue;
+    }
+    if (b.blindTimer > 0) { b.blindTimer -= dt; continue; }
+
+    if (CUR_MAP.nav) navBot(b, dt); else {
+      const dx = b.wp[0] - b.pos.x, dz = b.wp[1] - b.pos.z, d = Math.hypot(dx, dz);
+      if (d < 1.8) b.wp = botWp(Math.floor(Math.random() * BOT_WAYPOINTS.length));
+      else {
+        const nx = b.pos.x + (dx / d) * 4.2 * dt, nz = b.pos.z + (dz / d) * 4.2 * dt;
+        if (!collides(nx, 0.5, nz, 0.45)) {
+          b.pos.x = nx; b.pos.z = nz; b.stride += dt * 9;
+          b.model.legL.rotation.x = Math.sin(b.stride) * 0.45;
+          b.model.legR.rotation.x = -Math.sin(b.stride) * 0.45;
+        } else b.wp = botWp(Math.floor(Math.random() * BOT_WAYPOINTS.length));
+      }
+    }
+    b.model.group.position.copy(b.pos);
+
+    // nearest enemy in range with a clear line of sight
+    let target = null, tDir = null, tDist = 34;
+    const origin = new THREE.Vector3(b.pos.x, 1.55, b.pos.z);
+    const foes = netBotFoes(b.team).map((f) => ({ f, d: f.pos.distanceTo(b.pos) })).filter((x) => x.d < 34).sort((x, y) => x.d - y.d);
+    for (const { f } of foes.slice(0, 3)) {
+      const to = new THREE.Vector3(f.pos.x - origin.x, f.pos.y + f.h - origin.y, f.pos.z - origin.z);
+      raycaster.set(origin, to.clone().normalize()); raycaster.far = to.length();
+      if (raycaster.intersectObjects(mapMeshes, false).length === 0) { target = f; tDir = to; tDist = to.length(); break; }
+    }
+    if (target) b.model.group.rotation.y = Math.atan2(tDir.x, tDir.z);
+    else if (b.path && b.path[b.pi]) b.model.group.rotation.y = Math.atan2(b.path[b.pi][0] - b.pos.x, b.path[b.pi][1] - b.pos.z);
+    if (b.model.animate) b.model.animate(dt, { aim: !!target, pitch: target ? Math.atan2(tDir.y, Math.hypot(tDir.x, tDir.z)) : 0 });
+
+    b.fireCd -= dt;
+    if (target && b.fireCd <= 0) {
+      b.fireCd = 0.78 + Math.random() * 0.55;
+      if (b.model.fired) b.model.fired();
+      spawnTracer(b.model.muzzleWorld ? b.model.muzzleWorld() : origin, target.pos.clone().add(new THREE.Vector3(0, target.h, 0)), 0xfde047);
+      if (tDist < 40) sfxNoise(0.08, 900, 0.09 * Math.max(0.2, 1 - me.pos.distanceTo(b.pos) / 60));
+      if (Math.random() < 0.32) netSend({ type: 'bot_hit', bot: b.id, target: target.id, dmg: 14 + Math.floor(Math.random() * 8), hs: false });
+    }
+  }
+  const now = performance.now();
+  if (now - lastBotSync > 100 && netLive()) {
+    lastBotSync = now;
+    netSend({ type: 'bot_state', bots: bots.filter((b) => b.hp > 0).map((b) => ({ id: b.id, x: +b.pos.x.toFixed(2), y: 0, z: +b.pos.z.toFixed(2), yaw: +b.model.group.rotation.y.toFixed(2) })) });
+  }
 }
 
 function addRemote(p) {
@@ -1269,7 +1462,7 @@ function syncHud() {
   const ctBox = $('av-ct'), tBox = $('av-t');
   const UIX = window.DillyStrikeUI, face = (i, foe, nm) => (UIX && UIX.face ? UIX.face(i, foe, !foe && i === 0) : `<b>${String(nm || '?').replace(/^BOT-/, '').charAt(0)}</b>`);
   const allies = isMP
-    ? Array.from(remotes.values()).filter(r => r.team === me.team)
+    ? [...remotes.values(), ...bots].filter(r => r.team === me.team)
     : bots.filter(b => b.team === me.team);
   const ctSlots = [{ hp: me.hp, name: me.name }, ...allies].slice(0, 5);
   ctBox.innerHTML = ctSlots.map((a, i) => {
@@ -1278,7 +1471,7 @@ function syncHud() {
     return `<div class="av-slot${alive ? '' : ' dead'}">${face(i, false, a.name)}<div class="av-hp"><i style="width:${hpPct}%"></i></div></div>`;
   }).join('');
   const foes = isMP
-    ? Array.from(remotes.values()).filter(r => r.team !== me.team)
+    ? [...remotes.values(), ...bots].filter(r => r.team !== me.team)
     : bots.filter(b => b.team !== me.team);
   tBox.innerHTML = foes.slice(0, 5).map((e, i) => {
     const alive = e.hp === undefined || e.hp > 0;
@@ -1376,7 +1569,7 @@ function renderScoreboard() {
   $('sb-t-score').textContent = mineAlpha ? scoreOmega : scoreAlpha;
   const all = [
     { name: me.name, me: true, team: me.team, kills: me.kills, deaths: me.deaths, assists: me.assists || 0, cash: me.cash },
-    ...(isMP ? Array.from(remotes.values()) : bots).map(e => ({ name: e.name, team: e.team, kills: e.kills || 0, deaths: e.deaths || 0, assists: e.assists || 0, cash: e.cash || 800 }))
+    ...(isMP ? [...remotes.values(), ...bots] : bots).map(e => ({ name: e.name, team: e.team, kills: e.kills || 0, deaths: e.deaths || 0, assists: e.assists || 0, cash: e.cash || 800 }))
   ];
   const UIX = window.DillyStrikeUI, rounds = Math.max(1, (UIX && UIX.rounds ? UIX.rounds().round : 0) || 1);
   const rowHtml = (foe) => (r, i) => {
@@ -1410,24 +1603,20 @@ function enterMatch(mpMode, serverMap) {
 }
 
 $('btn-play-solo').onclick = () => enterMatch(false);
-$('btn-play-mp').onclick = async () => {
-  try {
-    const w = await connectMultiplayer($('agent-name').value.trim() || 'DillyAgent');
-    enterMatch(true, w.map);
-    const others = Math.max(0, (w.players || []).filter((p) => p.id !== w.id).length);
-    if (w.lobby) addChat('SYSTEM', `Lobby ${w.lobby} on ${MAPS[w.map].code} · ${others} other player${others === 1 ? '' : 's'} here. Friends join with code ${w.lobby}.`);
-    else if (w.map !== selectedMapId) addChat('SYSTEM', `This server is running ${MAPS[w.map].code} — joined that room instead of ${MAPS[selectedMapId].code}.`);
-    else addChat('SYSTEM', `Joined the public ${MAPS[w.map].code} room · ${others} other player${others === 1 ? '' : 's'} here.`);
-  } catch (err) {
-    $('mp-msg').textContent = '⚠️ ' + err.message + ' — You can play Solo vs Bots right now!';
-  }
+$('btn-play-mp').onclick = () => {
+  casualApi.queue().catch((err) => { $('mp-msg').textContent = '⚠️ ' + err.message + ' — You can play Solo vs Bots right now!'; casualEmit('queue', { queued: false, error: err.message }); });
 };
 $('btn-buy-close').onclick = () => { buyOpen = false; $('modal-buy').classList.remove('open'); canvas.requestPointerLock?.(); };
 $('btn-resume').onclick = () => { paused = false; $('modal-pause').classList.remove('open'); canvas.requestPointerLock?.(); };
 $('btn-open-buy').onclick = () => { paused = false; $('modal-pause').classList.remove('open'); buyOpen = true; renderBuyMenu(); $('modal-buy').classList.add('open'); };
 $('btn-leave').onclick = () => {
   inMatch = false; paused = false; settingsOpen = false;
-  if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+  if (ws) {
+    // in a lobby: back to it (socket stays open); otherwise hang up
+    if (casual.party && ws.readyState === 1) netSend({ type: 'leave_match' });
+    else { try { ws.close(); } catch (_) {} ws = null; }
+  }
+  clearNetEntities();
   $('hud').classList.remove('active');
   $('modal-pause').classList.remove('open');
   $('modal-settings').classList.remove('open');
@@ -2321,6 +2510,7 @@ window.DillyStrike = {
   maps: () => Object.values(MAPS).map((m) => ({ id: m.id, name: m.name, code: m.code, desc: m.desc, online: m.online })),
   getMap: () => ({ id: CUR_MAP.id, name: CUR_MAP.name, code: CUR_MAP.code, selected: selectedMapId }),
   setMap: selectMap,
+  casual: casualApi,
   weaponIcon: (id, kind = 'sil') => (WICONS[id] ? WICONS[id][kind] : null),
   getState: () => ({ map: CUR_MAP.id, inMatch, trailerActive: tr.active, trailerScene: tr.scene, hp: me.hp, shield: me.shield, cash: me.cash, weapon: WEAPONS[me.weaponId].name, bots: bots.length })
 };
