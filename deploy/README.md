@@ -171,7 +171,7 @@ docker compose -f deploy/docker-compose.ha.yml up -d --build dilly-exchange-serv
 | :--- | :--- |
 | dilly-hub, dilly-strike | `DILLY_SESSION_SECRET` missing, shorter than 32 characters, or a placeholder |
 | dillyverse, dilly-strike, dilly-gone-mad, dilly-hub, dilly-exchange | `DATABASE_URL` / `REDIS_URL` contain a sample password (`dilly_dev_password`, `CHANGE_ME`, ...) or one shorter than 12 characters |
-| dilly-auth | `DILLY_AUTH_JWT_SECRET` missing, shorter than 32 characters, or a placeholder |
+| dilly-auth | `DILLY_AUTH_JWT_SECRET` missing, shorter than 32 characters, or a placeholder; or stored e-mails are encrypted with a data key that is neither `DILLY_DATA_KEY` nor `DILLY_DATA_KEY_PREVIOUS` (this check also applies in dev mode) |
 | dilly-exchange | `DX_ADMIN_SHARED_SECRET` set but shorter than 32 characters or a placeholder |
 
 Set `DILLY_ENV=dev` to run with weak values on your own machine.
@@ -188,7 +188,8 @@ Set `DILLY_ENV=dev` to run with weak values on your own machine.
 ## 7. Login protection
 
 - **Hub (callsign + PIN):** at most `HUB_LOGIN_IP_MAX` (default 20) sign-in attempts per IP and `HUB_LOGIN_FAIL_MAX` (default 8) wrong PINs per callsign in 10 minutes; both return HTTP 429. Counters live in Redis (`dilly:rl:hub:login:*`) so every hub replica shares them, and fall back to memory without Redis.
-- PINs are stored as salted PBKDF2-HMAC-SHA256 (`v2$...`). Older unsalted hashes still work and are upgraded the next time that player signs in.
+- PINs are stored as Argon2id (`$argon2id$v=19$m=19456,t=2,p=1$...`). Older hashes (salted PBKDF2 `v2$...`, and the oldest unsalted ones) still work and are upgraded to Argon2id the next time that player signs in.
+- Dilly ID passwords are Argon2id as well; bcrypt hashes from before still work and are upgraded on the next sign-in. See section 14.
 - **Dilly ID:** the existing 25 requests/minute per IP limit, plus a lockout after 8 wrong passwords per account in 10 minutes.
 - Client IPs come from the last `X-Forwarded-For` entry (the one our proxy adds) only when `HUB_TRUST_PROXY=1` / `DILLY_AUTH_TRUST_PROXY=true`; the compose, Pi and Kubernetes configs set these because the servers are only reachable through the proxy. Earlier entries are ignored because clients can forge them.
 
@@ -224,11 +225,14 @@ sudo ./deploy/scripts/restore-postgres.sh /var/backups/dilly-gaming/postgres/dil
 
 ## 10. Shared Rust code (`dilly-core`)
 
-All seven Rust servers use one std-only crate, `dilly-core/` at the repository root, for the
+All seven Rust servers use one shared crate, `dilly-core/` at the repository root, for the
 code they used to copy between them: reading a complete HTTP request (`http`), the WebSocket
 handshake and frames (`ws`), JSON field helpers (`json`), the Redis/PostgreSQL clients and
 startup checks (`ha`) and the Redis bus (`redis_bus`). Fix a bug there once and every server
-gets it on its next build. There are still no outside libraries.
+gets it on its next build. It is std-only except for the RustCrypto `sha2`, `hmac` and `pbkdf2`
+crates, used only for the PostgreSQL SCRAM-SHA-256 login (cryptography is never hand-written).
+dilly-hub additionally uses the RustCrypto `argon2` crate for PIN hashing. All are pure Rust and
+build for `linux/arm/v7`; the lock files pin versions that build with the Dockerfiles' Rust 1.83.
 
 - Native builds (`cargo build` in `<game>/server`, `deploy-pi.sh`) find it via `path = "../../dilly-core"`.
 - Docker builds now use the **repository root** as build context:
@@ -267,3 +271,84 @@ From outside your network, the **Sign-in monitor** GitHub workflow runs it every
 Add the repository secrets `MONITOR_HUB_PIN`, `MONITOR_DILLYID_PASSWORD` and (optionally)
 `MONITOR_ALERT_WEBHOOK`; until then it only runs the health checks. The monitor's hub
 callsign `DillyMonitor` is kept off the hub leaderboard (add more with `HUB_HIDDEN_CALLSIGNS`).
+
+## 14. Passwords, data at rest and post-quantum readiness
+
+**What a quantum computer would and would not break.** Shor's algorithm breaks public-key
+key exchange and signatures (RSA, ECDH, ECDSA). It does not apply to hashes, HMAC or AES; Grover's
+algorithm at most halves their effective strength. So the upgrades are:
+
+| What | Where | Now | Quantum-safe? |
+| :--- | :--- | :--- | :--- |
+| Dilly ID passwords | `dilly_users.password_hash` (dilly-auth) | Argon2id m=19 MiB, t=2, p=1 (was bcrypt-11; upgraded on next sign-in) | Yes: one-way, memory-hard; Grover only speeds up guessing, which the cost already limits |
+| Hub PINs | `dilly_accounts.pin_hash` (dilly-hub) | Argon2id m=19 MiB, t=2, p=1 (was PBKDF2-HMAC-SHA256 60k; upgraded on next sign-in) | Yes, same reason. A 4-digit PIN stays guessable offline whatever the hash: the sign-in rate limits are what protect it online |
+| Admin owner password | `ADMIN_PASSWORD_HASH` env (dilly-admin-auth) | Argon2id from `--init-owner` / `--hash-password` (old bcrypt-12 `ADMIN_PASSWORD_BCRYPT` still accepted) | Yes |
+| Dilly ID e-mail addresses | `dilly_users.email` | AES-256-GCM with `DILLY_DATA_KEY` (`enc:v1:<keyid>:...`), encrypted on the next save of each account | Yes: AES-256 keeps ~128-bit strength against Grover |
+| Admin TOTP secret | `ADMIN_TOTP_SECRET` env | Optional AES-256-GCM seal with `ADMIN_DATA_KEY` | Yes (only useful when the key is stored apart from the sealed value) |
+| Sign-in tokens (hub, Dilly ID, admin), exchange bridge | `DILLY_SESSION_SECRET`, `DILLY_AUTH_JWT_SECRET`, `ADMIN_JWT_SECRET`, `DX_ADMIN_SHARED_SECRET` | HMAC-SHA256, 256-bit keys from `gen-env.sh` (32-character minimum enforced at startup) | Yes: symmetric MACs; nothing to change |
+| PostgreSQL login | role password | SCRAM-SHA-256 (was md5 setting) | Not a quantum topic; SCRAM stops the stored verifier from being a password equivalent |
+| Browser to Cloudflare | Cloudflare edge TLS | Hybrid X25519MLKEM768 whenever the browser offers it (current Chrome, Edge, Firefox, Safari); automatic | Yes for those browsers |
+| Cloudflare to the Pi | cloudflared tunnel (QUIC) | Prefers X25519MLKEM768 by default (cloudflared 2024.2.1+) | Yes; `--post-quantum` makes it mandatory |
+| Inside the Pi | cloudflared to containers, containers to Postgres/Redis | Plain TCP on loopback / the Docker bridge, one host | No encryption to break: traffic never leaves the machine. Someone who can read it already controls the host |
+
+**New environment variables**
+
+| Variable | Service | What it is |
+| :--- | :--- | :--- |
+| `DILLY_DATA_KEY` | dilly-auth | 256-bit AES-GCM key, 64 hex chars (`openssl rand -hex 32`). Unset = e-mails stored as before, with a warning in the log |
+| `DILLY_DATA_KEY_PREVIOUS` | dilly-auth | Old key during a rotation (still decrypts) |
+| `ADMIN_PASSWORD_HASH` | dilly-admin-auth | Argon2id owner hash; takes precedence over `ADMIN_PASSWORD_BCRYPT` |
+| `ADMIN_DATA_KEY` / `ADMIN_DATA_KEY_PREVIOUS` | dilly-admin-auth | Opens an `enc:v1:` sealed `ADMIN_TOTP_SECRET` |
+
+`gen-env.sh` creates `DILLY_DATA_KEY` and `ADMIN_DATA_KEY` for new installs; `deploy-pi.sh` adds a
+`DILLY_DATA_KEY` to an existing `/etc/dilly-gaming/env` that has none. **Back up the data keys with
+your other secrets:** encrypted e-mails (also in database backups) cannot be read without them, and
+dilly-auth refuses to start when the stored values use a key it does not have.
+
+**Rotating `DILLY_DATA_KEY`:** move the current value to `DILLY_DATA_KEY_PREVIOUS`, set a new
+`DILLY_DATA_KEY`, restart dilly-auth. Each account is re-encrypted with the new key when it is
+next saved (every sign-in saves it). Keep the previous key until no old values remain:
+`SELECT count(*) FROM dilly_users WHERE email LIKE 'enc:v1:%' AND substring(email, 8, 8) <> '<new key id>';`
+(the key id is the 8 hex characters after `enc:v1:` in a freshly written value).
+
+**Admin owner password and TOTP** (dilly-admin-auth):
+
+```bash
+# Upgrade an existing bcrypt owner hash to Argon2id without changing the password (reads the password from stdin):
+sudo docker run --rm -it --entrypoint java dilly-dilly-admin-auth-server -jar /app/dilly-admin-auth-server.jar --hash-password
+# -> ADMIN_PASSWORD_HASH='$argon2id$...'   (put it in the env file, keep the single quotes)
+
+# Seal the existing TOTP secret with ADMIN_DATA_KEY (the authenticator app keeps working):
+sudo docker run --rm -it -e ADMIN_DATA_KEY --entrypoint java dilly-dilly-admin-auth-server -jar /app/dilly-admin-auth-server.jar --seal-secret
+# -> ADMIN_TOTP_SECRET=enc:v1:...
+```
+
+`--init-owner` now prints `ADMIN_PASSWORD_HASH` (Argon2id) and a sealed `ADMIN_TOTP_SECRET`; it
+reuses `ADMIN_DATA_KEY` from its environment, or prints a new one. Sealing only protects the TOTP
+secret if `ADMIN_DATA_KEY` is kept somewhere the sealed value is not (for example a separate
+root-only env file); with both in one file it only keeps the secret out of casual view
+(`grep`, screen sharing). After a successful sign-in with an old bcrypt hash the audit log shows
+`PASSWORD_HASH_LEGACY`, and `/health` reports `"passwordHash": "bcrypt"` until it is replaced.
+
+**PostgreSQL: md5 to SCRAM-SHA-256.** The compose and Kubernetes files now start PostgreSQL with
+`password_encryption=scram-sha-256` and `POSTGRES_HOST_AUTH_METHOD=scram-sha-256` (new databases).
+The Rust servers' client (`dilly-core`) speaks SCRAM-SHA-256 (it used to know only md5, which made
+every Rust server fail with `Unsupported PG auth type 10` against a role whose password is stored
+as SCRAM). For an **existing** database:
+
+1. Deploy the new images first (Rust servers need the SCRAM-capable `dilly-core`).
+2. Restart PostgreSQL with the new compose file, then check `SHOW password_encryption;` says `scram-sha-256`.
+3. Re-set the role password once, to the same value as in the env file. Changing
+   `password_encryption` does not convert stored md5 hashes; only setting the password again does:
+   ```bash
+   docker compose exec postgres psql -U dilly -d dillygaming -c '\password dilly'
+   # check: SELECT rolname, left(rolpassword, 14) FROM pg_authid WHERE rolcanlogin;  -> SCRAM-SHA-256$
+   ```
+4. Optional, to refuse md5 logins entirely: in `$PGDATA/pg_hba.conf` change the last line
+   `host all all all md5` to `host all all all scram-sha-256` and run `SELECT pg_reload_conf();`.
+   (`md5` lines already use SCRAM for roles whose password is stored as SCRAM.)
+
+**cloudflared.** Versions 2024.2.1 and newer prefer post-quantum key agreement on the tunnel by
+default (log line `Tunnel connection curve preferences: [X25519MLKEM768 ...]`). To make it mandatory
+(the tunnel refuses to connect without it) add `--post-quantum` to `tunnel run`, or set
+`TUNNEL_POST_QUANTUM=true`, and keep the default QUIC protocol.

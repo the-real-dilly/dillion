@@ -63,11 +63,24 @@ spec:
                 secretKeyRef:
                   name: dilly-admin-secrets
                   key: ADMIN_USERNAME
+            - name: ADMIN_PASSWORD_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: ADMIN_PASSWORD_HASH
+                  optional: true
             - name: ADMIN_PASSWORD_BCRYPT
               valueFrom:
                 secretKeyRef:
                   name: dilly-admin-secrets
                   key: ADMIN_PASSWORD_BCRYPT
+                  optional: true
+            - name: ADMIN_DATA_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-admin-secrets
+                  key: ADMIN_DATA_KEY
+                  optional: true
             - name: ADMIN_TOTP_SECRET
               valueFrom:
                 secretKeyRef:
