@@ -24,6 +24,47 @@ use std::thread;
 
 const REDIS_CHANNEL: &str = "dilly:strike:events";
 
+/// A match room: the public room of a map, or a private lobby (invite code) on a map.
+#[derive(Clone)]
+struct Room {
+    map: &'static MapDef,
+    /// Lobby code ("" = the map's public room).
+    lobby: String,
+}
+
+impl Room {
+    fn public(map: &'static MapDef) -> Room {
+        Room { map, lobby: String::new() }
+    }
+    /// Key for per-room scores.
+    fn key(&self) -> String {
+        if self.lobby.is_empty() { self.map.id.to_string() } else { format!("{}#{}", self.map.id, self.lobby) }
+    }
+    fn holds(&self, p: &Player) -> bool {
+        p.map.id == self.map.id && p.lobby == self.lobby
+    }
+}
+
+/// Lobby codes: 3-12 of A-Z, 0-9 and '-', upper-cased; anything else means "no lobby".
+fn clean_lobby(raw: Option<&str>) -> String {
+    let c: String = raw.unwrap_or("").trim().to_ascii_uppercase().chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(12).collect();
+    if c.len() >= 3 { c } else { String::new() }
+}
+
+/// Lobby events travel on the map's channel with a "#CODE\n" prefix so other pods deliver them
+/// only to that lobby (an older pod would pass the prefixed text on, and clients ignore non-JSON).
+fn wrap_lobby(lobby: &str, json: &str) -> String {
+    if lobby.is_empty() { json.to_string() } else { format!("#{}\n{}", lobby, json) }
+}
+
+fn unwrap_lobby(payload: &str) -> (String, &str) {
+    match payload.strip_prefix('#').and_then(|r| r.split_once('\n')) {
+        Some((code, json)) => (code.to_string(), json),
+        None => (String::new(), payload),
+    }
+}
+
 /// Redis fan-out channel per map room. dustline keeps the original channel name so
 /// pods running an older build still share the dustline room.
 fn room_channel(map: &MapDef) -> String {
@@ -39,6 +80,8 @@ struct Player {
     name: String,
     team: String, // "alpha" | "omega"
     map: &'static MapDef,
+    /// Private lobby code ("" = public room of `map`).
+    lobby: String,
     stream: TcpStream,
     x: f64,
     y: f64,
@@ -55,7 +98,7 @@ struct Player {
 struct MatchState {
     next_id: u64,
     /// per-map room score [alpha, omega]
-    scores: HashMap<&'static str, [u32; 2]>,
+    scores: HashMap<String, [u32; 2]>,
     players: HashMap<String, Player>,
     ha: HaContext,
 }
@@ -90,7 +133,8 @@ fn main() {
     for map in maps::MAPS.iter().copied() {
         let st = Arc::clone(&state);
         ha_ctx.spawn_subscriber(room_channel(map), move |payload| {
-            broadcast_local(&st, map, payload, None);
+            let (lobby, json) = unwrap_lobby(payload);
+            broadcast_local(&st, &Room { map, lobby }, json, None);
         });
     }
 
@@ -102,13 +146,15 @@ fn main() {
         dilly_strike_server::redis_bus::spawn_heartbeat(move || {
             let g = st.lock().unwrap();
             let mut active_maps = std::collections::HashSet::new();
+            let mut active_rooms = std::collections::HashSet::new();
             for p in g.players.values() {
                 active_maps.insert(p.map.id);
+                active_rooms.insert((p.map.id, p.lobby.clone()));
             }
             dilly_strike_server::redis_bus::Sample {
                 status: "ok",
                 online_players: g.players.len(),
-                active_rooms: active_maps.len(),
+                active_rooms: active_rooms.len(),
                 postgres_connected: g.ha.pg_ok.load(std::sync::atomic::Ordering::Relaxed),
                 detail_json: format!(
                     "{{\"activeMaps\":{},\"totalMaps\":{},\"trackedScores\":{}}}",
@@ -128,8 +174,9 @@ fn main() {
                         "{{\"type\":\"chat\",\"from\":\"Dilly Cloud HQ\",\"text\":\"{}\"}}",
                         dilly_strike_server::redis_bus::json_escape(&message.chars().take(200).collect::<String>())
                     );
-                    for map in maps::MAPS.iter().copied() {
-                        broadcast_local(&st, map, &ev, None);
+                    let frame = encode_frame(0x1, ev.as_bytes());
+                    for p in st.lock().unwrap().players.values_mut() {
+                        let _ = p.stream.write_all(&frame);
                     }
                 }
             },
@@ -208,7 +255,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
         let id = format!("ag{:04x}", g.next_id);
         g.next_id += 1;
         let map = maps::DEFAULT_MAP;
-        let team = balanced_team(&g, map, None);
+        let team = balanced_team(&g, &Room::public(map), None);
         let ([sx, _, sz], _) = map.spawn(team == "alpha", 2);
         g.players.insert(
             id.clone(),
@@ -217,6 +264,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
                 name: "Agent".to_string(),
                 team,
                 map,
+                lobby: String::new(),
                 stream: write_stream,
                 x: sx,
                 y: 0.0,
@@ -266,7 +314,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
         g.players.remove(&pid).map(|p| {
             dilly_strike_server::redis_bus::player_event("PLAYER_LEFT", "INFO", &p.name, client_ip.as_deref(), &format!("left {}", p.map.id));
             (
-                p.map,
+                Room { map: p.map, lobby: p.lobby.clone() },
                 format!(
                     "{{\"type\":\"leave\",\"id\":\"{}\",\"name\":\"{}\"}}",
                     json_esc(&p.id),
@@ -275,14 +323,14 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
             )
         })
     };
-    if let Some((map, m)) = leave_msg {
-        broadcast(&state, map, &m, None);
+    if let Some((room, m)) = leave_msg {
+        broadcast(&state, &room, &m, None);
     }
 }
 
-/// Smaller team of a map room (ties -> alpha), ignoring `except` (the joining player).
-fn balanced_team(g: &MatchState, map: &MapDef, except: Option<&str>) -> String {
-    let room = g.players.values().filter(|p| p.map.id == map.id && except.map_or(true, |e| e != p.id));
+/// Smaller team of a room (ties -> alpha), ignoring `except` (the joining player).
+fn balanced_team(g: &MatchState, room: &Room, except: Option<&str>) -> String {
+    let room = g.players.values().filter(|p| room.holds(p) && except.map_or(true, |e| e != p.id));
     let (mut alpha_n, mut omega_n) = (0, 0);
     for p in room {
         if p.team == "alpha" {
@@ -294,8 +342,10 @@ fn balanced_team(g: &MatchState, map: &MapDef, except: Option<&str>) -> String {
     if alpha_n <= omega_n { "alpha" } else { "omega" }.to_string()
 }
 
-fn room_of(state: &Arc<Mutex<MatchState>>, pid: &str) -> &'static MapDef {
-    state.lock().unwrap().players.get(pid).map(|p| p.map).unwrap_or(maps::DEFAULT_MAP)
+fn room_of(state: &Arc<Mutex<MatchState>>, pid: &str) -> Room {
+    state.lock().unwrap().players.get(pid)
+        .map(|p| Room { map: p.map, lobby: p.lobby.clone() })
+        .unwrap_or_else(|| Room::public(maps::DEFAULT_MAP))
 }
 
 fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<&str>) {
@@ -307,27 +357,39 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
             let name = if clean.is_empty() { "Agent".to_string() } else { clean };
 
             // map room: validated against maps.rs, missing/unknown -> dustline
-            let map = maps::resolve(json_str(text, "map").as_deref());
+            let mut map = maps::resolve(json_str(text, "map").as_deref());
+            // Optional lobby code: everyone with the same code plays together. Joining an existing
+            // lobby puts you on the map its players are already on (the host's map).
+            let lobby = clean_lobby(json_str(text, "lobby").as_deref());
 
-            let (welcome, join_bc, old_room) = {
+            let (welcome, join_bc, old_room, room) = {
                 let mut g = state.lock().unwrap();
-                let old_room = g.players.get(pid).map(|p| p.map).filter(|m| m.id != map.id);
-                let team = balanced_team(&g, map, Some(pid));
+                if !lobby.is_empty() {
+                    if let Some(host_map) = g.players.values().find(|p| p.lobby == lobby && p.id != pid).map(|p| p.map) {
+                        map = host_map;
+                    }
+                }
+                let room = Room { map, lobby: lobby.clone() };
+                let old_room = g.players.get(pid)
+                    .filter(|p| p.map.id != map.id || p.lobby != lobby)
+                    .map(|p| Room { map: p.map, lobby: p.lobby.clone() });
+                let team = balanced_team(&g, &room, Some(pid));
                 let ([sx, _, sz], yaw) = map.spawn(team == "alpha", 2);
                 if let Some(p) = g.players.get_mut(pid) {
                     p.name = name.clone();
                     p.team = team.clone();
                     p.map = map;
+                    p.lobby = lobby.clone();
                     p.x = sx;
                     p.y = 0.0;
                     p.z = sz;
                     p.yaw = yaw;
                 }
-                let [score_alpha, score_omega] = g.scores.get(map.id).copied().unwrap_or([0, 0]);
+                let [score_alpha, score_omega] = g.scores.get(&room.key()).copied().unwrap_or([0, 0]);
                 let plist: Vec<String> = g
                     .players
                     .values()
-                    .filter(|p| p.map.id == map.id)
+                    .filter(|p| room.holds(p))
                     .map(|p| {
                         format!(
                             "{{\"id\":\"{}\",\"name\":\"{}\",\"team\":\"{}\",\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"yaw\":{:.2},\"weapon\":\"{}\",\"hp\":{},\"kills\":{},\"deaths\":{}}}",
@@ -337,23 +399,24 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
                     })
                     .collect();
                 let welcome = format!(
-                    "{{\"type\":\"welcome\",\"id\":\"{}\",\"team\":\"{}\",\"map\":\"{}\",\"map_code\":\"{}\",\"maps\":[{}],\"alpha\":{},\"omega\":{},\"players\":[{}]}}",
-                    json_esc(pid), json_esc(&team), map.id, map.code, MapDef::json_list(), score_alpha, score_omega, plist.join(",")
+                    "{{\"type\":\"welcome\",\"id\":\"{}\",\"team\":\"{}\",\"map\":\"{}\",\"map_code\":\"{}\",\"lobby\":\"{}\",\"maps\":[{}],\"alpha\":{},\"omega\":{},\"players\":[{}]}}",
+                    json_esc(pid), json_esc(&team), map.id, map.code, json_esc(&lobby), MapDef::json_list(), score_alpha, score_omega, plist.join(",")
                 );
                 let join_bc = format!(
                     "{{\"type\":\"player_join\",\"player\":{{\"id\":\"{}\",\"name\":\"{}\",\"team\":\"{}\",\"x\":{:.2},\"y\":0,\"z\":{:.2},\"yaw\":{:.2},\"weapon\":\"vandal\",\"hp\":100,\"kills\":0,\"deaths\":0}}}}",
                     json_esc(pid), json_esc(&name), json_esc(&team), sx, sz, yaw
                 );
-                (welcome, join_bc, old_room)
+                (welcome, join_bc, old_room, room)
             };
-            // re-join into another map: tell the old room this player left it
+            // re-join into another room: tell the old room this player left it
             if let Some(old) = old_room {
                 let bye = format!("{{\"type\":\"leave\",\"id\":\"{}\",\"name\":\"{}\"}}", json_esc(pid), json_esc(&name));
-                broadcast(state, old, &bye, Some(pid));
+                broadcast(state, &old, &bye, Some(pid));
             }
             send_to(state, pid, &welcome);
-            broadcast(state, map, &join_bc, Some(pid));
-            dilly_strike_server::redis_bus::player_event("PLAYER_JOINED", "INFO", &name, ip, &format!("joined {}", map.id));
+            broadcast(state, &room, &join_bc, Some(pid));
+            let where_ = if lobby.is_empty() { map.id.to_string() } else { format!("{} lobby {}", map.id, lobby) };
+            dilly_strike_server::redis_bus::player_event("PLAYER_JOINED", "INFO", &name, ip, &format!("joined {where_}"));
             println!("[Strike Join] {} ({}) on {}", name, pid, map.code);
         }
 
@@ -375,7 +438,7 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
                 "{{\"type\":\"state\",\"id\":\"{}\",\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"yaw\":{:.2},\"pitch\":{:.2},\"weapon\":\"{}\"}}",
                 json_esc(pid), x, y, z, yaw, pitch, json_esc(&weapon)
             );
-            broadcast(state, room_of(state, pid), &bc, Some(pid));
+            broadcast(state, &room_of(state, pid), &bc, Some(pid));
         }
 
         "hit" => {
@@ -386,7 +449,7 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
 
             let (dmg_msg, kill_msg, room) = {
                 let mut g = state.lock().unwrap();
-                let attacker_info = g.players.get(pid).map(|p| (p.name.clone(), p.team.clone(), p.map));
+                let attacker_info = g.players.get(pid).map(|p| (p.name.clone(), p.team.clone(), Room { map: p.map, lobby: p.lobby.clone() }));
                 let Some((att_name, att_team, room)) = attacker_info else { return };
 
                 let mut killed = false;
@@ -395,7 +458,7 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
                 let new_armor;
 
                 if let Some(vic) = g.players.get_mut(&target_id) {
-                    if vic.team == att_team || vic.hp <= 0 || vic.map.id != room.id {
+                    if vic.team == att_team || vic.hp <= 0 || !room.holds(vic) {
                         return; // no friendly fire, no hits across map rooms
                     }
                     vic_name = vic.name.clone();
@@ -418,10 +481,10 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
                     if let Some(att) = g.players.get_mut(pid) {
                         att.kills += 1;
                     }
-                    let sc = g.scores.entry(room.id).or_insert([0, 0]);
+                    let sc = g.scores.entry(room.key()).or_insert([0, 0]);
                     if att_team == "alpha" { sc[0] += 1; } else { sc[1] += 1; }
                 }
-                let [score_alpha, score_omega] = g.scores.get(room.id).copied().unwrap_or([0, 0]);
+                let [score_alpha, score_omega] = g.scores.get(&room.key()).copied().unwrap_or([0, 0]);
 
                 let dmg_m = format!(
                     "{{\"type\":\"damaged\",\"id\":\"{}\",\"hp\":{},\"armor\":{},\"by\":\"{}\",\"hs\":{}}}",
@@ -450,7 +513,7 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
 
             send_to(state, &target_id, &dmg_msg);
             if let Some(km) = kill_msg {
-                broadcast(state, room, &km, None);
+                broadcast(state, &room, &km, None);
             }
         }
 
@@ -459,7 +522,7 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
             let y = json_f64(text, "y").unwrap_or(1.5);
             let z = json_f64(text, "z").unwrap_or(0.0);
             let bc = format!("{{\"type\":\"smoke\",\"x\":{:.2},\"y\":{:.2},\"z\":{:.2}}}", x, y, z);
-            broadcast(state, room_of(state, pid), &bc, Some(pid));
+            broadcast(state, &room_of(state, pid), &bc, Some(pid));
         }
 
         "chat" => {
@@ -468,13 +531,15 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<
             if clean.is_empty() { return; }
             let (sender, room) = {
                 let g = state.lock().unwrap();
-                g.players.get(pid).map(|p| (p.name.clone(), p.map)).unwrap_or_else(|| ("Agent".to_string(), maps::DEFAULT_MAP))
+                g.players.get(pid)
+                    .map(|p| (p.name.clone(), Room { map: p.map, lobby: p.lobby.clone() }))
+                    .unwrap_or_else(|| ("Agent".to_string(), Room::public(maps::DEFAULT_MAP)))
             };
             let bc = format!(
                 "{{\"type\":\"chat\",\"name\":\"{}\",\"text\":\"{}\"}}",
                 json_esc(&sender), json_esc(&clean)
             );
-            broadcast(state, room, &bc, None);
+            broadcast(state, &room, &bc, None);
         }
         _ => {}
     }
@@ -488,20 +553,41 @@ fn send_to(state: &Arc<Mutex<MatchState>>, tid: &str, json: &str) {
     }
 }
 
-/// Send to every local player in one map room.
-fn broadcast_local(state: &Arc<Mutex<MatchState>>, map: &MapDef, json: &str, except: Option<&str>) {
+/// Send to every local player in one room.
+fn broadcast_local(state: &Arc<Mutex<MatchState>>, room: &Room, json: &str, except: Option<&str>) {
     let frame = encode_frame(0x1, json.as_bytes());
     let mut g = state.lock().unwrap();
     for (id, p) in g.players.iter_mut() {
-        if p.map.id != map.id || except.map_or(false, |e| e == id) { continue; }
+        if !room.holds(p) || except.map_or(false, |e| e == id) { continue; }
         let _ = p.stream.write_all(&frame);
     }
 }
 
-fn broadcast(state: &Arc<Mutex<MatchState>>, map: &MapDef, json: &str, except: Option<&str>) {
-    broadcast_local(state, map, json, except);
+fn broadcast(state: &Arc<Mutex<MatchState>>, room: &Room, json: &str, except: Option<&str>) {
+    broadcast_local(state, room, json, except);
     let ha = state.lock().unwrap().ha.clone();
-    ha.publish(&room_channel(map), json);
+    ha.publish(&room_channel(room.map), &wrap_lobby(&room.lobby, json));
+}
+
+#[cfg(test)]
+mod lobby_tests {
+    use super::*;
+
+    #[test]
+    fn lobby_codes_are_cleaned() {
+        assert_eq!(clean_lobby(Some(" dl-ab12 ")), "DL-AB12");
+        assert_eq!(clean_lobby(Some("ab")), "");
+        assert_eq!(clean_lobby(Some("a b!c")), "ABC");
+        assert_eq!(clean_lobby(None), "");
+    }
+
+    #[test]
+    fn lobby_envelope_round_trips() {
+        let w = wrap_lobby("DL-AB12", "{\"type\":\"chat\"}");
+        assert_eq!(unwrap_lobby(&w), ("DL-AB12".to_string(), "{\"type\":\"chat\"}"));
+        assert_eq!(unwrap_lobby("{\"a\":1}"), (String::new(), "{\"a\":1}"));
+        assert_eq!(wrap_lobby("", "{}"), "{}");
+    }
 }
 
 /* WebSocket / SHA-1 / Base64 / JSON helpers now live in util.rs (shared with ranked mode). */

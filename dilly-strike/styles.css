@@ -1134,3 +1134,12 @@ body.cine #fx .bar { height: 12vh; }
 html:not([data-gfx="low"]) .minimap-frame,
 html:not([data-gfx="low"]) .score-core,
 html:not([data-gfx="low"]) .ab-chip .ab-ico { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* Casual lobby codes (shown on the Casual tab only) */
+.pl-lobby { display: none; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; }
+.mm-view[data-mode="online"] .pl-lobby { display: flex; }
+.pl-lobby input { width: 210px; padding: 9px 12px; font: 700 15px/1 var(--f-disp); letter-spacing: .18em; text-transform: uppercase; color: var(--paper); background: rgba(10,16,24,.75); border: 1px solid rgba(255,255,255,.18); outline: none; }
+.pl-lobby input:focus { border-color: var(--ally); }
+.pl-lobby button { padding: 9px 14px; font: 700 12px/1 var(--f-disp); letter-spacing: .2em; text-transform: uppercase; color: var(--paper); background: rgba(76,213,181,.16); border: 1px solid var(--ally); cursor: pointer; }
+.pl-lobby button:hover { background: rgba(76,213,181,.3); }
+.pl-lobby small { flex-basis: 100%; font: 500 12px/1.4 var(--f-disp); letter-spacing: .04em; color: var(--paper-dim); }
