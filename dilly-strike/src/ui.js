@@ -168,7 +168,7 @@ function renderRoster() {
 /* ---------------- play: mode tabs · party · START ---------------- */
 const MODES = {
   bots: { k: 'Offline · vs bots', t: 'Bot match', d: 'First to 7 rounds against five hostiles. Buy phase every round, eliminate them all or hold until time runs out.', r: ['5 hostiles', 'First to 7', 'Buy phase', 'Any map'], go: 'Start' },
-  online: { k: 'Online · dedicated server', t: 'Casual', d: 'Drop into the authoritative server with other players on the map you pick. Team chat and a live kill feed.', r: ['Drop in', 'No rank', 'Server rounds'], go: 'Start' },
+  online: { k: 'Online · with friends', t: 'Casual', d: 'Make a lobby and invite friends: everyone in it plays on your team. START finds other players, and bots fill any empty slots.', r: ['Lobby codes', 'Same team', 'Bots fill in', 'No rank'], go: 'Start' },
   ranked: { k: 'Online · hub account', t: 'Ranked', d: '5v5 first to 13 with five placement matches, then climb from Seedling to Legend. Sign in on the Career tab.', r: ['5v5', 'First to 13', 'Placements', 'RR ladder'], go: 'Open ranked' },
   custom: { k: 'Offline · your rules', t: 'Custom', d: 'Choose the map, then play the bot ruleset there. Your map choice is remembered for every mode that supports it.', r: ['Pick a map', 'Bots', 'First to 7'], go: 'Start' }
 };
@@ -187,6 +187,20 @@ function renderParty() {
   const me = `<div class="pc me" style="--ac:${a.ac}"><div class="pc-lvl">Lv ${level()}</div><svg class="pc-lead" viewBox="0 0 24 24"><use href="#i-star"/></svg><div class="pc-art">${agentSVG(a, false)}</div>
     <div class="pc-card"><b>${esc(name)}</b><small>${rankEmblem(myTier())}${esc(a.name)} · ${esc(a.role)}</small></div></div>`;
   const empty = (lbl) => `<div class="pc empty"><div><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>${lbl}</div></div>`;
+  const p = PL.mode === 'online' && DS() && DS().casual ? DS().casual.state().party : null;
+  if (p) {
+    // lobby: you in the middle, friends around you, open slots get bots
+    const card = (m) => {
+      const ag = agentById(m.agent || 'sprig'), mine = m.id === p.you;
+      const tag = (m.id === p.host ? 'Host · ' : '') + (m.in_match ? 'In match' : esc(ag.name));
+      return `<div class="pc${mine ? ' me' : ''}" style="--ac:${ag.ac}">${m.id === p.host ? '<svg class="pc-lead" viewBox="0 0 24 24"><use href="#i-star"/></svg>' : ''}<div class="pc-art">${agentSVG(ag, false)}</div>
+        <div class="pc-card"><b>${esc(m.name)}${mine ? ' (you)' : ''}</b><small>${tag}</small></div></div>`;
+    };
+    const others = p.members.filter((m) => m.id !== p.you), mine = p.members.find((m) => m.id === p.you);
+    const slots = [others[0], others[1], mine, others[2], others[3]];
+    host.innerHTML = slots.map((m) => (m ? card(m) : empty('Invite<br>or bot'))).join('');
+    return;
+  }
   const lbl = PL.mode === 'ranked' ? 'Matched<br>by queue' : PL.mode === 'online' ? 'Open<br>slot' : 'Solo<br>queue';
   host.innerHTML = empty(lbl) + empty(lbl) + me + empty(lbl) + empty(lbl);
 }
@@ -196,30 +210,38 @@ function setMM(state, label) {
   sec.classList.toggle('searching', state === 'search'); sec.classList.toggle('found', state === 'found');
   clearInterval(PL.iv); clearTimeout(PL.to);
   const l = $('pl-mm-l'), t = $('pl-mm-t'), b = $('pl-start-l');
-  if (state === 'idle') { l.textContent = label || (PL.mode === 'ranked' ? 'Queue from the Career tab' : 'Party ready'); t.textContent = ''; b.textContent = MODES[PL.mode].go; return; }
+  if (state === 'idle') {
+    const p = PL.mode === 'online' && DS() && DS().casual ? DS().casual.state().party : null;
+    const playing = p && p.members.some((m) => m.in_match);
+    l.textContent = label || (PL.mode === 'ranked' ? 'Queue from the Career tab' : playing ? 'Your lobby is in a match' : p && p.host !== p.you ? 'Waiting for the host' : p ? `Lobby ${p.code} · ${p.members.length}/5` : 'Party ready');
+    t.textContent = '';
+    b.textContent = playing ? 'Join match' : p && p.host !== p.you ? 'Waiting' : MODES[PL.mode].go;
+    return;
+  }
   if (state === 'found') { l.textContent = 'Match found'; t.textContent = ''; b.textContent = 'Match found'; return; }
   PL.t0 = performance.now(); l.textContent = label || 'Finding match'; b.textContent = 'Cancel';
   const upd = () => { const s = Math.floor((performance.now() - PL.t0) / 1000); t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   upd(); PL.iv = setInterval(upd, 250);
 }
 function startPressed() {
-  if (PL.state === 'search') { sfx.back(); setMM('idle', 'Search cancelled'); return; }
+  const C = DS() && DS().casual;
+  if (PL.state === 'search') {
+    sfx.back();
+    if (PL.mode === 'online' && C) C.cancel();
+    setMM('idle', 'Search cancelled'); return;
+  }
   if (PL.state === 'found') return;
   if (PL.mode === 'ranked') { sfx.click(); $('btn-play-ranked').click(); return; }
-  sfx.lock();
-  if (PL.mode === 'online') {
-    setMM('search', 'Connecting');
-    const msg = $('mp-msg'), before = msg ? msg.textContent : '';
-    $('btn-play-mp').click();
-    const t0 = performance.now();
-    PL.to = setInterval(() => {
-      const st = DS() && DS().getState ? DS().getState() : {};
-      if (st.inMatch) { setMM('idle'); return; }
-      if (msg && msg.textContent !== before && /⚠/.test(msg.textContent)) { setMM('idle', 'Server unreachable · try a bot match'); return; }
-      if (performance.now() - t0 > 15000) setMM('idle', 'No response from server');
-    }, 300);
+  if (PL.mode === 'online' && C) {
+    const p = C.state().party;
+    const friendsPlaying = p && p.members.some((m) => m.in_match);
+    if (p && p.host !== p.you && !friendsPlaying) { sfx.back(); setMM('idle', 'The lobby host starts the match'); return; }
+    sfx.lock();
+    setMM('search', friendsPlaying ? "Joining your lobby's match" : 'Finding players');
+    C.queue(profile.agent).catch((e) => setMM('idle', 'Server unreachable · try a bot match'));
     return;
   }
+  sfx.lock();
   setMM('search', 'Loading bot match'); // offline: no other players
   PL.to = setTimeout(() => {
     setMM('found'); sfx.found();
@@ -228,7 +250,7 @@ function startPressed() {
 }
 function bindPlay() {
   document.querySelectorAll('.pl-tab').forEach((t) => t.addEventListener('click', () => {
-    if (PL.state === 'search') setMM('idle');
+    if (PL.state === 'search') { if (PL.mode === 'online' && DS() && DS().casual) DS().casual.cancel(); setMM('idle'); }
     PL.mode = t.dataset.mode; renderPlayHead(); renderParty();
   }));
   $('pl-start').addEventListener('click', startPressed);
@@ -249,26 +271,70 @@ function bindLobby() {
   const inp = $('pl-lobby-code'); if (!inp) return;
   const hint = $('pl-lobby-hint'), base = hint ? hint.textContent : '';
   const say = (t) => { if (hint) hint.textContent = t; };
-  inp.addEventListener('input', () => { const c = cleanLobby(inp.value); if (c !== inp.value) inp.value = c; say(base); });
-  inp.addEventListener('keydown', (e) => e.stopPropagation());
+  const C = () => DS() && DS().casual;
+  const joinCode = (c) => {
+    if (c.length < 3) { say('Lobby codes are at least 3 letters or numbers.'); return; }
+    if (!C()) return;
+    say(`Joining lobby ${c}...`);
+    C().join(c, profile.agent).catch((e) => say(`Could not reach Dilly Cloud (${e.message}). Try again in a moment.`));
+  };
+  inp.addEventListener('input', () => { const c = cleanLobby(inp.value); if (c !== inp.value) inp.value = c; });
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { sfx.click(); joinCode(cleanLobby(inp.value)); } });
+  $('pl-lobby-join').addEventListener('click', () => { sfx.click(); joinCode(cleanLobby(inp.value)); });
   $('pl-lobby-new').addEventListener('click', () => {
     let c = 'DS-'; for (let i = 0; i < 4; i++) c += LOBBY_CHARS[Math.floor(Math.random() * LOBBY_CHARS.length)];
-    inp.value = c; sfx.click();
-    say(`Lobby ${c} ready. Copy the invite, send it to friends, then press START.`);
+    inp.value = c; sfx.click(); joinCode(c);
   });
   $('pl-lobby-copy').addEventListener('click', async () => {
     const c = cleanLobby(inp.value);
-    if (c.length < 3) { say('Create a lobby (or type a code of at least 3 letters) first.'); return; }
+    if (c.length < 3) { say('Create a lobby first.'); return; }
     const url = lobbyInviteUrl(c);
     try { await navigator.clipboard.writeText(url); say(`Invite copied: ${url}`); } catch (_) { say(`Send this link: ${url}`); }
     sfx.click();
   });
-  // Invite link (?lobby=CODE): open straight on the Casual tab with the code filled in.
+  $('pl-lobby-leave').addEventListener('click', () => { sfx.back(); if (C()) C().leave(); inp.value = ''; say(base); });
+
+  // live lobby / search updates from main.js
+  window.addEventListener('dillystrike:party', (e) => {
+    const p = e.detail;
+    $('pl-lobby-leave').hidden = !p;
+    if (p) {
+      inp.value = p.code;
+      const host = p.members.find((m) => m.id === p.host), n = p.members.length;
+      const mapName = (DS() && DS().maps ? (DS().maps().find((m) => m.id === p.map) || {}).name : '') || p.map;
+      say(p.host === p.you
+        ? `Lobby ${p.code} · ${n}/5 on your team · ${mapName}. Copy the invite for friends, then press START. Empty slots get bots.`
+        : `In ${host ? host.name : 'the host'}'s lobby ${p.code} · ${n}/5 · ${mapName}. The host starts the match.`);
+      // a friend's search shows here too
+      if (p.queued && PL.state !== 'search') setMM('search', 'Finding players');
+      if (!p.queued && PL.state === 'search' && !(C() && C().state().queue)) setMM('idle');
+    }
+    renderParty();
+    if (PL.state === 'idle') setMM('idle');
+  });
+  window.addEventListener('dillystrike:partyerror', (e) => { say(String(e.detail || 'Lobby error')); if (PL.state === 'search') setMM('idle'); });
+  window.addEventListener('dillystrike:queue', (e) => {
+    const q = e.detail || {};
+    if (q.queued) {
+      if (PL.state !== 'search') setMM('search');
+      const secs = Math.ceil((q.fill_in_ms || 0) / 1000);
+      const l = $('pl-mm-l'); if (l) l.textContent = `Finding players · ${q.players}/${q.needed}${secs > 0 ? ` · bots join in ${secs}s` : ' · adding bots'}`;
+    } else if (PL.state === 'search') setMM('idle', q.error ? 'Server unreachable · try a bot match' : undefined);
+  });
+  window.addEventListener('dillystrike:match', () => { if (PL.state !== 'idle') setMM('idle'); });
+  // the lobby host's map choice is the lobby's map
+  window.addEventListener('dillystrike:map', (e) => {
+    const st = DS() && DS().getState ? DS().getState() : {};
+    if (!st.inMatch && C() && e.detail) C().setMap(e.detail.id);
+  });
+
+  // Invite link (?lobby=CODE): open the Casual tab and join the lobby.
   const fromUrl = cleanLobby(new URLSearchParams(location.search).get('lobby'));
   if (fromUrl.length >= 3) {
     inp.value = fromUrl; PL.mode = 'online';
-    say(`Invited to lobby ${fromUrl}. Press START to join your friends.`);
-    setTimeout(() => setView('play'), 0);
+    let tries = 0;
+    const go = () => { if (C()) { setView('play'); renderPlayHead(); joinCode(fromUrl); } else if (++tries < 100) setTimeout(go, 100); };
+    setTimeout(go, 0); // the game (main.js) may still be loading
   }
 }
 
@@ -282,7 +348,7 @@ function setView(v) {
   document.querySelectorAll('.mm-tab[data-view]').forEach((t) => t.classList.toggle('active', t.dataset.view === v));
   document.querySelectorAll('.mm-view').forEach((s) => s.classList.toggle('active', s.dataset.view === v));
   const mm = document.querySelector('.mm'); if (mm) mm.dataset.view = v;
-  if (v !== 'play' && PL.state === 'search') setMM('idle');
+  if (v !== 'play' && PL.state === 'search' && PL.mode !== 'online') setMM('idle'); // an online search keeps running
   if (v === 'agents') { agView = profile.agent; renderRoster(); }
   if (v === 'play') renderParty();
   mountStage();

@@ -1,5 +1,6 @@
 /* Dilly Strike server library: casual server helpers + ranked mode. */
 pub mod auth;
+pub mod casual;
 pub mod config;
 pub mod game;
 pub use dilly_core::ha;

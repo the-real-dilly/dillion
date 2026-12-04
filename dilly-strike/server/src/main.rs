@@ -22,6 +22,9 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+mod party;
+use party::Phase;
+
 const REDIS_CHANNEL: &str = "dilly:strike:events";
 
 /// A match room: the public room of a map, or a private lobby (invite code) on a map.
@@ -80,8 +83,13 @@ struct Player {
     name: String,
     team: String, // "alpha" | "omega"
     map: &'static MapDef,
-    /// Private lobby code ("" = public room of `map`).
+    /// Room key: "" = public room of `map`, a lobby code (legacy `join`), "~<id>" = no room
+    /// (menus / party lobby / queue), "~M<n>" = a casual match (party.rs).
     lobby: String,
+    /// Casual party code ("" = none) and where the player is in the party flow.
+    party: String,
+    phase: Phase,
+    agent: String,
     stream: TcpStream,
     x: f64,
     y: f64,
@@ -101,6 +109,12 @@ struct MatchState {
     scores: HashMap<String, [u32; 2]>,
     players: HashMap<String, Player>,
     ha: HaContext,
+    /// casual parties (lobby code -> party), matchmaking queue and running matches (party.rs)
+    parties: HashMap<String, party::Party>,
+    queue: Vec<party::Queued>,
+    matches: HashMap<String, party::Casual>,
+    next_match: u64,
+    last_queue_status: u64,
 }
 
 fn main() {
@@ -127,7 +141,22 @@ fn main() {
         scores: HashMap::new(),
         players: HashMap::new(),
         ha: ha_ctx.clone(),
+        parties: HashMap::new(),
+        queue: Vec::new(),
+        matches: HashMap::new(),
+        next_match: 0,
+        last_queue_status: 0,
     }));
+
+    // casual matchmaker: starts matches, fills them with bots, reports queue progress
+    {
+        let st = Arc::clone(&state);
+        thread::spawn(move || loop {
+            thread::sleep(std::time::Duration::from_millis(500));
+            let mut g = st.lock().unwrap();
+            party::tick(&mut g, dilly_strike_server::util::now_ms());
+        });
+    }
 
     // Subscribe to Redis Pub/Sub for cross-pod HA fanout (one channel per map room)
     for map in maps::MAPS.iter().copied() {
@@ -264,7 +293,10 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
                 name: "Agent".to_string(),
                 team,
                 map,
-                lobby: String::new(),
+                lobby: party::idle_room(&id),
+                party: String::new(),
+                phase: Phase::Idle,
+                agent: String::new(),
                 stream: write_stream,
                 x: sx,
                 y: 0.0,
@@ -311,6 +343,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
 
     let leave_msg = {
         let mut g = state.lock().unwrap();
+        party::leave_everything(&mut g, &pid);
         g.players.remove(&pid).map(|p| {
             dilly_strike_server::redis_bus::player_event("PLAYER_LEFT", "INFO", &p.name, client_ip.as_deref(), &format!("left {}", p.map.id));
             (
@@ -350,6 +383,16 @@ fn room_of(state: &Arc<Mutex<MatchState>>, pid: &str) -> Room {
 
 fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<&str>) {
     let mtype = json_str(text, "type").unwrap_or_default();
+    {
+        let mut g = state.lock().unwrap();
+        if party::wants(&g, pid, &mtype) {
+            party::handle(&mut g, pid, &mtype, text, dilly_strike_server::util::now_ms());
+            return;
+        }
+        if mtype == "join" {
+            party::leave_everything(&mut g, pid);
+        }
+    }
     match mtype.as_str() {
         "join" => {
             let raw = json_str(text, "name").unwrap_or_else(|| "Agent".to_string());
@@ -565,6 +608,9 @@ fn broadcast_local(state: &Arc<Mutex<MatchState>>, room: &Room, json: &str, exce
 
 fn broadcast(state: &Arc<Mutex<MatchState>>, room: &Room, json: &str, except: Option<&str>) {
     broadcast_local(state, room, json, except);
+    if room.lobby.starts_with('~') {
+        return; // menus and casual matches live on this pod only
+    }
     let ha = state.lock().unwrap().ha.clone();
     ha.publish(&room_channel(room.map), &wrap_lobby(&room.lobby, json));
 }
