@@ -642,6 +642,8 @@ mod tests {
             eprintln!("client cards.ts not found, skipping parity check");
             return;
         };
+        // Windows checkouts (core.autocrlf) have CRLF line endings; the parser below expects LF.
+        let src = src.replace("\r\n", "\n");
         let catalog = &src[..src.find("export const CARD_BY_ID").expect("CARD_BY_ID marker")];
         let mut seen = 0;
         for chunk in catalog.split("\n  {\n    id: '").skip(1) {
