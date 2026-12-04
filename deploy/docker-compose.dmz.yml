@@ -1,0 +1,46 @@
+# DMZ Raspberry Pi override (see deploy/README.md, section 13). Installed on the Pi as
+# /etc/dilly-gaming/docker-compose.dmz.yml and always used together with docker-compose.ha.yml.
+# Binds everything to loopback only (ingress via cloudflared). Docker-published ports bypass UFW.
+# No secrets here: ${...} values come from /etc/dilly-gaming/env (--env-file).
+services:
+  dillyverse-server:      { ports: !override ["127.0.0.1:8080:8080"] }
+  dilly-strike-server:    { ports: !override ["127.0.0.1:8081:8081"] }
+  dilly-gone-mad-server:  { ports: !override ["127.0.0.1:8082:8082"] }
+  dilly-hub-server:       { ports: !override ["127.0.0.1:8083:8083"] }
+  rome-royale-server:     { ports: !override ["127.0.0.1:8085:8085"] }
+  empire-tycoon-server:   { ports: !override ["127.0.0.1:8086:8086"] }
+  dilly-exchange-server:  { ports: !override ["127.0.0.1:8087:8087"] }
+  dilly-auth-server:
+    ports: !override ["127.0.0.1:8088:8088"]
+    environment:
+      JAVA_OPTS: "-Xmx384m -XX:+UseSerialGC -Djava.security.egd=file:/dev/./urandom"
+  # 32-bit JVM on armhf: explicit small heaps (Pi RAM is shared with 7 Rust servers + Postgres/Redis)
+  dilly-admin-auth-server:
+    environment:
+      JAVA_OPTS: "-Xmx256m -XX:+UseSerialGC"
+
+  # --- Data viewers: loopback-only, reach them through the SSH tunnel (ssh dmzpi-admin) ---
+  # The Pi runs 32-bit (armhf) Docker: its seccomp filter kills arm64 images, so use arm/v7.
+  # Redis Commander (read-only) -> http://localhost:5540
+  redis-commander:
+    image: ghcr.io/joeferner/redis-commander:latest
+    platform: linux/arm/v7
+    restart: unless-stopped
+    depends_on: [redis]
+    ports: ["127.0.0.1:5540:8081"]
+    environment:
+      REDIS_HOSTS: "dilly:redis:6379:0:${REDIS_PASSWORD}"
+      READ_ONLY: "true"
+    mem_limit: 192m
+
+  # pgweb (read-only Postgres table viewer) -> http://localhost:8090
+  pgweb:
+    image: sosedoff/pgweb:latest
+    platform: linux/arm/v7
+    restart: unless-stopped
+    depends_on: [postgres]
+    ports: ["127.0.0.1:8090:8081"]
+    environment:
+      PGWEB_DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
+    command: ["pgweb", "--bind=0.0.0.0", "--listen=8081", "--readonly"]
+    mem_limit: 128m

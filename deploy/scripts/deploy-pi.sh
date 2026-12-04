@@ -131,7 +131,8 @@ if [[ -n "${REMOTE_HOST}" ]]; then
   step "Remote Raspberry Pi Execution -> ${REMOTE_HOST} (action=${ACTION}, mode=${MODE}, services=${RESOLVED_SERVICES[*]})"
 
   if [[ "${ACTION}" == "deploy" ]]; then
-    sync_paths=("deploy")
+    # dilly-core + .dockerignore: Rust builds use the repo root as context and need the shared crate.
+    sync_paths=("deploy" "dilly-core" ".dockerignore")
     for s in "${RESOLVED_SERVICES[@]}"; do
       sync_paths+=("$(svc_dir "$s")")
     done
