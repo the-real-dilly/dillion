@@ -2,7 +2,12 @@
 name = "dilly-core"
 version = "0.1.0"
 edition = "2021"
-description = "Shared, std-only building blocks for the Dilly Cloud Rust servers: HTTP request reading, WebSocket, JSON helpers, Redis bus and HA (Redis/PostgreSQL) clients."
+description = "Shared building blocks for the Dilly Cloud Rust servers: HTTP request reading, WebSocket, JSON helpers, Redis bus and HA (Redis/PostgreSQL) clients."
 publish = false
 
 [dependencies]
+# Only for PostgreSQL SCRAM-SHA-256 authentication (src/scram.rs). Pure-Rust RustCrypto crates,
+# no default features, versions that build with the Dockerfiles' Rust 1.83.
+sha2 = { version = "0.10", default-features = false }
+hmac = { version = "0.12", default-features = false }
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
