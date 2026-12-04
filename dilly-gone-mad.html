@@ -9985,7 +9985,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     while (log.children.length > 24) log.removeChild(log.firstChild);
   }
 
-  function makeRemoteMesh(name) {
+  // Remote player visual: one group with a child per mode (car, on-foot person, heli, plane,
+  // boat, jetski); setRemoteMode() shows the one matching what that player is doing.
+  function buildRemoteCar() {
     const g = new THREE.Group();
     const gs = CAR_GEOS.sports;
     const mpPaint = paint("#0284c7", { metalness: 0.58, roughness: 0.14, clearcoat: 1, envMapIntensity: 2.35 });
@@ -10003,6 +10005,73 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
       if (wx < 0) { wMesh.rotation.y = Math.PI; rMesh.rotation.y = Math.PI; }
       g.add(wMesh, rMesh);
     }
+    return g;
+  }
+
+  // Walking person built from the pedestrian parts (same proportions as street peds).
+  function buildRemotePerson() {
+    const look = { skin: pick(PED_SKINS), top: pick(PED_TOPS), bottom: pick(PED_BOTTOMS), hair: pick(PED_HAIRS) };
+    const mat = (c) => new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(c), roughness: 0.78 });
+    const node = (parent, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
+    const part = (parent, geo, c) => { if (geo) parent.add(new THREE.Mesh(geo, mat(c))); };
+    const root = new THREE.Group();
+    const hips = node(root, 0, 1.0, 0); part(hips, PEDGEO.hips, look.bottom);
+    const torso = node(hips, 0, 0.06, 0); part(torso, PEDGEO.torso, look.top); part(torso, PEDGEO.neck, look.skin);
+    const head = node(torso, 0, 0.625 + 0.118, 0.006); part(head, PEDGEO.head, look.skin); part(head, PEDGEO.hairS, look.hair);
+    const legs = [], arms = [];
+    for (const sg of [-1, 1]) {
+      const thigh = node(hips, sg * 0.092, -0.03, 0); part(thigh, PEDGEO.thigh, look.bottom);
+      const shin = node(thigh, 0, -0.44, 0); part(shin, PEDGEO.shin, look.bottom);
+      const upper = node(torso, sg * 0.180, 0.485, 0); upper.rotation.z = sg * 0.08; part(upper, PEDGEO.upper, look.top);
+      const fore = node(upper, 0, -0.28, 0); fore.rotation.x = -0.25; part(fore, PEDGEO.fore, look.top);
+      const hand = node(fore, 0, -0.255, 0.005); part(hand, PEDGEO.hand, look.skin);
+      legs.push({ thigh, shin }); arms.push(upper);
+    }
+    root.userData.rig = { hips, torso, legs, arms, ph: 0 };
+    return root;
+  }
+
+  const REMOTE_VEH_BUILDERS = { heli: buildHeliMesh, plane: buildPlaneMesh, boat: buildBoatMesh, jetski: buildJetskiMesh };
+  const REMOTE_TAG_Y = { foot: 2.3, car: 2.6, heli: 4.2, plane: 4.0, boat: 3.2, jetski: 2.4 };
+
+  function setRemoteMode(r, mode) {
+    const m = mode === "foot" || REMOTE_VEH_BUILDERS[mode] ? mode : "car";
+    if (r.shown === m) return;
+    const V = r.mesh.userData.vis;
+    if (!V[m]) {
+      try { V[m] = m === "foot" ? buildRemotePerson() : REMOTE_VEH_BUILDERS[m](); }
+      catch (_) { V[m] = V.car; } // unknown / failed builder: fall back to the car
+      if (V[m] !== V.car) r.mesh.add(V[m]);
+    }
+    for (const k in V) V[k].visible = false;
+    V[m].visible = true;
+    r.mesh.userData.tag.position.y = REMOTE_TAG_Y[m] || 2.6;
+    r.shown = m;
+  }
+
+  // Leg / arm swing for remote players on foot, driven by how fast they are moving.
+  function animateRemotePerson(r, dt) {
+    const fig = r.mesh.userData.vis.foot;
+    if (!fig || !fig.visible) return;
+    const rig = fig.userData.rig;
+    const sp = Math.hypot(r.targetX - (r.lastX ?? r.targetX), r.targetZ - (r.lastZ ?? r.targetZ)) / Math.max(dt, 1e-3);
+    r.lastX = r.targetX; r.lastZ = r.targetZ;
+    r.footSpeed = lerp(r.footSpeed || 0, Math.min(sp, 12), Math.min(1, dt * 6));
+    const moving = r.footSpeed > 0.4, run = r.footSpeed > 4.5;
+    rig.ph += dt * (run ? 11 : 7) * (moving ? 1 : 0);
+    const sw = moving ? Math.sin(rig.ph) * (run ? 0.8 : 0.45) : 0;
+    rig.torso.rotation.x = run ? 0.18 : 0.03;
+    rig.legs.forEach((l, s) => {
+      l.thigh.rotation.x = s ? -sw : sw;
+      l.shin.rotation.x = moving ? Math.max(0, Math.sin(rig.ph + s * Math.PI + 1.1)) * (run ? 1.3 : 0.6) : 0.05;
+    });
+    rig.arms.forEach((a, s) => { a.rotation.x = -(s ? -sw : sw) * 0.9; });
+  }
+
+  function makeRemoteMesh(name) {
+    const g = new THREE.Group();
+    const car = buildRemoteCar();
+    g.add(car);
 
     // Floating Nameplate Sprite
     const c = document.createElement("canvas");
@@ -10020,6 +10089,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
     sp.scale.set(3.2, 0.6, 1);
     sp.position.y = 2.6;
     g.add(sp);
+    g.userData.vis = { car };
+    g.userData.tag = sp;
     return g;
   }
 
@@ -10031,13 +10102,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
       mesh.position.set(p.x || 0, p.y || 0, p.z || 0);
       scene.add(mesh);
       r = { id: p.id, name: p.name || "Driver", mode: p.mode || "car", mesh, targetX: p.x || 0, targetY: p.y || 0, targetZ: p.z || 0, targetH: p.h || 0 };
+      setRemoteMode(r, r.mode);
       MP.remotes.set(p.id, r);
     } else {
       if (p.x != null) r.targetX = p.x;
       if (p.y != null) r.targetY = p.y;
       if (p.z != null) r.targetZ = p.z;
       if (p.h != null) r.targetH = p.h;
-      if (p.mode) r.mode = p.mode;
+      if (p.mode) { r.mode = p.mode; setRemoteMode(r, r.mode); }
     }
     syncMpBadge();
   }
@@ -10206,6 +10278,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { per
         r.mesh.position.y = lerp(r.mesh.position.y, r.targetY, k);
         r.mesh.position.z = lerp(r.mesh.position.z, r.targetZ, k);
         r.mesh.rotation.y = r.targetH;
+        animateRemotePerson(r, dt);
       }
     }
   };
