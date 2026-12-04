@@ -2,22 +2,66 @@
 # /etc/dilly-gaming/docker-compose.dmz.yml and always used together with docker-compose.ha.yml.
 # Binds everything to loopback only (ingress via cloudflared). Docker-published ports bypass UFW.
 # No secrets here: ${...} values come from /etc/dilly-gaming/env (--env-file).
+#
+# Hardening on top of docker-compose.ha.yml:
+# - Memory and process limits on every container (one runaway cannot take the Pi down).
+#   Needs the memory cgroup: `cgroup_enable=memory` on the Pi's kernel command line.
+# - Postgres, Redis and the viewers drop all Linux capabilities they do not need and
+#   cannot gain privileges (the game servers already do this in docker-compose.ha.yml).
+# - Separate "ops" network for the admin site and the data viewers. Only Postgres, Redis
+#   and Dilly Exchange (the admin's HMAC bridge target) join it, so the other game servers
+#   cannot reach the admin site or the unauthenticated viewers at all.
+# - The admin site only accepts connections arriving through its published loopback port
+#   (they come from the ops network gateway, 172.30.0.1).
+
+x-limits-small: &small     { mem_limit: 256m, pids_limit: 256 }
+
 services:
-  dillyverse-server:      { ports: !override ["127.0.0.1:8080:8080"] }
-  dilly-strike-server:    { ports: !override ["127.0.0.1:8081:8081"] }
-  dilly-gone-mad-server:  { ports: !override ["127.0.0.1:8082:8082"] }
-  dilly-hub-server:       { ports: !override ["127.0.0.1:8083:8083"] }
-  rome-royale-server:     { ports: !override ["127.0.0.1:8085:8085"] }
-  empire-tycoon-server:   { ports: !override ["127.0.0.1:8086:8086"] }
-  dilly-exchange-server:  { ports: !override ["127.0.0.1:8087:8087"] }
+  # ---- game servers: loopback ports + limits ------------------------------------------------
+  dillyverse-server:      { <<: *small, ports: !override ["127.0.0.1:8080:8080"] }
+  dilly-strike-server:    { <<: *small, ports: !override ["127.0.0.1:8081:8081"] }
+  dilly-gone-mad-server:  { <<: *small, ports: !override ["127.0.0.1:8082:8082"] }
+  dilly-hub-server:       { <<: *small, ports: !override ["127.0.0.1:8083:8083"] }
+  rome-royale-server:     { <<: *small, ports: !override ["127.0.0.1:8085:8085"] }
+  empire-tycoon-server:   { <<: *small, ports: !override ["127.0.0.1:8086:8086"] }
+  dilly-exchange-server:
+    <<: *small
+    ports: !override ["127.0.0.1:8087:8087"]
+    networks: [default, ops]   # admin site's signed bridge reaches it over the ops network
+
+  # 32-bit JVM on armhf: explicit small heaps (Pi RAM is shared with 7 Rust servers + Postgres/Redis)
   dilly-auth-server:
     ports: !override ["127.0.0.1:8088:8088"]
+    mem_limit: 640m
+    pids_limit: 256
     environment:
       JAVA_OPTS: "-Xmx384m -XX:+UseSerialGC -Djava.security.egd=file:/dev/./urandom"
-  # 32-bit JVM on armhf: explicit small heaps (Pi RAM is shared with 7 Rust servers + Postgres/Redis)
+
   dilly-admin-auth-server:
+    mem_limit: 512m
+    pids_limit: 256
+    networks: !override [ops]
     environment:
       JAVA_OPTS: "-Xmx256m -XX:+UseSerialGC"
+      ADMIN_ALLOWED_IPS: "127.0.0.1,::1,172.30.0.1/32"
+
+  # ---- datastores: limits, minimal capabilities, on both networks --------------------------
+  postgres:
+    mem_limit: 512m
+    pids_limit: 256
+    networks: [default, ops]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    # entrypoint chowns the data dir, then drops to the postgres user
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+
+  redis:
+    mem_limit: 256m
+    pids_limit: 128
+    networks: [default, ops]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
 
   # --- Data viewers: loopback-only, reach them through the SSH tunnel (ssh dmzpi-admin) ---
   # The Pi runs 32-bit (armhf) Docker: its seccomp filter kills arm64 images, so use arm/v7.
@@ -27,11 +71,15 @@ services:
     platform: linux/arm/v7
     restart: unless-stopped
     depends_on: [redis]
+    networks: [ops]
     ports: ["127.0.0.1:5540:8081"]
     environment:
       REDIS_HOSTS: "dilly:redis:6379:0:${REDIS_PASSWORD}"
       READ_ONLY: "true"
     mem_limit: 192m
+    pids_limit: 64
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
 
   # pgweb (read-only Postgres table viewer) -> http://localhost:8090
   pgweb:
@@ -39,8 +87,22 @@ services:
     platform: linux/arm/v7
     restart: unless-stopped
     depends_on: [postgres]
+    networks: [ops]
     ports: ["127.0.0.1:8090:8081"]
     environment:
       PGWEB_DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
     command: ["pgweb", "--bind=0.0.0.0", "--listen=8081", "--readonly"]
     mem_limit: 128m
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+networks:
+  # Fixed subnet so the admin site's allowlist (gateway 172.30.0.1) never changes.
+  ops:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1

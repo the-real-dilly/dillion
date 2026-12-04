@@ -318,35 +318,30 @@ Host dmzpi-admin
 
 ### 13.3 Build and deploy
 
-Run from the repo root on your machine. Step 1 syncs only backend sources (no website, assets, `.git` or build output); step 2 rebuilds what changed and restarts only those containers. Rust and Java builds on the Pi take several minutes.
+Use `deploy/scripts/deploy-dmz.sh` from the repo root. It syncs only the sources the chosen services need
+(plus `dilly-core` and `.dockerignore` for Rust builds), installs the repo's DMZ override on the Pi,
+rebuilds and restarts just those services with both compose files and the Pi's secrets file, then
+health-checks them.
 
 ```bash
-# 1. Sync sources (dilly-core and .dockerignore are needed: Rust builds use the repo root as context)
-tar --exclude=target --exclude=node_modules --exclude=.git --exclude=__pycache__ -czf - \
-    deploy dilly-core .dockerignore \
-    dillyverse/server dilly-strike/server dilly-gone-mad/server dilly-hub/server \
-    rome-royale/server empire-tycoon/server dilly-exchange/server dilly-auth dilly-admin-auth \
-  | ssh dmzpi 'tar -C /opt/dilly-gaming/src -xzf -'
-
-# 2. Build and start everything (always pass BOTH compose files and the env file)
-ssh dmzpi 'cd /opt/dilly-gaming/src/deploy && sudo docker compose -p dilly \
-  --env-file /etc/dilly-gaming/env \
-  -f docker-compose.ha.yml -f /etc/dilly-gaming/docker-compose.dmz.yml \
-  up -d --build'
+./deploy/scripts/deploy-dmz.sh dilly-hub                 # one service
+./deploy/scripts/deploy-dmz.sh dilly-hub dilly-strike    # several
+./deploy/scripts/deploy-dmz.sh all                       # groups: all zero-dep ha auth admin viewers
+./deploy/scripts/deploy-dmz.sh dilly-hub --restart       # restart only (no sync, no rebuild)
+./deploy/scripts/deploy-dmz.sh dilly-hub --logs          # follow logs
+./deploy/scripts/deploy-dmz.sh status                    # containers + health of all 9 services
 ```
 
-To deploy one service, add its compose name to the end of step 2 (e.g. `up -d --build dilly-hub-server`).
+Add `--dry-run` to see what would run, `--no-build` to skip the image build, `--host <alias>` for another Pi.
+Rust and Java builds on the Pi take several minutes; the Java services need about a minute to answer health checks.
 
-Do not use `deploy-pi.sh --host dmzpi` for this box: it runs compose without the DMZ override, which drops the loopback port bindings and the JVM heap limits.
+Do not use `deploy-pi.sh --host dmzpi` for this box: it runs compose without the DMZ override, which drops the
+loopback port bindings, limits, the ops network and the JVM heap settings.
 
-Check health on the Pi:
+Manual equivalent (what the script runs on the Pi):
 ```bash
-ssh dmzpi 'sudo docker ps --format "{{.Names}} | {{.Status}}"; \
-  for p in 8080:/healthz 8081:/healthz 8082:/healthz 8083:/healthz 8085:/health \
-           8086:/health 8087:/health 8088:/healthz 8089:/healthz; do \
-    printf "%s " $p; curl -s -m4 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:${p%%:*}${p#*:}; done'
+ssh dmzpi 'cd /opt/dilly-gaming/src/deploy && sudo docker compose -p dilly   --env-file /etc/dilly-gaming/env   -f docker-compose.ha.yml -f /etc/dilly-gaming/docker-compose.dmz.yml   up -d --build <service...>'
 ```
-Every line should print `200`. The Spring Boot servers (`8088`, `8089`) need about a minute after a restart before they answer.
 
 ### 13.4 Admin site owner credentials (once, or to reset)
 
@@ -400,7 +395,34 @@ Both viewers are defined in `deploy/docker-compose.dmz.yml` and start with the d
 - `docker compose down -v` (or removing those volumes) **deletes all data**. Use `down` without `-v`.
 - There is no backup job on the DMZ Pi yet; see section 9 to install the nightly PostgreSQL backup.
 
-### 13.7 Troubleshooting
+### 13.7 Hardening in place
+
+**Router (Alta, site "gamma", Settings > Firewall)**
+- DMZ `10.60.0.0/24` is blocked from every private range, including the WAN side: the rules "Block DMZ to 192.168"
+  and "Block DMZ to 10.x" use zones LAN > LAN, so "Block DMZ to WAN private" (LAN > WAN, `192.168.0.0/16`) also
+  blocks the ISP modem at `192.168.1.1`. It must stay above "Allow DMZ HTTPS/HTTP out". The guest network has the
+  same rule ("Block Guest to WAN private").
+- No port forwards: all public traffic arrives through the Cloudflare tunnel.
+- IDS/IPS inline at High; offenders are blocked for 6 hours (a false positive on the tunnel would cut the site for that long).
+
+**Pi host**
+- UFW: default deny in and out; SSH only from the lab LAN; outbound allow list (DNS to the gateway, HTTP/HTTPS, NTP, tunnel).
+- Docker-routed traffic skips UFW's OUTPUT rules, so `/etc/ufw/after.rules` adds a `DOCKER-USER` chain that drops
+  container traffic to `10/8`, `172.16/12`, `192.168/16` and `169.254/16` leaving `eth0` (DNS to `10.60.0.1` allowed).
+- SSH: keys only, user `dmay` only, no root; forwarding limited to the three tunnel ports
+  (`/etc/ssh/sshd_config.d/05-dilly-forwarding.conf`).
+- Kernel command line (`/boot/firmware/cmdline.txt`) adds `cgroup_enable=memory cgroup_memory=1` (memory limits work)
+  and `lsm=...,apparmor,...` (AppArmor active; containers run with `docker-default`).
+- fail2ban, auditd, unattended-upgrades; exim4 masked; `log_martians=1`.
+
+**Containers** (`deploy/docker-compose.dmz.yml`)
+- Memory and process limits on every container; all capabilities dropped and `no-new-privileges`
+  (Postgres and Redis keep only what their entrypoints need).
+- The admin site and both viewers live on a separate `ops` network (`172.30.0.0/24`) with Postgres, Redis and
+  Dilly Exchange only, so the other game servers cannot reach them. The admin site accepts only `127.0.0.1` and the
+  ops gateway `172.30.0.1` (connections through its published loopback port).
+
+### 13.8 Troubleshooting
 
 - **Container restarts with exit code `159`**: it is a 64-bit image. Use its `linux/arm/v7` image instead.
 - **Image pulls from Docker Hub time out** (`Download failed, retrying ... connection timed out` in `journalctl -u docker`): Docker keeps retrying, and large layers eventually arrive. Images on `ghcr.io` download more reliably from this network.
