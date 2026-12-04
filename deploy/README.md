@@ -336,6 +336,10 @@ health-checks them.
 ./deploy/scripts/deploy-dmz.sh status                    # containers + health of all 9 services
 ```
 
+**Windows app:** `deploy/scripts/deploy-dmz-gui.ps1` opens a window with the same actions: tick services, then
+Deploy, Restart, Status or Follow logs, with output streamed into the window. Make a desktop shortcut whose target is
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <repo>\deploy\scripts\deploy-dmz-gui.ps1`.
+
 Add `--dry-run` to see what would run, `--no-build` to skip the image build, `--host <alias>` for another Pi.
 Rust and Java builds on the Pi take several minutes; the Java services need about a minute to answer health checks.
 
