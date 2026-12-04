@@ -302,13 +302,38 @@ fn pg_simple_query(url: &str, sql: &str) -> Result<Vec<Vec<String>>, String> {
     s.write_all(&startup).map_err(|e| e.to_string())?;
 
     // Handshake & Auth loop until ReadyForQuery ('Z')
+    let mut scram: Option<crate::scram::ScramClient> = None;
     loop {
         let (tag, body) = pg_read_msg(&mut s)?;
         match tag {
             b'R' => {
                 if body.len() >= 4 {
                     let auth_type = u32::from_be_bytes([body[0], body[1], body[2], body[3]]);
-                    if auth_type == 3 {
+                    if auth_type == 10 {
+                        // AuthenticationSASL: list of mechanisms; we speak SCRAM-SHA-256 (no channel binding over plain TCP).
+                        let offered = body[4..].split(|b| *b == 0).any(|m| m == crate::scram::MECHANISM.as_bytes());
+                        if !offered {
+                            return Err("PostgreSQL offers no supported SASL mechanism".into());
+                        }
+                        let client = crate::scram::ScramClient::new(crate::scram::random_nonce());
+                        let first = client.client_first();
+                        let mut p = crate::scram::MECHANISM.as_bytes().to_vec();
+                        p.push(0);
+                        p.extend_from_slice(&(first.len() as u32).to_be_bytes());
+                        p.extend_from_slice(first.as_bytes());
+                        pg_send_msg(&mut s, b'p', &p)?;
+                        scram = Some(client);
+                    } else if auth_type == 11 {
+                        // AuthenticationSASLContinue: server-first-message -> send client-final-message
+                        let client = scram.as_mut().ok_or("SCRAM continue without start")?;
+                        let server_first = String::from_utf8_lossy(&body[4..]).to_string();
+                        let fin = client.client_final(&cfg.pass, &server_first)?;
+                        pg_send_msg(&mut s, b'p', fin.as_bytes())?;
+                    } else if auth_type == 12 {
+                        // AuthenticationSASLFinal: verify the server signature before trusting the session
+                        let client = scram.as_ref().ok_or("SCRAM final without start")?;
+                        client.verify_server_final(&String::from_utf8_lossy(&body[4..]))?;
+                    } else if auth_type == 3 {
                         // CleartextPassword
                         let mut p = cfg.pass.as_bytes().to_vec();
                         p.push(0);
@@ -327,7 +352,7 @@ fn pg_simple_query(url: &str, sql: &str) -> Result<Vec<Vec<String>>, String> {
                 }
             }
             b'Z' => break,
-            b'E' => return Err("PostgreSQL startup/auth error".into()),
+            b'E' => return Err(format!("PostgreSQL startup/auth error: {}", pg_error_text(&body))),
             _ => {}
         }
     }
@@ -534,4 +559,20 @@ pub fn session_secrets(service: &str, min_len: usize) -> (Option<Vec<u8>>, Optio
         cur.filter(|s| s.len() >= min_len).map(String::into_bytes),
         prev.filter(|s| s.len() >= min_len).map(String::into_bytes),
     )
+}
+
+#[cfg(test)]
+mod pg_live_tests {
+    /// Runs only when DILLY_PG_TEST_URL points at a real PostgreSQL, e.g. one started with
+    /// `docker run -e POSTGRES_PASSWORD=... -p 55432:5432 postgres:16-alpine` (SCRAM by default):
+    /// DILLY_PG_TEST_URL=postgres://postgres:...@127.0.0.1:55432/postgres cargo test pg_live
+    #[test]
+    fn pg_live_login_and_query() {
+        let Ok(url) = std::env::var("DILLY_PG_TEST_URL") else { return };
+        let rows = super::pg_simple_query(&url, "SELECT 41 + 1;").expect("login + query");
+        assert_eq!(rows, vec![vec!["42".to_string()]]);
+        let (head, tail) = url.split_once('@').expect("url with credentials");
+        let bad = format!("{}x@{}", head, tail);
+        assert!(super::pg_simple_query(&bad, "SELECT 1;").is_err(), "wrong password must fail");
+    }
 }

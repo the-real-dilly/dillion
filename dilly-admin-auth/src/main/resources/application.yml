@@ -13,11 +13,16 @@ dilly:
   admin:
     # Single owner identity — NO public registration endpoint exists!
     username: ${ADMIN_USERNAME:dillon}
-    # Provide BCrypt hash (recommended via --init-owner). Raw ADMIN_PASSWORD is hashed into memory at boot only if hash is absent.
-    password-bcrypt: ${ADMIN_PASSWORD_BCRYPT:}
+    # Owner password hash from --init-owner / --hash-password: Argon2id ($argon2id$...) in ADMIN_PASSWORD_HASH.
+    # Older bcrypt hashes in ADMIN_PASSWORD_BCRYPT still work. Raw ADMIN_PASSWORD is hashed into memory at boot only if no hash is set.
+    password-bcrypt: ${ADMIN_PASSWORD_HASH:${ADMIN_PASSWORD_BCRYPT:}}
     password-plain: ${ADMIN_PASSWORD:}
-    # Mandatory RFC 6238 Base32 TOTP 2FA secret (Google Authenticator / 1Password / Authy)
+    # Mandatory RFC 6238 Base32 TOTP 2FA secret (Google Authenticator / 1Password / Authy).
+    # May be sealed with ADMIN_DATA_KEY (AES-256-GCM, "enc:v1:..."; see --seal-secret).
     totp-secret: ${ADMIN_TOTP_SECRET:}
+    # 256-bit AES-GCM key (64 hex chars) that unseals an "enc:v1:" ADMIN_TOTP_SECRET. Keep it in a separate file from the sealed value.
+    data-key: ${ADMIN_DATA_KEY:}
+    data-key-previous: ${ADMIN_DATA_KEY_PREVIOUS:}
     # Separate signing key for short-lived IP-bound Admin JWTs (min 32 chars)
     jwt-secret: ${ADMIN_JWT_SECRET:}
     session-ttl-minutes: ${ADMIN_SESSION_TTL_MINUTES:15}

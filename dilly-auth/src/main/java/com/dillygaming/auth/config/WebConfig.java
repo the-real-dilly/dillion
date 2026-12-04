@@ -1,9 +1,9 @@
 package com.dillygaming.auth.config;
 
+import com.dillygaming.auth.security.PasswordHashing;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -14,9 +14,10 @@ public class WebConfig implements WebMvcConfigurer {
     @Value("${dilly.auth.allowed-origins:*}")
     private String allowedOrigins;
 
+    /** Argon2id for new hashes; existing bcrypt hashes still verify and are upgraded on sign-in. */
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(11);
+        return new PasswordHashing();
     }
 
     @Override

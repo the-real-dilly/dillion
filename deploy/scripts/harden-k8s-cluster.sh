@@ -117,13 +117,17 @@ apply_hardening() {
 
   if [[ "${need_create}" -eq 1 ]]; then
     if [[ "${DRY_RUN}" == "1" ]]; then
-      info "[DRY-RUN] Would generate random POSTGRES_PASSWORD, REDIS_PASSWORD, DILLY_SESSION_SECRET and DILLY_AUTH_JWT_SECRET into Secret dilly-ha-secrets"
+      info "[DRY-RUN] Would generate random POSTGRES_PASSWORD, REDIS_PASSWORD, DILLY_SESSION_SECRET, DILLY_AUTH_JWT_SECRET and DILLY_DATA_KEY into Secret dilly-ha-secrets"
     else
       local pg_pass redis_pass sess_secret jwt_secret
       pg_pass="$(gen_secret 24)"
       redis_pass="$(gen_secret 24)"
       sess_secret="$(gen_secret 32)"
       jwt_secret="$(gen_secret 32)"
+      # Never rotate the data-at-rest key here: values encrypted with it would become unreadable.
+      local data_key
+      data_key="$(kubectl -n "${NAMESPACE}" get secret dilly-ha-secrets -o jsonpath='{.data.DILLY_DATA_KEY}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+      [[ -n "${data_key}" ]] || data_key="$(gen_secret 32)"
       kubectl -n "${NAMESPACE}" create secret generic dilly-ha-secrets \
         --from-literal=POSTGRES_USER="dilly" \
         --from-literal=POSTGRES_PASSWORD="${pg_pass}" \
@@ -133,6 +137,7 @@ apply_hardening() {
         --from-literal=REDIS_URL="redis://:${redis_pass}@redis-ha.${NAMESPACE}.svc.cluster.local:6379" \
         --from-literal=DILLY_SESSION_SECRET="${sess_secret}" \
         --from-literal=DILLY_AUTH_JWT_SECRET="${jwt_secret}" \
+        --from-literal=DILLY_DATA_KEY="${data_key}" \
         --dry-run=client -o yaml | kubectl apply -f -
       ok "Created/rotated strong random 'dilly-ha-secrets' in namespace '${NAMESPACE}'."
     fi

@@ -184,6 +184,8 @@ ensure_pi_env_file() {
       fi
       grep -q '^HUB_TRUST_PROXY=' "${ENV_FILE}" || echo "HUB_TRUST_PROXY=1" >> "${ENV_FILE}"
       grep -q '^DILLY_AUTH_TRUST_PROXY=' "${ENV_FILE}" || echo "DILLY_AUTH_TRUST_PROXY=true" >> "${ENV_FILE}"
+      # AES-256-GCM key for Dilly ID e-mails at rest (only added when missing; never replaced).
+      grep -q '^DILLY_DATA_KEY=' "${ENV_FILE}" || echo "DILLY_DATA_KEY=$(gen_secret 32)" >> "${ENV_FILE}"
     fi
     return 0
   fi
@@ -207,6 +209,7 @@ DATABASE_URL=postgres://dilly:${pg_pass}@127.0.0.1:5432/dillygaming
 REDIS_URL=redis://:${redis_pass}@127.0.0.1:6379
 DILLY_SESSION_SECRET=${sess_secret}
 DILLY_AUTH_JWT_SECRET=${jwt_secret}
+DILLY_DATA_KEY=$(gen_secret 32)
 HUB_TRUST_PROXY=1
 DILLY_AUTH_TRUST_PROXY=true
 DILLYVERSE_SEED=DILLYVERSE-MP-01

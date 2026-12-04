@@ -1,5 +1,6 @@
 package com.dillygaming.auth.model;
 
+import com.dillygaming.auth.security.EncryptedEmailConverter;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -23,10 +24,13 @@ public class UserAccount {
     @Column(length = 48, nullable = false)
     private String displayName;
 
-    @Column(length = 128)
+    /** AES-256-GCM ciphertext when DILLY_DATA_KEY is set (see EncryptedEmailConverter). */
+    @Convert(converter = EncryptedEmailConverter.class)
+    @Column(length = 512)
     private String email;
 
-    @Column(length = 100, nullable = false)
+    /** Argon2id PHC string (97 chars today); legacy bcrypt hashes are upgraded on sign-in. */
+    @Column(length = 255, nullable = false)
     private String passwordHash;
 
     @Column(nullable = false, updatable = false)

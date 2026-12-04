@@ -41,6 +41,13 @@ DILLY_AUTH_JWT_SECRET=$(gen_secret 32)
 # Signs owner-admin calls from dilly-admin-auth to dilly-exchange
 DX_ADMIN_SHARED_SECRET=$(gen_secret 32)
 ADMIN_JWT_SECRET=$(gen_secret 32)
+# AES-256-GCM data-at-rest keys (256-bit, 64 hex chars). Back these up with your other secrets:
+# values encrypted with them cannot be read without them. Rotation: deploy/README.md section 14.
+#   DILLY_DATA_KEY: Dilly ID (dilly-auth) account e-mails
+#   ADMIN_DATA_KEY: opens a sealed "enc:v1:" ADMIN_TOTP_SECRET (dilly-admin-auth --init-owner / --seal-secret)
+DILLY_DATA_KEY=$(gen_secret 32)
+DILLY_DATA_KEY_PREVIOUS=
+ADMIN_DATA_KEY=$(gen_secret 32)
 # Rotation: put the old value here while switching to a new one (see deploy/README.md)
 DILLY_SESSION_SECRET_PREVIOUS=
 DILLY_AUTH_JWT_SECRET_PREVIOUS=

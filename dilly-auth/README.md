@@ -6,7 +6,7 @@ Java 21 + Spring Boot 3.4 authentication and cross-device cloud save server powe
 - **Imperium Royale, Dilly Strike, DillyVerse, Dilly Gone Mad, Dilly Fortress & Last Zone** — *Coming Soon*
 
 ## Features
-- **BCrypt** password hashing (strength 11) + **HS256 JWT** tokens (`7d` TTL) + per-IP brute-force rate limiting.
+- **Argon2id** password hashing (m=19 MiB, t=2, p=1; old bcrypt hashes upgrade on next sign-in), AES-256-GCM e-mail encryption at rest (`DILLY_DATA_KEY`) + **HS256 JWT** tokens (`7d` TTL) + per-IP brute-force rate limiting.
 - **Multi-Device Session Tracking**: Sign in on iPhone, Android, and Desktop simultaneously; view active devices and remotely sign out any device (`DELETE /api/auth/devices/{id}`).
 - **Versioned Cloud Saves**: `GET/PUT /api/saves/{gameId}` stores full JSON progress with revision counters and last-synced device metadata.
 - **Zero-Config Local/Pi OR HA PostgreSQL**: Defaults to an embedded file-backed H2 SQL database (`./data/dilly-auth`), or set `SPRING_DATASOURCE_URL` + `SPRING_DATASOURCE_DRIVER=org.postgresql.Driver` for PostgreSQL 16 in Kubernetes.
