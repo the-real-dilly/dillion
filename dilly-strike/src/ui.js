@@ -220,7 +220,7 @@ function startPressed() {
     }, 300);
     return;
   }
-  setMM('search');
+  setMM('search', 'Loading bot match'); // offline: no other players
   PL.to = setTimeout(() => {
     setMM('found'); sfx.found();
     PL.to = setTimeout(() => { setMM('idle'); openAgentSelect(); }, 650);
@@ -232,7 +232,44 @@ function bindPlay() {
     PL.mode = t.dataset.mode; renderPlayHead(); renderParty();
   }));
   $('pl-start').addEventListener('click', startPressed);
+  bindLobby();
   renderPlayHead(); renderParty();
+}
+
+/* ---------------- casual lobby codes ---------------- */
+const LOBBY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const cleanLobby = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+function lobbyInviteUrl(code) {
+  const u = new URL(location.href);
+  u.search = ''; u.hash = '';
+  u.searchParams.set('lobby', code);
+  return u.href;
+}
+function bindLobby() {
+  const inp = $('pl-lobby-code'); if (!inp) return;
+  const hint = $('pl-lobby-hint'), base = hint ? hint.textContent : '';
+  const say = (t) => { if (hint) hint.textContent = t; };
+  inp.addEventListener('input', () => { const c = cleanLobby(inp.value); if (c !== inp.value) inp.value = c; say(base); });
+  inp.addEventListener('keydown', (e) => e.stopPropagation());
+  $('pl-lobby-new').addEventListener('click', () => {
+    let c = 'DS-'; for (let i = 0; i < 4; i++) c += LOBBY_CHARS[Math.floor(Math.random() * LOBBY_CHARS.length)];
+    inp.value = c; sfx.click();
+    say(`Lobby ${c} ready. Copy the invite, send it to friends, then press START.`);
+  });
+  $('pl-lobby-copy').addEventListener('click', async () => {
+    const c = cleanLobby(inp.value);
+    if (c.length < 3) { say('Create a lobby (or type a code of at least 3 letters) first.'); return; }
+    const url = lobbyInviteUrl(c);
+    try { await navigator.clipboard.writeText(url); say(`Invite copied: ${url}`); } catch (_) { say(`Send this link: ${url}`); }
+    sfx.click();
+  });
+  // Invite link (?lobby=CODE): open straight on the Casual tab with the code filled in.
+  const fromUrl = cleanLobby(new URLSearchParams(location.search).get('lobby'));
+  if (fromUrl.length >= 3) {
+    inp.value = fromUrl; PL.mode = 'online';
+    say(`Invited to lobby ${fromUrl}. Press START to join your friends.`);
+    setTimeout(() => setView('play'), 0);
+  }
 }
 
 /* ---------------- menu navigation ---------------- */

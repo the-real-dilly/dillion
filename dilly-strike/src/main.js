@@ -1172,7 +1172,10 @@ function connectMultiplayer(name) {
     }, 4500);
 
     // the server puts us in the room for this map (older servers ignore it and answer dustline)
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name, map: selectedMapId }));
+    // lobby code (Casual tab): same code = same match, on the map the lobby's first player chose
+    const lobbyEl = document.getElementById('pl-lobby-code');
+    const lobby = lobbyEl ? lobbyEl.value.trim().toUpperCase() : '';
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name, map: selectedMapId, lobby }));
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
       if (m.type === 'welcome') {
@@ -1411,8 +1414,10 @@ $('btn-play-mp').onclick = async () => {
   try {
     const w = await connectMultiplayer($('agent-name').value.trim() || 'DillyAgent');
     enterMatch(true, w.map);
-    if (w.map !== selectedMapId) addChat('SYSTEM', `This server is running ${MAPS[w.map].code} — joined that room instead of ${MAPS[selectedMapId].code}.`);
-    else addChat('SYSTEM', `Joined the ${MAPS[w.map].code} room.`);
+    const others = Math.max(0, (w.players || []).filter((p) => p.id !== w.id).length);
+    if (w.lobby) addChat('SYSTEM', `Lobby ${w.lobby} on ${MAPS[w.map].code} · ${others} other player${others === 1 ? '' : 's'} here. Friends join with code ${w.lobby}.`);
+    else if (w.map !== selectedMapId) addChat('SYSTEM', `This server is running ${MAPS[w.map].code} — joined that room instead of ${MAPS[selectedMapId].code}.`);
+    else addChat('SYSTEM', `Joined the public ${MAPS[w.map].code} room · ${others} other player${others === 1 ? '' : 's'} here.`);
   } catch (err) {
     $('mp-msg').textContent = '⚠️ ' + err.message + ' — You can play Solo vs Bots right now!';
   }
