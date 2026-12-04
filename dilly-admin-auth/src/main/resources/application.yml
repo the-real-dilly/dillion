@@ -39,3 +39,11 @@ dilly:
     redis-password: ${REDIS_PASSWORD:}
     # Optional comma-separated HTTP health fallback map (e.g. empire-tycoon=http://127.0.0.1:8086,dilly-auth=http://127.0.0.1:8088)
     service-health-urls: ${ADMIN_SERVICE_HEALTH_URLS:}
+    # PostgreSQL (data explorer, game stats, activity tracking, persistent audit log).
+    # Blank URL = those features report "database not configured"; everything else still works.
+    db-url: ${ADMIN_DB_URL:}
+    db-user: ${ADMIN_DB_USER:}
+    db-password: ${ADMIN_DB_PASSWORD:}
+    # How long tracked player activity and per-minute metrics are kept
+    activity-retention-days: ${ADMIN_ACTIVITY_RETENTION_DAYS:90}
+    metrics-retention-days: ${ADMIN_METRICS_RETENTION_DAYS:30}
