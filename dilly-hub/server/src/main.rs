@@ -363,10 +363,12 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
             let headers = req.split_once("\r\n\r\n").map(|(h, _)| h).unwrap_or(&req);
             let ip = login_guard::client_ip(peer, headers);
             if guard.ip_blocked(&ip) {
+                redis_bus::player_event("SIGN_IN_BLOCKED", "WARN", &callsign, Some(&ip), "too many attempts from this IP");
                 send_json(&mut stream, 429, "{\"error\":\"too many sign-in attempts from this network, wait 10 minutes\"}");
                 return;
             }
             if guard.account_locked(&key) {
+                redis_bus::player_event("SIGN_IN_BLOCKED", "WARN", &callsign, Some(&ip), "callsign locked after wrong PINs");
                 send_json(&mut stream, 429, "{\"error\":\"too many wrong PINs for this callsign, wait 10 minutes\"}");
                 return;
             }
@@ -409,6 +411,7 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
                     login_guard::PinCheck::OkUpgrade(n) => Some(n),
                     login_guard::PinCheck::Wrong => {
                         guard.record_failure(&key);
+                        redis_bus::player_event("SIGN_IN_FAILED", "WARN", &callsign, Some(&ip), "wrong PIN");
                         send_json(&mut stream, 401, "{\"error\":\"wrong PIN for this callsign\"}");
                         return;
                     }
@@ -461,6 +464,9 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
                 pg_escape(&acc.callsign), pg_escape(&acc.pin_hash), pg_escape(&acc.rp_job),
                 acc.xp, acc.strike_kills, acc.strike_hs, acc.mad_cash, acc.verse_blocks
             ));
+
+            let how = if matches!(stored.as_deref(), None | Some("guest")) { "claimed callsign" } else { "signed in" };
+            redis_bus::player_event("SIGN_IN", "INFO", &acc.callsign, Some(&ip), &format!("{how} as {}", acc.rp_job));
 
             // Signed session token for other Dilly services (e.g. Dilly Strike ranked).
             let mut body_json = account_json(&acc);

@@ -123,7 +123,7 @@ public class AuthController {
             "USER_REGISTERED",
             "INFO",
             "New Dilly Cloud account @" + user.getUsername() + " registered",
-            Map.of("username", user.getUsername())
+            Map.of("username", user.getUsername(), "ip", clientIp(httpReq))
         );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(buildAuthResponse(user, issued.token(), issued.session()));
@@ -147,6 +147,12 @@ public class AuthController {
         Optional<UserAccount> optUser = userRepo.findByUsernameLower(userKey);
         if (optUser.isEmpty() || !passwordEncoder.matches(password, optUser.get().getPasswordHash())) {
             rateLimiter.recordFailure(userKey);
+            redisBus.emit(
+                "USER_LOGIN_FAILED",
+                "WARN",
+                "Failed sign-in for @" + username + (optUser.isEmpty() ? " (no such account)" : " (wrong password)"),
+                Map.of("username", username.length() > 64 ? username.substring(0, 64) : username, "ip", clientIp(httpReq))
+            );
             return error(HttpStatus.UNAUTHORIZED, "Invalid username or password.");
         }
         rateLimiter.clearFailures(userKey);
@@ -165,7 +171,7 @@ public class AuthController {
             "USER_LOGIN",
             "INFO",
             "@" + user.getUsername() + " signed in on " + issued.session().getDeviceName(),
-            Map.of("username", user.getUsername(), "device", issued.session().getDeviceName())
+            Map.of("username", user.getUsername(), "device", issued.session().getDeviceName(), "ip", clientIp(httpReq))
         );
         return ResponseEntity.ok(buildAuthResponse(user, issued.token(), issued.session()));
     }

@@ -31,6 +31,8 @@ struct ClientEntry {
     stream: TcpStream,
     room_code: Option<String>,
     side: Option<u8>,
+    /// Client address for the admin activity log (display only).
+    ip: Option<String>,
 }
 
 struct Room {
@@ -333,7 +335,16 @@ fn handle_ws_message(state: &Arc<Mutex<HubState>>, cid: u64, text: &str) {
         let trimmed = name.trim();
         if !trimmed.is_empty() {
             if let Some(c) = hub.clients.get_mut(&cid) {
-                c.name = trimmed.chars().take(24).collect();
+                let new_name: String = trimmed.chars().take(24).collect();
+                if c.name != new_name {
+                    // First real name for this connection (or a rename): report who is playing.
+                    let first = c.name.starts_with("Legate#");
+                    c.name = new_name;
+                    redis_bus::player_event(
+                        "PLAYER_JOINED", "INFO", &c.name, c.ip.as_deref(),
+                        if first { "entered the arena" } else { "changed name" },
+                    );
+                }
             }
         }
     }
@@ -576,6 +587,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
         None => return,
     };
 
+    let client_ip = dilly_core::http::client_ip_for_log(&req, stream.peer_addr().ok());
     // Check for HTTP health / leaderboard endpoints
     let first_line = req.lines().next().unwrap_or("");
     let is_ws = req
@@ -658,6 +670,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
                 stream: writer,
                 room_code: None,
                 side: None,
+                ip: client_ip.clone(),
             },
         );
         let welcome = format!(
@@ -702,7 +715,11 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
 
     if let Ok(mut hub) = state.lock() {
         forfeit_client(&mut hub, cid);
-        hub.clients.remove(&cid);
+        if let Some(c) = hub.clients.remove(&cid) {
+            if !c.name.starts_with("Legate#") {
+                redis_bus::player_event("PLAYER_LEFT", "INFO", &c.name, c.ip.as_deref(), "left the arena");
+            }
+        }
     }
 }
 

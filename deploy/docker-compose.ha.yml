@@ -237,6 +237,15 @@ services:
       ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-127.0.0.1,::1,172.16.0.0/12}
       DX_EXCHANGE_URL: http://dilly-exchange-server:8087
       DX_ADMIN_SHARED_SECRET: ${DX_ADMIN_SHARED_SECRET:-}
+      # Live Ops telemetry, Redis editor, activity tracking (bus events) and per-minute metrics
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?Run deploy/scripts/gen-env.sh to create deploy/.env}@redis:6379"
+      # Game stats, database editor, player activity history and the persistent audit log
+      ADMIN_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-dillygaming}
+      ADMIN_DB_USER: ${POSTGRES_USER:-dilly}
+      ADMIN_DB_PASSWORD: ${POSTGRES_PASSWORD:?Run deploy/scripts/gen-env.sh to create deploy/.env}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
     ports:
       - "127.0.0.1:8089:8089"
 

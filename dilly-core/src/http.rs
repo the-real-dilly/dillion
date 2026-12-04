@@ -75,6 +75,20 @@ pub fn header<'a>(req: &'a str, name: &str) -> Option<&'a str> {
     })
 }
 
+/// Best-guess client IP for the activity log: Cloudflare's CF-Connecting-IP, else the last
+/// X-Forwarded-For entry, else the TCP peer. Headers can be forged when a request does not come
+/// through the tunnel, so use this for display only, never for access or rate-limit decisions.
+pub fn client_ip_for_log(req: &str, peer: Option<std::net::SocketAddr>) -> Option<String> {
+    let clean = |s: &str| -> Option<String> {
+        let v: String = s.trim().chars().filter(|c| c.is_ascii_hexdigit() || matches!(c, '.' | ':')).take(45).collect();
+        (!v.is_empty()).then_some(v)
+    };
+    header(req, "cf-connecting-ip")
+        .and_then(clean)
+        .or_else(|| header(req, "x-forwarded-for").and_then(|v| v.split(',').last()).and_then(clean))
+        .or_else(|| peer.map(|p| p.ip().to_string()))
+}
+
 /// The Sec-WebSocket-Key of an upgrade request, if any.
 pub fn websocket_key(req: &str) -> Option<String> {
     header(req, "sec-websocket-key").map(|s| s.to_string())

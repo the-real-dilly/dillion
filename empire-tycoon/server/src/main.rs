@@ -114,6 +114,8 @@ struct PlayerClient {
     sprint_delta_log: f64,
     sprint_delta_display: String,
     stream: TcpStream,
+    /// Client address for the admin activity log (display only).
+    ip: Option<String>,
 }
 
 struct SyndicateRoom {
@@ -395,6 +397,7 @@ fn handle_client(mut stream: TcpStream, hub_arc: Arc<Mutex<Hub>>) {
         None => return,
     };
     let first_line = req.lines().next().unwrap_or("");
+    let client_ip = dilly_core::http::client_ip_for_log(&req, stream.peer_addr().ok());
 
     // HTTP Health & Leaderboard endpoints
     let is_ws = req.to_ascii_lowercase().contains("upgrade: websocket");
@@ -474,6 +477,7 @@ fn handle_client(mut stream: TcpStream, hub_arc: Arc<Mutex<Hub>>) {
                 sprint_delta_log: 0.0,
                 sprint_delta_display: "$0".to_string(),
                 stream: write_clone,
+                ip: client_ip.clone(),
             },
         );
         let online = hub.clients.len();
@@ -543,6 +547,10 @@ fn handle_client(mut stream: TcpStream, hub_arc: Arc<Mutex<Hub>>) {
 fn cleanup_client(hub_arc: &Arc<Mutex<Hub>>, client_id: u64) {
     let mut hub = hub_arc.lock().unwrap();
     if let Some(removed) = hub.clients.remove(&client_id) {
+        if !removed.name.starts_with("Tycoon #") {
+            redis_bus::player_event("PLAYER_LEFT", "INFO", &removed.name, removed.ip.as_deref(),
+                &format!("left at {}", removed.valuation_display));
+        }
         let room = removed.room;
         let still_has = hub.clients.values().any(|c| c.room == room);
         if !still_has && room != GLOBAL_ROOM {
@@ -558,7 +566,15 @@ fn update_client_profile_fields(c: &mut PlayerClient, msg: &str) {
     if let Some(n) = json_str(msg, "name") {
         let trimmed = n.trim();
         if !trimmed.is_empty() {
-            c.name = trimmed.chars().take(28).collect();
+            let new_name: String = trimmed.chars().take(28).collect();
+            if c.name != new_name {
+                let first = c.name.starts_with("Tycoon #");
+                c.name = new_name;
+                redis_bus::player_event(
+                    "PLAYER_JOINED", "INFO", &c.name, c.ip.as_deref(),
+                    if first { "opened their empire" } else { "changed name" },
+                );
+            }
         }
     }
     if let Some(s) = json_str(msg, "suit") {

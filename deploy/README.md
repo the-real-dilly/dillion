@@ -395,6 +395,21 @@ ssh dmzpi-admin      # keep it open; Ctrl+C closes the tunnel
 | http://localhost:5540 | Redis Commander | Read-only (`READ_ONLY=true`), pre-connected to the stack Redis |
 | http://localhost:8090 | pgweb | Read-only (`--readonly`), pre-connected to the `dillygaming` database |
 
+The admin site's own tabs (after signing in):
+
+| Tab | What it shows or does |
+| :--- | :--- |
+| Game Stats | Saved progress and leaderboards per game (hub accounts, Strike kills and ranked ladder, Gone Mad players and chat, DillyVerse worlds, Exchange state, Dilly ID accounts) and 24-hour activity |
+| Players & Activity | Every player seen (last seen, games, IPs, failed sign-ins) and a filterable event feed: joins, leaves, sign-ins, failed sign-ins, chat |
+| Metrics | Players and rooms per game over time, sampled every minute |
+| Database | Browse, filter, sort, edit, add and delete rows in any table by primary key; a read-only SQL box (5 s limit, 500 rows). Password and PIN hashes are hidden and cannot be edited |
+| Redis Cache | Search keys with a pattern, view any type, edit strings and hash fields, set TTLs, delete keys |
+
+Every edit is written to the Security tab's audit log with its before and after values. The audit log, player activity
+(`dilly_activity`, 90 days) and metrics (`dilly_metrics`, 30 days) are stored in Postgres, so they survive restarts.
+Retention is set with `ADMIN_ACTIVITY_RETENTION_DAYS` and `ADMIN_METRICS_RETENTION_DAYS`. The game servers report
+player events on the Redis bus (`dilly:bus:events`); the admin site records them.
+
 Both viewers are defined in `deploy/docker-compose.dmz.yml` and start with the deploy in 13.3. RedisInsight is not used: it ships only 64-bit images, which the Pi's armhf Docker cannot run.
 
 ### 13.6 Data persistence

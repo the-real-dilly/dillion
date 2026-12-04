@@ -31,6 +31,8 @@ struct TraderClient {
     net_worth: f64,
     rank_title: String,
     stream: TcpStream,
+    /// Client address for the admin activity log (display only).
+    ip: Option<String>,
 }
 
 #[derive(Clone)]
@@ -1102,6 +1104,7 @@ fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
         Some(r) => r,
         None => return,
     };
+    let client_ip = dilly_core::http::client_ip_for_log(&req, stream.peer_addr().ok());
 
     if !req.to_ascii_lowercase().contains("upgrade: websocket") {
         let mut parts = first_line.split_whitespace();
@@ -1242,11 +1245,12 @@ fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
                 net_worth: 100_000.0,
                 rank_title: "Retail Intern".to_string(),
                 stream: write_clone,
+                ip: client_ip.clone(),
             },
         );
         let welcome = format!("{{\"type\":\"welcome\",\"id\":{},\"online\":{}}}", id, ex.clients.len());
         redis_bus::emit(
-            "PLAYER_JOINED",
+            "CLIENT_CONNECTED",
             "INFO",
             &format!("Trader #{} connected ({} online)", id, ex.clients.len()),
             &format!("{{\"online\":{}}}", ex.clients.len()),
@@ -1274,7 +1278,7 @@ fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
                     match opcode {
                         0x8 => {
                             let _ = stream.write_all(&encode_frame(0x8, &[]));
-                            ex_arc.lock().unwrap().clients.remove(&client_id);
+                            drop_trader(&ex_arc, client_id);
                             return;
                         }
                         0x9 => {
@@ -1299,7 +1303,17 @@ fn handle_client(mut stream: TcpStream, ex_arc: Arc<Mutex<ExchangeState>>) {
         }
     }
 
-    ex_arc.lock().unwrap().clients.remove(&client_id);
+    drop_trader(&ex_arc, client_id);
+}
+
+/// Removes a trader and reports who left (named traders only).
+fn drop_trader(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64) {
+    if let Some(c) = ex_arc.lock().unwrap().clients.remove(&client_id) {
+        if !c.name.starts_with("Trader #") {
+            redis_bus::player_event("PLAYER_LEFT", "INFO", &c.name, c.ip.as_deref(),
+                &format!("left with net worth {:.0}", c.net_worth));
+        }
+    }
 }
 
 fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str) {
@@ -1320,7 +1334,15 @@ fn handle_message(ex_arc: &Arc<Mutex<ExchangeState>>, client_id: u64, msg: &str)
                 if let Some(n) = json_str(msg, "name") {
                     let tr = n.trim();
                     if !tr.is_empty() {
-                        c.name = tr.chars().take(26).collect();
+                        let new_name: String = tr.chars().take(26).collect();
+                        if c.name != new_name {
+                            let first = c.name.starts_with("Trader #");
+                            c.name = new_name;
+                            redis_bus::player_event(
+                                "PLAYER_JOINED", "INFO", &c.name, c.ip.as_deref(),
+                                if first { "opened the trading floor" } else { "changed name" },
+                            );
+                        }
                     }
                 }
                 if let Some(nw) = json_f64(msg, "netWorth") {

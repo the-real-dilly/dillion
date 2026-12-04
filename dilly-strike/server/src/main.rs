@@ -160,6 +160,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
         None => return,
     };
 
+    let client_ip = dilly_core::http::client_ip_for_log(&req, stream.peer_addr().ok());
     // ---- ranked mode (ranked.rs) ----
     if req.split_whitespace().nth(1).map_or(false, |p| p.contains("/ranked")) {
         ranked.serve(stream, &req);
@@ -243,7 +244,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
                     match op {
                         0x1 => {
                             if let Ok(text) = String::from_utf8(payload) {
-                                handle_msg(&pid, &text, &state);
+                                handle_msg(&pid, &text, &state, client_ip.as_deref());
                             }
                         }
                         0x8 => {
@@ -263,6 +264,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<MatchState>>, ranked: A
     let leave_msg = {
         let mut g = state.lock().unwrap();
         g.players.remove(&pid).map(|p| {
+            dilly_strike_server::redis_bus::player_event("PLAYER_LEFT", "INFO", &p.name, client_ip.as_deref(), &format!("left {}", p.map.id));
             (
                 p.map,
                 format!(
@@ -296,7 +298,7 @@ fn room_of(state: &Arc<Mutex<MatchState>>, pid: &str) -> &'static MapDef {
     state.lock().unwrap().players.get(pid).map(|p| p.map).unwrap_or(maps::DEFAULT_MAP)
 }
 
-fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>) {
+fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>, ip: Option<&str>) {
     let mtype = json_str(text, "type").unwrap_or_default();
     match mtype.as_str() {
         "join" => {
@@ -351,6 +353,7 @@ fn handle_msg(pid: &str, text: &str, state: &Arc<Mutex<MatchState>>) {
             }
             send_to(state, pid, &welcome);
             broadcast(state, map, &join_bc, Some(pid));
+            dilly_strike_server::redis_bus::player_event("PLAYER_JOINED", "INFO", &name, ip, &format!("joined {}", map.id));
             println!("[Strike Join] {} ({}) on {}", name, pid, map.code);
         }
 

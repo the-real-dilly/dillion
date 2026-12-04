@@ -102,6 +102,19 @@ spec:
                   name: dilly-ha-secrets
                   key: REDIS_URL
                   optional: true
+            # Game stats, database editor, activity history, persistent audit log
+            - name: ADMIN_DB_URL
+              value: "jdbc:postgresql://postgres-ha:5432/dillygaming"
+            - name: ADMIN_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: POSTGRES_USER
+            - name: ADMIN_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: POSTGRES_PASSWORD
             - name: JAVA_OPTS
               value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=70.0 -Djava.io.tmpdir=/tmp"
           volumeMounts:

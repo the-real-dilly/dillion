@@ -147,6 +147,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<WorldState>>, ha_ctx: H
         None => return,
     };
 
+    let client_ip = dilly_core::http::client_ip_for_log(&req, stream.peer_addr().ok());
     let ws_key = req.lines().find_map(|line| {
         if line.to_ascii_lowercase().starts_with("sec-websocket-key:") {
             Some(line.split_once(':')?.1.trim().to_string())
@@ -205,13 +206,14 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<WorldState>>, ha_ctx: H
     };
 
     while let Some(msg) = read_ws_frame(&mut stream) {
-        process_message(&pid, &msg, &state, &ha_ctx);
+        process_message(&pid, &msg, &state, &ha_ctx, client_ip.as_deref());
     }
 
     // Disconnect cleanup (room-scoped)
     let leave_msg = {
         let mut g = state.lock().unwrap();
         if let Some(p) = g.players.remove(&pid) {
+            redis_bus::player_event("PLAYER_LEFT", "INFO", &p.name, client_ip.as_deref(), &format!("left room {}", p.room));
             let m = format!("{{\"type\":\"leave\",\"id\":\"{}\",\"room\":\"{}\"}}", pid, escape_json(&p.room));
             broadcast_room(&mut g, &p.room, None, &m);
             Some(m)
@@ -224,7 +226,7 @@ fn handle_client(mut stream: TcpStream, state: Arc<Mutex<WorldState>>, ha_ctx: H
     }
 }
 
-fn process_message(pid: &str, raw: &str, state: &Arc<Mutex<WorldState>>, ha_ctx: &HaContext) {
+fn process_message(pid: &str, raw: &str, state: &Arc<Mutex<WorldState>>, ha_ctx: &HaContext, ip: Option<&str>) {
     let mtype = json_str(raw, "type").unwrap_or_default();
     match mtype.as_str() {
         "join" => {
@@ -281,6 +283,7 @@ fn process_message(pid: &str, raw: &str, state: &Arc<Mutex<WorldState>>, ha_ctx:
                 join_ev
             };
             ha_ctx.publish(REDIS_CHANNEL, &join_ev);
+            redis_bus::player_event("PLAYER_JOINED", "INFO", &name, ip, &format!("joined room {room} as {job} ({mode})"));
             ha_ctx.pg_exec_async(format!(
                 "INSERT INTO dilly_mad_players (callsign, last_x, last_y, last_z, mode, updated_at) \
                  VALUES ('{}', {:.2}, {:.2}, {:.2}, '{}', NOW()) \
@@ -328,6 +331,7 @@ fn process_message(pid: &str, raw: &str, state: &Arc<Mutex<WorldState>>, ha_ctx:
                 (sender, ev)
             };
             ha_ctx.publish(REDIS_CHANNEL, &ev);
+            redis_bus::player_event("CHAT", "INFO", &sender, ip, &text);
             ha_ctx.pg_exec_async(format!(
                 "INSERT INTO dilly_mad_chat (callsign, message, pod_id) VALUES ('{}', '{}', '{}');",
                 pg_escape(&sender), pg_escape(&text), pg_escape(&ha_ctx.pod_id)
