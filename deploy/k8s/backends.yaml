@@ -867,6 +867,18 @@ spec:
                 secretKeyRef:
                   name: dilly-ha-secrets
                   key: DILLY_SESSION_SECRET
+            - name: DILLY_DATA_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DILLY_DATA_KEY
+                  optional: true
+            - name: DILLY_DATA_KEY_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: dilly-ha-secrets
+                  key: DILLY_DATA_KEY_PREVIOUS
+                  optional: true
             - name: JAVA_OPTS
               value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=72.0 -Djava.io.tmpdir=/tmp"
           volumeMounts:

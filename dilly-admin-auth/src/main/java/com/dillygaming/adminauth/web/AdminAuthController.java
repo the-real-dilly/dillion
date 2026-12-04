@@ -2,7 +2,9 @@ package com.dillygaming.adminauth.web;
 
 import com.dillygaming.adminauth.security.AdminLockoutGuard;
 import com.dillygaming.adminauth.security.AdminSessionService;
+import com.dillygaming.adminauth.security.FieldCipher;
 import com.dillygaming.adminauth.security.IpAllowlistGuard;
+import com.dillygaming.adminauth.security.PasswordHashing;
 import com.dillygaming.adminauth.security.TotpService;
 import com.dillygaming.adminauth.service.AuditLogService;
 import com.dillygaming.adminauth.service.ExchangeBridgeClient;
@@ -23,11 +25,15 @@ import org.springframework.web.bind.annotation.*;
  * - ZERO public registration endpoints
  * - Strict CIDR IP allowlist enforced BEFORE authentication
  * - Brute-force lockout (5 attempts -> 15 min hard lock)
- * - BCrypt-12 password + mandatory RFC 6238 TOTP 2FA (single-use anti-replay)
+ * - Argon2id password hash (legacy bcrypt still accepted) + mandatory RFC 6238 TOTP 2FA (single-use anti-replay)
+ * - TOTP secret may be sealed at rest with AES-256-GCM (ADMIN_DATA_KEY)
  * - Short-lived IP-bound HS256 JWTs + instant Kill-All-Sessions panic button
  */
 @RestController
 public class AdminAuthController {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AdminAuthController.class);
+    public static final String TOTP_CONTEXT = "admin.totp-secret";
 
     private final String ownerUsername;
     private final String ownerPasswordHash;
@@ -48,6 +54,7 @@ public class AdminAuthController {
         @Value("${dilly.admin.password-plain:}") String passwordPlain,
         @Value("${dilly.admin.totp-secret:}") String totpSecret,
         PasswordEncoder passwordEncoder,
+        FieldCipher adminFieldCipher,
         TotpService totpService,
         IpAllowlistGuard ipGuard,
         AdminLockoutGuard lockoutGuard,
@@ -71,10 +78,25 @@ public class AdminAuthController {
         } else {
             this.ownerPasswordHash = "";
         }
-        this.ownerTotpSecret = totpSecret == null ? "" : totpSecret.trim();
+        this.ownerTotpSecret = unsealTotpSecret(totpSecret, adminFieldCipher);
         this.ownerConfigured = !this.ownerUsername.isEmpty()
             && !this.ownerPasswordHash.isEmpty()
             && this.ownerTotpSecret.length() >= 16;
+    }
+
+    /** Plain Base32 (legacy) or an "enc:v1:" value sealed with ADMIN_DATA_KEY. Empty when it cannot be unsealed. */
+    static String unsealTotpSecret(String configured, FieldCipher cipher) {
+        String value = configured == null ? "" : configured.trim();
+        if (!FieldCipher.isEncrypted(value)) {
+            return value;
+        }
+        try {
+            return cipher.decrypt(value, TOTP_CONTEXT).trim();
+        } catch (IllegalStateException e) {
+            log.error("ADMIN_TOTP_SECRET is sealed but cannot be opened ({}). Set the matching ADMIN_DATA_KEY. "
+                + "Admin sign-in stays disabled until then.", e.getMessage());
+            return "";
+        }
     }
 
     public record AdminLoginRequest(String username, String password, String totpCode) {}
@@ -94,6 +116,7 @@ public class AdminAuthController {
         out.put("publicRegistration", false);
         out.put("mfaRequired", "TOTP-RFC6238");
         out.put("ownerConfigured", ownerConfigured);
+        out.put("passwordHash", PasswordHashing.isArgon2(ownerPasswordHash) ? "argon2id" : (ownerPasswordHash.isEmpty() ? "none" : "bcrypt"));
         out.put("bridgeConfigured", bridgeClient.isConfigured());
         out.put("activeSessions", sessionService.listSessions().size());
         return ResponseEntity.ok(out);
@@ -151,6 +174,10 @@ public class AdminAuthController {
         }
 
         lockoutGuard.recordSuccess(ip);
+        if (passwordEncoder.upgradeEncoding(ownerPasswordHash)) {
+            auditLog.record("WARN", ownerUsername, ip, "PASSWORD_HASH_LEGACY",
+                "Owner password uses a bcrypt hash. Run --hash-password and set ADMIN_PASSWORD_HASH to upgrade to Argon2id.");
+        }
         AdminSessionService.IssuedAdminToken issued = sessionService.issueSession(ownerUsername, ip, ua);
         auditLog.record("INFO", ownerUsername, ip, "LOGIN_SUCCESS", "2FA verified · session " + issued.session().sessionId().substring(0, 8));
 

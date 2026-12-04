@@ -394,7 +394,7 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
                 }
             }
 
-            // Decide outside the state lock: PBKDF2 takes a few ms and must not stall other requests.
+            // Decide outside the state lock: Argon2id takes ~0.1-0.3 s on a Pi and must not stall other requests.
             let stored = state.lock().unwrap().accounts.get(&key).map(|a| a.pin_hash.clone());
             let new_hash: Option<String> = match stored.as_deref() {
                 // studio showcase accounts can't be signed into
@@ -415,14 +415,25 @@ fn handle_http(mut stream: TcpStream, state: Arc<Mutex<HubState>>) {
                 },
             };
             let pin_h = new_hash.clone().unwrap_or_default();
-            if let Some(h) = &new_hash {
+            let claimed_meanwhile = {
                 let mut g = state.lock().unwrap();
-                if let Some(a) = g.accounts.get_mut(&key) {
-                    // another request may have claimed a guest account meanwhile; only replace guest/legacy rows
-                    if a.pin_hash == "guest" || !a.pin_hash.starts_with("v2$") {
-                        a.pin_hash = h.clone();
+                match g.accounts.get_mut(&key) {
+                    // Unchanged since we verified it: store the new / upgraded hash.
+                    Some(a) if stored.as_deref() == Some(a.pin_hash.as_str()) => {
+                        if let Some(h) = &new_hash {
+                            a.pin_hash = h.clone();
+                        }
+                        false
                     }
+                    // Changed meanwhile. If we were claiming a new or guest callsign, another request
+                    // got there first with its own PIN: do not sign this one into that account.
+                    Some(_) => matches!(stored.as_deref(), None | Some("guest")),
+                    None => false,
                 }
+            };
+            if claimed_meanwhile {
+                send_json(&mut stream, 409, "{\"error\":\"this callsign was just claimed, try again\"}");
+                return;
             }
 
             let (acc, ha_ctx) = {
