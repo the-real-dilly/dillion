@@ -66,6 +66,40 @@ pub fn emit(kind: &str, severity: &str, summary: &str, payload_json: &str) {
     }
 }
 
+/// Player activity event for the admin console's "who is doing what" view
+/// (stored by dilly-admin-auth in dilly_activity). `kind` is e.g. PLAYER_JOINED, PLAYER_LEFT,
+/// SIGN_IN, SIGN_IN_FAILED, CHAT. `ip` and `detail` are optional; `detail` is a short free-text note.
+pub fn player_event(kind: &str, severity: &str, player: &str, ip: Option<&str>, detail: &str) {
+    let player = player.trim();
+    let shown = if player.is_empty() { "unknown player" } else { player };
+    let summary = if detail.is_empty() { shown.to_string() } else { format!("{shown}: {detail}") };
+    emit(kind, severity, &summary, &player_payload(player, ip, detail));
+}
+
+fn player_payload(player: &str, ip: Option<&str>, detail: &str) -> String {
+    let mut p = format!("{{\"player\":\"{}\"", json_escape(player));
+    if let Some(ip) = ip.filter(|s| !s.is_empty()) {
+        p.push_str(&format!(",\"ip\":\"{}\"", json_escape(ip)));
+    }
+    if !detail.is_empty() {
+        p.push_str(&format!(",\"detail\":\"{}\"", json_escape(detail)));
+    }
+    p.push('}');
+    p
+}
+
+#[cfg(test)]
+mod player_event_tests {
+    #[test]
+    fn payload_is_escaped_json() {
+        assert_eq!(super::player_payload("Ace", None, ""), r#"{"player":"Ace"}"#);
+        assert_eq!(
+            super::player_payload("a\"b", Some("1.2.3.4"), "room X"),
+            r#"{"player":"a\"b","ip":"1.2.3.4","detail":"room X"}"#
+        );
+    }
+}
+
 /// Spawn a 3-second heartbeat thread that samples live game state.
 pub fn spawn_heartbeat<F>(sampler: F)
 where

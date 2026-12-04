@@ -178,6 +178,11 @@
     <button class="tab" data-tab="stocks" type="button">📊 Live Stocks &amp; Market Ops</button>
     <button class="tab" data-tab="press" type="button">📺 DX-TV Press Conference</button>
     <button class="tab" data-tab="dillycast" type="button">🔮 DillyCast &amp; Venture IPOs</button>
+    <button class="tab" data-tab="stats" type="button">🎮 Game Stats</button>
+    <button class="tab" data-tab="players" type="button">👥 Players &amp; Activity</button>
+    <button class="tab" data-tab="metrics" type="button">📈 Metrics</button>
+    <button class="tab" data-tab="db" type="button">🗄️ Database</button>
+    <button class="tab" data-tab="redis" type="button">🧰 Redis Cache</button>
     <button class="tab" data-tab="security" type="button">🛡️ Security &amp; Audit Log</button>
   </nav>
 
@@ -554,6 +559,164 @@
       </div>
     </div>
   </div>
+
+  <!-- TAB: GAME STATS -->
+  <div id="tab-stats" class="panel hidden">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">🎮 Game Stats</h2>
+        <p class="muted" style="margin:3px 0 0">Saved progress and leaderboards from every game's database tables, plus 24-hour activity from the event bus.</p>
+      </div>
+      <button id="btnStatsRefresh" class="btn ghost sm" type="button">↻ Refresh</button>
+    </div>
+    <div id="dataStatus" class="alert err hidden"></div>
+    <div id="statsGrid" class="grid grid-2"></div>
+  </div>
+
+  <!-- TAB: PLAYERS & ACTIVITY -->
+  <div id="tab-players" class="panel hidden">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">👥 Players &amp; Activity</h2>
+        <p class="muted" style="margin:3px 0 0">Who is doing what: every sign-in, join, leave, chat and admin event the servers publish, kept for 90 days.</p>
+      </div>
+      <div class="flex">
+        <select id="plHours" style="width:auto">
+          <option value="24">Last 24 hours</option>
+          <option value="168" selected>Last 7 days</option>
+          <option value="720">Last 30 days</option>
+          <option value="2160">Last 90 days</option>
+        </select>
+        <input id="plSearch" placeholder="Search player" style="width:180px">
+        <button id="btnPlRefresh" class="btn ghost sm" type="button">↻ Refresh</button>
+      </div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 style="font-size:15px;margin-bottom:10px">Players <span id="plCount" class="muted"></span></h3>
+        <div class="table-wrap" style="max-height:560px;overflow:auto">
+          <table><thead><tr><th>Player</th><th>Last seen</th><th>Events</th><th>Games</th><th>IPs</th></tr></thead>
+          <tbody id="plTbody"></tbody></table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="between" style="margin-bottom:10px">
+          <h3 style="font-size:15px">Activity <span id="actTitle" class="muted">(everyone)</span></h3>
+          <div class="flex">
+            <input id="actService" placeholder="service" style="width:130px">
+            <input id="actKind" placeholder="kind e.g. PLAYER_JOINED" style="width:190px">
+            <button id="btnActClear" class="btn ghost sm" type="button">Clear</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:560px;overflow:auto">
+          <table><thead><tr><th>Time</th><th>Service</th><th>Kind</th><th>Player</th><th>Summary</th></tr></thead>
+          <tbody id="actTbody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: METRICS -->
+  <div id="tab-metrics" class="panel hidden">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">📈 Metrics History</h2>
+        <p class="muted" style="margin:3px 0 0">Players online per game, sampled every minute (kept 30 days).</p>
+      </div>
+      <div class="flex">
+        <select id="mxHours" style="width:auto">
+          <option value="6">6 hours</option>
+          <option value="24" selected>24 hours</option>
+          <option value="168">7 days</option>
+          <option value="720">30 days</option>
+        </select>
+        <select id="mxField" style="width:auto">
+          <option value="players" selected>Players</option>
+          <option value="rooms">Rooms</option>
+        </select>
+        <button id="btnMxRefresh" class="btn ghost sm" type="button">↻ Refresh</button>
+      </div>
+    </div>
+    <div class="card"><div id="mxChart"></div><div id="mxLegend" class="flex" style="margin-top:10px;font-size:12px"></div></div>
+  </div>
+
+  <!-- TAB: DATABASE -->
+  <div id="tab-db" class="panel hidden">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">🗄️ Database</h2>
+        <p class="muted" style="margin:3px 0 0">Browse and edit any game table. Edits are by primary key and logged with before/after values. Password and PIN hashes are hidden and read-only.</p>
+      </div>
+      <button id="btnDbRefresh" class="btn ghost sm" type="button">↻ Tables</button>
+    </div>
+    <div class="grid" style="grid-template-columns: 230px minmax(0,1fr)">
+      <div class="card" style="padding:8px"><div id="dbTables" class="grid" style="gap:4px"></div></div>
+      <div>
+        <div class="card" style="margin-bottom:12px">
+          <div class="between" style="margin-bottom:10px">
+            <h3 id="dbTitle" style="font-size:15px">Pick a table</h3>
+            <div class="flex">
+              <select id="dbFilterCol" style="width:auto"></select>
+              <input id="dbFilterVal" placeholder="contains…" style="width:160px">
+              <button id="btnDbFilter" class="btn ghost sm" type="button">Filter</button>
+              <button id="btnDbInsert" class="btn emerald sm" type="button">+ Row</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:520px;overflow:auto"><table id="dbTable"></table></div>
+          <div class="between" style="margin-top:10px">
+            <span id="dbPageInfo" class="muted"></span>
+            <div class="flex">
+              <button id="btnDbPrev" class="btn ghost sm" type="button">‹ Prev</button>
+              <button id="btnDbNext" class="btn ghost sm" type="button">Next ›</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:15px;margin-bottom:8px">SQL (read-only, 5 s limit, 500 rows)</h3>
+          <textarea id="sqlText" rows="3" class="mono" placeholder="SELECT callsign, xp FROM dilly_accounts ORDER BY xp DESC"></textarea>
+          <div class="flex" style="margin:8px 0"><button id="btnSqlRun" class="btn sm" type="button">▶ Run</button><span id="sqlInfo" class="muted"></span></div>
+          <div class="table-wrap" style="max-height:420px;overflow:auto"><table id="sqlTable"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: REDIS -->
+  <div id="tab-redis" class="panel hidden">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">🧰 Redis Cache</h2>
+        <p class="muted" style="margin:3px 0 0">Find keys with a pattern (e.g. <span class="mono">dilly:metrics:*</span>), view any type, edit strings and hash fields, set TTLs or delete. Changes are audited.</p>
+      </div>
+      <div class="flex">
+        <input id="rxPattern" value="*" class="mono" style="width:220px">
+        <button id="btnRxScan" class="btn ghost sm" type="button">Search</button>
+        <button id="btnRxMore" class="btn ghost sm hidden" type="button">More…</button>
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns: minmax(0,1fr) minmax(0,1.4fr)">
+      <div class="card">
+        <div class="muted" id="rxInfo" style="margin-bottom:6px"></div>
+        <div class="table-wrap" style="max-height:600px;overflow:auto">
+          <table><thead><tr><th>Key</th><th>Type</th><th>TTL</th></tr></thead><tbody id="rxKeys"></tbody></table>
+        </div>
+      </div>
+      <div class="card" id="rxDetail"><div class="muted">Pick a key.</div></div>
+    </div>
+  </div>
+
+  <!-- Row editor -->
+  <dialog id="rowDialog" style="background:#0b1222;color:var(--text);border:1px solid var(--border);border-radius:14px;max-width:640px;width:92vw;padding:18px">
+    <h3 id="rowDialogTitle" style="font-size:16px;margin-bottom:12px">Edit row</h3>
+    <form id="rowForm" class="grid" style="gap:10px;max-height:60vh;overflow:auto"></form>
+    <div class="between" style="margin-top:14px">
+      <button id="rowDelete" class="btn rose sm" type="button">Delete row</button>
+      <div class="flex">
+        <button id="rowCancel" class="btn ghost sm" type="button">Cancel</button>
+        <button id="rowSave" class="btn sm" type="button">Save</button>
+      </div>
+    </div>
+  </dialog>
 </section>
 
 <div id="toastBox" class="toast-box"></div>
@@ -651,9 +814,10 @@
       btn.classList.add("active");
       const target = btn.dataset.tab;
       activeTab = target;
-      ["ops", "ipo", "stocks", "press", "dillycast", "security"].forEach(id => {
-        $("tab-" + id).classList.toggle("hidden", id !== target);
+      document.querySelectorAll("[id^='tab-']").forEach(el => {
+        el.classList.toggle("hidden", el.id !== "tab-" + target);
       });
+      document.dispatchEvent(new CustomEvent("admintab", { detail: target }));
       if (target === "security") void refreshAudit();
       if (target === "ops") void refreshOps();
     });
@@ -1137,12 +1301,316 @@
     signOutLocal("All admin sessions revoked via panic switch.");
   });
 
+  // Shared with the data tabs script below
+  window.DillyAdmin = { api, esc, toast, $ };
+
   // Auto-resume valid session if still alive within 15m TTL
   if (token) {
     api("/api/admin/auth/me")
       .then(res => { adminInfo = res.admin; enterConsole(); })
       .catch(() => signOutLocal());
   }
+})();
+</script>
+
+<script>
+// Data tabs: Game Stats, Players & Activity, Metrics, Database, Redis Cache.
+(() => {
+  const { api, esc, toast, $ } = window.DillyAdmin;
+  const qs = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&");
+  const ago = (t) => {
+    const d = (Date.now() - new Date(t).getTime()) / 1000;
+    if (!isFinite(d)) return esc(t);
+    if (d < 60) return Math.max(0, Math.round(d)) + "s ago";
+    if (d < 3600) return Math.round(d / 60) + "m ago";
+    if (d < 86400) return Math.round(d / 3600) + "h ago";
+    return Math.round(d / 86400) + "d ago";
+  };
+  const when = (t) => `<span title="${esc(new Date(t).toLocaleString())}">${ago(t)}</span>`;
+  const cell = (v) => v === null || v === undefined ? '<span class="muted">null</span>' : esc(typeof v === "object" ? JSON.stringify(v) : v);
+  const ttl = (ms) => ms === -1 ? "∞" : ms === -2 ? "gone" : ms < 60000 ? Math.round(ms / 1000) + "s" : ms < 3600000 ? Math.round(ms / 60000) + "m" : Math.round(ms / 3600000) + "h";
+
+  function htmlTable(rows) {
+    if (!Array.isArray(rows)) return `<div class="muted">${esc(rows && rows.error || "No data")}</div>`;
+    if (!rows.length) return '<div class="muted">No rows yet.</div>';
+    const cols = Object.keys(rows[0]);
+    return `<div class="table-wrap"><table><thead><tr>${cols.map(c => `<th>${esc(c.replace(/_/g, " "))}</th>`).join("")}</tr></thead><tbody>${
+      rows.map(r => `<tr>${cols.map(c => `<td class="mono">${/(_at|seen|ts|last_edit)$/.test(c) && r[c] ? when(r[c]) : cell(r[c])}</td>`).join("")}</tr>`).join("")
+    }</tbody></table></div>`;
+  }
+
+  async function checkStatus() {
+    try {
+      const s = await api("/api/admin/data/status");
+      const missing = [];
+      if (!s.database) missing.push("database (ADMIN_DB_URL)");
+      if (!s.redis) missing.push("Redis (REDIS_URL)");
+      $("dataStatus").classList.toggle("hidden", !missing.length);
+      $("dataStatus").textContent = missing.length ? "Not connected: " + missing.join(", ") + ". Those features stay empty until it is configured." : "";
+    } catch {}
+  }
+
+  // ---------- Game stats ----------
+  const GAME_NAMES = { "hub": "🏠 Dilly Hub", "dilly-strike": "🎯 Dilly Strike", "dilly-gone-mad": "🚗 Dilly Gone Mad",
+    "dillyverse": "🧱 DillyVerse", "dilly-exchange": "📈 Dilly Exchange", "dilly-auth": "🔑 Dilly ID", "activity": "⚡ Activity (bus)" };
+  async function loadStats() {
+    void checkStatus();
+    $("statsGrid").innerHTML = '<div class="muted">Loading…</div>';
+    try {
+      const res = await api("/api/admin/data/stats");
+      $("statsGrid").innerHTML = Object.entries(res.games).map(([g, sections]) => {
+        const totals = Array.isArray(sections.totals) && sections.totals[0];
+        const tiles = totals ? `<div class="grid grid-3" style="margin-bottom:10px">${Object.entries(totals).map(([k, v]) =>
+          `<div class="card" style="padding:10px"><div class="muted" style="font-size:11px">${esc(k.replace(/_/g, " "))}</div><div class="mono" style="font-size:18px;font-weight:800">${/(_at|edit)$/.test(k) && v ? when(v) : cell(v)}</div></div>`).join("")}</div>` : "";
+        const rest = Object.entries(sections).filter(([k]) => k !== "totals" || !totals)
+          .map(([k, rows]) => `<div style="margin-top:8px"><div class="muted" style="font-weight:700;margin-bottom:4px">${esc(k.replace(/([A-Z])/g, " $1"))}</div>${htmlTable(rows)}</div>`).join("");
+        return `<div class="card"><h3 style="font-size:15px;margin-bottom:10px">${esc(GAME_NAMES[g] || g)}</h3>${tiles}${rest}</div>`;
+      }).join("");
+    } catch (e) {
+      $("statsGrid").innerHTML = `<div class="alert err">${esc(e.message)}</div>`;
+    }
+  }
+  $("btnStatsRefresh").addEventListener("click", loadStats);
+
+  // ---------- Players & activity ----------
+  let actPlayer = "";
+  async function loadPlayers() {
+    try {
+      const res = await api("/api/admin/data/players?" + qs({ hours: $("plHours").value, q: $("plSearch").value.trim() }));
+      $("plCount").textContent = `(${res.players.length})`;
+      $("plTbody").innerHTML = res.players.map(p => `<tr style="cursor:pointer" data-player="${esc(p.player)}">
+        <td><b>${esc(p.player)}</b>${p.warnings ? ` <span class="pill red">${p.warnings}</span>` : ""}</td>
+        <td>${when(p.last_seen)}</td><td class="mono">${p.events}</td>
+        <td style="font-size:12px">${esc(p.services || "")}</td><td class="mono" style="font-size:11px">${esc(p.ips || "")}</td></tr>`).join("")
+        || '<tr><td colspan="5" class="muted">No players tracked in this window yet.</td></tr>';
+      $("plTbody").querySelectorAll("tr[data-player]").forEach(tr => tr.addEventListener("click", () => {
+        actPlayer = tr.dataset.player; void loadActivity();
+      }));
+    } catch (e) { $("plTbody").innerHTML = `<tr><td colspan="5" class="muted">${esc(e.message)}</td></tr>`; }
+  }
+  async function loadActivity() {
+    $("actTitle").textContent = actPlayer ? `(${actPlayer})` : "(everyone)";
+    try {
+      const res = await api("/api/admin/data/activity?" + qs({ player: actPlayer, service: $("actService").value.trim(), kind: $("actKind").value.trim(), limit: 300 }));
+      $("actTbody").innerHTML = res.events.map(e => {
+        const sev = e.severity === "INFO" ? "" : ` <span class="pill ${e.severity === "CRITICAL" ? "red" : "gold"}">${esc(e.severity)}</span>`;
+        return `<tr title="${esc(e.payload)}"><td>${when(e.ts)}</td><td style="font-size:12px">${esc(e.service)}</td>
+          <td class="mono" style="font-size:11px">${esc(e.kind)}${sev}</td><td>${esc(e.player || "")}</td><td style="font-size:12px">${esc(e.summary)}${e.ip ? ` <span class="muted mono">${esc(e.ip)}</span>` : ""}</td></tr>`;
+      }).join("") || '<tr><td colspan="5" class="muted">No events.</td></tr>';
+    } catch (e) { $("actTbody").innerHTML = `<tr><td colspan="5" class="muted">${esc(e.message)}</td></tr>`; }
+  }
+  $("btnPlRefresh").addEventListener("click", () => { void loadPlayers(); void loadActivity(); });
+  $("plHours").addEventListener("change", loadPlayers);
+  $("plSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") void loadPlayers(); });
+  ["actService", "actKind"].forEach(id => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") void loadActivity(); }));
+  $("btnActClear").addEventListener("click", () => { actPlayer = ""; $("actService").value = ""; $("actKind").value = ""; void loadActivity(); });
+
+  // ---------- Metrics chart ----------
+  const COLORS = ["#f5b82e", "#38bdf8", "#10b981", "#f43f5e", "#a78bfa", "#fb923c", "#2dd4bf", "#e879f9", "#94a3b8", "#facc15"];
+  async function loadMetrics() {
+    const field = $("mxField").value;
+    try {
+      const res = await api("/api/admin/data/metrics?hours=" + $("mxHours").value);
+      const by = {};
+      res.points.forEach(p => { (by[p.service] ||= []).push([Number(p.t), Number(p[field]) || 0]); });
+      const services = Object.keys(by).sort();
+      if (!services.length) { $("mxChart").innerHTML = '<div class="muted">No samples yet (one is taken every minute).</div>'; $("mxLegend").innerHTML = ""; return; }
+      const all = services.flatMap(s => by[s]);
+      const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0])) || t0 + 1;
+      const yMax = Math.max(1, ...all.map(p => p[1]));
+      const W = 1000, H = 280, L = 40, B = 24;
+      const x = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0) * (W - L - 10));
+      const y = (v) => H - B - v / yMax * (H - B - 10);
+      const grid = [0, 0.5, 1].map(f => { const v = Math.round(yMax * f); return `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(148,163,184,.15)"/><text x="${L - 6}" y="${y(v) + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${v}</text>`; }).join("");
+      const ticks = [0, 0.5, 1].map(f => { const t = t0 + (t1 - t0) * f; return `<text x="${x(t)}" y="${H - 6}" fill="#94a3b8" font-size="11" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}">${new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</text>`; }).join("");
+      const lines = services.map((s, i) => `<polyline fill="none" stroke="${COLORS[i % COLORS.length]}" stroke-width="2" points="${by[s].map(p => x(p[0]).toFixed(1) + "," + y(p[1]).toFixed(1)).join(" ")}"><title>${esc(s)}</title></polyline>`).join("");
+      $("mxChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${ticks}${lines}</svg>`;
+      $("mxLegend").innerHTML = services.map((s, i) => { const last = by[s][by[s].length - 1][1]; const peak = Math.max(...by[s].map(p => p[1]));
+        return `<span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COLORS[i % COLORS.length]}"></span> ${esc(s)} <span class="muted">now ${last} · peak ${peak}</span></span>`; }).join("");
+    } catch (e) { $("mxChart").innerHTML = `<div class="alert err">${esc(e.message)}</div>`; }
+  }
+  $("btnMxRefresh").addEventListener("click", loadMetrics);
+  $("mxHours").addEventListener("change", loadMetrics);
+  $("mxField").addEventListener("change", loadMetrics);
+
+  // ---------- Database ----------
+  const db = { table: null, page: 0, size: 50, order: null, desc: false, cols: [], total: 0 };
+  async function loadTables() {
+    try {
+      const res = await api("/api/admin/data/db/tables");
+      $("dbTables").innerHTML = res.tables.map(t => `<button class="tab" style="text-align:left;width:100%" data-t="${esc(t.name)}">${esc(t.name)} <span class="muted" style="font-size:11px">~${t.rowsEstimate}</span></button>`).join("");
+      $("dbTables").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+        $("dbTables").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+        Object.assign(db, { table: b.dataset.t, page: 0, order: null, desc: false });
+        $("dbFilterVal").value = "";
+        void loadRows(true);
+      }));
+    } catch (e) { $("dbTables").innerHTML = `<div class="muted">${esc(e.message)}</div>`; }
+  }
+  async function loadRows(resetFilter) {
+    if (!db.table) return;
+    try {
+      const res = await api("/api/admin/data/db/rows?" + qs({ table: db.table, page: db.page, size: db.size, order: db.order, desc: db.desc,
+        filterCol: $("dbFilterCol").value, filterVal: $("dbFilterVal").value }));
+      db.cols = res.columns; db.total = res.total; db.rows = res.rows;
+      if (resetFilter) $("dbFilterCol").innerHTML = res.columns.map(c => `<option>${esc(c.name)}</option>`).join("");
+      $("dbTitle").textContent = db.table;
+      const pk = res.columns.filter(c => c.primaryKey).length > 0;
+      $("dbTable").innerHTML = `<thead><tr>${res.columns.map(c => `<th style="cursor:pointer" data-c="${esc(c.name)}" title="${esc(c.type)}">${c.primaryKey ? "🔑 " : ""}${esc(c.name)}${db.order === c.name ? (db.desc ? " ▼" : " ▲") : ""}</th>`).join("")}</tr></thead>
+        <tbody>${res.rows.map((r, i) => `<tr ${pk ? `style="cursor:pointer" data-i="${i}"` : ""}>${res.columns.map(c => `<td class="mono" style="font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${cell(r[c.name])}</td>`).join("")}</tr>`).join("")
+        || `<tr><td colspan="${res.columns.length}" class="muted">No rows.</td></tr>`}</tbody>`;
+      $("dbTable").querySelectorAll("th[data-c]").forEach(th => th.addEventListener("click", () => {
+        if (db.order === th.dataset.c) db.desc = !db.desc; else { db.order = th.dataset.c; db.desc = false; }
+        void loadRows();
+      }));
+      $("dbTable").querySelectorAll("tr[data-i]").forEach(tr => tr.addEventListener("click", () => openRow(db.rows[+tr.dataset.i])));
+      const from = res.total ? db.page * db.size + 1 : 0, to = Math.min(res.total, (db.page + 1) * db.size);
+      $("dbPageInfo").textContent = `${from}–${to} of ${res.total}${pk ? " · click a row to edit" : " · no primary key: read-only (use SQL)"}`;
+      $("btnDbPrev").disabled = db.page === 0;
+      $("btnDbNext").disabled = to >= res.total;
+    } catch (e) { $("dbTable").innerHTML = `<tr><td class="muted">${esc(e.message)}</td></tr>`; }
+  }
+  $("btnDbRefresh").addEventListener("click", loadTables);
+  $("btnDbFilter").addEventListener("click", () => { db.page = 0; void loadRows(); });
+  $("dbFilterVal").addEventListener("keydown", (e) => { if (e.key === "Enter") { db.page = 0; void loadRows(); } });
+  $("btnDbPrev").addEventListener("click", () => { db.page = Math.max(0, db.page - 1); void loadRows(); });
+  $("btnDbNext").addEventListener("click", () => { db.page++; void loadRows(); });
+
+  let editing = null; // { mode: "edit"|"insert", row }
+  function openRow(row) {
+    editing = { mode: row ? "edit" : "insert", row };
+    $("rowDialogTitle").textContent = row ? `Edit ${db.table}` : `New row in ${db.table}`;
+    $("rowDelete").classList.toggle("hidden", !row);
+    $("rowForm").innerHTML = db.cols.map(c => {
+      const v = row ? row[c.name] : "";
+      const ro = c.secret || (!row && c.hasDefault && c.primaryKey && /serial|nextval/i.test(c.type));
+      const big = typeof v === "string" && v.length > 60;
+      const val = v === null || v === undefined ? "" : String(v);
+      const input = big ? `<textarea name="${esc(c.name)}" rows="4" class="mono" ${c.secret ? "disabled" : ""}>${esc(val)}</textarea>`
+        : `<input name="${esc(c.name)}" class="mono" value="${esc(val)}" ${c.secret ? "disabled" : ""}>`;
+      const nul = c.nullable && !c.secret ? `<label style="display:inline-flex;gap:6px;text-transform:none;font-weight:500;margin:4px 0 0"><input type="checkbox" data-null="${esc(c.name)}" style="width:auto" ${row && v === null ? "checked" : ""}> null</label>` : "";
+      return `<div><label>${c.primaryKey ? "🔑 " : ""}${esc(c.name)} <span class="muted" style="text-transform:none">${esc(c.type)}${c.secret ? " · hidden" : ""}${!row && c.hasDefault ? " · blank = default" : ""}</span></label>${input}${nul}</div>`;
+    }).join("");
+    $("rowDialog").showModal();
+  }
+  $("btnDbInsert").addEventListener("click", () => { if (db.table) openRow(null); else toast("Pick a table first.", true); });
+  $("rowCancel").addEventListener("click", () => $("rowDialog").close());
+  const pkOf = (row) => Object.fromEntries(db.cols.filter(c => c.primaryKey).map(c => [c.name, row[c.name]]));
+  $("rowSave").addEventListener("click", async () => {
+    const values = {};
+    db.cols.forEach(c => {
+      if (c.secret) return;
+      const el = $("rowForm").querySelector(`[name="${CSS.escape(c.name)}"]`);
+      const isNull = $("rowForm").querySelector(`[data-null="${CSS.escape(c.name)}"]`)?.checked;
+      values[c.name] = isNull ? null : el.value;
+    });
+    try {
+      if (editing.mode === "insert") {
+        await api("/api/admin/data/db/insert", "POST", { table: db.table, values });
+        toast("Row added.");
+      } else {
+        const changes = {};
+        Object.entries(values).forEach(([k, v]) => {
+          const old = editing.row[k] === null || editing.row[k] === undefined ? null : String(editing.row[k]);
+          if (v !== old) changes[k] = v;
+        });
+        if (!Object.keys(changes).length) { $("rowDialog").close(); return; }
+        if (!confirm(`Save ${Object.keys(changes).length} change(s) to ${db.table}?\n\n` + Object.entries(changes).map(([k, v]) => `${k}: ${editing.row[k]} → ${v}`).join("\n"))) return;
+        await api("/api/admin/data/db/update", "POST", { table: db.table, key: pkOf(editing.row), changes });
+        toast("Saved (audited).");
+      }
+      $("rowDialog").close();
+      void loadRows();
+    } catch (e) { toast(e.message, true); }
+  });
+  $("rowDelete").addEventListener("click", async () => {
+    const key = pkOf(editing.row);
+    if (!confirm(`Delete this row from ${db.table}?\n${JSON.stringify(key)}\n\nThis cannot be undone (the old values are kept in the audit log).`)) return;
+    try {
+      await api("/api/admin/data/db/delete", "POST", { table: db.table, key });
+      toast("Row deleted (audited).");
+      $("rowDialog").close();
+      void loadRows();
+    } catch (e) { toast(e.message, true); }
+  });
+
+  $("btnSqlRun").addEventListener("click", async () => {
+    $("sqlInfo").textContent = "Running…";
+    try {
+      const res = await api("/api/admin/data/db/query", "POST", { sql: $("sqlText").value });
+      $("sqlInfo").textContent = `${res.rows.length} row(s) in ${res.ms} ms${res.truncated ? " (first 500 only)" : ""}`;
+      $("sqlTable").innerHTML = `<thead><tr>${res.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${res.rows.map(r => `<tr>${r.map(v => `<td class="mono" style="font-size:12px">${cell(v)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    } catch (e) { $("sqlInfo").textContent = e.message; $("sqlTable").innerHTML = ""; }
+  });
+  $("sqlText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("btnSqlRun").click(); });
+
+  // ---------- Redis ----------
+  let rxCursor = "0";
+  async function scanRedis(more) {
+    if (!more) { rxCursor = "0"; $("rxKeys").innerHTML = ""; }
+    try {
+      const res = await api("/api/admin/data/redis/scan?" + qs({ pattern: $("rxPattern").value.trim() || "*", cursor: rxCursor }));
+      rxCursor = res.cursor;
+      $("rxInfo").textContent = `${$("rxKeys").children.length + res.keys.length} shown · ${res.dbSize} keys in Redis`;
+      $("rxKeys").insertAdjacentHTML("beforeend", res.keys.map(k => `<tr style="cursor:pointer" data-k="${esc(k.key)}"><td class="mono" style="font-size:12px;word-break:break-all">${esc(k.key)}</td><td><span class="pill sky">${esc(k.type)}</span></td><td class="mono">${ttl(k.ttlMs)}</td></tr>`).join(""));
+      $("rxKeys").querySelectorAll("tr[data-k]:not([data-bound])").forEach(tr => { tr.dataset.bound = "1"; tr.addEventListener("click", () => openKey(tr.dataset.k)); });
+      $("btnRxMore").classList.toggle("hidden", rxCursor === "0");
+    } catch (e) { $("rxInfo").textContent = e.message; }
+  }
+  async function openKey(key) {
+    try {
+      const k = await api("/api/admin/data/redis/key?" + qs({ key }));
+      let body = "";
+      if (k.type === "string") {
+        let pretty = k.value;
+        try { pretty = JSON.stringify(JSON.parse(k.value), null, 2); } catch {}
+        body = `<textarea id="rxValue" rows="14" class="mono" style="font-size:12px">${esc(pretty)}</textarea>
+          <div class="flex" style="margin-top:8px"><button id="rxSave" class="btn sm" type="button">Save value</button><span class="muted">TTL is kept.</span></div>`;
+      } else if (k.type === "hash") {
+        body = `<div class="table-wrap" style="max-height:420px;overflow:auto"><table><thead><tr><th>Field</th><th>Value</th><th></th></tr></thead><tbody>${
+          Object.entries(k.value).map(([f, v]) => `<tr><td class="mono" style="font-size:12px">${esc(f)}</td><td><input class="mono" data-f="${esc(f)}" value="${esc(v)}" style="font-size:12px;padding:6px"></td>
+            <td class="flex" style="flex-wrap:nowrap"><button class="btn sm" data-save="${esc(f)}" type="button">Save</button><button class="btn rose sm" data-del="${esc(f)}" type="button">✕</button></td></tr>`).join("")}</tbody></table></div>
+          <div class="flex" style="margin-top:8px"><input id="rxNewField" placeholder="new field" class="mono" style="width:160px"><input id="rxNewVal" placeholder="value" class="mono" style="width:200px"><button id="rxAddField" class="btn emerald sm" type="button">+ Field</button></div>`;
+      } else {
+        body = `<pre class="mono" style="white-space:pre-wrap;font-size:12px;max-height:440px;overflow:auto">${esc(JSON.stringify(k.value, null, 2))}</pre><div class="muted">Read-only view for ${esc(k.type)} keys (first 500 items).</div>`;
+      }
+      $("rxDetail").innerHTML = `<div class="between" style="margin-bottom:10px"><div><div class="mono" style="font-weight:800;word-break:break-all">${esc(k.key)}</div>
+        <div class="muted">${esc(k.type)}${k.length !== undefined ? " · " + k.length + " items" : ""} · TTL ${ttl(k.ttlMs)}</div></div>
+        <div class="flex"><input id="rxTtl" placeholder="TTL s (0 = none)" style="width:140px"><button id="rxSetTtl" class="btn ghost sm" type="button">Set TTL</button><button id="rxDel" class="btn rose sm" type="button">Delete key</button></div></div>${body}`;
+      const run = async (path, payload, msg) => { try { await api(path, "POST", payload); toast(msg); void openKey(key); } catch (e) { toast(e.message, true); } };
+      $("rxSave")?.addEventListener("click", () => {
+        let v = $("rxValue").value;
+        try { if (/^\s*[\[{]/.test(k.value)) v = JSON.stringify(JSON.parse(v)); } catch { if (!confirm("That is no longer valid JSON. Save anyway?")) return; }
+        void run("/api/admin/data/redis/set", { key, value: v }, "Value saved (audited).");
+      });
+      $("rxDetail").querySelectorAll("[data-save]").forEach(b => b.addEventListener("click", () =>
+        run("/api/admin/data/redis/set", { key, field: b.dataset.save, value: $("rxDetail").querySelector(`input[data-f="${CSS.escape(b.dataset.save)}"]`).value }, "Field saved.")));
+      $("rxDetail").querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+        if (confirm(`Delete field ${b.dataset.del}?`)) void run("/api/admin/data/redis/delete", { key, field: b.dataset.del }, "Field deleted.");
+      }));
+      $("rxAddField")?.addEventListener("click", () => run("/api/admin/data/redis/set", { key, field: $("rxNewField").value, value: $("rxNewVal").value }, "Field added."));
+      $("rxSetTtl").addEventListener("click", () => run("/api/admin/data/redis/expire", { key, seconds: Number($("rxTtl").value) || 0 }, "TTL updated."));
+      $("rxDel").addEventListener("click", async () => {
+        if (!confirm(`Delete key ${key}? This cannot be undone.`)) return;
+        try { await api("/api/admin/data/redis/delete", "POST", { key }); toast("Key deleted (audited)."); $("rxDetail").innerHTML = '<div class="muted">Deleted.</div>'; void scanRedis(); } catch (e) { toast(e.message, true); }
+      });
+    } catch (e) { $("rxDetail").innerHTML = `<div class="alert err">${esc(e.message)}</div>`; }
+  }
+  $("btnRxScan").addEventListener("click", () => scanRedis(false));
+  $("btnRxMore").addEventListener("click", () => scanRedis(true));
+  $("rxPattern").addEventListener("keydown", (e) => { if (e.key === "Enter") void scanRedis(false); });
+
+  // ---------- tab hooks ----------
+  const loaded = {};
+  document.addEventListener("admintab", (e) => {
+    const t = e.detail;
+    if (t === "stats") void loadStats();
+    if (t === "players") { void loadPlayers(); void loadActivity(); }
+    if (t === "metrics") void loadMetrics();
+    if (t === "db" && !loaded.db) { loaded.db = true; void loadTables(); }
+    if (t === "redis" && !loaded.redis) { loaded.redis = true; void scanRedis(false); }
+  });
 })();
 </script>
 </body>

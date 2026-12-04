@@ -192,6 +192,7 @@ fn handle_connection(mut stream: TcpStream, state: Arc<Mutex<ServerState>>) {
         None => return,
     };
 
+    let client_ip = dilly_core::http::client_ip_for_log(&req, stream.peer_addr().ok());
     // Extract Sec-WebSocket-Key
     let ws_key = req.lines().find_map(|line| {
         let lower = line.to_ascii_lowercase();
@@ -267,7 +268,7 @@ fn handle_connection(mut stream: TcpStream, state: Arc<Mutex<ServerState>>) {
                     match op {
                         0x1 => {
                             if let Ok(text) = String::from_utf8(payload) {
-                                handle_message(&client_id, &text, &state);
+                                handle_message(&client_id, &text, &state, client_ip.as_deref());
                             }
                         }
                         0x8 => {
@@ -290,6 +291,7 @@ fn handle_connection(mut stream: TcpStream, state: Arc<Mutex<ServerState>>) {
     let leave_msg = {
         let mut g = state.lock().unwrap();
         g.clients.remove(&client_id).map(|c| {
+            redis_bus::player_event("PLAYER_LEFT", "INFO", &c.name, client_ip.as_deref(), "left the world");
             format!(
                 "{{\"type\":\"player_leave\",\"id\":\"{}\",\"name\":\"{}\"}}",
                 json_escape(&c.id),
@@ -302,7 +304,7 @@ fn handle_connection(mut stream: TcpStream, state: Arc<Mutex<ServerState>>) {
     }
 }
 
-fn handle_message(client_id: &str, text: &str, state: &Arc<Mutex<ServerState>>) {
+fn handle_message(client_id: &str, text: &str, state: &Arc<Mutex<ServerState>>, ip: Option<&str>) {
     let msg_type = json_get_str(text, "type").unwrap_or_default();
 
     match msg_type.as_str() {
@@ -358,6 +360,7 @@ fn handle_message(client_id: &str, text: &str, state: &Arc<Mutex<ServerState>>) 
             send_to(state, client_id, &welcome);
             broadcast(state, &join_bc, Some(client_id));
             println!("[Join] {} ({})", name, client_id);
+            redis_bus::player_event("PLAYER_JOINED", "INFO", &name, ip, "joined the world");
         }
 
         "move" => {
