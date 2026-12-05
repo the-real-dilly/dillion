@@ -11,8 +11,10 @@ Add-Type -AssemblyName System.Drawing
 
 $Script    = Join-Path $PSScriptRoot 'deploy-dmz.sh'
 $GitBash   = 'C:\Program Files\Git\bin\bash.exe'
-$Ssh       = Join-Path $env:WINDIR 'System32\OpenSSH\ssh.exe'
-$Scp       = Join-Path $env:WINDIR 'System32\OpenSSH\scp.exe'
+# Git's OpenSSH (10.x): the Pi only accepts post-quantum key exchange (harden-ssh-pq.sh), which
+# the Windows built-in ssh (9.5: no sntrup761 / ML-KEM) can't do.
+$Ssh       = 'C:\Program Files\Git\usr\bin\ssh.exe'
+if (-not (Test-Path $Ssh)) { $Ssh = Join-Path $env:WINDIR 'System32\OpenSSH\ssh.exe' }
 $PiHost    = if ($env:DMZ_HOST) { $env:DMZ_HOST } else { 'dmzpi' }
 $BackupDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Dilly Backups'
 $Services  = @('dillyverse','dilly-strike','dilly-gone-mad','dilly-hub','rome-royale',

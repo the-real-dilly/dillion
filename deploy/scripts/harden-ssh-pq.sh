@@ -78,7 +78,7 @@ if ssh -o BatchMode=yes -o ConnectTimeout=8 "$HOST" 'sudo touch /run/dilly-pq-ok
   win_ssh="${WINDIR:-/c/Windows}/System32/OpenSSH/ssh.exe"
   if [ -x "$win_ssh" ] || [ -f "$win_ssh" ]; then
     "$win_ssh" -o BatchMode=yes -o ConnectTimeout=8 "$HOST" true && echo "  ok Windows ssh (deploy app) works too" \
-      || echo "  !! Windows ssh could not log in: the deploy app needs Git Bash ssh or a newer Windows OpenSSH"
+      || echo "  !! Windows built-in ssh has no post-quantum key exchange; the deploy app uses Git's ssh instead"
   fi
   echo "  ok post-quantum SSH is on"
 else
