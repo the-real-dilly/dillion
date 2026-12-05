@@ -28,6 +28,12 @@ class DillyAuthIntegrationTest {
     @Autowired
     private ObjectMapper mapper;
 
+    @Autowired
+    private com.dillygaming.auth.repo.CloudSaveRepository saveRepo;
+
+    @Autowired
+    private com.dillygaming.auth.repo.UserAccountRepository userRepo;
+
     @Test
     void multiDeviceSyncForEmpireTycoonAndDillyExchangePlusComingSoon() throws Exception {
         // 1. Register account on Device A (iPhone)
@@ -89,6 +95,32 @@ class DillyAuthIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.payload.cash").value(250000))
             .andExpect(jsonPath("$.payload.longs.DLAI.shares").value(50));
+
+        // 4b. An admin edit (dilly-admin-auth) wins over an open game's older copy
+        String uid = userRepo.findByUsernameLower("dillymogul").orElseThrow().getId();
+        var save = saveRepo.findByUserIdAndGameId(uid, "dilly-exchange").orElseThrow();
+        save.setRevision(2L);
+        save.setUpdatedByDevice("Dilly Admin");
+        saveRepo.save(save);
+        mockMvc.perform(put("/api/saves/dilly-exchange")
+                .header("Authorization", "Bearer " + desktopToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"payload":{"cash":1},"baseRevision":1,"deviceName":"Desktop Chrome"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.conflict").value(true))
+            .andExpect(jsonPath("$.revision").value(2));
+        // after loading rev 2 the game can save again; players can't pose as the admin
+        mockMvc.perform(put("/api/saves/dilly-exchange")
+                .header("Authorization", "Bearer " + desktopToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"payload":{"cash":250000,"longs":{"DLAI":{"shares":50,"avgCost":900}}},"baseRevision":2,"deviceName":"Dilly Admin"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.revision").value(3))
+            .andExpect(jsonPath("$.updatedByDevice").value("Device"));
 
         // 5. Other games return 501 Not Implemented with comingSoon=true
         mockMvc.perform(get("/api/saves/rome-royale")

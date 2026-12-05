@@ -4,6 +4,7 @@ import com.dillygaming.adminauth.security.AdminSessionService;
 import com.dillygaming.adminauth.security.IpAllowlistGuard;
 import com.dillygaming.adminauth.service.AuditLogService;
 import com.dillygaming.adminauth.service.ExchangeBridgeClient;
+import com.dillygaming.adminauth.service.ExchangeGrantService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,17 +26,56 @@ public class AdminExchangeController {
     private final AdminSessionService sessionService;
     private final ExchangeBridgeClient bridge;
     private final AuditLogService audit;
+    private final ExchangeGrantService grants;
 
     public AdminExchangeController(
         IpAllowlistGuard ipGuard,
         AdminSessionService sessionService,
         ExchangeBridgeClient bridge,
-        AuditLogService audit
+        AuditLogService audit,
+        ExchangeGrantService grants
     ) {
         this.ipGuard = ipGuard;
         this.sessionService = sessionService;
         this.bridge = bridge;
         this.audit = audit;
+        this.grants = grants;
+    }
+
+    /** Give a player `percent`% of all shares of a stock (edits their Exchange cloud save). */
+    @PostMapping("/grant-shares")
+    public ResponseEntity<Object> grantShares(
+        @RequestHeader(value = "Authorization", required = false) String authHeader,
+        @RequestBody Map<String, Object> body,
+        HttpServletRequest req
+    ) {
+        AuthCheck check = authorize(authHeader, req);
+        if (check.error != null) return check.error;
+        String user = String.valueOf(body.getOrDefault("username", ""));
+        String ticker = String.valueOf(body.getOrDefault("ticker", ""));
+        double percent;
+        try {
+            percent = Double.parseDouble(String.valueOf(body.getOrDefault("percent", "")));
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "error", "Percent must be a number."));
+        }
+        try {
+            ExchangeGrantService.Grant g = grants.grant(user, ticker, percent);
+            audit.record(
+                "WARN",
+                check.session.username(),
+                check.ip,
+                "GRANT_SHARES",
+                "@" + g.username() + " now holds " + g.shares() + " $" + g.ticker() + " (" + g.percent()
+                    + "% of all shares; was " + g.previousShares() + ") at $" + g.price()
+            );
+            return ResponseEntity.ok(ExchangeGrantService.toJson(g));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("ok", false, "error", String.valueOf(e.getMessage())));
+        }
     }
 
     @GetMapping("/state")
