@@ -385,7 +385,8 @@ export async function apiPutDxSave(
   deviceName: string,
   profile: TraderProfile,
   summary: Record<string, unknown>,
-): Promise<{ status: number; data: { ok?: boolean; revision?: number; updatedAt?: string; updatedByDevice?: string; error?: string } }> {
+  baseRevision?: number | null,
+): Promise<{ status: number; data: { ok?: boolean; conflict?: boolean; revision?: number; updatedAt?: string; updatedByDevice?: string; error?: string } }> {
   const res = await fetch(`${serverUrl}/api/saves/${DX_GAME_ID}`, {
     method: 'PUT',
     headers: {
@@ -397,6 +398,7 @@ export async function apiPutDxSave(
       payload: { ...profile, savedAt: Date.now() },
       summary,
       deviceName,
+      ...(baseRevision ? { baseRevision } : {}),
     }),
   });
   const data = await res.json().catch(() => ({}));

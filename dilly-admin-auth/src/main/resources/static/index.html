@@ -178,6 +178,7 @@
     <button class="tab" data-tab="stocks" type="button">📊 Live Stocks &amp; Market Ops</button>
     <button class="tab" data-tab="press" type="button">📺 DX-TV Press Conference</button>
     <button class="tab" data-tab="dillycast" type="button">🔮 DillyCast &amp; Venture IPOs</button>
+    <button class="tab" data-tab="grant" type="button">💼 Grant Shares</button>
     <button class="tab" data-tab="stats" type="button">🎮 Game Stats</button>
     <button class="tab" data-tab="players" type="button">👥 Players &amp; Activity</button>
     <button class="tab" data-tab="metrics" type="button">📈 Metrics</button>
@@ -448,6 +449,34 @@
         </button>
       </div>
     </form>
+  </div>
+
+  <!-- GRANT SHARES: give a player a % of all shares of a stock (edits their Exchange cloud save) -->
+  <div id="tab-grant" class="panel hidden">
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <h2 style="font-size:18px">💼 Grant Shares</h2>
+        <p class="muted" style="margin:3px 0 0">Sets a player's holding to a percentage of <b>all</b> shares of a stock, at today's price as the cost. It replaces what they held in that stock. A game they have open loads the change on its next save (or sign out and in).</p>
+      </div>
+    </div>
+    <form id="grantForm" class="grid grid-2">
+      <div>
+        <label for="grUser">Dilly ID username</label>
+        <input id="grUser" required placeholder="your username" autocomplete="off">
+      </div>
+      <div>
+        <label for="grTicker">Ticker</label>
+        <input id="grTicker" required value="DLAI" autocomplete="off" style="text-transform:uppercase">
+      </div>
+      <div>
+        <label for="grPercent">Percent of all shares</label>
+        <input id="grPercent" type="number" min="0.0001" max="100" step="any" required value="90">
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button class="btn" type="submit">Grant shares</button>
+      </div>
+    </form>
+    <pre id="grantResult" class="mono muted" style="margin-top:14px;white-space:pre-wrap"></pre>
   </div>
 
   <!-- TAB 4: DILLYCAST & VENTURE IPOS -->
@@ -1077,6 +1106,20 @@
       await api("/api/admin/exchange/market-control", "POST", { broadcastChat: msg });
       $("inBroadcast").value = "";
       toast("📢 Floor alert broadcasted to all online traders!");
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // Grant Shares
+  $("grantForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = $("grUser").value.trim(), ticker = $("grTicker").value.trim().toUpperCase(), percent = $("grPercent").value;
+    if (!confirm(`Give @${username} ${percent}% of all $${ticker} shares? This replaces their current $${ticker} holding.`)) return;
+    try {
+      const r = await api("/api/admin/exchange/grant-shares", "POST", { username, ticker, percent });
+      const fmt = (n) => Number(n).toLocaleString();
+      $("grantResult").textContent = `@${r.username} now holds ${fmt(r.shares)} $${r.ticker} (${r.percent}% of all shares; was ${fmt(r.previousShares)}).
+Value at $${r.price}: $${fmt(r.value)} · save revision ${r.revision}.`;
+      toast(`💼 @${r.username} now owns ${r.percent}% of $${r.ticker}`);
     } catch (err) { toast(err.message, true); }
   });
 

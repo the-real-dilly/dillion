@@ -41,6 +41,13 @@ class AdminDataUnitTest {
     }
 
     @Test
+    void grantSharesArePercentOfAllShares() {
+        assertEquals(900_000_000L, ExchangeGrantService.sharesFor(90, 1.0));
+        assertEquals(2_250_000_000L, ExchangeGrantService.sharesFor(90, 2.5));
+        assertEquals(1L, ExchangeGrantService.sharesFor(0.0000001, 1.0));
+    }
+
+    @Test
     void identifiersAreQuoted() {
         assertEquals("\"dilly_accounts\"", DbExplorerService.q("dilly_accounts"));
         assertEquals("\"a\"\"b\"", DbExplorerService.q("a\"b"));

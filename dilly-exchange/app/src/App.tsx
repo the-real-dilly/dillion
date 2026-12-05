@@ -149,6 +149,10 @@ export default function App() {
   const [syncState, setSyncState] = useState<DxSyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [lastRevision, setLastRevision] = useState<number | null>(null);
+  // last cloud revision this tab loaded or wrote; sent with uploads so an admin edit isn't overwritten
+  const lastRevisionRef = useRef<number | null>(null);
+  useEffect(() => { lastRevisionRef.current = lastRevision; }, [lastRevision]);
+  const pullAfterConflictRef = useRef<(() => Promise<unknown>) | null>(null);
   const [lastSyncedDevice, setLastSyncedDevice] = useState<string | null>(null);
   const deviceNameRef = useRef<string>(detectDeviceName());
   const authServerRef = useRef(authServerUrl);
@@ -1667,7 +1671,14 @@ export default function App() {
           deviceNameRef.current,
           p,
           summary,
+          lastRevisionRef.current,
         );
+        if (status === 409 && (data as { conflict?: boolean }).conflict) {
+          // changed by an admin since we loaded it: take the cloud version instead
+          setSyncState('idle');
+          if (pullAfterConflictRef.current) await pullAfterConflictRef.current();
+          return false;
+        }
         if (status === 401) {
           saveStoredSession(null);
           setAuthToken(null);
@@ -1758,6 +1769,9 @@ export default function App() {
     },
     [pushToast],
   );
+  useEffect(() => {
+    pullAfterConflictRef.current = () => pullDxCloudSave(false);
+  }, [pullDxCloudSave]);
 
   const handleRegister = useCallback(
     async (username: string, password: string, displayName?: string, email?: string) => {

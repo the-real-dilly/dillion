@@ -146,8 +146,13 @@ services:
     environment:
       PORT: "8085"
       DILLY_ENV: ${DILLY_ENV:-production}
+      # heartbeats + player events for the admin console (without it the admin site shows "offline")
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?Run deploy/scripts/gen-env.sh to create deploy/.env}@redis:6379"
     ports:
       - "127.0.0.1:8085:8085"
+    depends_on:
+      redis:
+        condition: service_healthy
 
   empire-tycoon-server:
     build:
@@ -160,8 +165,13 @@ services:
     environment:
       PORT: "8086"
       DILLY_ENV: ${DILLY_ENV:-production}
+      # heartbeats + player events for the admin console (without it the admin site shows "offline")
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?Run deploy/scripts/gen-env.sh to create deploy/.env}@redis:6379"
     ports:
       - "127.0.0.1:8086:8086"
+    depends_on:
+      redis:
+        condition: service_healthy
 
   dilly-exchange-server:
     build:

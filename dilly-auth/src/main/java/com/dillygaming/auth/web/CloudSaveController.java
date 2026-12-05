@@ -47,6 +47,9 @@ public class CloudSaveController {
         this.maxSaveBytes = maxSaveBytes;
     }
 
+    /** updatedByDevice value of saves edited from the admin console (dilly-admin-auth). */
+    public static final String ADMIN_DEVICE = "Dilly Admin";
+
     public record SaveUpsertRequest(JsonNode payload, JsonNode summary, Long baseRevision, String deviceName) {}
 
     @GetMapping
@@ -175,9 +178,27 @@ public class CloudSaveController {
                 : (deviceHeader != null ? deviceHeader : opt.get().session().getDeviceName())
         );
 
+        // "Dilly Admin" marks saves edited from the admin console; players can't use that name.
+        if (ADMIN_DEVICE.equalsIgnoreCase(device)) device = "Device";
+
         Object lock = saveLocks.computeIfAbsent(userId + ":" + gameId, k -> new Object());
         CloudSave saved;
         synchronized (lock) {
+            // An admin edited this save after the client last loaded it: refuse the upload so the
+            // client loads the admin's version instead of overwriting it (clients that send
+            // baseRevision handle 409 by pulling; older clients keep last-write-wins).
+            if (req.baseRevision() != null) {
+                Optional<CloudSave> cur = saveRepo.findByUserIdAndGameId(userId, gameId);
+                if (cur.isPresent() && cur.get().getRevision() > req.baseRevision()
+                    && ADMIN_DEVICE.equals(cur.get().getUpdatedByDevice())) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "ok", false,
+                        "conflict", true,
+                        "revision", cur.get().getRevision(),
+                        "error", "This save was changed by an admin. Loading the new version."
+                    ));
+                }
+            }
             try {
                 saved = upsertSave(userId, gameId, payloadStr, summaryStr, device);
             } catch (org.springframework.dao.DataIntegrityViolationException race) {
