@@ -103,7 +103,8 @@ export const GAS_STAGES = [
 export const GAS_START_R = 1150;
 
 export const CALLSIGNS = ["Viper", "Kestrel", "Nomad", "Rook", "Banshee", "Sable", "Tusk", "Wraith", "Juno", "Havoc", "Ember", "Mako", "Onyx", "Drift", "Cinder", "Quill",
-  "Bishop", "Torque", "Rivet", "Gannet", "Lynx", "Pike", "Mosaic", "Sparrow", "Brick", "Halcyon", "Talon", "Saber", "Ghostline", "Flint", "Moth", "Ratchet"];
+  "Bishop", "Torque", "Rivet", "Gannet", "Lynx", "Pike", "Mosaic", "Sparrow", "Brick", "Halcyon", "Talon", "Saber", "Ghostline", "Flint", "Moth", "Ratchet",
+  "Bramble", "Cobalt", "Dune", "Fennec", "Gristle", "Hatchet", "Ibex", "Jackal", "Kiln", "Lumen", "Marlin", "Nettle", "Osprey", "Piston", "Quarry", "Rumble", "Skiff", "Thistle", "Umber", "Vesper"];
 
 export const DIFFICULTY = {
   easy: { aimErr: 4.2, react: 0.85, spot: 70, burst: 3, track: 0.55, heal: 0.35, acc: 0.6 },

@@ -71,6 +71,12 @@ export function sfxGun(snd, dist, pan, own) {
   tone(t, P.th * 1.6, P.td, "sine", P.tv, out, P.th * 0.5);
   if (dist < 60) nhit(t + 0.004, 0.02, 0.35, "highpass", 6000, out);
   if (dist > 120) nhit(t + 0.05, 0.4, 0.15 * Math.min(1, dist / 400), "lowpass", 500, out, 0.5, 0.03); // distant rumble
+  // outdoor slap-back off the hills: one or two late, dark repeats give shots weight and tell you how far a fight is
+  if (snd !== "suppressed") {
+    const ed = 0.26 + Math.min(0.7, dist / 520) + Math.random() * 0.08;
+    nhit(t + ed, 0.32, P.cv * (own ? 0.1 : 0.16), "lowpass", 1100 - Math.min(500, dist), out, 0.5, 0.012);
+    if (P.tv >= 0.7) nhit(t + ed * 1.75, 0.45, P.cv * 0.06, "lowpass", 650, out, 0.5, 0.02);
+  }
 }
 export function sfxCrack(dist) { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.03, 0.25, "highpass", 5000, AU.sfx); } // bullet passing close
 export function sfxExplosion(dist, pan) {
@@ -143,6 +149,9 @@ export function updateLoops(dt, st) {
   set(L.gas.g, st.gas * 0.22, 0.3);
   set(L.amb.g, st.menu ? 0.05 : 0.09);
   set(L.plane.g, st.plane * 0.55, 0.3); L.plane.f.frequency.setTargetAtTime(300 + st.plane * 500, t, 0.3);
+  // heartbeat when badly hurt or downed: faster and louder the closer to death
+  AU.hbT = (AU.hbT || 0) - dt;
+  if (st.low > 0 && AU.hbT <= 0) { const k = Math.min(1, st.low); AU.hbT = 0.95 - k * 0.35; tone(t, 62, 0.13, "sine", 0.32 * k + 0.1, AU.sfx, 44, 0.01); tone(t + 0.19, 58, 0.11, "sine", 0.22 * k + 0.06, AU.sfx, 42, 0.01); }
   // birds when calm and on the ground
   AU.birdT -= dt;
   if (AU.birdT <= 0 && st.calm) { AU.birdT = 4 + Math.random() * 8; const b = t, f = 2200 + Math.random() * 1600; for (let i = 0; i < 3 + Math.floor(Math.random() * 4); i++) tone(b + i * 0.11, f * (1 + (i % 2) * 0.12), 0.07, "sine", 0.025, AU.sfx, f * 0.8); }

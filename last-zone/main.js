@@ -13,6 +13,8 @@ import { clamp, lerp, wrapA, fmtTime, mulberry32 } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
 const DT = Sim.DT;
+// 50 rival bots per match (solo: you + 50; trios: you + 2 squad bots + 16 rival trios)
+const BOTS_DEFAULT = 50;
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------------------------------------
@@ -30,7 +32,9 @@ const G = {
   yaw: 0, pitch: -0.1, camMode: "tp", keys: {}, mouse: { l: false, r: false }, crouch: false, paused: false, mapOpen: false, invOpen: false,
   acc: 0, timeScale: 1, spec: { idx: 0, free: false, x: 0, y: 60, z: 0, yaw: 0, pitch: -0.3 }, deadT: -1, resultsShown: false, lobbyT: 0,
   testInput: null, hurt: 0, shake: 0, stepAcc: new Map(), lastFrame: performance.now(), fps: { acc: 0, n: 0, low: 0, locked: !!params.get("q") }, camPos: new THREE.Vector3(), aimPt: new THREE.Vector3(), radioT: 0, vm: null, vmId: null, kick: 0,
-  pingCd: 0, frame: 0, smokeAcc: 0
+  pingCd: 0, frame: 0, smokeAcc: 0,
+  // game feel: view punch (recoil / flinch), landing spring, strafe roll, weapon sway, smoothed follow height
+  feel: { pp: 0, py: 0, fov: 0, land: 0, landV: 0, roll: 0, swX: 0, swY: 0, lastYaw: 0, lastPitch: 0, followY: null, air: false, airVy: 0, vmRoll: 0, lowT: 0 }
 };
 window.LZ_G = G;
 
@@ -109,7 +113,7 @@ function clearMatch() {
   for (const m of G.drops.values()) R.scene.remove(m); G.drops.clear();
   for (const arr of G.strikeJets.values()) for (const m of arr) R.scene.remove(m); G.strikeJets.clear();
   if (G.vm) { R.vmScene.remove(G.vm); G.vm = null; G.vmId = null; } R.vmPass.enabled = false;
-  G.M = null; G.me = null; G.winnerName = null; G.plane.visible = false; G.resultsShown = false; G.deadT = -1; HUD.H.pings.length = 0; G.spec.free = false; G.buyOpen = false;
+  G.M = null; G.me = null; G.winnerName = null; G.lastAliveCall = null; G.plane.visible = false; G.resultsShown = false; G.deadT = -1; HUD.H.pings.length = 0; G.spec.free = false; G.buyOpen = false;
   show("buymenu", false);
   R.grade.uniforms.gas.value = 0; R.grade.uniforms.hurt.value = 0; $("gastint").style.opacity = 0; $("feed").innerHTML = "";
   $("toast").style.opacity = 0; HUD.H.toastT = 0;
@@ -122,7 +126,7 @@ function newMatch(o = {}) {
   const mode = o.mode || "br";
   const M = G.M = Sim.createMatch(W, { seed: o.seed != null ? o.seed : (params.get("seed") ? +params.get("seed") : undefined), difficulty: o.difficulty || S.diff, mode, squads: mode === "br" && squads });
   const me = G.me = Sim.addPlayer(M, "Dilly", { human: true, team: 1 });
-  if (M.mode === "br") initBots(M, o.bots != null ? o.bots : (params.get("bots") ? +params.get("bots") : (M.squads ? 23 : 24)), o.difficulty || S.diff);
+  if (M.mode === "br") initBots(M, o.bots != null ? o.bots : (params.get("bots") ? +params.get("bots") : BOTS_DEFAULT), o.difficulty || S.diff);
   else Sim.setupRange(M, me);
   G.yaw = me.yaw; G.pitch = -0.15;
   if (M.plane) { G.yaw = Math.atan2(-M.plane.dx, -M.plane.dz); }
@@ -484,7 +488,13 @@ function onFire(e) {
   const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw);
   muzzle(mz.x, mz.y, mz.z, dx, Math.sin(p.pitch), dz, Wd.cls === "Shotgun" || Wd.cls === "Sniper", d < 40);
   if (Wd.cls !== "Shotgun" && d < 40) shell(mz.x - dx * 0.25, mz.y - 0.05, mz.z - dz * 0.25, Math.cos(p.yaw), -Math.sin(p.yaw), groundAt(W, p.x, p.z, p.y + 0.5));
-  if (mine) { G.kick = Math.min(1, G.kick + (Wd.cls === "Sniper" || Wd.cls === "Shotgun" ? 1 : 0.35)); G.shake = Math.max(G.shake, Wd.cls === "Sniper" || Wd.cls === "Shotgun" ? 0.25 : 0.08); }
+  if (mine) {
+    const heavy = Wd.cls === "Sniper" || Wd.cls === "Shotgun" || Wd.cls === "Revolver", F = G.feel, ads = me.adsT || 0;
+    G.kick = Math.min(1, G.kick + (heavy ? 1 : 0.35)); G.shake = Math.max(G.shake, heavy ? 0.32 : 0.12);
+    // view punch: a short upward snap + random sideways twitch that springs back (visual only; aim is untouched)
+    F.pp += (heavy ? 0.03 : 0.007) * (1 - ads * 0.5); F.py += (Math.random() - 0.5) * (heavy ? 0.016 : 0.006);
+    F.fov += heavy ? 3.2 : 0.9; F.vmRoll += (Math.random() - 0.5) * (heavy ? 0.22 : 0.07);
+  }
 }
 function onShot(e) {
   const me = G.me, p = playerById(e.pid), Wd = WEAPONS[e.wid]; if (!p) return;
@@ -506,6 +516,7 @@ function onHit(e, fast) {
   }
   if (e.pid === me.id && !fast) {
     if (!me.god) G.hurt = Math.min(1, G.hurt + e.dmg / 60);
+    if (e.wid !== "gas") { const F = G.feel, k = clamp(e.dmg / 40, 0.2, 1); F.pp += 0.018 * k; F.py += (Math.random() - 0.5) * 0.04 * k; G.shake = Math.max(G.shake, 0.18 + 0.35 * k); }
     if (e.wid !== "gas") { AUD.sfxHurt(e.armor); if (e.by && e.by !== me.id) { const a = Math.atan2(e.ax - me.x, e.az - me.z); const rel = wrapA(-(a - Math.atan2(-Math.sin(G.yaw), -Math.cos(G.yaw)))); HUD.damageDir(rel); } }
     if (e.broke) AUD.sfxPlateBreak();
   }
@@ -513,12 +524,26 @@ function onHit(e, fast) {
 }
 function onKill(e, fast) {
   const me = G.me, M = G.M, v = playerById(e.pid), k = e.by ? playerById(e.by) : null;
+  if (!(v && v.target)) setTimeout(() => aliveCallout(fast), 0);
   if (v && v.target) { if (e.by === me.id && !fast) HUD.feed(`<span class="me">Dilly</span><span class="w">${WEAPONS[e.wid] ? WEAPONS[e.wid].name : e.wid}</span>Target ${v.name}${e.head ? ' <span class="hs">HEADSHOT</span>' : ""}`); return; }
   const wn = e.wid === "gas" ? "gas" : e.wid === "fall" ? "fall" : e.wid === "frag" ? "Frag" : e.wid === "knife" ? "Knife" : e.wid === "vehicle" ? "Roadkill" : e.wid === "airstrike" ? "Airstrike" : WEAPONS[e.wid] ? WEAPONS[e.wid].name : e.wid;
   const nm = (p) => p ? (p.id === me.id ? `<span class="me">Dilly</span>` : p.name) : "";
   if (!fast || e.by === me.id || e.pid === me.id) HUD.feed(k && k !== v ? `${nm(k)}<span class="w">[${wn}]</span>${nm(v)}${e.head ? ' <span class="hs">HEADSHOT</span>' : ""}` : `${nm(v)}<span class="w">[${wn}]</span>`);
+  if (e.by === me.id && e.pid !== me.id && !fast) { G.feel.fov -= 2.5; G.shake = Math.max(G.shake, 0.15); }
   if (e.by === me.id && e.pid !== me.id) { HUD.banner("ELIMINATED", `${v.name} · +$500`, 2); AUD.sfxUI("kill"); if (Math.random() < 0.4) radio(RADIO.kill[Math.floor(Math.random() * 2)]); }
   if (e.pid === me.id) { me.killedBy = e.by; me.killWid = e.wid; G.deadT = performance.now(); G.spec.idx = k ? Math.max(0, aliveList().indexOf(k)) : 0; HUD.banner("YOU WERE ELIMINATED", k ? "by " + k.name : e.wid === "gas" ? "the gas got you" : "", 3); }
+}
+// radio callouts as the lobby thins out (50-bot matches): 40, 25, 10, 5, 3, then the final two
+const ALIVE_CALLS = [40, 25, 10, 5, 3, 2];
+function aliveCallout(fast) {
+  const M = G.M; if (!M || fast || M.mode !== "br") return;
+  const n = M.alive; if (G.lastAliveCall == null) G.lastAliveCall = M.players.length;
+  for (const m of ALIVE_CALLS) if (n <= m && G.lastAliveCall > m) {
+    G.lastAliveCall = n;
+    radio(m === 2 ? "Control: Final two contractors. Make it count." : `Control: ${n} contractors remain in Zone Nine.`);
+    if (m <= 10) HUD.toast(`${n} LEFT`, 2);
+    break;
+  }
 }
 function aliveList() { return G.M ? G.M.players.filter((p) => p.st !== "dead" && !p.target && !p.pitBot && p !== G.me) : []; }
 
@@ -535,8 +560,12 @@ function updateCamera(dt) {
     cam.fov = 50; cam.updateProjectionMatrix(); return;
   }
   if (G.freeCam) { const f = G.freeCam; cam.position.set(f.x, f.y, f.z); cam.rotation.set(f.pitch, f.yaw, 0, "YXZ"); G.camYaw = f.yaw; cam.fov = f.fov || S.fov; cam.updateProjectionMatrix(); return; }
-  const shake = G.shake; G.shake = Math.max(0, G.shake - dt * 2.5);
-  const sx = (Math.random() - 0.5) * shake * 0.08, sy = (Math.random() - 0.5) * shake * 0.08;
+  // trauma-style shake: smooth layered noise, strength = trauma^2 (small kicks stay subtle, blasts rock you)
+  const tr = Math.min(1.2, G.shake); G.shake = Math.max(0, G.shake - dt * 1.8);
+  const tt = performance.now() / 1000, amp = tr * tr;
+  const sx = (Math.sin(tt * 37.1) + Math.sin(tt * 23.3 + 1.7) * 0.6) * amp * 0.05, sy = (Math.sin(tt * 41.7 + 0.5) + Math.sin(tt * 19.9 + 2.3) * 0.6) * amp * 0.05;
+  const sRoll = (Math.sin(tt * 29.3 + 0.9) + Math.sin(tt * 13.7) * 0.5) * amp * 0.03, sPitch = Math.sin(tt * 33.1 + 1.1) * amp * 0.014;
+  feelSprings(dt, me);
   let target = G.watch && G.watch.st !== "dead" ? G.watch : me;
   if (me.st === "dead" && !G.watch) {
     if (G.spec.free) {
@@ -583,7 +612,11 @@ function updateCamera(dt) {
     fov = S.fov + clamp(Math.abs(v.speed) * 0.45, 0, 14);
   } else {
     const ads = target.adsT || 0, w = Sim.curWeapon(target), zoom = w ? WEAPONS[w.id].zoom : 1;
-    const ey = Sim.eyeY(target) + (target.swim ? 0.3 : 0);
+    let ey = Sim.eyeY(target) + (target.swim ? 0.3 : 0);
+    if (target === me) { // smooth crouch/stairs/vaults instead of snapping; landing dips the camera
+      const F = G.feel; if (F.followY == null || Math.abs(F.followY - ey) > 1.6) F.followY = ey;
+      F.followY += (ey - F.followY) * Math.min(1, dt * 16); ey = F.followY + F.land;
+    }
     const fx = -Math.sin(cy) * Math.cos(cp), fy = Math.sin(cp), fz = -Math.cos(cy) * Math.cos(cp), rx = Math.cos(cy), rz = -Math.sin(cy);
     if (G.camMode === "fp" && target === me && target.st !== "down") {
       cam.position.set(me.x + fx * 0.15, ey, me.z + fz * 0.15);
@@ -596,12 +629,12 @@ function updateCamera(dt) {
       const { dx, dy, dz, k } = c;
       cam.position.set(px + dx * k, py + dy * k, pz + dz * k);
     }
-    cam.rotation.set(cp, cy, 0, "YXZ");
+    cam.rotation.set(cp, cy, target === me ? G.feel.roll : 0, "YXZ");
+    if (target === me && target.sprint && target.moveSpd > 4.5 && ads < 0.2) fov += 6; // speed sensation
     fov = lerp(fov, fov / zoom, ads) + (target.slideT > 0 ? 7 : 0);
     if (target === me && G.camMode === "fp" && ads > 0.6 && w && WEAPONS[w.id].scope) fov = S.fov / WEAPONS[w.id].zoom;
   }
-  cam.position.x += sx; cam.position.y += sy;
-  cam.fov += (fov - cam.fov) * Math.min(1, dt * 14); cam.updateProjectionMatrix();
+  G.baseFov = (G.baseFov ?? cam.fov) + (fov - (G.baseFov ?? cam.fov)) * Math.min(1, dt * 14); cam.fov = G.baseFov;
   // crosshair aim point
   if (target === me && (me.st === "ground" || me.st === "pit")) {
     cam.getWorldDirection(_ray);
@@ -612,6 +645,30 @@ function updateCamera(dt) {
   } else if (target === me) {
     cam.getWorldDirection(_ray); const h = raycast(W, cam.position.x, cam.position.y, cam.position.z, _ray.x, _ray.y, _ray.z, 2500); G.aimHit = h ? { x: h.x, y: h.y, z: h.z } : null;
   }
+  // feel layer, applied after the aim point so it never moves your shots: shake, recoil punch, FOV kick
+  const F = G.feel, own = target === me;
+  cam.position.x += sx; cam.position.y += sy;
+  cam.rotateX(sPitch + (own ? F.pp : 0)); cam.rotateY(own ? F.py : 0); cam.rotateZ(sRoll);
+  cam.fov += own ? F.fov : 0; cam.updateProjectionMatrix();
+}
+// springs for the feel layer (critically damped-ish, frame-rate independent)
+function feelSprings(dt, me) {
+  const F = G.feel, k = 1 - Math.exp(-dt * 14);
+  F.pp -= F.pp * k; F.py -= F.py * k; F.fov -= F.fov * (1 - Math.exp(-dt * 10)); F.vmRoll -= F.vmRoll * (1 - Math.exp(-dt * 9));
+  F.pp = Math.min(F.pp, 0.08); F.fov = clamp(F.fov, -6, 8);
+  if (!me) return;
+  // landing: detect the moment we touch down after a real fall and push the camera down on a spring
+  const grounded = (me.st === "ground" || me.st === "pit") && me.onGround;
+  if (!grounded && (me.st === "ground" || me.st === "pit" || me.st === "chute" || me.st === "fall")) { F.air = true; F.airVy = Math.min(F.airVy, me.vy); }
+  else if (grounded && F.air) {
+    const v = -F.airVy; F.air = false; F.airVy = 0;
+    if (v > 3.5) { const s = clamp((v - 3.5) / 10, 0.15, 1); F.landV -= 2.4 * s; G.shake = Math.max(G.shake, 0.25 * s); }
+  }
+  // semi-implicit spring in fixed sub-steps so a long frame can't make it blow up
+  for (let h = Math.min(dt, 0.25); h > 1e-6; h -= 0.01) { const d = Math.min(h, 0.01); F.landV += (-F.land * 120 - F.landV * 16) * d; F.land = clamp(F.land + F.landV * d, -0.45, 0.2); }
+  // strafe lean
+  const tgtRoll = me.st === "ground" && me.onGround ? -(me.inp.mx || 0) * (G.camMode === "fp" ? 0.018 : 0.008) * Math.min(1, me.moveSpd / 4) : 0;
+  F.roll += (tgtRoll - F.roll) * Math.min(1, dt * 6);
 }
 function lerpAngle(a, b, k) { return a + wrapA(b - a) * k; }
 
@@ -622,13 +679,18 @@ function updateViewmodel(dt) {
   R.vmPass.enabled = fp && !!w;
   if (!fp || !w) return;
   if (G.vmId !== w.id) { if (G.vm) R.vmScene.remove(G.vm); G.vm = makeGun(w.id); R.vmScene.add(G.vm); G.vmId = w.id; G.vm.traverse((o) => { if (o.isMesh) o.castShadow = false; }); }
-  const ads = me.adsT, t = performance.now() / 1000, mv = Math.min(1, me.moveSpd / 5);
+  const ads = me.adsT, t = performance.now() / 1000, mv = Math.min(1, me.moveSpd / 5), F = G.feel;
   G.kick = Math.max(0, G.kick - dt * 8);
+  // weapon sway: the gun lags behind mouse movement a little and settles back (less when aiming)
+  const dYaw = wrapA(G.yaw - F.lastYaw), dPit = G.pitch - F.lastPitch; F.lastYaw = G.yaw; F.lastPitch = G.pitch;
+  const sk = 1 - ads * 0.8;
+  F.swX += (clamp(dYaw * 0.9, -0.05, 0.05) * sk - F.swX) * Math.min(1, dt * 10); F.swY += (clamp(-dPit * 0.9, -0.04, 0.04) * sk - F.swY) * Math.min(1, dt * 10);
   const bob = Math.sin(t * (me.sprint ? 11 : 7)) * 0.012 * mv * (1 - ads), bobx = Math.cos(t * (me.sprint ? 5.5 : 3.5)) * 0.01 * mv * (1 - ads);
   const reload = me.act && me.act.k === "reload" ? Math.sin(me.act.t / me.act.dur * Math.PI) : 0, heal = me.act && me.act.k !== "reload" ? 1 : 0;
   const hg = WEAPONS[w.id].cls === "Sidearm" || WEAPONS[w.id].cls === "Revolver";
-  G.vm.position.set(lerp(hg ? 0.1 : 0.14, 0, ads) + bobx, lerp(hg ? -0.1 : -0.125, hg ? -0.085 : -0.118, ads) + bob - reload * 0.1 - heal * 0.25 - (me.sprint ? 0.04 : 0), lerp(hg ? -0.36 : -0.43, hg ? -0.42 : -0.34, ads) + G.kick * 0.05);
-  G.vm.rotation.set(G.kick * 0.12 + reload * 0.5 + (me.sprint ? -0.3 : 0), Math.PI + (me.sprint ? 0.5 : 0), reload * 0.4 + (me.slideT > 0 ? -0.25 : 0));
+  const strafe = (me.inp.mx || 0) * mv * (1 - ads);
+  G.vm.position.set(lerp(hg ? 0.1 : 0.14, 0, ads) + bobx - F.swX * 0.6, lerp(hg ? -0.1 : -0.125, hg ? -0.085 : -0.118, ads) + bob - reload * 0.1 - heal * 0.25 - (me.sprint ? 0.04 : 0) + F.land * 0.12 - F.swY * 0.5, lerp(hg ? -0.36 : -0.43, hg ? -0.42 : -0.34, ads) + G.kick * 0.05);
+  G.vm.rotation.set(G.kick * 0.12 + reload * 0.5 + (me.sprint ? -0.3 : 0) + F.swY * 2.2 - F.land * 0.25, Math.PI + (me.sprint ? 0.5 : 0) + F.swX * 2.5, reload * 0.4 + (me.slideT > 0 ? -0.25 : 0) - strafe * 0.06 + F.vmRoll);
   R.vmCam.fov = 62 / lerp(1, Math.min(1.4, WEAPONS[w.id].zoom), ads); R.vmCam.updateProjectionMatrix();
   G.vm.visible = !(WEAPONS[w.id].scope && ads > 0.6);
   // arms
@@ -785,7 +847,7 @@ function loop(now) {
     const intensity = g ? clamp(g.st / 5 + (G.M.t - (me.lastHitT || -99) < 8 || G.M.t - me.lastAtkT < 8 ? 0.3 : 0), 0, 1) : 0.2;
     AUD.musicUpdate(intensity);
     const pd = G.M.plane && !G.M.plane.gone ? R.camera.position.distanceTo(_v.set(G.M.plane.x, G.M.plane.y, G.M.plane.z)) : 1e9;
-    AUD.updateLoops(dt, { fall: me.st === "fall", chute: me.st === "chute", speed: Math.hypot(me.vx, me.vy, me.vz), alt: me.y, gas: inGas ? 1 : camInGas ? 0.6 : (g ? clamp(1 - Math.abs(Math.hypot(me.x - g.cx, me.z - g.cz) - g.r) / 30, 0, 0.5) : 0), plane: me.st === "plane" ? 1 : clamp(1 - pd / 700, 0, 1), calm: me.st === "ground" && G.M.t - (me.lastHitT || -99) > 15, menu: false });
+    AUD.updateLoops(dt, { fall: me.st === "fall", chute: me.st === "chute", speed: Math.hypot(me.vx, me.vy, me.vz), alt: me.y, gas: inGas ? 1 : camInGas ? 0.6 : (g ? clamp(1 - Math.abs(Math.hypot(me.x - g.cx, me.z - g.cz) - g.r) / 30, 0, 0.5) : 0), plane: me.st === "plane" ? 1 : clamp(1 - pd / 700, 0, 1), calm: me.st === "ground" && G.M.t - (me.lastHitT || -99) > 15, menu: false, low: me.st === "down" ? 1 : (me.st === "ground" || me.st === "pit" || me.st === "veh") && me.hp < 35 && !me.god ? clamp((35 - me.hp) / 30, 0.25, 1) : 0 });
     updateFX(dt, R.camera, G.M);
     updateSun(R.camera.position.x, R.camera.position.z);
     trackFps(dt);
