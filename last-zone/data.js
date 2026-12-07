@@ -105,10 +105,13 @@ export const GAS_START_R = 1150;
 export const CALLSIGNS = ["Viper", "Kestrel", "Nomad", "Rook", "Banshee", "Sable", "Tusk", "Wraith", "Juno", "Havoc", "Ember", "Mako", "Onyx", "Drift", "Cinder", "Quill",
   "Bishop", "Torque", "Rivet", "Gannet", "Lynx", "Pike", "Mosaic", "Sparrow", "Brick", "Halcyon", "Talon", "Saber", "Ghostline", "Flint", "Moth", "Ratchet"];
 
+// bot skill. aimErr deg initial error, react s, spot m, burst rounds, track aim speed, heal eagerness, acc trigger discipline,
+// hs head-aim chance, rcomp recoil control 0..1, lag s behind movers, settle error decay /s, damp aim spring (lower = more overshoot),
+// fov half-angle rad, hear range mul, cover use chance, strafe skill, think s between decisions
 export const DIFFICULTY = {
-  easy: { aimErr: 4.2, react: 0.85, spot: 70, burst: 3, track: 0.55, heal: 0.35, acc: 0.6 },
-  normal: { aimErr: 2.6, react: 0.55, spot: 95, burst: 5, track: 0.8, heal: 0.45, acc: 0.8 },
-  hard: { aimErr: 1.5, react: 0.32, spot: 120, burst: 7, track: 1.1, heal: 0.55, acc: 1.0 }
+  easy: { aimErr: 4.6, react: 0.8, spot: 70, burst: 3, track: 0.6, heal: 0.35, acc: 0.55, hs: 0.07, rcomp: 0.3, lag: 0.27, settle: 1.0, damp: 0.5, fov: 1.15, hear: 0.7, cover: 0.3, strafe: 0.45, think: 0.32 },
+  normal: { aimErr: 2.9, react: 0.5, spot: 95, burst: 5, track: 0.8, heal: 0.45, acc: 0.8, hs: 0.22, rcomp: 0.6, lag: 0.12, settle: 1.5, damp: 0.6, fov: 1.3, hear: 1, cover: 0.65, strafe: 0.75, think: 0.24 },
+  hard: { aimErr: 1.8, react: 0.32, spot: 120, burst: 7, track: 1.05, heal: 0.55, acc: 1.0, hs: 0.38, rcomp: 0.8, lag: 0.09, settle: 2.2, damp: 0.68, fov: 1.45, hear: 1.25, cover: 0.9, strafe: 1, think: 0.18 }
 };
 
 // radio chatter subtitles (Zone Nine control, the Dillion Group)
