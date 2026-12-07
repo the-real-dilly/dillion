@@ -5,10 +5,10 @@ import * as Sim from "./sim.js";
 import { initBots, updateBots } from "./bots.js";
 import { R, createRenderer, buildIsland, applyPreset, updateSun, updateWorld, renderFrame, setQuality } from "./render.js";
 import { A, loadAssets, Avatar, STYLES, rivalStyle, makePlaneMesh, updatePlaneMesh, planeCamera, makeItemMesh, makeCrateMesh, makeGun, makeGrenadeMesh, makeVMArms, poseVMArm, FORE, makeVehicleMesh, makeBuyStationMesh, makeContractMesh, makeLoadoutDropMesh, makeStrikeJetMesh } from "./actors.js";
-import { FX, initFX, updateFX, impact, bodyHit, tracer, muzzle, shell, explosion, smokeCloud, landingDust, splash, redSmoke, slideDust } from "./fx.js";
+import { FX, initFX, updateFX, impact, bodyHit, armorBreak, tracer, muzzle, shell, explosion, smokeCloud, landingDust, splash, redSmoke, slideDust, vehicleDamageSmoke, boostExhaust } from "./fx.js";
 import * as AUD from "./audio.js";
 import * as HUD from "./hud.js";
-import { WEAPONS, RARITY, RADIO, CALLSIGNS, AMMO, ITEMS, BUY_ITEMS, VEHICLES, CONTRACTS } from "./data.js";
+import { WEAPONS, RARITY, RADIO, CALLSIGNS, AMMO, ITEMS, PERKS, LOADOUT_DEFAULTS, BUY_ITEMS, VEHICLES, CONTRACTS, DIFFICULTY } from "./data.js";
 import { clamp, lerp, wrapA, fmtTime, mulberry32 } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
@@ -18,10 +18,27 @@ const BOTS_DEFAULT = 50;
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------------------------------------
-// settings
+// settings + career progression + custom loadout
 const STORE = "dillion:lastzone";
-const S = { sens: 1, adsSens: 0.75, fov: 72, invert: 0, master: 0.8, sfx: 0.9, music: 0.5, diff: "normal", quality: "high", time: "random", blood: 0, subs: 1, pickles: 0, wins: 0, best: 0 };
-try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && typeof s === "object") Object.assign(S, s); } catch (e) { /* storage blocked */ }
+const S = {
+  sens: 1, adsSens: 0.75, fov: 72, invert: 0, master: 0.8, sfx: 0.9, music: 0.5,
+  diff: "normal", quality: "high", time: "random", blood: 0, subs: 1,
+  pickles: 0, wins: 0, best: 0, xp: 0, kills: 0, matches: 0,
+  loadout: { ...LOADOUT_DEFAULTS }
+};
+try {
+  const s = JSON.parse(localStorage.getItem(STORE) || "null");
+  if (s && typeof s === "object") {
+    const ld = s.loadout;
+    Object.assign(S, s);
+    S.loadout = {
+      primary: ld && WEAPONS[ld.primary] ? ld.primary : LOADOUT_DEFAULTS.primary,
+      secondary: ld && WEAPONS[ld.secondary] ? ld.secondary : LOADOUT_DEFAULTS.secondary,
+      perk: ld && PERKS[ld.perk] ? ld.perk : LOADOUT_DEFAULTS.perk,
+      tactical: ld && (ld.tactical === "smoke" || ld.tactical === "stim") ? ld.tactical : LOADOUT_DEFAULTS.tactical
+    };
+  }
+} catch (e) { /* storage blocked */ }
 const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignore */ } };
 if (params.get("q") === "low" || params.get("q") === "high") S.quality = params.get("q");
 
@@ -30,11 +47,17 @@ const G = {
   mode: "boot", M: null, me: null, av: new Map(), items: new Map(), crates: [], gren: new Map(), vehs: new Map(), buys: [], contracts: new Map(), drops: new Map(), strikeJets: new Map(), plane: null, demoPlane: null,
   squads: params.get("trios") != null, buyOpen: false,
   yaw: 0, pitch: -0.1, camMode: "tp", keys: {}, mouse: { l: false, r: false }, crouch: false, paused: false, mapOpen: false, invOpen: false,
-  acc: 0, timeScale: 1, spec: { idx: 0, free: false, x: 0, y: 60, z: 0, yaw: 0, pitch: -0.3 }, deadT: -1, resultsShown: false, lobbyT: 0,
-  testInput: null, hurt: 0, shake: 0, stepAcc: new Map(), lastFrame: performance.now(), fps: { acc: 0, n: 0, low: 0, locked: !!params.get("q") }, camPos: new THREE.Vector3(), aimPt: new THREE.Vector3(), radioT: 0, vm: null, vmId: null, kick: 0,
-  pingCd: 0, frame: 0, smokeAcc: 0,
-  // game feel: view punch (recoil / flinch), landing spring, strafe roll, weapon sway, smoothed follow height
-  feel: { pp: 0, py: 0, fov: 0, land: 0, landV: 0, roll: 0, swX: 0, swY: 0, lastYaw: 0, lastPitch: 0, followY: null, air: false, airVy: 0, vmRoll: 0, lowT: 0 }
+  acc: 0, timeScale: 1, spec: { idx: 0, free: false, x: 0, y: 60, z: 0, yaw: 0, pitch: -0.3 }, deadT: -1,
+  resultsShown: false, resultsPending: false, resultsTimer: null, lobbyT: 0,
+  testInput: null, hurt: 0, shake: 0, camRoll: 0, slideSide: 1, stepAcc: new Map(),
+  lastFrame: performance.now(), fps: { acc: 0, n: 0, low: 0, locked: !!params.get("q") },
+  camPos: new THREE.Vector3(), aimPt: new THREE.Vector3(), radioT: 0, vm: null, vmId: null, kick: 0,
+  pingCd: 0, lastBTap: 0, lastMapTap: 0, frame: 0, smokeAcc: 0, vehSmokeAcc: 0,
+  contractsDone: 0, pitWins: 0, lastAliveCall: null, baseFov: null,
+  feel: { pp: 0, py: 0, fov: 0, land: 0, landV: 0, roll: 0, swX: 0, swY: 0, lastYaw: 0, lastPitch: 0, followY: null, air: false, airVy: 0, vmRoll: 0, lowT: 0 },
+  touchMode: false, wasLocked: false, wantPauseOnUnlock: false,
+  touchMove: { mx: 0, mz: 0, sprint: false }, touchHold: { fire: false, ads: false, use: false, plate: false, jump: false },
+  ldDraft: null
 };
 window.LZ_G = G;
 
@@ -47,7 +70,7 @@ async function boot() {
   W = buildWorld(); bar.style.width = "15%"; await frame();
   tip.textContent = "Building Los Pepinos…"; await frame();
   lg("world"); buildIsland(W); lg("island"); bar.style.width = "35%"; await frame();
-  initFX(); HUD.initHUD(W);
+  initFX(); HUD.initHUD(W); HUD.updateOperatorStats(S);
   applyPreset(pickPreset()); setQuality(S.quality);
   tip.textContent = "Loading contractors and hardware…";
   try { await loadAssets((k) => { bar.style.width = (35 + k * 60) + "%"; }); } catch (e) { console.error(e); fatal("Could not load the character and weapon models (assets/). " + (e.message || e)); return; }
@@ -58,7 +81,7 @@ async function boot() {
   const pp = makePlaneMesh(); const sp = W.special.parkedPlane; pp.position.set(sp.x, terrainH(W, sp.x, sp.z) + 3.4, sp.z); pp.rotation.y = sp.rot; R.scene.add(pp);
   if (W.buyStations) for (const bs of W.buyStations) { const m = makeBuyStationMesh(bs); R.scene.add(m); G.buys.push(m); }
   makePreview();
-  bindUI(); bindInput();
+  bindUI(); bindInput(); bindTouch();
   $("boot").classList.add("hidden"); lg("ready");
   toTitle();
   requestAnimationFrame(loop);
@@ -79,12 +102,12 @@ function makePreview() {
   const key = new THREE.DirectionalLight(0xffe2c0, 1.5); key.position.set(2, 3, 3); PV.scene.add(key);
   const rim = new THREE.DirectionalLight(0xff9a60, 1.4); rim.position.set(-3, 2, -2); PV.scene.add(rim);
   PV.av = new Avatar(STYLES.dilly, { scene: PV.scene });
-  PV.p = fakePlayer(); PV.p.inv.w[0] = { id: "falcon", r: 4, mag: 30 };
+  PV.p = fakePlayer(); PV.p.inv.w[0] = { id: S.loadout.primary || "falcon", r: 4, mag: 30 };
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })); PV.scene.add(floor);
 }
 function fakePlayer() { return { st: "ground", x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, onGround: true, crouch: false, sprint: false, adsT: 0, lastShotT: -99, act: null, inv: { w: [null, null], slot: 0 }, moveSpd: 0, inp: { mz: 0 }, recP: 0, recY: 0 }; }
 function renderPreview(dt, t) {
-  if (!PV.av || G.mode !== "title" || !$("settings").classList.contains("hidden") || !$("help").classList.contains("hidden")) return;
+  if (!PV.av || G.mode !== "title" || !$("settings").classList.contains("hidden") || !$("help").classList.contains("hidden") || ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden"))) return;
   const w = window.innerWidth, h = window.innerHeight; if (w < 760) return;
   const pw = Math.min(380, w * 0.3), ph = Math.min(h * 0.7, pw * 1.7), px = w - pw - w * 0.04, py = h * 0.06 + 120;
   PV.p.yaw = Math.PI + 0.5 + Math.sin(t * 0.4) * 0.35; PV.p.adsT = (Math.sin(t * 0.5) > 0.6) ? 1 : 0; PV.p.pitch = 0.05;
@@ -97,13 +120,18 @@ function renderPreview(dt, t) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// screens
-function show(id, on) { $(id).classList.toggle("hidden", !on); }
+// screens + custom loadout modal
+function show(id, on) { const el = $(id); if (el) el.classList.toggle("hidden", !on); }
+function flushEdges() { for (const k in EDGE) EDGE[k] = false; }
 function toTitle() {
-  clearMatch(); G.mode = "title"; applyPreset(S.time === "overcast" ? "overcast" : "golden"); show("title", true); show("hud", false); show("results", false); show("lobby", false); show("pause", false);
+  clearMatch(); G.mode = "title"; applyPreset(S.time === "overcast" ? "overcast" : "golden");
+  show("title", true); show("hud", false); show("results", false); show("lobby", false); show("pause", false);
+  HUD.updateOperatorStats(S);
+  if (PV.p) PV.p.inv.w[0] = { id: S.loadout.primary || "falcon", r: 4, mag: 30 };
   AUD.radioStop(); AUD.musicStop(); document.exitPointerLock && document.exitPointerLock();
 }
 function clearMatch() {
+  if (G.resultsTimer) { clearTimeout(G.resultsTimer); G.resultsTimer = null; }
   for (const a of G.av.values()) a.dispose(); G.av.clear();
   for (const m of G.items.values()) R.scene.remove(m); G.items.clear();
   for (const c of G.crates) R.scene.remove(c); G.crates = [];
@@ -113,8 +141,13 @@ function clearMatch() {
   for (const m of G.drops.values()) R.scene.remove(m); G.drops.clear();
   for (const arr of G.strikeJets.values()) for (const m of arr) R.scene.remove(m); G.strikeJets.clear();
   if (G.vm) { R.vmScene.remove(G.vm); G.vm = null; G.vmId = null; } R.vmPass.enabled = false;
-  G.M = null; G.me = null; G.winnerName = null; G.lastAliveCall = null; G.plane.visible = false; G.resultsShown = false; G.deadT = -1; HUD.H.pings.length = 0; G.spec.free = false; G.buyOpen = false;
-  show("buymenu", false);
+  G.M = null; G.me = null; G.winnerName = null; G.lastAliveCall = null; G.plane.visible = false;
+  G.resultsShown = false; G.resultsPending = false; G.deadT = -1;
+  G.contractsDone = 0; G.pitWins = 0; G.wasLocked = false; G.baseFov = null;
+  Object.assign(G.feel, { pp: 0, py: 0, fov: 0, land: 0, landV: 0, roll: 0, swX: 0, swY: 0, followY: null, air: false, airVy: 0, vmRoll: 0, lowT: 0 });
+  HUD.clearPings(); G.spec.free = false; G.buyOpen = false; G.mapOpen = false; G.invOpen = false;
+  G.keys = {}; G.mouse.l = G.mouse.r = false; G.crouch = false; flushEdges();
+  show("buymenu", false); show("mapov", false); show("inventory", false); show("loadoutModal", false);
   R.grade.uniforms.gas.value = 0; R.grade.uniforms.hurt.value = 0; $("gastint").style.opacity = 0; $("feed").innerHTML = "";
   $("toast").style.opacity = 0; HUD.H.toastT = 0;
 }
@@ -125,7 +158,7 @@ function newMatch(o = {}) {
   const squads = o.squads != null ? !!o.squads : !!G.squads;
   const mode = o.mode || "br";
   const M = G.M = Sim.createMatch(W, { seed: o.seed != null ? o.seed : (params.get("seed") ? +params.get("seed") : undefined), difficulty: o.difficulty || S.diff, mode, squads: mode === "br" && squads });
-  const me = G.me = Sim.addPlayer(M, "Dilly", { human: true, team: 1 });
+  const me = G.me = Sim.addPlayer(M, "Dilly", { human: true, team: 1, loadout: { ...S.loadout } });
   if (M.mode === "br") initBots(M, o.bots != null ? o.bots : (params.get("bots") ? +params.get("bots") : BOTS_DEFAULT), o.difficulty || S.diff);
   else Sim.setupRange(M, me);
   G.yaw = me.yaw; G.pitch = -0.15;
@@ -154,19 +187,42 @@ function startLobby() {
 }
 function deploy() {
   if (!G.M) newMatch();
-  show("lobby", false); show("title", false); show("hud", true);
+  if (G.me) G.me.loadout = { ...S.loadout };
+  show("lobby", false); show("title", false); show("loadoutModal", false); show("hud", true);
   G.mode = "match"; AUD.radioStop(); AUD.musicStart();
   HUD.H.noSubs = !S.subs;
   radio(RADIO.plane[0]); setTimeout(() => G.mode === "match" && radio(RADIO.plane[1]), 4500);
   HUD.banner(G.M.squads ? "ZONE NINE · TRIOS" : "ZONE NINE", (G.M.squads ? "Squad: Dilly, Brine-2, Gherkin-3 · " : "Jump when ready · ") + G.M.players.length + " contractors", 4);
-  lockPointer();
+  if (!G.touchMode) lockPointer();
 }
 function startRange() {
   initAudioSafe();
   newMatch({ mode: "range", preset: "golden", squads: false });
-  G.mode = "range"; show("title", false); show("hud", true); show("lobby", false);
+  G.mode = "range"; show("title", false); show("hud", true); show("lobby", false); show("loadoutModal", false);
   HUD.banner("PRACTICE RANGE", "All 12 guns & gear on the racks · targets 10 to 220 m", 4);
-  lockPointer();
+  if (!G.touchMode) lockPointer();
+}
+function openLoadoutModal() {
+  G.ldDraft = { ...S.loadout };
+  const ps = $("ldPrimary"), ss = $("ldSecondary");
+  if (ps) { ps.value = G.ldDraft.primary; HUD.renderWeaponStats($("ldPrimStats"), ps.value); }
+  if (ss) { ss.value = G.ldDraft.secondary; HUD.renderWeaponStats($("ldSecStats"), ss.value); }
+  syncLoadoutButtons();
+  show("loadoutModal", true);
+  document.exitPointerLock && document.exitPointerLock();
+}
+function syncLoadoutButtons() {
+  const d = G.ldDraft || S.loadout;
+  for (const el of document.querySelectorAll("#ldPerks .ldChoice")) {
+    const on = el.dataset.perk === d.perk;
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  for (const el of document.querySelectorAll("#ldTactical .ldChoice")) {
+    const on = el.dataset.tac === d.tactical;
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+  }
 }
 function openBuyMenu() {
   if (!G.M || !G.me || G.me.st !== "ground") return;
@@ -179,7 +235,7 @@ function closeBuyMenu() {
   if (!G.buyOpen) return;
   G.buyOpen = false;
   show("buymenu", false);
-  if (inGame() && !G.paused) lockPointer();
+  if (inGame() && !G.paused && !G.touchMode) lockPointer();
 }
 function doBuy(itemId) {
   if (!G.M || !G.me) return;
@@ -189,8 +245,12 @@ function doBuy(itemId) {
   HUD.fillBuyMenu(G.M, G.me, doBuy, res.msg);
 }
 function showResults(win) {
-  if (G.resultsShown) return; G.resultsShown = true;
+  if (G.resultsShown) return;
+  G.resultsShown = true;
+  G.resultsPending = false;
+  if (G.resultsTimer) { clearTimeout(G.resultsTimer); G.resultsTimer = null; }
   closeBuyMenu();
+  if (G.mapOpen) toggleMap(false);
   const M = G.M, me = G.me, n = M.players.filter((p) => !p.target && !p.pitBot).length;
   const place = win ? 1 : me.place || 1;
   $("resKicker").textContent = win ? "VICTORY" : "ELIMINATED";
@@ -202,8 +262,38 @@ function showResults(win) {
   const killer = me.st === "dead" ? M.players.find((q) => q.id === me.killedBy) : null;
   const wn = M.over && !win && G.winnerName ? ` · Match won by ${G.winnerName}` : "";
   $("resNote").textContent = (win ? "The Dillion Group thanks you for your service." : killer ? `Eliminated by ${killer.name}${me.killWid ? " · " + (WEAPONS[me.killWid] ? WEAPONS[me.killWid].name : me.killWid === "gas" ? "the gas" : me.killWid) : ""}` : me.killWid === "gas" ? "Caught in the gas." : "") + wn;
+
+  // Match XP breakdown & career persistence
+  const xpRows = [];
+  const placeXp = win ? 600 : place <= 3 ? 350 : place <= 5 ? 250 : place <= 10 ? 150 : 60;
+  xpRows.push([`Placement (#${place})`, placeXp]);
+  if (me.kills > 0) xpRows.push([`Eliminations (${me.kills} × 120)`, me.kills * 120]);
+  const dmgXp = Math.round((me.dmg || 0) * 0.25);
+  if (dmgXp > 0) xpRows.push([`Combat Damage (${Math.round(me.dmg)})`, dmgXp]);
+  if (G.contractsDone > 0) xpRows.push([`Contracts Completed (${G.contractsDone} × 150)`, G.contractsDone * 150]);
+  if (G.pitWins > 0) xpRows.push([`The Pit 1v1 Victory`, G.pitWins * 200]);
+  if (win) xpRows.push(["Zone Nine Victory Bonus", 400]);
+  const totalXp = xpRows.reduce((acc, [, v]) => acc + v, 0);
+
+  S.xp = (S.xp || 0) + totalXp;
+  S.kills = (S.kills || 0) + (me.kills || 0);
+  S.matches = (S.matches || 0) + 1;
+  if (win) S.wins = (S.wins || 0) + 1;
+  S.best = S.best ? Math.min(S.best, place) : place;
+  persist();
+  HUD.updateOperatorStats(S);
+
+  const rxEl = $("resXp");
+  if (rxEl) {
+    rxEl.innerHTML = xpRows.map(([k, v]) => `<div class="xpRow"><span>${k}</span><b>+${v} XP</b></div>`).join("")
+      + `<div class="xpRow xpTotal"><span>Match Total</span><b>+${totalXp} XP</b></div>`;
+  }
+  const rk = HUD.getRankInfo(S.xp);
+  if ($("resRank")) $("resRank").textContent = rk.label;
+  if ($("resXpTxt")) $("resXpTxt").textContent = `${rk.curXp} / ${rk.nextXp} XP`;
+  if ($("resXpFill")) $("resXpFill").style.width = rk.pct.toFixed(1) + "%";
+
   show("results", true); $("bSpectate").classList.toggle("hidden", M.over);
-  if (win) S.wins++; S.best = S.best ? Math.min(S.best, place) : place; persist();
   document.exitPointerLock && document.exitPointerLock();
 }
 
@@ -213,20 +303,52 @@ function bindUI() {
   $("bPlay").onclick = () => { G.squads = false; AUD.sfxUI(); startLobby(); };
   $("bTrios").onclick = () => { G.squads = true; AUD.sfxUI(); startLobby(); };
   $("bRange").onclick = () => { AUD.sfxUI(); startRange(); };
+  if ($("bLoadout")) $("bLoadout").onclick = () => { AUD.sfxUI(); openLoadoutModal(); };
+  if ($("bLobbyLoadout")) $("bLobbyLoadout").onclick = () => { AUD.sfxUI(); openLoadoutModal(); };
+  if ($("bLoadoutSave")) $("bLoadoutSave").onclick = () => {
+    const ps = $("ldPrimary"), ss = $("ldSecondary");
+    const d = G.ldDraft || { ...S.loadout };
+    if (ps && WEAPONS[ps.value]) d.primary = ps.value;
+    if (ss && WEAPONS[ss.value]) d.secondary = ss.value;
+    S.loadout = { ...d };
+    if (G.me) G.me.loadout = { ...S.loadout };
+    if (PV.p) PV.p.inv.w[0] = { id: S.loadout.primary, r: 4, mag: WEAPONS[S.loadout.primary].mag };
+    persist();
+    show("loadoutModal", false);
+    HUD.toast(`Loadout Saved · ${WEAPONS[S.loadout.primary].name} + ${PERKS[S.loadout.perk].name}`);
+    AUD.sfxUI("ping");
+  };
+  if ($("bLoadoutClose")) $("bLoadoutClose").onclick = () => show("loadoutModal", false);
+  for (const el of document.querySelectorAll("#ldPerks .ldChoice")) {
+    el.addEventListener("click", () => {
+      if (!G.ldDraft) G.ldDraft = { ...S.loadout };
+      if (PERKS[el.dataset.perk]) G.ldDraft.perk = el.dataset.perk;
+      syncLoadoutButtons();
+      AUD.sfxUI();
+    });
+  }
+  for (const el of document.querySelectorAll("#ldTactical .ldChoice")) {
+    el.addEventListener("click", () => {
+      if (!G.ldDraft) G.ldDraft = { ...S.loadout };
+      if (el.dataset.tac === "smoke" || el.dataset.tac === "stim") G.ldDraft.tactical = el.dataset.tac;
+      syncLoadoutButtons();
+      AUD.sfxUI();
+    });
+  }
   $("bSettings").onclick = () => openSettings();
   $("bHelp").onclick = () => show("help", true);
   $("bHelpClose").onclick = () => show("help", false);
   $("bSetClose").onclick = () => { show("settings", false); persist(); };
   $("bDeploy").onclick = () => deploy();
   $("bLobbyBack").onclick = () => toTitle();
-  $("bResume").onclick = () => { setPause(false); lockPointer(); };
+  $("bResume").onclick = () => { setPause(false); if (!G.touchMode) lockPointer(); };
   $("bPSettings").onclick = () => openSettings();
   $("bPHelp").onclick = () => show("help", true);
   $("bQuit").onclick = () => { setPause(false); toTitle(); };
   $("bBuyClose").onclick = () => closeBuyMenu();
   $("bReplay").onclick = () => { show("results", false); startLobby(); };
   $("bToTitle").onclick = () => toTitle();
-  $("bSpectate").onclick = () => { show("results", false); };
+  $("bSpectate").onclick = () => { show("results", false); if (!G.touchMode) lockPointer(); };
   const bind = (id, key, fmt, apply) => { const el = $(id), out = $("o" + id.slice(1)); el.value = S[key]; const upd = () => { S[key] = el.type === "range" ? +el.value : el.value; if (out) out.textContent = fmt ? fmt(S[key]) : S[key]; apply && apply(); persist(); }; el.oninput = upd; el.onchange = upd; if (out) out.textContent = fmt ? fmt(S[key]) : S[key]; };
   const pct = (v) => Math.round(v * 100) + "%";
   bind("sSens", "sens", (v) => (+v).toFixed(2)); bind("sAds", "adsSens", (v) => (+v).toFixed(2)); bind("sFov", "fov", (v) => v + "°");
@@ -239,9 +361,30 @@ function bindUI() {
   vol();
 }
 function openSettings() { for (const [id, k] of [["sSens", "sens"], ["sAds", "adsSens"], ["sFov", "fov"], ["sInv", "invert"], ["sMaster", "master"], ["sSfx", "sfx"], ["sMusic", "music"], ["sDiff", "diff"], ["sQual", "quality"], ["sTime", "time"], ["sBlood", "blood"], ["sSubs", "subs"]]) $(id).value = S[k]; show("settings", true); }
-function setPause(on) { G.paused = on; show("pause", on); if (on) document.exitPointerLock && document.exitPointerLock(); }
+function setPause(on) {
+  G.paused = on;
+  show("pause", on);
+  if (on) {
+    G.invOpen = false; show("inventory", false);
+    if (G.mapOpen) { G.mapOpen = false; show("mapov", false); }
+    G.keys = {}; G.mouse.l = G.mouse.r = false; flushEdges();
+    document.exitPointerLock && document.exitPointerLock();
+  }
+}
+function toggleMap(on) {
+  const next = on != null ? !!on : !G.mapOpen;
+  G.mapOpen = next;
+  show("mapov", next);
+  if (next) {
+    G.invOpen = false; show("inventory", false);
+    document.exitPointerLock && document.exitPointerLock();
+    if (G.M && G.me) HUD.drawMap(G.M, G.me, G.yaw);
+  } else if (inGame() && !G.paused && !G.buyOpen && !G.touchMode) {
+    lockPointer();
+  }
+}
 function inGame() { return (G.mode === "match" || G.mode === "range") && G.M; }
-function lockPointer() { const c = $("c"); try { if (c.requestPointerLock && !document.pointerLockElement) { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* headless */ } }
+function lockPointer() { if (G.touchMode) return; const c = $("c"); try { if (c.requestPointerLock && !document.pointerLockElement) { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* headless */ } }
 function initAudioSafe() { try { AUD.initAudio(); AUD.AU.vol.master = S.master; AUD.AU.vol.sfx = S.sfx; AUD.AU.vol.music = S.music; AUD.applyVolumes(); } catch (e) { /* no audio */ } }
 
 // ---------------------------------------------------------------------------------------------
@@ -254,22 +397,28 @@ function bindInput() {
     const k = e.code; if (!G.keys[k]) EDGE[k] = true; G.keys[k] = true;
     initAudioSafe();
     if (k === "Tab" || k === "Space" || k.startsWith("Arrow")) e.preventDefault();
-    if (k === "KeyK") { AUD.setMute(!AUD.AU.muted); HUD.toast(AUD.AU.muted ? "Sound off" : "Sound on"); }
-    if (k === "KeyQ") { const q = R.quality === "high" ? "low" : "high"; setQuality(q); S.quality = q; persist(); G.fps.locked = true; HUD.toast("Quality: " + q.toUpperCase()); }
+    if (!e.repeat && k === "KeyK") { AUD.setMute(!AUD.AU.muted); HUD.toast(AUD.AU.muted ? "Sound off" : "Sound on"); }
+    if (!e.repeat && k === "KeyQ") { const q = R.quality === "high" ? "low" : "high"; setQuality(q); S.quality = q; persist(); G.fps.locked = true; HUD.toast("Quality: " + q.toUpperCase()); }
+    if ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden")) {
+      if (k === "Escape") show("loadoutModal", false);
+      return;
+    }
     if (G.buyOpen) {
       if (k === "Escape" || k === "KeyE") { closeBuyMenu(); return; }
       const d = k.startsWith("Digit") ? +k.slice(5) - 1 : -1;
       if (d >= 0 && d < BUY_ITEMS.length) { doBuy(BUY_ITEMS[d].id); return; }
       return;
     }
-    if (k === "Escape") {
-      if (G.mapOpen) { G.mapOpen = false; show("mapov", false); return; }
+    if (k === "Escape" && !e.repeat) {
+      if (G.mapOpen) { toggleMap(false); return; }
       if (!$("settings").classList.contains("hidden")) { show("settings", false); persist(); return; }
       if (!$("help").classList.contains("hidden")) { show("help", false); return; }
       if (inGame() && !G.resultsShown) setPause(!G.paused);
+      return;
     }
     if (!inGame()) return;
-    if (k === "KeyM") { G.mapOpen = !G.mapOpen; show("mapov", G.mapOpen); }
+    if (k === "KeyM" && !G.paused && !e.repeat) { toggleMap(!G.mapOpen); return; }
+    if (G.paused || G.mapOpen || e.repeat) return;
     if (k === "Tab") { G.invOpen = true; show("inventory", true); HUD.fillInventory(G.me); }
     if (k === "KeyV") { G.camMode = G.camMode === "tp" ? "fp" : "tp"; HUD.toast(G.camMode === "fp" ? "First person" : "Third person"); }
     if (k === "KeyC") {
@@ -291,17 +440,18 @@ function bindInput() {
     }
   });
   window.addEventListener("keyup", (e) => { G.keys[e.code] = false; if (e.code === "Tab") { G.invOpen = false; show("inventory", false); } });
-  window.addEventListener("blur", () => { G.keys = {}; G.mouse.l = G.mouse.r = false; });
+  window.addEventListener("blur", () => { G.keys = {}; G.mouse.l = G.mouse.r = false; G.invOpen = false; show("inventory", false); flushEdges(); });
   c.addEventListener("mousedown", (e) => {
     initAudioSafe();
-    if (!inGame() || G.paused || G.buyOpen) return;
-    if (!document.pointerLockElement) lockPointer();
+    if (!inGame() || G.paused || G.buyOpen || G.mapOpen) return;
+    if (!document.pointerLockElement && !G.touchMode) { lockPointer(); return; }
     if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true; if (e.button === 1) { e.preventDefault(); ping(); }
   });
   window.addEventListener("mouseup", (e) => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
   c.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("mousemove", (e) => {
-    if (!inGame() || G.paused || G.buyOpen) return;
+    if (!inGame() || G.paused || G.buyOpen || G.mapOpen) return;
+    if ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden")) return;
     const locked = !!document.pointerLockElement;
     if (!locked && !(e.buttons & 3)) return;
     const me = G.me, ads = me && me.adsT > 0.5, w = me && Sim.curWeapon(me);
@@ -310,37 +460,191 @@ function bindInput() {
     if (G.spec.free && me && me.st === "dead") { G.spec.yaw -= e.movementX * k; G.spec.pitch = clamp(G.spec.pitch - e.movementY * k, -1.5, 1.5); return; }
     G.yaw -= e.movementX * k; G.pitch = clamp(G.pitch - e.movementY * k * (S.invert ? -1 : 1), -1.45, 1.45);
   });
-  c.addEventListener("wheel", (e) => { if (!inGame() || !G.me || G.buyOpen) return; const s = ((G.me.inv.slot + (e.deltaY > 0 ? 1 : -1)) % 3 + 3) % 3; G.wheelSlot = s; }, { passive: true });
-  $("mapC").addEventListener("mousedown", (e) => { if (e.button === 1 || e.button === 0) { const [x, z] = HUD.mapToWorld(e.clientX, e.clientY, $("mapC").getBoundingClientRect()); addPing(x, z); } });
-  document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement && inGame() && !G.paused && !G.resultsShown && !G.mapOpen && !G.buyOpen && G.wantPauseOnUnlock) setPause(true); });
+  c.addEventListener("wheel", (e) => { if (!inGame() || !G.me || G.buyOpen || G.paused || G.mapOpen) return; const s = ((G.me.inv.slot + (e.deltaY > 0 ? 1 : -1)) % 3 + 3) % 3; G.wheelSlot = s; }, { passive: true });
+  $("mapC").addEventListener("mousedown", (e) => {
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+    e.preventDefault();
+    const [x, z] = HUD.mapToWorld(e.clientX, e.clientY, $("mapC").getBoundingClientRect());
+    const now = performance.now();
+    const danger = e.button === 2 || e.shiftKey || (now - G.lastMapTap < 400);
+    G.lastMapTap = now;
+    addPing(x, z, null, danger ? "danger" : "gold");
+    if (G.M && G.me) HUD.drawMap(G.M, G.me, G.yaw);
+  });
+  $("mapC").addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("pointerlockchange", () => {
+    if (document.pointerLockElement) { G.wasLocked = true; return; }
+    if (G.wasLocked) {
+      G.wasLocked = false;
+      if (inGame() && !G.paused && !G.resultsShown && !G.mapOpen && !G.buyOpen && G.wantPauseOnUnlock) setPause(true);
+    }
+  });
 }
+
+// ---------------------------------------------------------------------------------------------
+// mobile / touch controls
+function bindTouch() {
+  const enableTouch = () => {
+    if (G.touchMode) return;
+    G.touchMode = true;
+    document.body.classList.add("touch-on");
+    document.exitPointerLock && document.exitPointerLock();
+  };
+  if (typeof window !== "undefined" && ("ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches))) {
+    enableTouch();
+  }
+  window.addEventListener("touchstart", () => enableTouch(), { passive: true, once: true });
+
+  const stick = $("tStick"), knob = $("tKnob"), look = $("tLook");
+  let stickId = null, lookId = null, lx = 0, ly = 0;
+
+  if (stick && knob) {
+    const updStick = (cx, cy) => {
+      const r = stick.getBoundingClientRect();
+      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+      const maxR = r.width * 0.42;
+      let dx = cx - ox, dy = cy - oy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = dx / dist * maxR; dy = dy / dist * maxR; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const nx = dx / maxR, ny = -dy / maxR;
+      G.touchMove.mx = Math.abs(nx) < 0.14 ? 0 : clamp(nx, -1, 1);
+      G.touchMove.mz = Math.abs(ny) < 0.14 ? 0 : clamp(ny, -1, 1);
+      G.touchMove.sprint = ny > 0.72 && dist / maxR > 0.72;
+    };
+    const resetStick = () => {
+      stickId = null;
+      knob.style.transform = "";
+      G.touchMove.mx = 0; G.touchMove.mz = 0; G.touchMove.sprint = false;
+    };
+    stick.addEventListener("touchstart", (e) => {
+      enableTouch(); initAudioSafe();
+      if (stickId != null) return;
+      const t = e.changedTouches[0]; stickId = t.identifier;
+      updStick(t.clientX, t.clientY); e.preventDefault();
+    }, { passive: false });
+    stick.addEventListener("touchmove", (e) => {
+      for (const t of e.changedTouches) if (t.identifier === stickId) { updStick(t.clientX, t.clientY); e.preventDefault(); }
+    }, { passive: false });
+    stick.addEventListener("touchend", (e) => {
+      for (const t of e.changedTouches) if (t.identifier === stickId) resetStick();
+    }, { passive: true });
+    stick.addEventListener("touchcancel", resetStick, { passive: true });
+  }
+
+  if (look) {
+    look.addEventListener("touchstart", (e) => {
+      enableTouch(); initAudioSafe();
+      if (lookId != null || !inGame() || G.paused || G.mapOpen || G.buyOpen) return;
+      const t = e.changedTouches[0]; lookId = t.identifier; lx = t.clientX; ly = t.clientY;
+    }, { passive: true });
+    look.addEventListener("touchmove", (e) => {
+      if (!inGame() || G.paused || G.mapOpen || G.buyOpen) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier !== lookId) continue;
+        const dx = t.clientX - lx, dy = t.clientY - ly;
+        lx = t.clientX; ly = t.clientY;
+        const me = G.me, ads = me && me.adsT > 0.5, w = me && Sim.curWeapon(me);
+        const zoom = ads && w ? WEAPONS[w.id].zoom : 1;
+        const k = 0.0046 * S.sens * (ads ? S.adsSens / zoom : 1);
+        G.yaw -= dx * k;
+        G.pitch = clamp(G.pitch - dy * k * (S.invert ? -1 : 1), -1.45, 1.45);
+        e.preventDefault();
+      }
+    }, { passive: false });
+    const endLook = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
+    look.addEventListener("touchend", endLook, { passive: true });
+    look.addEventListener("touchcancel", endLook, { passive: true });
+  }
+
+  const holdBtn = (id, onDown, onUp) => {
+    const el = $(id); if (!el) return;
+    el.addEventListener("touchstart", (e) => { enableTouch(); initAudioSafe(); el.classList.add("on"); onDown && onDown(); e.preventDefault(); }, { passive: false });
+    const end = (e) => { el.classList.remove("on"); onUp && onUp(); e && e.preventDefault(); };
+    el.addEventListener("touchend", end, { passive: false });
+    el.addEventListener("touchcancel", end, { passive: false });
+  };
+
+  holdBtn("tFire", () => { G.touchHold.fire = true; }, () => { G.touchHold.fire = false; });
+  const adsEl = $("tAds");
+  if (adsEl) adsEl.addEventListener("touchstart", (e) => {
+    enableTouch(); initAudioSafe();
+    G.touchHold.ads = !G.touchHold.ads;
+    adsEl.classList.toggle("on", G.touchHold.ads);
+    e.preventDefault();
+  }, { passive: false });
+  holdBtn("tJump", () => { EDGE.Space = true; G.touchHold.jump = true; }, () => { G.touchHold.jump = false; });
+  holdBtn("tCrouch", () => {
+    const me = G.me;
+    if (me && (me.st === "ground" || me.st === "pit") && me.sprint && me.onGround && me.moveSpd > 5.0) {
+      EDGE.Slide = true; G.crouch = false;
+    } else G.crouch = !G.crouch;
+  });
+  holdBtn("tReload", () => { EDGE.KeyR = true; });
+  holdBtn("tUse", () => { EDGE.KeyE = true; G.touchHold.use = true; }, () => { G.touchHold.use = false; });
+  holdBtn("tPlate", () => { EDGE.KeyX = true; G.touchHold.plate = true; }, () => { G.touchHold.plate = false; });
+  holdBtn("tSwap", () => { if (G.me) G.wheelSlot = (G.me.inv.slot + 1) % 3; });
+  holdBtn("tFrag", () => { EDGE.KeyG = true; });
+  holdBtn("tStim", () => { EDGE.Digit7 = true; });
+  holdBtn("tMap", () => { if (inGame() && !G.paused) toggleMap(!G.mapOpen); });
+  holdBtn("tPause", () => { if (inGame() && !G.resultsShown) setPause(!G.paused); });
+}
+
 function edge(k) { if (EDGE[k]) { EDGE[k] = false; return true; } return false; }
 function ping() {
   if (!G.me || G.pingCd > 0) return;
-  const h = G.aimHit; if (h) addPing(h.x, h.z, h.y);
+  const now = performance.now();
+  const danger = now - G.lastBTap < 450;
+  G.lastBTap = now;
+  const h = G.aimHit;
+  if (h) addPing(h.x, h.z, h.y, danger ? "danger" : "gold");
 }
-function addPing(x, z, y) { G.pingCd = 0.3; HUD.H.pings.push({ x, z, y: y != null ? y : terrainH(W, x, z) }); if (HUD.H.pings.length > 3) HUD.H.pings.shift(); AUD.sfxUI("ping"); }
+function addPing(x, z, y, kind = "gold") {
+  G.pingCd = 0.25;
+  const py = y != null ? y : terrainH(W, x, z);
+  if (kind === "danger" && HUD.H.pings.length && HUD.H.pings[HUD.H.pings.length - 1]._age < 0.6) {
+    HUD.H.pings.pop();
+  }
+  HUD.H.pings.push({ x, z, y: py, kind, _age: 0 });
+  if (HUD.H.pings.length > 3) HUD.H.pings.shift();
+  if (G.M) G.M.squadPing = { x, z, kind, t: G.M.t };
+  AUD.sfxUI("ping");
+  if (kind === "danger") HUD.toast("DANGER PING — Squad alerted!", 1.8);
+}
 
 function humanInput(dt) {
   const me = G.me, inp = me.inp, K = G.keys;
-  // keyboard look fallback
-  const lk = 2.0 * dt * S.sens;
-  if (K.ArrowLeft && me.st !== "dead") G.yaw += lk; if (K.ArrowRight && me.st !== "dead") G.yaw -= lk;
-  if (K.ArrowUp) G.pitch = clamp(G.pitch + lk * 0.7, -1.45, 1.45); if (K.ArrowDown) G.pitch = clamp(G.pitch - lk * 0.7, -1.45, 1.45);
-  const blocked = G.paused || G.mapOpen || G.buyOpen;
-  inp.mx = blocked ? 0 : (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0); inp.mz = blocked ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0);
-  inp.sprint = !blocked && !!(K.ShiftLeft || K.ShiftRight); inp.crouch = G.crouch;
+  const blocked = G.paused || G.mapOpen || G.buyOpen || ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden"));
+  if (blocked) flushEdges();
+  // keyboard look fallback (guards blocked + respects invert & ADS zoom)
+  if (!blocked) {
+    const ads = me.adsT > 0.5, w = Sim.curWeapon(me), zoom = ads && w ? WEAPONS[w.id].zoom : 1;
+    const lk = 2.0 * dt * S.sens * (ads ? S.adsSens / zoom : 1);
+    if (K.ArrowLeft && me.st !== "dead") G.yaw += lk; if (K.ArrowRight && me.st !== "dead") G.yaw -= lk;
+    if (K.ArrowUp) G.pitch = clamp(G.pitch + lk * 0.7 * (S.invert ? -1 : 1), -1.45, 1.45);
+    if (K.ArrowDown) G.pitch = clamp(G.pitch - lk * 0.7 * (S.invert ? -1 : 1), -1.45, 1.45);
+  }
+  const kmx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), kmz = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0);
+  inp.mx = blocked ? 0 : clamp(kmx + G.touchMove.mx, -1, 1);
+  inp.mz = blocked ? 0 : clamp(kmz + G.touchMove.mz, -1, 1);
+  inp.sprint = !blocked && (!!(K.ShiftLeft || K.ShiftRight) || G.touchMove.sprint);
+  inp.steady = !blocked && !!(K.ShiftLeft || K.ShiftRight) && me.adsT > 0.65;
+  inp.crouch = G.crouch;
   inp.slide = !blocked && edge("Slide");
-  inp.holdE = !blocked && !!K.KeyE;
-  inp.fire = !blocked && (G.mouse.l || !!K.Enter); inp.ads = !blocked && (G.mouse.r || !!K.Slash);
+  inp.holdE = !blocked && (!!K.KeyE || G.touchHold.use);
+  inp.handbrake = !blocked && (!!K.Space || G.touchHold.jump);
+  inp.fire = !blocked && (G.mouse.l || !!K.Enter || G.touchHold.fire);
+  inp.ads = !blocked && (G.mouse.r || !!K.Slash || G.touchHold.ads);
   if (!blocked && edge("Space")) inp.jump = true;
   if (!blocked && edge("KeyR")) inp.reload = true;
   if (!blocked && edge("KeyE")) inp.interact = true;
   if (!blocked && edge("KeyF")) inp.melee = true;
   if (!blocked && edge("Digit1")) inp.slot = 0; if (!blocked && edge("Digit2")) inp.slot = 1; if (!blocked && edge("Digit3")) inp.slot = 2;
-  if (G.wheelSlot != null) { inp.slot = G.wheelSlot; G.wheelSlot = null; }
-  if (!blocked && (edge("KeyX") || edge("Digit4"))) inp.heal = "plate"; inp.plateHold = !blocked && !!(K.KeyX || K.Digit4);
+  if (G.wheelSlot != null) { inp.slot = blocked ? null : G.wheelSlot; G.wheelSlot = null; }
+  if (!blocked && (edge("KeyX") || edge("Digit4"))) inp.heal = "plate";
+  inp.plateHold = !blocked && (!!(K.KeyX || K.Digit4) || G.touchHold.plate);
   if (!blocked && edge("Digit5")) inp.heal = "bandage"; if (!blocked && edge("Digit6")) inp.heal = "medkit";
+  if (!blocked && edge("Digit7")) inp.use = "stim";
   if (!blocked && edge("KeyG")) inp.throw = "frag"; if (!blocked && me.st !== "veh" && edge("KeyH")) inp.throw = "smoke";
   if (inp.crouch && inp.sprint && inp.mz > 0) { G.crouch = false; inp.crouch = false; }
   // aim: from the eye toward what the crosshair is over (third-person parallax correction)
@@ -353,6 +657,19 @@ function humanInput(dt) {
   if (G.testInput) { const t = G.testInput; for (const k in t) inp[k] = t[k]; if (t.yaw != null) G.yaw = t.yaw; if (t.pitch != null) G.pitch = t.pitch; }
 }
 
+function stepSimTick() {
+  const M = G.M, me = G.me;
+  const track = me && !G.testInput && me.st !== "dead";
+  const preShotN = track ? me.shotN : 0;
+  updateBots(M, DT);
+  const preYaw = track ? me.inp.yaw : 0, prePitch = track ? me.inp.pitch : 0;
+  Sim.step(M, DT);
+  if (track && me.shotN !== preShotN) {
+    G.yaw = wrapA(G.yaw + wrapA(me.yaw - preYaw));
+    G.pitch = clamp(G.pitch + (me.pitch - prePitch), -1.45, 1.45);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // simulation stepping + events
 function simSteps(seconds, fast) {
@@ -360,7 +677,7 @@ function simSteps(seconds, fast) {
   for (let i = 0; i < n; i++) {
     if (G.me && G.me.st !== "dead" && !fast) humanInput(DT);
     else if (G.me && G.testInput && G.me.st !== "dead") humanInput(DT);
-    updateBots(M, DT); Sim.step(M, DT);
+    stepSimTick();
     if (fast && M.events.length > 2000) handleEvents(true);
   }
   handleEvents(fast);
@@ -376,21 +693,32 @@ function handleEvents(fast) {
     switch (e.type) {
       case "item": if (!G.items.has(e.item.id)) { const m = makeItemMesh(e.item); m.visible = false; R.scene.add(m); G.items.set(e.item.id, m); } break;
       case "itemGone": { const m = G.items.get(e.item.id); if (m) { R.scene.remove(m); G.items.delete(e.item.id); } break; }
-      case "crate": { const m = G.crates[e.crate.id]; if (m) m.userData.open = true; if (!fast && e.pid === me.id) AUD.sfxPickup("crate"); break; }
+      case "crate": {
+        const m = G.crates[e.crate.id];
+        if (m) { m.userData.open = true; if (m.userData.glow) m.userData.glow.visible = false; }
+        if (!fast && (e.pid === me.id || listenerDist(e.crate.x, e.crate.y, e.crate.z) < 28)) AUD.sfxCrateOpen();
+        break;
+      }
       case "pickup": if (e.pid === me.id && !fast) {
         AUD.sfxPickup(e.item.k);
         if (e.item.k === "weapon") HUD.toast(`${RARITY[e.item.r || 0].name} ${WEAPONS[e.item.w].name}`);
         else if (e.item.k === "cash") HUD.toast(`+$${e.item.n} Cash`);
         else if (e.item.k === "gasmask") HUD.toast("Gas Mask equipped (18s)");
         else if (e.item.k === "selfrev") HUD.toast("Self-Revive Kit equipped");
+        else if (e.item.k === "stim") HUD.toast(`Stim Shot (${e.item.n || 1}) · Press 7`);
       } break;
       case "pickle": if (e.pid === me.id) { S.pickles++; S.pickleThis = (S.pickleThis || 0) + 1; persist(); radio(RADIO.pickle); HUD.banner("GOLDEN PICKLE", "Collected · " + S.pickles + " all-time", 3); } break;
       case "openBuy": if (e.pid === me.id && !fast) openBuyMenu(); break;
       case "buy": if (e.pid === me.id && !fast) AUD.sfxBuy(); break;
-      case "uav": if (e.pid === me.id && !fast) { AUD.sfxUav(); HUD.banner("UAV ONLINE", "Enemy contractors revealed on radar (25s)", 3); radio(RADIO.uav); } break;
+      case "uav": if ((e.pid === me.id || Sim.isAlly(me, playerById(e.pid))) && !fast) { AUD.sfxUav(); HUD.banner("UAV ONLINE", "Enemy contractors revealed on radar (25s)", 3); radio(RADIO.uav); } break;
       case "loadoutCall": {
         if (!G.drops.has(e.drop.id)) { const m = makeLoadoutDropMesh(e.drop); R.scene.add(m); G.drops.set(e.drop.id, m); }
         if (e.pid === me.id && !fast) { HUD.banner("LOADOUT INBOUND", "Watch for the red smoke flare", 3); radio(RADIO.loadout); }
+        break;
+      }
+      case "freeLoadout": {
+        if (e.drop && !G.drops.has(e.drop.id)) { const m = makeLoadoutDropMesh(e.drop); R.scene.add(m); G.drops.set(e.drop.id, m); }
+        if (!fast) { AUD.sfxUav(); HUD.banner("FREE LOADOUT DROP", "Public supply crate inbound near safe zone", 3.5); radio(RADIO.freeLoadout); }
         break;
       }
       case "loadoutLand": {
@@ -399,8 +727,16 @@ function handleEvents(fast) {
         break;
       }
       case "loadoutClaim": {
-        const m = G.drops.get(e.drop.id); if (m) { R.scene.remove(m); G.drops.delete(e.drop.id); }
-        if (e.pid === me.id && !fast) { AUD.sfxBuy(); HUD.banner("LOADOUT EQUIPPED", "Legendary Falcon + Vandal + Full Armour", 3); }
+        const m = G.drops.get(e.drop.id);
+        if (m && e.drop.opened) { R.scene.remove(m); G.drops.delete(e.drop.id); }
+        if (e.pid === me.id && !fast) {
+          const ld = me.loadout || S.loadout || LOADOUT_DEFAULTS;
+          const pName = WEAPONS[ld.primary]?.name || "Falcon-9";
+          const sName = WEAPONS[ld.secondary]?.name || "Vandal-45";
+          const pkName = PERKS[ld.perk]?.name || "Perk";
+          AUD.sfxBuy();
+          HUD.banner("CUSTOM LOADOUT", `${pName} + ${sName} · ${pkName}`, 3.2);
+        }
         break;
       }
       case "airstrike": {
@@ -416,10 +752,17 @@ function handleEvents(fast) {
         }
         break;
       }
-      case "slide": if (!fast) { slideDust(e.x, e.y, e.z); if (e.pid === me.id) AUD.sfxSlide(); } break;
+      case "slide": if (!fast) {
+        slideDust(e.x, e.y, e.z);
+        if (e.pid === me.id) { AUD.sfxSlide(); G.slideSide = (me.inp && me.inp.mx >= 0) ? 1 : -1; }
+      } break;
       case "mantle": if (!fast && e.pid === me.id) AUD.sfxLand(false); break;
+      case "zipStart": if (!fast && e.pid === me.id) AUD.sfxZipline(); break;
+      case "zipEnd": break;
+      case "stim": if (!fast && e.pid === me.id) { AUD.sfxStim(); HUD.toast("Stim Active · +HP & Full Tac-Sprint", 1.8); } break;
+      case "highAlert": if (!fast && e.pid === me.id) { HUD.highAlert(e.side); AUD.sfxHighAlert(); } break;
       case "maskBreak": if (!fast && e.pid === me.id) { AUD.sfxPlateBreak(); HUD.toast("Gas Mask depleted!"); } break;
-      case "downed": if (!fast && e.pid === me.id) { closeBuyMenu(); HUD.banner("DOWNED", me.selfRev ? "Hold E to Self-Revive!" : "Crawl to cover or teammate!", 3); } break;
+      case "downed": if (!fast && e.pid === me.id) { closeBuyMenu(); AUD.sfxDown(); HUD.banner("DOWNED", me.selfRev ? "Hold E to Self-Revive!" : "Crawl to cover or teammate!", 3); } break;
       case "revived": if (!fast && (e.pid === me.id || e.by === me.id)) { AUD.sfxHeal(); HUD.banner("REVIVED", e.self ? "Self-Revive complete" : "Back in the fight!", 2.5); } break;
       case "redeploy": if (!fast) { HUD.banner("SQUAD REDEPLOY", "Teammate parachuting back into Zone Nine!", 3); } break;
       case "vehEnter": if (e.pid === me.id && !fast) { closeBuyMenu(); G.yaw = me.veh ? me.veh.yaw : G.yaw; HUD.toast("Driving " + VEHICLES[e.kind].name); } break;
@@ -431,11 +774,20 @@ function handleEvents(fast) {
       }
       case "contractStart": {
         const cm = G.contracts.get(e.ctId); if (cm) cm.visible = false;
-        if (e.pid === me.id && !fast) { AUD.sfxUI("alert"); HUD.banner(CONTRACTS[e.contract.kind].name.toUpperCase(), "Complete for $" + e.contract.reward, 3); radio(RADIO.contractStart); }
+        if (e.pid === me.id && !fast) {
+          AUD.sfxUI("alert");
+          HUD.banner(CONTRACTS[e.contract.kind].name.toUpperCase(), "Complete for $" + e.contract.reward, 3);
+          const line = RADIO.contractStart && RADIO.contractStart[e.contract.kind];
+          if (line) radio(line);
+        }
         break;
       }
+      case "bountyHunted": if (!fast && e.pid === me.id) { AUD.sfxHighAlert(); HUD.banner("BOUNTY TARGET", "A rival squad is hunting your position", 3.2); radio(RADIO.bountyHunted); } break;
       case "contractStep": if (e.pid === me.id && !fast) { AUD.sfxBuy(); HUD.toast(`Scavenger crate ${e.stage}/${e.total} (+$400)`); } break;
-      case "contractDone": if (e.pid === me.id && !fast) { AUD.sfxBuy(); HUD.banner("CONTRACT COMPLETE", `+$${e.reward}${e.kind === "recon" ? " · Next safe zone revealed!" : ""}`, 3.5); radio(RADIO.contractDone); } break;
+      case "contractDone":
+        if (e.pid === me.id || Sim.isAlly(me, playerById(e.pid))) G.contractsDone++;
+        if (e.pid === me.id && !fast) { AUD.sfxBuy(); HUD.banner("CONTRACT COMPLETE", `+$${e.reward}${e.kind === "recon" ? " · Next safe zone revealed!" : ""}`, 3.5); radio(RADIO.contractDone); }
+        break;
       case "contractFail": if (e.pid === me.id && !fast) HUD.toast("Contract expired"); break;
       case "pitStart": {
         closeBuyMenu();
@@ -446,9 +798,17 @@ function handleEvents(fast) {
         break;
       }
       case "pitOt": if (!fast && e.pid === me.id) { AUD.sfxUI("alert"); HUD.banner("OVERTIME", "Capture the center ring or eliminate your rival!", 2.5); } break;
-      case "pitEnd": if (!fast && e.pid === me.id) {
-        if (e.won) { AUD.sfxBuy(); HUD.banner("PIT VICTORY!", "Redeploying over Zone Nine (+$500)", 3.5); radio(RADIO.pitWin); }
-        else HUD.banner("ELIMINATED IN THE PIT", "Better luck next drop", 3);
+      case "pitEnd": if (e.pid === me.id) {
+        if (e.won) G.pitWins++;
+        if (!fast) {
+          if (e.won) { AUD.sfxBuy(); HUD.banner("PIT VICTORY!", "Redeploying over Zone Nine (+$500)", 3.5); radio(RADIO.pitWin); }
+          else HUD.banner("ELIMINATED IN THE PIT", "Better luck next drop", 3);
+        }
+      } break;
+      case "teamWipe": if (!fast && e.by === me.id) { AUD.sfxUI("kill"); HUD.banner("TEAM WIPE", "Enemy squad eliminated", 2.5); radio(RADIO.teamWipe); } break;
+      case "multiKill": if (!fast && e.pid === me.id && e.count >= 2) {
+        const label = e.count === 2 ? "DOUBLE KILL!" : e.count === 3 ? "TRIPLE KILL!" : `${e.count}× MULTI-KILL!`;
+        HUD.toast(label, 2.2);
       } break;
       case "fire": if (!fast) onFire(e); break;
       case "shot": if (!fast) onShot(e); break;
@@ -459,19 +819,40 @@ function handleEvents(fast) {
       case "land": if (!fast && e.pid === me.id) AUD.sfxLand(e.hard); break;
       case "jump": if (!fast && e.pid === me.id && e.plane) { radio("Pilot: Contractor away. Good hunting."); } break;
       case "splash": if (!fast) { splash(e.x, SEA, e.z); } break;
-      case "act": if (!fast && e.pid === me.id) { if (e.k === "reload") { AUD.sfxReload(0); const id = me.id; setTimeout(() => G.me && G.me.id === id && G.me.act && G.me.act.k === "reload" && AUD.sfxReload(1), 500); } else if (e.k === "plate") AUD.sfxPickup("plate"); else AUD.sfxHeal(); } break;
+      case "act": if (!fast && e.pid === me.id) { if (e.k === "reload") { AUD.sfxReload(0); const id = me.id; setTimeout(() => G.me && G.me.id === id && G.me.act && G.me.act.k === "reload" && AUD.sfxReload(1), 500); } else if (e.k === "plate") AUD.sfxPickup("plate"); else if (e.k === "stim") AUD.sfxStim(); else AUD.sfxHeal(); } break;
       case "reloaded": if (!fast && e.pid === me.id) AUD.sfxReload(2); break;
       case "plated": if (!fast && e.pid === me.id) AUD.sfxPlate(); break;
       case "healed": if (!fast && e.pid === me.id) AUD.sfxHeal(); break;
       case "swap": if (!fast && e.pid === me.id) AUD.sfxSwap(); break;
       case "dry": if (!fast && e.pid === me.id) AUD.sfxDry(); break;
-      case "melee": { const p = playerById(e.pid); if (p) p.meleeT = M.t; if (!fast && (e.pid === me.id || listenerDist(p.x, p.y, p.z) < 25)) AUD.sfxMelee(!!e.hit); break; }
+      case "melee": { const p = playerById(e.pid); if (p) p.meleeT = M.t; if (!fast && p && (e.pid === me.id || listenerDist(p.x, p.y, p.z) < 25)) AUD.sfxMelee(!!e.hit); break; }
       case "throw": if (!fast && e.pid === me.id) AUD.sfxThrow(); break;
-      case "explode": if (!fast) { explosion(e.x, e.y, e.z); const d = listenerDist(e.x, e.y, e.z); AUD.sfxExplosion(d, panOf(e.x, e.z)); G.shake = Math.max(G.shake, clamp(1 - d / (e.big ? 70 : 40), 0, 1) * (e.big ? 1.15 : 0.8)); } break;
-      case "smoke": if (!fast) AUD.sfxSmokePop(listenerDist(e.x, e.y, e.z)); break;
+      case "grenBounce": if (!fast) { const d = listenerDist(e.x, e.y, e.z); if (d < 45) AUD.sfxGrenadeBounce(d, panOf(e.x, e.z)); } break;
+      case "explode": if (!fast) {
+        const sc = e.big ? 1.65 : clamp((e.rad || 9) / 9, 0.85, 2.0);
+        explosion(e.x, e.y, e.z, sc);
+        const d = listenerDist(e.x, e.y, e.z);
+        AUD.sfxExplosion(d, panOf(e.x, e.z));
+        G.shake = Math.max(G.shake, clamp(1 - d / (e.big ? 75 : 42), 0, 1) * (e.big ? 1.15 : 0.8));
+        if (d < 28) G.feel.fov = Math.min(8, G.feel.fov + (1 - d / 28) * 2.8);
+      } break;
+      case "smoke": if (!fast) AUD.sfxSmokePop(listenerDist(e.x, e.y, e.z), panOf(e.x, e.z)); break;
       case "gasShrink": if (G.mode === "match") { HUD.banner("THE ZONE IS COLLAPSING", `Stage ${e.st + 1} · gas advancing`, 3.5); radio(RADIO.stage[Math.min(e.st, 2)]); AUD.sfxUI("alert"); } break;
       case "gasStage": if (G.mode === "match") { HUD.banner("NEXT ZONE MARKED", "Check your map (M)", 3); AUD.sfxUI("alert"); } break;
-      case "win": if (me.st === "dead" && G.M.mode === "br") { const w = playerById(e.pid); G.winnerName = w ? w.name : null; G.resultsShown = false; G.deadT = performance.now() - 1200; } break;
+      case "win": if (me.st === "dead" && G.M.mode === "br") {
+        const w = playerById(e.pid);
+        G.winnerName = w ? w.name : null;
+        if (w && Sim.isAlly(w, me)) {
+          if (!G.resultsShown && !G.resultsPending) {
+            HUD.banner("VICTORY", "Last squad standing!", 4);
+            G.resultsPending = true;
+            G.resultsTimer = setTimeout(() => showResults(true), 1800);
+          }
+        } else {
+          G.resultsShown = false;
+          G.deadT = performance.now() - 1200;
+        }
+      } break;
     }
   }
   M.events.length = 0;
@@ -502,22 +883,41 @@ function onShot(e) {
   const start = mine && G.camMode === "fp" && G.vm ? vmMuzzle(_v2) : av ? av.muzzleWorld(_v2) : _v2.set(e.ox, e.oy, e.oz);
   const d = listenerDist(e.x, e.y, e.z);
   if ((e.k === 0 || e.k % 3 === 0) && (d < 500 || mine)) tracer(start.x, start.y, start.z, e.x, e.y, e.z, Wd ? Wd.tracer : 0.6);
-  if (e.s >= 0 && d < 220) { impact(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.s); if (e.k === 0) AUD.sfxImpact(e.s, d); }
+  if (e.s >= 0 && d < 220) { impact(e.x, e.y, e.z, e.nx, e.ny, e.nz, e.s); if (e.k === 0) AUD.sfxImpact(e.s, d, panOf(e.x, e.z)); }
   // near-miss crack
   if (!mine && (me.st === "ground" || me.st === "pit") && !e.hp) { const ex = me.x - e.ox, ez = me.z - e.oz, lx = e.x - e.ox, lz = e.z - e.oz, l2 = lx * lx + lz * lz; const t = clamp((ex * lx + ez * lz) / Math.max(l2, 1e-3), 0, 1); const cx = e.ox + lx * t - me.x, cz = e.oz + lz * t - me.z; if (cx * cx + cz * cz < 4 && t > 0.05 && t < 0.99) AUD.sfxCrack(); }
 }
 function onHit(e, fast) {
-  const me = G.me, M = G.M;
-  if (!fast && e.x != null && e.wid !== "gas" && e.wid !== "fall") bodyHit(e.x, e.y, e.z, e.armor, !!S.blood);
+  const me = G.me;
+  if (!fast && e.x != null && e.wid !== "gas" && e.wid !== "fall") {
+    bodyHit(e.x, e.y, e.z, e.armor, !!S.blood);
+    if (e.broke) armorBreak(e.x, e.y, e.z);
+  }
   if (e.by === me.id && e.pid !== me.id && !fast) {
-    HUD.hitmarker(e.kill ? "kill" : e.zone === "head" ? "head" : ""); AUD.sfxHit(e.zone === "head", e.kill, e.armor);
+    const hmKind = e.kill ? "kill" : e.down ? "down" : e.broke ? "break" : e.zone === "head" ? "head" : e.armor ? "armor" : "";
+    HUD.hitmarker(hmKind);
+    AUD.sfxHit(e.zone === "head", e.kill, e.armor);
     if (e.x != null) HUD.dmgNumber(e.x, e.y, e.z, e.dmg, e.zone === "head" ? "h" : e.armor ? "a" : "");
-    if (e.broke) AUD.sfxPlateBreak();
+    if (e.broke) { AUD.sfxPlateBreak(); HUD.toast("ARMOR BROKEN", 1.2); }
+    if (e.down) {
+      AUD.sfxDown();
+      const tgt = playerById(e.pid);
+      HUD.toast(`DOWNED ${tgt ? tgt.name : "RIVAL"}`, 1.8);
+    }
   }
   if (e.pid === me.id && !fast) {
     if (!me.god) G.hurt = Math.min(1, G.hurt + e.dmg / 60);
-    if (e.wid !== "gas") { const F = G.feel, k = clamp(e.dmg / 40, 0.2, 1); F.pp += 0.018 * k; F.py += (Math.random() - 0.5) * 0.04 * k; G.shake = Math.max(G.shake, 0.18 + 0.35 * k); }
-    if (e.wid !== "gas") { AUD.sfxHurt(e.armor); if (e.by && e.by !== me.id) { const a = Math.atan2(e.ax - me.x, e.az - me.z); const rel = wrapA(-(a - Math.atan2(-Math.sin(G.yaw), -Math.cos(G.yaw)))); HUD.damageDir(rel); } }
+    if (e.wid !== "gas") {
+      const F = G.feel, k = clamp(e.dmg / 40, 0.2, 1);
+      F.pp += 0.018 * k; F.py += (Math.random() - 0.5) * 0.04 * k;
+      G.shake = Math.max(G.shake, 0.18 + 0.35 * k);
+      AUD.sfxHurt(e.armor);
+      if (e.by && e.by !== me.id) {
+        const a = Math.atan2(e.ax - me.x, e.az - me.z);
+        const rel = wrapA(-(a - Math.atan2(-Math.sin(G.yaw), -Math.cos(G.yaw))));
+        HUD.damageDir(rel, e.ax, e.az);
+      }
+    }
     if (e.broke) AUD.sfxPlateBreak();
   }
   const av = G.av.get(e.pid); if (av && !fast) av.flash = 0.6;
@@ -530,7 +930,7 @@ function onKill(e, fast) {
   const nm = (p) => p ? (p.id === me.id ? `<span class="me">Dilly</span>` : p.name) : "";
   if (!fast || e.by === me.id || e.pid === me.id) HUD.feed(k && k !== v ? `${nm(k)}<span class="w">[${wn}]</span>${nm(v)}${e.head ? ' <span class="hs">HEADSHOT</span>' : ""}` : `${nm(v)}<span class="w">[${wn}]</span>`);
   if (e.by === me.id && e.pid !== me.id && !fast) { G.feel.fov -= 2.5; G.shake = Math.max(G.shake, 0.15); }
-  if (e.by === me.id && e.pid !== me.id) { HUD.banner("ELIMINATED", `${v.name} · +$500`, 2); AUD.sfxUI("kill"); if (Math.random() < 0.4) radio(RADIO.kill[Math.floor(Math.random() * 2)]); }
+  if (e.by === me.id && e.pid !== me.id) { HUD.banner("ELIMINATED", `${v ? v.name : "Contractor"} · +$500`, 2); AUD.sfxUI("kill"); if (Math.random() < 0.4) radio(RADIO.kill[Math.floor(Math.random() * 2)]); }
   if (e.pid === me.id) { me.killedBy = e.by; me.killWid = e.wid; G.deadT = performance.now(); G.spec.idx = k ? Math.max(0, aliveList().indexOf(k)) : 0; HUD.banner("YOU WERE ELIMINATED", k ? "by " + k.name : e.wid === "gas" ? "the gas got you" : "", 3); }
 }
 // radio callouts as the lobby thins out (50-bot matches): 40, 25, 10, 5, 3, then the final two
@@ -589,6 +989,8 @@ function updateCamera(dt) {
   const recY = target.recY || 0, recP = target.recP || 0;
   const cy = tY + recY, cp = tP + recP;
   G.camYaw = cy;
+  const wantRoll = target.slideT > 0 ? 0.075 * G.slideSide : (target.st === "veh" && target.veh ? clamp((target.veh.latV || 0) * -0.008, -0.08, 0.08) : 0);
+  G.camRoll += (wantRoll - G.camRoll) * Math.min(1, dt * 12);
   if (target.st === "plane" && M.plane) {
     planeCamera(cam, M.plane, G.plane, cy, cp, dt);
   } else if (target.st === "fall" || target.st === "chute") {
@@ -608,7 +1010,8 @@ function updateCamera(dt) {
     const gh = terrainH(W, tx, tz) + 0.8;
     cam.position.set(tx, Math.max(ty, gh), tz);
     cam.lookAt(v.x + fx * 6, v.y + 1.2, v.z + fz * 6);
-    fov = S.fov + clamp(Math.abs(v.speed) * 0.45, 0, 14);
+    cam.rotation.z += G.camRoll;
+    fov = S.fov + clamp(Math.abs(v.speed) * 0.45, 0, 14) + (target.inp && target.inp.sprint && v.speed > 5 ? 3 : 0);
   } else {
     const ads = target.adsT || 0, w = Sim.curWeapon(target), zoom = w ? WEAPONS[w.id].zoom : 1;
     let ey = Sim.eyeY(target) + (target.swim ? 0.3 : 0);
@@ -617,10 +1020,10 @@ function updateCamera(dt) {
       F.followY += (ey - F.followY) * Math.min(1, dt * 16); ey = F.followY + F.land;
     }
     const fx = -Math.sin(cy) * Math.cos(cp), fy = Math.sin(cp), fz = -Math.cos(cy) * Math.cos(cp), rx = Math.cos(cy), rz = -Math.sin(cy);
-    if (G.camMode === "fp" && target === me && target.st !== "down") {
+    if (G.camMode === "fp" && target === me && target.st !== "down" && target.st !== "zip") {
       cam.position.set(me.x + fx * 0.15, ey, me.z + fz * 0.15);
     } else {
-      const back = target.st === "down" ? 3.2 : lerp(2.7, 0.95, ads), right = target.st === "down" ? 0.4 : lerp(0.8, 0.72, ads), up = lerp(0.25, 0.12, ads);
+      const back = target.st === "down" ? 3.2 : target.st === "zip" ? 3.4 : lerp(2.7, 0.95, ads), right = target.st === "down" ? 0.4 : lerp(0.8, 0.72, ads), up = lerp(0.25, 0.12, ads);
       const px = target.x, py = ey, pz = target.z;
       const test = (sr) => { const tx = px - fx * back + rx * right * sr, ty = py + up - fy * back * 0.9, tz = pz - fz * back + rz * right * sr; const dx = tx - px, dy = ty - py, dz = tz - pz, d = Math.hypot(dx, dy, dz); const h = raycast(W, px, py, pz, dx / d, dy / d, dz / d, d + 0.25); return { dx, dy, dz, k: h ? Math.max(0.12, (h.t - 0.3) / d) : 1 }; };
       let c = test(G.shoulder || 1);
@@ -628,9 +1031,11 @@ function updateCamera(dt) {
       const { dx, dy, dz, k } = c;
       cam.position.set(px + dx * k, py + dy * k, pz + dz * k);
     }
-    cam.rotation.set(cp, cy, target === me ? G.feel.roll : 0, "YXZ");
-    if (target === me && target.sprint && target.moveSpd > 4.5 && ads < 0.2) fov += 6; // speed sensation
-    fov = lerp(fov, fov / zoom, ads) + (target.slideT > 0 ? 7 : 0);
+    cam.rotation.set(cp, cy, G.camRoll + (target === me ? G.feel.roll : 0), "YXZ");
+    const isTacSprinting = target.sprint && (target.tacT || 0) > 0.05 && (target.moveSpd || 0) > 7.5 && target.st === "ground";
+    const sprintBoost = target === me ? (isTacSprinting ? 6 : (target.sprint && target.moveSpd > 4.5 ? 3 : 0)) : 0;
+    const stimBoost = target === me && (target.stimT || 0) > 0 ? 4 : 0;
+    fov = lerp(fov, fov / zoom, ads) + (target.slideT > 0 ? 7 : 0) + (1 - ads) * (sprintBoost + stimBoost);
     if (target === me && G.camMode === "fp" && ads > 0.6 && w && WEAPONS[w.id].scope) fov = S.fov / WEAPONS[w.id].zoom;
   }
   G.baseFov = (G.baseFov ?? cam.fov) + (fov - (G.baseFov ?? cam.fov)) * Math.min(1, dt * 14); cam.fov = G.baseFov;
@@ -730,12 +1135,29 @@ function syncView(dt) {
     const b = G.buys[i].userData.beacon;
     if (b) { const sc = 0.85 + 0.35 * Math.sin(t * 4.5 + i); b.scale.setScalar(sc); }
   }
-  // Drivable vehicles
+  // Drivable vehicles + steered front wheels + body drift tilt + damage smoke + boost exhaust
+  G.vehSmokeAcc += dt;
+  const emitVehFx = G.vehSmokeAcc >= 0.14;
+  if (emitVehFx) G.vehSmokeAcc = 0;
   for (const v of M.vehicles) {
     const m = G.vehs.get(v.id); if (!m) continue;
     m.position.set(v.x, v.y, v.z);
     m.rotation.y = v.yaw;
     if (m.userData.wheels) for (const wg of m.userData.wheels) wg.rotation.x = -v.wheelRot;
+    if (m.userData.frontWheels) for (const fw of m.userData.frontWheels) fw.rotation.y = v.steer * 0.42;
+    if (m.userData.body) {
+      m.userData.body.rotation.z = clamp((v.latV || 0) * -0.014, -0.14, 0.14);
+      m.userData.body.rotation.x = clamp(-v.speed * 0.0012, -0.04, 0.04);
+    }
+    if (emitVehFx && !v.dead) {
+      const S = VEHICLES[v.kind];
+      if (v.hp < S.hp * 0.5) vehicleDamageSmoke(v.x, v.y + 0.9, v.z, v.hp < S.hp * 0.25);
+      const drv = v.driver ? playerById(v.driver) : null;
+      if (drv && drv.inp && drv.inp.sprint && v.speed > 5) {
+        const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+        boostExhaust(v.x - fx * (S.len * 0.48), v.y + 0.35, v.z - fz * (S.len * 0.48), fx, fz);
+      }
+    }
   }
   // Contract tablets
   for (const ct of M.contracts) {
@@ -771,25 +1193,39 @@ function syncView(dt) {
     }
   }
   for (const [id, pair] of G.strikeJets) if (!activeStrikes.has(id)) { for (const m of pair) R.scene.remove(m); G.strikeJets.delete(id); }
-  // avatars
+  // avatars + stereo footsteps (computed BEFORE hiding local FP avatar so player footsteps always play!)
   G.frame++;
   for (const p of M.players) {
     const av = G.av.get(p.id); if (!av) continue;
     const d = cam.position.distanceTo(_v.set(p.x, p.y, p.z));
+    if ((p.st === "ground" || p.st === "pit") && p.onGround && !p.swim && p.slideT <= 0 && d < 42) {
+      const acc = (G.stepAcc.get(p.id) || 0) + p.moveSpd * dt;
+      const stride = p.sprint ? 1.9 : p.crouch ? 1.1 : 1.5;
+      if (acc > stride) {
+        G.stepAcc.set(p.id, 0);
+        const bx = groundAt(W, p.x, p.z, p.y + 0.2);
+        const surf = bx > terrainH(W, p.x, p.z) + 0.05 ? surfaceUnder(p) : surfaceAt(W, p.x, p.z);
+        AUD.sfxStep(surf, p === me ? (p.crouch ? 0.1 : 0.22) : 0.38, p === me ? 0 : d, p === me ? 0 : panOf(p.x, p.z));
+      } else {
+        G.stepAcc.set(p.id, acc);
+      }
+    }
     const hide = (p === me && G.camMode === "fp" && (me.st === "ground" || me.st === "pit")) || d > 520;
     if (hide) { av.root.visible = false; av.gunHolder.visible = false; continue; }
     const near = d < 90;
     if (p === me) av.hideHead(G.camMode === "tp" && me.adsT > 0.45 && (me.st === "ground" || me.st === "pit") && !G.freeCam && !G.watch);
     if (near || (G.frame + p.id) % 3 === 0) av.update(p, near ? dt : dt * 3, t, near);
-    // footsteps
-    if ((p.st === "ground" || p.st === "pit") && p.onGround && !p.swim && p.slideT <= 0 && d < 40) {
-      const acc = (G.stepAcc.get(p.id) || 0) + p.moveSpd * dt; const stride = p.sprint ? 1.9 : p.crouch ? 1.1 : 1.5;
-      if (acc > stride) { G.stepAcc.set(p.id, 0); const bx = groundAt(W, p.x, p.z, p.y + 0.2); const surf = bx > terrainH(W, p.x, p.z) + 0.05 ? (surfaceUnder(p)) : surfaceAt(W, p.x, p.z); AUD.sfxStep(surf, p === me ? (p.crouch ? 0.1 : 0.2) : 0.35, p === me ? 0 : d); } else G.stepAcc.set(p.id, acc);
-    }
   }
   // items: show only nearby
   for (const [id, m] of G.items) { const dx = m.position.x - cam.position.x, dz = m.position.z - cam.position.z; m.visible = dx * dx + dz * dz < 110 * 110; }
-  for (const c of G.crates) { if (c.userData.open && c.userData.lid.rotation.x > -1.9) c.userData.lid.rotation.x -= dt * 6; }
+  for (const c of G.crates) {
+    if (c.userData.open) {
+      if (c.userData.glow) c.userData.glow.visible = false;
+      if (c.userData.lid.rotation.x > -1.9) c.userData.lid.rotation.x -= dt * 6;
+    } else if (c.userData.glow) {
+      c.userData.glow.visible = true;
+    }
+  }
   // grenades
   const seen = new Set();
   for (const g of M.proj) { seen.add(g.id); let m = G.gren.get(g.id); if (!m) { m = makeGrenadeMesh(g.k); R.scene.add(m); G.gren.set(g.id, m); } m.position.set(g.x, g.y - 0.08, g.z); m.rotation.x += dt * 8; }
@@ -802,7 +1238,7 @@ function surfaceUnder(p) { return surfaceAt(W, p.x, p.z) === SURF.CONCRETE ? SUR
 // main loop
 function loop(now) {
   requestAnimationFrame(loop);
-  const rdt = Math.min(1, (now - G.lastFrame) / 1000); let dt = Math.min(0.1, rdt); G.lastFrame = now;
+  const rdt = clamp((now - G.lastFrame) / 1000, 0, 1); let dt = Math.min(0.1, rdt); G.lastFrame = now;
   const t = now / 1000;
   G.pingCd -= dt;
   if (G.mode === "lobby") {
@@ -818,35 +1254,66 @@ function loop(now) {
     let steps = 0;
     while (G.acc >= DT && steps < 8) {
       if (G.me.st !== "dead") humanInput(DT); else if (G.testInput) humanInput(DT);
-      updateBots(G.M, DT); Sim.step(G.M, DT); G.acc -= DT; steps++;
+      stepSimTick(); G.acc -= DT; steps++;
     }
     if (steps >= 8) G.acc = 0;
     handleEvents(false);
     // death / win flow
     const M = G.M, me = G.me;
     if (M.mode === "br") {
-      if (me.st === "dead" && G.deadT > 0 && performance.now() - G.deadT > 2200 && !G.resultsShown) showResults(false);
-      if (M.over && !G.resultsShown && me.st !== "dead") { HUD.banner("VICTORY", M.squads ? "Last squad standing" : "Last contractor standing", 4); G.deadT = performance.now(); setTimeout(() => showResults(true), 2000); G.resultsShown = "pending"; }
+      if (M.over && !G.resultsShown && !G.resultsPending) {
+        const won = me.st !== "dead" || !!(M.winner && Sim.isAlly(M.winner, me));
+        if (won) {
+          HUD.banner("VICTORY", M.squads ? "Last squad standing" : "Last contractor standing", 4);
+          G.deadT = performance.now();
+          G.resultsPending = true;
+          G.resultsTimer = setTimeout(() => showResults(true), 2000);
+        }
+      }
+      if (me.st === "dead" && !G.resultsPending && G.deadT > 0 && performance.now() - G.deadT > 2200 && !G.resultsShown) {
+        const won = !!(M.over && M.winner && Sim.isAlly(M.winner, me));
+        showResults(won);
+      }
     }
   }
   updateCamera(dt);
   if (G.M && inGame()) {
     syncView(dt); updateViewmodel(dt);
     const me = G.me, g = G.M.gas;
+    // Active camera target for HUD & Minimap when spectating
+    let hudPlayer = me.st !== "dead" ? me : (G.watch && G.watch.st !== "dead" ? G.watch : null);
+    if (!hudPlayer && me.st === "dead" && !G.spec.free) {
+      const L = aliveList();
+      if (L.length && performance.now() - G.deadT > 2500) hudPlayer = L[((G.spec.idx % L.length) + L.length) % L.length];
+    }
     const inGas = !!(me.inGas && me.st !== "plane" && me.st !== "dead" && me.st !== "pit");
     const camInGas = g && me.st !== "pit" && R.camera.position.y < 250 && Math.hypot(R.camera.position.x - g.cx, R.camera.position.z - g.cz) > g.r && (me.st === "dead" || inGas);
     R.grade.uniforms.gas.value += ((camInGas ? 1 : 0) - R.grade.uniforms.gas.value) * Math.min(1, dt * 3);
     $("gastint").style.opacity = inGas ? 1 : 0;
     G.hurt = Math.max(0, G.hurt - dt * 0.9); R.grade.uniforms.hurt.value = G.hurt * 0.8 + (me.st !== "dead" && (me.hp < 30 || me.st === "down") ? 0.25 + Math.sin(t * 5) * 0.08 : 0);
-    const sc = (me.adsT > 0.7 && Sim.curWeapon(me) && WEAPONS[Sim.curWeapon(me).id].scope && (me.st === "ground" || me.st === "pit"));
-    HUD.updateHUD(rdt, G.M, me.st === "dead" ? null : me, R.camera, { yaw: G.camYaw || G.yaw, scoped: sc, fp: G.camMode === "fp" });
-    HUD.drawMinimap(G.M, me.st === "dead" ? null : me, G.yaw);
-    if (G.mapOpen) HUD.drawMap(G.M, me, G.yaw);
-    // audio state
+    const ap = hudPlayer || me;
+    const sc = (ap.adsT > 0.7 && Sim.curWeapon(ap) && WEAPONS[Sim.curWeapon(ap).id].scope && (ap.st === "ground" || ap.st === "pit"));
+    const rangeDist = sc && G.aimHit ? Math.round(R.camera.position.distanceTo(_v.set(G.aimHit.x, G.aimHit.y, G.aimHit.z))) : null;
+    HUD.updateHUD(rdt, G.M, hudPlayer, R.camera, { yaw: G.camYaw || G.yaw, scoped: sc, fp: G.camMode === "fp", rangeDist, steady: !!ap.steady });
+    HUD.drawMinimap(G.M, hudPlayer, G.yaw);
+    if (G.mapOpen) HUD.drawMap(G.M, hudPlayer || me, G.yaw);
+    // audio state + live vehicle telemetry
     const intensity = g ? clamp(g.st / 5 + (G.M.t - (me.lastHitT || -99) < 8 || G.M.t - me.lastAtkT < 8 ? 0.3 : 0), 0, 1) : 0.2;
     AUD.musicUpdate(intensity);
     const pd = G.M.plane && !G.M.plane.gone ? R.camera.position.distanceTo(_v.set(G.M.plane.x, G.M.plane.y, G.M.plane.z)) : 1e9;
-    AUD.updateLoops(dt, { fall: me.st === "fall", chute: me.st === "chute", speed: Math.hypot(me.vx, me.vy, me.vz), alt: me.y, gas: inGas ? 1 : camInGas ? 0.6 : (g ? clamp(1 - Math.abs(Math.hypot(me.x - g.cx, me.z - g.cz) - g.r) / 30, 0, 0.5) : 0), plane: me.st === "plane" ? 1 : clamp(1 - pd / 700, 0, 1), calm: me.st === "ground" && G.M.t - (me.lastHitT || -99) > 15, menu: false, low: me.st === "down" ? 1 : (me.st === "ground" || me.st === "pit" || me.st === "veh") && me.hp < 35 && !me.god ? clamp((35 - me.hp) / 30, 0.25, 1) : 0 });
+    const v = me.st === "veh" && me.veh ? me.veh : null;
+    const vehSpeed = v ? Math.hypot(v.speed, v.latV || 0) : 0;
+    const vehBoost = !!(v && me.inp && me.inp.sprint && v.speed > 5);
+    const vehSkid = v && (Math.abs(v.latV || 0) > 2.5 || (me.inp && me.inp.handbrake && Math.abs(v.speed) > 6));
+    const low = me.st === "down" ? 1 : (me.st === "ground" || me.st === "pit" || me.st === "veh") && me.hp < 35 && !me.god ? clamp((35 - me.hp) / 30, 0.25, 1) : 0;
+    AUD.updateLoops(dt, {
+      fall: me.st === "fall", chute: me.st === "chute",
+      speed: Math.hypot(me.vx, me.vy, me.vz), alt: me.y,
+      gas: inGas ? 1 : camInGas ? 0.6 : (g ? clamp(1 - Math.abs(Math.hypot(me.x - g.cx, me.z - g.cz) - g.r) / 30, 0, 0.5) : 0),
+      plane: me.st === "plane" ? 1 : clamp(1 - pd / 700, 0, 1),
+      calm: me.st === "ground" && G.M.t - (me.lastHitT || -99) > 15, menu: false,
+      low, vehSpeed, vehBoost, vehSkid
+    });
     updateFX(dt, R.camera, G.M);
     updateSun(R.camera.position.x, R.camera.position.z);
     trackFps(dt);
@@ -854,7 +1321,7 @@ function loop(now) {
     // title: demo plane circles the island
     const a = t * 0.05; G.demoPlane.visible = true; G.demoPlane.position.set(Math.cos(a) * 600, 300, Math.sin(a) * 600); G.demoPlane.rotation.y = -a; updatePlaneMesh(G.demoPlane, dt, { ramp: 0, bank: 0.2 });
     updateFX(dt, R.camera, null); updateSun(R.camera.position.x * 0.2, R.camera.position.z * 0.2);
-    AUD.updateLoops(dt, { menu: true, gas: 0, plane: 0, speed: 0, alt: 0 });
+    AUD.updateLoops(dt, { menu: true, gas: 0, plane: 0, speed: 0, alt: 0, low: 0, vehSpeed: 0, vehBoost: false, vehSkid: false });
   }
   updateWorld(dt, R.camera);
   renderFrame();
@@ -873,9 +1340,9 @@ window.LZ = {
   state() {
     const M = G.M, me = G.me;
     return { mode: G.mode, quality: R.quality, squads: !!(M && M.squads), weaponsLoaded: Object.keys(A.guns).length, t: M ? +M.t.toFixed(2) : 0, alive: M ? M.alive : 0, over: M ? M.over : false, winner: M && M.winner ? M.winner.name : null, results: !!G.resultsShown,
-      me: me ? { st: me.st, x: +me.x.toFixed(1), y: +me.y.toFixed(1), z: +me.z.toFixed(1), hp: +me.hp.toFixed(1), armor: Sim.armor(me), cash: me.cash, mask: +me.mask.toFixed(1), selfRev: !!me.selfRev, uavT: +me.uavT.toFixed(1), airstrikes: me.airstrikes, slideT: +me.slideT.toFixed(2), veh: me.veh ? { id: me.veh.id, kind: me.veh.kind, spd: +me.veh.speed.toFixed(1), hp: me.veh.hp } : null, contract: me.contract ? { kind: me.contract.kind, t: +me.contract.t.toFixed(1) } : null, kills: me.kills, dmg: Math.round(me.dmg), place: me.place, slot: me.inv.slot, w: me.inv.w.map((w) => w && { id: w.id, r: w.r, mag: w.mag }), ammo: { ...me.inv.ammo }, act: me.act && me.act.k, adsT: me.adsT, inGas: !!me.inGas, plates: me.inv.plate } : null,
+      me: me ? { st: me.st, x: +me.x.toFixed(1), y: +me.y.toFixed(1), z: +me.z.toFixed(1), hp: +me.hp.toFixed(1), armor: Sim.armor(me), cash: me.cash, mask: +me.mask.toFixed(1), selfRev: !!me.selfRev, perk: me.perk || null, tacT: +(me.tacT || 0).toFixed(2), stimT: +(me.stimT || 0).toFixed(2), stim: me.inv.stim || 0, uavT: +me.uavT.toFixed(1), airstrikes: me.airstrikes, slideT: +me.slideT.toFixed(2), veh: me.veh ? { id: me.veh.id, kind: me.veh.kind, spd: +me.veh.speed.toFixed(1), hp: me.veh.hp } : null, contract: me.contract ? { kind: me.contract.kind, t: +me.contract.t.toFixed(1) } : null, kills: me.kills, dmg: Math.round(me.dmg), place: me.place, slot: me.inv.slot, w: me.inv.w.map((w) => w && { id: w.id, r: w.r, mag: w.mag }), ammo: { ...me.inv.ammo }, act: me.act && me.act.k, adsT: me.adsT, inGas: !!me.inGas, plates: me.inv.plate } : null,
       pit: M && M.pit ? { active: M.pit.active, countdown: +M.pit.countdown.toFixed(2), t: +M.pit.t.toFixed(1), ot: M.pit.ot, wid: M.pit.wid } : null,
-      vehicles: M ? M.vehicles.length : 0, buyStations: W && W.buyStations ? W.buyStations.length : 0, contracts: M ? M.contracts.length : 0, drops: M ? M.drops.length : 0, strikes: M ? M.strikes.length : 0,
+      vehicles: M ? M.vehicles.length : 0, buyStations: W && W.buyStations ? W.buyStations.length : 0, ziplines: W && W.ziplines ? W.ziplines.length : 0, contracts: M ? M.contracts.length : 0, drops: M ? M.drops.length : 0, strikes: M ? M.strikes.length : 0,
       gas: M && M.gas ? { st: M.gas.st, ph: M.gas.ph, r: Math.round(M.gas.r), t: +M.gas.t.toFixed(1) } : null, bots: M ? M.players.filter((p) => p.bot).map((p) => ({ n: p.name, st: p.st, m: p.ai && p.ai.mode, k: p.kills, hp: Math.round(p.hp), ally: me ? Sim.isAlly(me, p) : false })) : [] };
   },
   play(o = {}) { initAudioSafe(); newMatch(o); deploy(); return this.state(); },
@@ -884,13 +1351,13 @@ window.LZ = {
   lobby() { startLobby(); },
   title() { toTitle(); },
   advance(sec, fast = true) { if (!G.M) return; simSteps(sec, fast); return this.state(); },
-  step(n = 1) { if (!G.M) return; for (let i = 0; i < n; i++) { humanInput(DT); updateBots(G.M, DT); Sim.step(G.M, DT); } handleEvents(false); return this.state(); },
+  step(n = 1) { if (!G.M) return; for (let i = 0; i < n; i++) { humanInput(DT); stepSimTick(); } handleEvents(false); return this.state(); },
   jump() { if (G.me) G.me.inp.jump = true; },
   teleport(x, z, y) { const me = G.me; if (!me) return; me.x = x; me.z = z; me.y = y != null ? y : groundAt(W, x, z, terrainH(W, x, z) + 1.2); me.st = "ground"; me.onGround = true; me.vx = me.vy = me.vz = 0; },
   look(yaw, pitch) { G.yaw = yaw; G.pitch = pitch; },
   input(o) { G.testInput = o; },
   give(wid, r = 2) { const me = G.me; const s = me.inv.w[0] ? (me.inv.w[1] ? me.inv.slot % 2 : 1) : 0; me.inv.w[s] = { id: wid, r, mag: WEAPONS[wid].mag }; me.inv.slot = s; me.inv.ammo[WEAPONS[wid].ammo] = AMMO[WEAPONS[wid].ammo].max; return s; },
-  kit() { const me = G.me; me.pl = [50, 50, 50]; Object.assign(me.inv, { plate: 5, bandage: 6, medkit: 3, frag: 3, smoke: 2 }); },
+  kit() { const me = G.me; me.pl = [50, 50, 50]; Object.assign(me.inv, { plate: 5, bandage: 6, medkit: 3, frag: 3, smoke: 2, stim: 2 }); },
   cash(n = 5000) { if (G.me) G.me.cash = n; return G.me && G.me.cash; },
   buy(id) { if (!G.M || !G.me) return null; const r = Sim.buyItem(G.M, G.me, id); handleEvents(false); return r; },
   openBuy(on = true) { if (on) openBuyMenu(); else closeBuyMenu(); },
@@ -899,14 +1366,14 @@ window.LZ = {
   strike(x, z) { if (!G.M || !G.me) return false; G.me.airstrikes = Math.max(1, G.me.airstrikes); const tx = x != null ? x : (G.aimHit ? G.aimHit.x : G.me.x); const tz = z != null ? z : (G.aimHit ? G.aimHit.z : G.me.z - 25); const ok = Sim.triggerAirstrike(G.M, G.me, tx, groundAt(W, tx, tz, 999), tz); handleEvents(false); return ok; },
   god(on = true) { if (G.me) G.me.god = on; },
   gasStage(n) { Sim.forceGasStage(G.M, n); handleEvents(false); return this.state().gas; },
-  spawnBots(n = 2, dist = 25) { const M = G.M, me = G.me; const out = []; for (let i = 0; i < n; i++) { const a = i / n * 6.28, x = me.x + Math.cos(a) * dist, z = me.z + Math.sin(a) * dist; const p = Sim.addPlayer(M, CALLSIGNS[(i + 5) % CALLSIGNS.length], { bot: true, st: "ground", x, z, y: groundAt(W, x, z, 999) }); p.onGround = true; p.inv.w[0] = { id: "falcon", r: 1, mag: 30 }; p.inv.ammo.heavy = 120; p.ai = { poi: POIS[0], tx: x, tz: z, jumpS: 0, mode: "rotate", think: 0, goal: null, enemy: null, seenT: -99, react: 0, aimY: 0, aimP: 0, errY: 0, errP: 0, trackT: 0, burst: 0, burstCd: 0, strafe: 1, strafeT: 0, crouchT: 0, stuckT: 0, lastX: x, lastZ: z, detT: 0, detA: 0, wanderT: 0, coverT: 0, grenT: 99, rng: mulberry32(i * 7 + 3), stuckN: 0, diff: { aimErr: 2.6, react: 0.55, spot: 95, burst: 5, track: 0.8, heal: 0.45, acc: 0.8 }, heardT: -99, semi: false, lookY: 0 }; G.av.set(p.id, new Avatar(rivalStyle(p.id * 13 + i))); out.push(p.name); } return out; },
+  spawnBots(n = 2, dist = 25) { const M = G.M, me = G.me; const out = []; for (let i = 0; i < n; i++) { const a = i / n * 6.28, x = me.x + Math.cos(a) * dist, z = me.z + Math.sin(a) * dist; const p = Sim.addPlayer(M, CALLSIGNS[(i + 5) % CALLSIGNS.length], { bot: true, st: "ground", x, z, y: groundAt(W, x, z, 999) }); p.onGround = true; p.inv.w[0] = { id: "falcon", r: 1, mag: 30 }; p.inv.ammo.heavy = 120; p.ai = { poi: POIS[0], tx: x, tz: z, jumpS: 0, mode: "rotate", think: 0, goal: null, enemy: null, seenT: -99, react: 0, aimY: 0, aimP: 0, errY: 0, errP: 0, trackT: 0, burst: 0, burstCd: 0, strafe: 1, strafeT: 0, crouchT: 0, stuckT: 0, lastX: x, lastZ: z, detT: 0, detA: 0, wanderT: 0, coverT: 0, grenT: 99, rng: mulberry32(i * 7 + 3), stuckN: 0, diff: { ...DIFFICULTY.normal }, heardT: -99, semi: false, lookY: 0 }; G.av.set(p.id, new Avatar(rivalStyle(p.id * 13 + i))); out.push(p.name); } return out; },
   cam(mode) { G.camMode = mode; },
   quality(q) { setQuality(q); },
   watch(name) { G.watch = name ? G.M.players.find((p) => p.name === name) : null; return !!G.watch; },
   toCenter() { const P = G.M.plane; const s = -(P.ax * P.dx + P.az * P.dz) - P.s; if (s > 0) simSteps(s / P.speed, true); return P.s; },
   preset(p) { applyPreset(p); },
   pause(on) { setPause(on); },
-  map(on) { G.mapOpen = on; show("mapov", on); },
+  map(on) { toggleMap(on); },
   free(x, y, z, yaw, pitch) { G.freeCam = x == null ? null : { x, y, z, yaw, pitch }; },
   speed(k) { G.timeScale = k; },
   results() { showResults(false); },

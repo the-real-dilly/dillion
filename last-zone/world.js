@@ -31,7 +31,7 @@ const BLOBS = [[0, 0, 640], [-480, 160, 380], [-330, -440, 360], [120, -520, 330
 export function buildWorld() {
   const W = {
     H: new Float32Array(N * N), S: new Uint8Array(N * N), boxes: [], grid: new Map(), buildings: [], roads: [], trees: [], palms: [], rocks: [],
-    loot: [], crates: [], props: [], fields: [], lights: [], fences: [], special: {}, stamp: 1, boxStamp: null
+    loot: [], crates: [], props: [], fields: [], lights: [], fences: [], ziplines: [], special: {}, stamp: 1, boxStamp: null
   };
   const nz = makeNoise(MAP_SEED), r = mulberry32(MAP_SEED ^ 0x9e3779b9);
   // ---- 1. raw height ----
@@ -461,7 +461,7 @@ function buildLosPepinos(B, W, r) {
   // railings
   for (const sx of [-7, 7]) { addBox(W, px + sx - 0.08, px + sx + 0.08, py, py + 1.0, pz0 + 6, 680, SURF.WOOD, -1, { rail: true }); }
   W.special.ferris = { x: px + 8, z: 712, y: py, r: 18 };
-  addBox(W, px + 8 - 2, px + 8 + 2, py, py + 20, 710, 714, SURF.METAL, -1);
+  addBox(W, px + 8 - 2, px + 8 + 2, py, py + 20, 710, 714, SURF.METAL, -1, { prop: true });
   B.house(px - 13, 700, 8, 8, { y: py + 0.12, h: 3.2, s: SURF.WOOD, style: "wood", roof: "flat", tier: 3, poi: "lp", type: "kiosk", doors: [{ side: "e", u: 0.5, w: 1.6 }], col: 0xc8a477 });
   B.crate(px - 15, 726, 3, py); B.crate(px + 18, 690, 3, py);
   // hillside sign: letters on the slope north of town, facing south
@@ -494,7 +494,7 @@ function buildAirfield(B, W, r) {
   B.house(-430, -40, 14, 10, { h: 3.4, doors: [{ side: "w", u: 0.5, w: 1.4 }, { side: "e", u: 0.3, w: 1.4 }], tier: 2, poi: "airfield", type: "office", style: "concrete", col: 0xb5b0a2 });
   B.house(-430, -80, 12, 10, { h: 3.4, doors: [{ side: "w", u: 0.5, w: 1.4 }], tier: 2, poi: "airfield", type: "office", style: "concrete", col: 0xa8a597 });
   // fuel tanks
-  for (let k = 0; k < 3; k++) { const x = -405 + k * 9, z = -130; W.props.push({ kind: "tank", x, y: terrainH(W, x, z), z, rot: 0 }); addBox(W, x - 3, x + 3, terrainH(W, x, z), terrainH(W, x, z) + 6, z - 3, z + 3, SURF.METAL, -1); }
+  for (let k = 0; k < 3; k++) { const x = -405 + k * 9, z = -130; W.props.push({ kind: "tank", x, y: terrainH(W, x, z), z, rot: 0 }); addBox(W, x - 3, x + 3, terrainH(W, x, z), terrainH(W, x, z) + 6, z - 3, z + 3, SURF.METAL, -1, { prop: true }); }
   W.special.parkedPlane = { x: -490, z: -120, rot: 0.2 };
   // fuselage collision: a chain of 5 m boxes along the plane's rotated long axis (collision only, the
   // plane mesh from actors.js is the visual; flagged prop so render.js does not draw a container here)
@@ -518,7 +518,7 @@ function buildPort(B, W, r) {
       const y = 3 + k * 2.6, rot = (i + j) % 3 === 0;
       const w = rot ? 2.5 : 12.2, d = rot ? 12.2 : 2.5;
       W.special.containers.push({ x, y, z, w, d, col: r.pick(cols) });
-      addBox(W, x - w / 2, x + w / 2, y, y + 2.6, z - d / 2, z + d / 2, SURF.METAL, -1);
+      addBox(W, x - w / 2, x + w / 2, y, y + 2.6, z - d / 2, z + d / 2, SURF.METAL, -1, { prop: true });
       if (k === 0 && r() < 0.35) W.loot.push({ x: x + (rot ? 2.2 : 0), y: 3, z: z + (rot ? 0 : 2.2), tier: 2, b: -1 });
     }
   }
@@ -526,9 +526,15 @@ function buildPort(B, W, r) {
   B.house(560, -170, 34, 22, { h: 8, s: SURF.METAL, style: "metal", roof: "flat", doors: [{ side: "s", u: 0.5, w: 8, h: 5.5 }, { side: "n", u: 0.25, w: 1.5 }], windows: false, part: false, loot: 5, tier: 2, poi: "port", type: "warehouse", col: 0x7b8578, furn: ["crates", "shelf", "crates"] });
   B.house(640, -170, 28, 20, { h: 8, s: SURF.METAL, style: "metal", roof: "flat", doors: [{ side: "s", u: 0.5, w: 7, h: 5.5 }, { side: "w", u: 0.5, w: 1.5 }], windows: false, part: false, loot: 4, tier: 2, poi: "port", type: "warehouse", col: 0x8a7b68, furn: ["crates", "shelf"] });
   B.house(520, -200, 10, 8, { h: 3.2, doors: [{ side: "e", u: 0.5, w: 1.3 }], tier: 2, poi: "port", type: "office", style: "concrete", col: 0xc0b8a8 });
-  // cranes (visual) along the quay
+  // cranes (visual + walkable top deck) along the quay
   W.special.cranes = [{ x: 695, z: -300 }, { x: 695, z: -230 }];
-  for (const c of W.special.cranes) { addBox(W, c.x - 6, c.x - 4.5, 3, 34, c.z - 6, c.z - 4.5, SURF.METAL, -1); addBox(W, c.x - 6, c.x - 4.5, 3, 34, c.z + 4.5, c.z + 6, SURF.METAL, -1); addBox(W, c.x + 4.5, c.x + 6, 3, 34, c.z - 6, c.z - 4.5, SURF.METAL, -1); addBox(W, c.x + 4.5, c.x + 6, 3, 34, c.z + 4.5, c.z + 6, SURF.METAL, -1); }
+  for (const c of W.special.cranes) {
+    addBox(W, c.x - 6, c.x - 4.5, 3, 34, c.z - 6, c.z - 4.5, SURF.METAL, -1, { prop: true });
+    addBox(W, c.x - 6, c.x - 4.5, 3, 34, c.z + 4.5, c.z + 6, SURF.METAL, -1, { prop: true });
+    addBox(W, c.x + 4.5, c.x + 6, 3, 34, c.z - 6, c.z - 4.5, SURF.METAL, -1, { prop: true });
+    addBox(W, c.x + 4.5, c.x + 6, 3, 34, c.z + 4.5, c.z + 6, SURF.METAL, -1, { prop: true });
+    addBox(W, c.x - 7, c.x + 7, 33, 35, c.z - 6, c.z + 6, SURF.METAL, -1, { prop: true });
+  }
   for (let k = 0; k < 3; k++) B.crate(r.range(520, 680), r.range(-350, -240), 2);
 }
 
@@ -544,7 +550,7 @@ function buildFarm(B, W, r) {
   B.house(P.x + 30, P.z + 18, 14, 18, { h: 6.5, s: SURF.WOOD, style: "barn", roof: "pitch", doors: [{ side: "w", u: 0.5, w: 4, h: 4.5 }], windows: false, part: false, loot: 3, tier: 1, poi: "farm", type: "barn", col: 0x6a3a26, furn: ["crates", "hay"] });
   B.house(P.x + 18, P.z - 36, 11, 9, { h: 3.2, roof: "pitch", doors: [{ side: "s", u: 0.4, w: 1.3 }, { side: "e", u: 0.5, w: 1.2 }], tier: 1, poi: "farm", type: "house", style: "plaster", col: 0xd8cdb4 });
   B.house(P.x - 50, P.z + 30, 9, 8, { h: 3.0, roof: "pitch", doors: [{ side: "n", u: 0.5, w: 1.3 }], tier: 1, poi: "farm", type: "house", style: "plaster", col: 0xcab89a });
-  for (let k = 0; k < 2; k++) { const x = P.x - 2 + k * 7, z = P.z - 30; const y = terrainH(W, x, z); W.props.push({ kind: "silo", x, y, z, rot: 0 }); addBox(W, x - 2.6, x + 2.6, y, y + 14, z - 2.6, z + 2.6, SURF.METAL, -1); }
+  for (let k = 0; k < 2; k++) { const x = P.x - 2 + k * 7, z = P.z - 30; const y = terrainH(W, x, z); W.props.push({ kind: "silo", x, y, z, rot: 0 }); addBox(W, x - 2.6, x + 2.6, y, y + 14, z - 2.6, z + 2.6, SURF.METAL, -1, { prop: true }); }
   for (let k = 0; k < 14; k++) { const x = P.x + r.range(-70, 70), z = P.z + r.range(-60, 60); if (W.buildings.some((b) => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const y = terrainH(W, x, z); W.props.push({ kind: "hay", x, y, z, rot: r() * 3 }); addBox(W, x - 0.8, x + 0.8, y, y + 1.4, z - 0.8, z + 0.8, SURF.WOOD, -1, { prop: true }); }
   B.crate(P.x - 20, P.z + 4, 1); B.crate(P.x + 40, P.z - 10, 1);
   for (let k = 0; k < 8; k++) { const x = P.x + r.range(-90, 90), z = P.z + r.range(-90, 90); W.loot.push({ x, y: terrainH(W, x, z), z, tier: 1, b: -1 }); }
@@ -555,7 +561,7 @@ function buildQuarry(B, W, r) {
   B.house(Q.x - 30, Q.z + 20, 12, 8, { h: 3.4, s: SURF.METAL, style: "metal", doors: [{ side: "n", u: 0.5, w: 1.4 }], tier: 2, poi: "quarry", type: "shed", col: 0x8c7d5c });
   B.house(Q.x + 26, Q.z - 18, 10, 8, { h: 3.4, s: SURF.METAL, style: "metal", doors: [{ side: "w", u: 0.5, w: 1.4 }], tier: 2, poi: "quarry", type: "shed", col: 0x7c8a8c });
   B.solid(Q.x + 8, Q.z + 30, 10, 16, 9, { tier: 2, poi: "quarry", style: "metal", type: "crusher", col: 0x9a8a4a, s: SURF.METAL });
-  for (let k = 0; k < 4; k++) { const x = Q.x + r.range(-40, 40), z = Q.z + r.range(-40, 40); const y = terrainH(W, x, z); W.props.push({ kind: "truck", x, y, z, rot: r() * 6 }); addBox(W, x - 2, x + 2, y, y + 3, z - 2, z + 2, SURF.METAL, -1); }
+  for (let k = 0; k < 4; k++) { const x = Q.x + r.range(-40, 40), z = Q.z + r.range(-40, 40); const y = terrainH(W, x, z); W.props.push({ kind: "truck", x, y, z, rot: r() * 6 }); addBox(W, x - 2, x + 2, y, y + 3, z - 2, z + 2, SURF.METAL, -1, { prop: true }); }
   for (let k = 0; k < 6; k++) { const x = Q.x + r.range(-45, 45), z = Q.z + r.range(-45, 45); W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 2, b: -1 }); }
   B.crate(Q.x, Q.z, 2); B.crate(Q.x - 18, Q.z - 22, 2);
 }
@@ -577,7 +583,7 @@ function buildCompound(B, W, r) {
   B.house(P.x + 2, P.z + 34, 10, 8, { h: 3.0, doors: [{ side: "n", u: 0.5, w: 1.4 }], tier: 4, poi: "compound", type: "store", style: "bunker", col: 0x84877a });
   // watchtowers (visual + small platform collider)
   W.special.watch = [];
-  for (const [dx, dz] of [[-R + 4, -R + 4], [R - 4, R - 4]]) { const x = P.x + dx, z = P.z + dz, ty = terrainH(W, x, z); W.special.watch.push({ x, z, y: ty }); addBox(W, x - 2, x + 2, ty + 7, ty + 7.3, z - 2, z + 2, SURF.WOOD, -1); for (const [a, b] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) addBox(W, x + a - 0.15, x + a + 0.15, ty, ty + 7, z + b - 0.15, z + b + 0.15, SURF.WOOD, -1); }
+  for (const [dx, dz] of [[-R + 4, -R + 4], [R - 4, R - 4]]) { const x = P.x + dx, z = P.z + dz, ty = terrainH(W, x, z); W.special.watch.push({ x, z, y: ty }); addBox(W, x - 2, x + 2, ty + 7, ty + 7.3, z - 2, z + 2, SURF.WOOD, -1); for (const [a, b] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) addBox(W, x + a - 0.15, x + a + 0.15, ty, ty + 7, z + b - 0.15, z + b + 0.15, SURF.WOOD, -1, { prop: true }); }
   for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28, x = P.x + Math.cos(a) * 46, z = P.z + Math.sin(a) * 46; B.crate(x, z, 4); }
   for (let k = 0; k < 10; k++) { const x = P.x + r.range(-55, 55), z = P.z + r.range(-55, 55); if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue; W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 4, b: -1 }); }
   // sandbag cover
@@ -680,18 +686,62 @@ function decorate(W) {
   }
 }
 
-function buildWarzoneFeatures(W) {
-  const clearSpot = (x, z, pad = 2.6) => {
-    for (let ring = 0; ring < 5; ring++) {
-      const n = ring === 0 ? 1 : 8;
-      for (let k = 0; k < n; k++) {
-        const a = k / n * Math.PI * 2, r = ring * 4.5, tx = x + Math.cos(a) * r, tz = z + Math.sin(a) * r;
-        if (terrainH(W, tx, tz) < 0.8) continue;
-        if (!W.buildings.some((b) => tx > b.x0 - pad && tx < b.x1 + pad && tz > b.z0 - pad && tz < b.z1 + pad)) return [tx, tz];
-      }
+export function clearSpot(W, x, z, rad = 2.6) {
+  const near = [];
+  for (let ring = 0; ring < 7; ring++) {
+    const n = ring === 0 ? 1 : 8 + ring * 4;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, r = ring * 4.5, tx = x + Math.cos(a) * r, tz = z + Math.sin(a) * r;
+      if (terrainH(W, tx, tz) < 0.8) continue;
+      if (W.buildings.some((b) => tx > b.x0 - rad && tx < b.x1 + rad && tz > b.z0 - rad && tz < b.z1 + rad)) continue;
+      boxesNear(W, tx, tz, rad, near);
+      if (near.some((b) => !b.noray && !b.ground && !b.floor && !b.deck && tx > b.x0 - rad && tx < b.x1 + rad && tz > b.z0 - rad && tz < b.z1 + rad)) continue;
+      if (W.ziplines && W.ziplines.some((zp) => Math.hypot(tx - zp.x0, tz - zp.z0) < rad + 1.5)) continue;
+      return [tx, tz];
     }
-    return [x, z];
-  };
+  }
+  return [x, z];
+}
+
+export function addZipline(W, x0, z0, topY, label, x1 = x0, z1 = z0) {
+  const th = terrainH(W, x0, z0);
+  const y0 = Math.max(th, groundAt(W, x0, z0, th + 1.5));
+  const z = { id: W.ziplines.length, x0, y0, z0, x1, y1: topY, z1, label: label || "Zipline" };
+  W.ziplines.push(z);
+  return z;
+}
+
+function buildWarzoneFeatures(W) {
+  // 10 tactical Zipline Ascenders across key vertical POIs
+  W.ziplines = [];
+  const lpTowers = W.buildings.filter((b) => b.poi === "lp" && b.type === "tower").sort((a, b) => (b.y + b.h) - (a.y + a.h));
+  const lpLabels = ["Relish Tower East", "Relish Tower West", "Midtown Plaza Tower", "Boulevard Tower", "Uptown North Tower"];
+  for (let i = 0; i < Math.min(5, lpTowers.length); i++) {
+    const b = lpTowers[i], south = i % 2 === 0;
+    const zx = south ? b.x0 + 5 : b.x1 - 5;
+    const z0 = south ? b.z1 + 2.8 : b.z0 - 2.8;
+    const z1 = south ? b.z1 - 2.4 : b.z0 + 2.4;
+    addZipline(W, zx, z0, b.y + b.h, lpLabels[i], zx, z1);
+  }
+  if (W.special.watch) {
+    const wLabels = ["Compound Watchtower NW", "Compound Watchtower SE"];
+    W.special.watch.forEach((w, i) => {
+      const off = w.x < 0 ? 4.5 : -4.5;
+      addZipline(W, w.x + off, w.z, w.y + 7.3, wLabels[i] || `Compound Watchtower ${i + 1}`, w.x, w.z);
+    });
+  }
+  const ctower = W.buildings.find((b) => b.type === "ctower");
+  if (ctower) {
+    const cx = (ctower.x0 + ctower.x1) / 2;
+    addZipline(W, cx, ctower.z0 - 3.0, ctower.y + ctower.h, "Brinewater Control Tower", cx, ctower.z0 + 2.5);
+  }
+  if (W.special.cranes) {
+    const cLabels = ["Port Caper Crane North", "Port Caper Crane South"];
+    W.special.cranes.forEach((c, i) => {
+      addZipline(W, c.x - 8.5, c.z - 3.5, 35, cLabels[i] || `Port Caper Crane ${i + 1}`, c.x - 4.0, c.z - 3.5);
+    });
+  }
+
   // 7 illuminated Buy Stations across major POIs
   const rawBuys = [
     [422, 412, "Los Pepinos"],
@@ -703,7 +753,7 @@ function buildWarzoneFeatures(W) {
     [-190, 355, "Mill Hollow"]
   ];
   W.buyStations = rawBuys.map(([rx, rz, poi], id) => {
-    const [x, z] = clearSpot(rx, rz, 1.8), y = groundAt(W, x, z, 999);
+    const [x, z] = clearSpot(W, rx, rz, 1.8), y = groundAt(W, x, z, 999);
     addBox(W, x - 0.7, x + 0.7, y, y + 1.5, z - 0.5, z + 0.5, SURF.METAL, -1, { prop: true, buy: true });
     return { id, x, y, z, poi };
   });
@@ -722,7 +772,7 @@ function buildWarzoneFeatures(W) {
     ["atv", -415, 515, -0.8]
   ];
   W.vehSpawns = rawVehs.map(([kind, rx, rz, yaw], id) => {
-    const [x, z] = clearSpot(rx, rz, 3.0), y = groundAt(W, x, z, 999);
+    const [x, z] = clearSpot(W, rx, rz, 3.0), y = groundAt(W, x, z, 999);
     return { id, kind, x, y, z, yaw };
   });
 
@@ -739,14 +789,14 @@ function buildWarzoneFeatures(W) {
     ["recon", -422, 534]
   ];
   W.contractSpawns = rawContracts.map(([kind, rx, rz], id) => {
-    const [x, z] = clearSpot(rx, rz, 1.8), y = groundAt(W, x, z, 999);
+    const [x, z] = clearSpot(W, rx, rz, 1.8), y = groundAt(W, x, z, 999);
     return { id, kind, x, y, z };
   });
 
   // THE PIT — 1v1 Second-Chance Gulag Arena (isolated fortified concrete courtyard)
   const px = -860, pz = -840, py = 24, hw = 17, hd = 12;
   W.pit = {
-    x: px, y: py, z: pz, hw, hd,
+    x: px, y: py, z: pz, hw, hd, w: hw * 2, d: hd * 2,
     spawnA: { x: px, y: py, z: pz + hd - 2.6, yaw: 0 },
     spawnB: { x: px, y: py, z: pz - hd + 2.6, yaw: Math.PI },
     walls: []
@@ -790,15 +840,21 @@ function dressWorld(W) {
   for (const c of W.special.cars || []) pts.push([c.x, c.z, 3.2]);
   for (const p of W.props) if (p.kind === "dumpster" || p.kind === "bench") pts.push([p.x, p.z, 2]);
   for (const line of W.poles) for (const [x, , z] of line) pts.push([x, z, 1.2]);
+  for (const zp of W.ziplines || []) { pts.push([zp.x0, zp.z0, 3.0]); pts.push([zp.x1, zp.z1, 3.0]); }
   const PH = new Map(), pk = (i, j) => ((i + 512) << 11) | (j + 512);
   const addPt = (x, z, rad) => { const k = pk(Math.floor(x / 16), Math.floor(z / 16)); let L = PH.get(k); if (!L) PH.set(k, (L = [])); L.push([x, z, rad]); };
   for (const [x, z, rad] of pts) addPt(x, z, rad);
   const nearPt = (x, z, m) => { for (let i = Math.floor((x - 10) / 16); i <= Math.floor((x + 10) / 16); i++) for (let j = Math.floor((z - 10) / 16); j <= Math.floor((z + 10) / 16); j++) { const L = PH.get(pk(i, j)); if (L) for (const [px, pz, rad] of L) if (Math.hypot(px - x, pz - z) < rad + m) return true; } return false; };
+  const nearZip = (x, z, m = 3.0) => (W.ziplines || []).some((zp) => Math.hypot(x - zp.x0, z - zp.z0) < m || Math.hypot(x - zp.x1, z - zp.z1) < m);
+  const boxNearZip = (x0, x1, z0, z1, m = 3.0) => (W.ziplines || []).some((zp) =>
+    Math.hypot(Math.max(x0 - zp.x0, 0, zp.x0 - x1), Math.max(z0 - zp.z0, 0, zp.z0 - z1)) < m ||
+    Math.hypot(Math.max(x0 - zp.x1, 0, zp.x1 - x1), Math.max(z0 - zp.z1, 0, zp.z1 - z1)) < m
+  );
   const boxHit = (x0, x1, z0, z1, m) => { const near = boxesNear(W, (x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + m + 1, []); return near.some((b) => !b.floor && x1 + m > b.x0 && x0 - m < b.x1 && z1 + m > b.z0 && z0 - m < b.z1); };
   const inBld = (x, z, m) => W.buildings.some((b) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m);
   const onRoad = (x, z, m) => { const q = roadQuery(W, x, z, 9 + m); if (q && q.d < 3.5 + m) return true; return W.roads.some((rd) => rd.city && segDist(x, z, rd.pts[0][0], rd.pts[0][2], rd.pts[1][0], rd.pts[1][2]) < rd.w / 2 + m); };
   // free footprint test for a new solid (axis-aligned half extents hx,hz)
-  const free = (x, z, hx, hz, m = 0.8) => !inBld(x, z, Math.max(hx, hz) + m) && !nearPt(x, z, Math.max(hx, hz)) && !boxHit(x - hx, x + hx, z - hz, z + hz, m) && !onRoad(x, z, Math.max(hx, hz) + 0.3) && terrainH(W, x, z) > 1.2;
+  const free = (x, z, hx, hz, m = 0.8) => !inBld(x, z, Math.max(hx, hz) + m) && !nearPt(x, z, Math.max(hx, hz)) && !boxNearZip(x - hx, x + hx, z - hz, z + hz, 3.0) && !boxHit(x - hx, x + hx, z - hz, z + hz, m) && !onRoad(x, z, Math.max(hx, hz) + 0.3) && terrainH(W, x, z) > 1.2;
   const solid = (x0, x1, y0, y1, z0, z1, s, extra) => { const bx = addBox(W, x0, x1, y0, y1, z0, z1, s, -1, Object.assign({ prop: true, dress: true }, extra)); addPt((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 0.6); return bx; };
   const slopeOK = (x, z, e, lim) => { const h = [terrainH(W, x - e, z), terrainH(W, x + e, z), terrainH(W, x, z - e), terrainH(W, x, z + e)]; return Math.max(...h) - Math.min(...h) < lim; };
 
@@ -816,8 +872,9 @@ function dressWorld(W) {
         if (d.ox) { x0 = d.x + d.ox * a; x1 = d.x + d.ox * c; z0 = d.z - hw; z1 = d.z + hw; } else { z0 = d.z + d.oz * a; z1 = d.z + d.oz * c; x0 = d.x - hw; x1 = d.x + hw; }
         list.push([Math.min(x0, x1), Math.max(x0, x1), G - 0.4, top, Math.min(z0, z1), Math.max(z0, z1)]);
       }
-      // skip if the flight would run into another building or a box (fence posts are visual only)
+      // skip if the flight would run into another building or a box (fence posts are visual only) or a zipline endpoint
       const L = list[list.length - 1]; if (W.buildings.some((o) => o !== b && L[1] > o.x0 - 0.3 && L[0] < o.x1 + 0.3 && L[5] > o.z0 - 0.3 && L[4] < o.z1 + 0.3)) continue;
+      if (list.some((s) => boxNearZip(s[0], s[1], s[4], s[5], 3.0))) continue;
       for (const s of list) addBox(W, s[0], s[1], s[2], s[3], s[4], s[5], b.style === "wood" || b.style === "barn" ? SURF.WOOD : SURF.CONCRETE, -1, { prop: true, dress: true, step: true });
       D.steps.push({ list, wood: b.style === "wood" || b.style === "barn", col: b.col });
     }
@@ -831,6 +888,7 @@ function dressWorld(W) {
     const y0 = b.y + Math.min(2.35, b.h - 0.8), dep = 0.5, hw = 0.42;
     let x0, x1, z0, z1;
     if (k === "n") { x0 = b.x0 + u - hw; x1 = b.x0 + u + hw; z1 = b.z0 - 0.13; z0 = z1 - dep; } else if (k === "s") { x0 = b.x0 + u - hw; x1 = b.x0 + u + hw; z0 = b.z1 + 0.13; z1 = z0 + dep; } else if (k === "w") { z0 = b.z0 + u - hw; z1 = b.z0 + u + hw; x1 = b.x0 - 0.13; x0 = x1 - dep; } else { z0 = b.z0 + u - hw; z1 = b.z0 + u + hw; x0 = b.x1 + 0.13; x1 = x0 + dep; }
+    if (boxNearZip(x0, x1, z0, z1, 3.0)) continue;
     addBox(W, x0, x1, y0, y0 + 0.6, z0, z1, SURF.METAL, -1, { prop: true, dress: true });
     D.ac.push({ x0, x1, y0, y1: y0 + 0.6, z0, z1, side: k });
   }
@@ -845,13 +903,13 @@ function dressWorld(W) {
     const { AX, SZ } = W.lpStreets;
     for (let k = 0; k < 90 && D.bins.length < 34; k++) {
       const vert = r() < 0.5, x = vert ? r.pick(AX) + r.pick([-6.4, 6.4]) : r.range(305, 585), z = vert ? r.range(305, 540) : r.pick(SZ) + r.pick([-6.4, 6.4]);
-      if (inBld(x, z, 0.8) || nearPt(x, z, 0.6)) continue;
+      if (inBld(x, z, 0.8) || nearPt(x, z, 0.6) || nearZip(x, z, 3.0)) continue;
       const y = groundAt(W, x, z, 999); solid(x - 0.3, x + 0.3, y, y + 0.95, z - 0.3, z + 0.3, SURF.METAL);
       D.bins.push({ x, y, z });
     }
     for (let k = 0; k < 40 && D.hydrants.length < 18; k++) {
       const vert = r() < 0.5, x = vert ? r.pick(AX) + r.pick([-6.6, 6.6]) : r.range(305, 585), z = vert ? r.range(305, 540) : r.pick(SZ) + r.pick([-6.6, 6.6]);
-      if (inBld(x, z, 0.6) || nearPt(x, z, 0.3)) continue;
+      if (inBld(x, z, 0.6) || nearPt(x, z, 0.3) || nearZip(x, z, 3.0)) continue;
       D.hydrants.push({ x, y: groundAt(W, x, z, 999), z }); addPt(x, z, 0.6);
     }
   }
@@ -860,7 +918,7 @@ function dressWorld(W) {
     if (b.type !== "house" || !["saltbrush", "caraway", "hollow", "farm"].includes(b.poi)) continue;
     const d = b.doors[0]; if (!d) continue;
     const sx = d.x + d.ox * 3.2 + d.oz * 1.7, sz = d.z + d.oz * 3.2 - d.ox * 1.7;
-    if (!inBld(sx, sz, 0.3)) D.mail.push({ x: sx, y: terrainH(W, sx, sz), z: sz, rot: Math.atan2(d.ox, d.oz), col: r.pick([0x2e4a6a, 0x7a2e22, 0x3a3a36, 0x5a6a3a]) });
+    if (!inBld(sx, sz, 0.3) && !nearZip(sx, sz, 3.0)) D.mail.push({ x: sx, y: terrainH(W, sx, sz), z: sz, rot: Math.atan2(d.ox, d.oz), col: r.pick([0x2e4a6a, 0x7a2e22, 0x3a3a36, 0x5a6a3a]) });
     // footpath
     let best = null;
     for (const rd of W.roads) { if (rd.city) continue; for (let i = 0; i < rd.pts.length; i += 2) { const p = rd.pts[i], dd = Math.hypot(p[0] - d.x, p[2] - d.z); if (dd < 70 && (!best || dd < best.d)) best = { d: dd, x: p[0], z: p[2] }; } }
@@ -881,7 +939,7 @@ function dressWorld(W) {
     for (const [i0, dir, far] of ends) {
       const i = clamp(i0 + dir * 4, 0, rd.pts.length - 1), a = rd.pts[i], b = rd.pts[clamp(i + dir, 0, rd.pts.length - 1)];
       const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, x = a[0] + nx * 5.6, z = a[2] + nz * 5.6;
-      const tgt = poiAt(far[0], far[2]); if (!tgt || inBld(x, z, 0.5) || terrainH(W, x, z) < 0.8) continue;
+      const tgt = poiAt(far[0], far[2]); if (!tgt || inBld(x, z, 0.5) || nearZip(x, z, 3.0) || terrainH(W, x, z) < 0.8) continue;
       let len = 0; for (let k = 1; k < rd.pts.length; k++) len += Math.hypot(rd.pts[k][0] - rd.pts[k - 1][0], rd.pts[k][2] - rd.pts[k - 1][2]);
       D.roadSigns.push({ x, y: terrainH(W, x, z), z, rot: Math.atan2(dx, dz) + (dir > 0 ? 0 : 0), name: tgt.name, km: (len / 1000).toFixed(1) });
     }

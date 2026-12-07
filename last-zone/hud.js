@@ -1,16 +1,138 @@
-// DILLION: LAST ZONE - DOM HUD, minimap, tactical map, Buy Station & Warzone widgets.
+// DILLION: LAST ZONE - DOM HUD, minimap, tactical map, Buy Station, progression & Warzone widgets.
 import * as THREE from "three";
+import * as DATA from "./data.js";
 import { WEAPONS, RARITY, AMMO, ITEMS, PLATE_HP, GAS_STAGES, GASMASK_DUR, BUY_ITEMS, VEHICLES, CONTRACTS } from "./data.js";
-import { HALF, POIS, terrainH, surfaceAt, SURF } from "./world.js";
+import { HALF, POIS, terrainH, surfaceAt, SURF, raycast } from "./world.js";
 import { curWeapon, currentSpread, bestInteract, armor, isAlly } from "./sim.js";
-import { fmtTime, clamp } from "./util.js";
+import { fmtTime, clamp, wrapA } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
-export const H = { pings: [], feed: [], subT: 0, bannerT: 0, toastT: 0, hitT: 0, dirs: [], nums: [] };
+
+const DEFAULT_PERKS = {
+  quickfix: { id: "quickfix", name: "Quick Fix", short: "QUICK FIX", col: "#4ade80", desc: "Faster HP regen & +25 HP on elimination" },
+  doubletime: { id: "doubletime", name: "Double Time", short: "DOUBLE TIME", col: "#38bdf8", desc: "2× Tac-Sprint stamina & faster crouch speed" },
+  ghost: { id: "ghost", name: "Ghost", short: "GHOST", col: "#a78bfa", desc: "Hidden from UAV sweeps while moving" },
+  highalert: { id: "highalert", name: "High Alert", short: "HIGH ALERT", col: "#fbbf24", desc: "Peripheral edge flash when aimed at by rivals" }
+};
+const getPerks = () => DATA.PERKS || DEFAULT_PERKS;
+
+const RANKS = [
+  [1, "Recruit"],
+  [3, "Operative"],
+  [6, "Contractor"],
+  [10, "Specialist"],
+  [15, "Mercenary"],
+  [20, "Enforcer"],
+  [27, "Vanguard"],
+  [35, "Apex Contractor"],
+  [45, "Zone Nine Legend"]
+];
+
+export const H = {
+  pings: [],
+  feed: [],
+  subT: 0,
+  bannerT: 0,
+  toastT: 0,
+  hitT: 0,
+  dirs: [],
+  nums: [],
+  highAlert: { left: 0, right: 0, back: 0 },
+  _lastSlotsHtml: "",
+  _lastFeedHtml: "",
+  _lastSquadHtml: "",
+  _lastAmmoHtml: "",
+  _lastPromptHtml: "",
+  _lastCompassHtml: "",
+  _lastDownHtml: "",
+  _lastAirHtml: "",
+  _lastInvHtml: "",
+  _lastPingHtml: "",
+  _lastPingCount: -1,
+  _lastInvT: 0,
+  _lastYaw: 0,
+  _lastM: null,
+  _lastMe: null
+};
 let mapBase = null;
+
+export function getRankInfo(xp = 0) {
+  const total = Math.max(0, Math.floor(Number(xp) || 0));
+  let level = 1;
+  let floor = 0;
+  let need = 500;
+  while (total >= floor + need && level < 100) {
+    floor += need;
+    level++;
+    need = 500 + (level - 1) * 150;
+  }
+  const curXp = total - floor;
+  const pct = clamp((curXp / need) * 100, 0, 100);
+  let title = RANKS[0][1];
+  for (const [minLvl, name] of RANKS) if (level >= minLvl) title = name;
+  return {
+    level,
+    lvl: level,
+    title,
+    rank: title,
+    xp: total,
+    curXp,
+    into: curXp,
+    nextXp: need,
+    need,
+    nextTotalXp: floor + need,
+    pct,
+    progress: pct,
+    label: `LVL ${level} · ${title.toUpperCase()}`
+  };
+}
+
+export function updateOperatorStats(stats = {}) {
+  const s = stats || {};
+  const r = getRankInfo(s.xp || 0);
+  const rankEl = $("opRank"); if (rankEl) rankEl.textContent = r.label;
+  const fillEl = $("opXpFill"); if (fillEl) fillEl.style.width = r.pct.toFixed(1) + "%";
+  const txtEl = $("opXpTxt"); if (txtEl) txtEl.textContent = `${r.curXp} / ${r.nextXp} XP`;
+  const wEl = $("opWins"); if (wEl) wEl.textContent = String(s.wins || 0);
+  const bEl = $("opBest"); if (bEl) bEl.textContent = s.best ? "#" + s.best : "—";
+  const kEl = $("opKills"); if (kEl) kEl.textContent = String(s.kills || 0);
+  const pEl = $("opPickles"); if (pEl) pEl.textContent = String(s.pickles || 0);
+}
+
+export function renderWeaponStats(el, wid) {
+  if (!el || !WEAPONS[wid]) return;
+  const w = WEAPONS[wid];
+  const dmgRaw = Math.round(w.dmg * (w.pellets || 1));
+  const dmgPct = clamp(Math.round((w.dmg * (w.pellets ? w.pellets * 0.65 : 1)) / 110 * 100), 12, 100);
+  const rpmPct = clamp(Math.round(w.rpm / 920 * 100), 8, 100);
+  const rngPct = clamp(Math.round(w.r1 / 250 * 100), 10, 100);
+  const ctlPct = clamp(Math.round(100 - (w.rec[0] * 11 + w.hip * 5)), 15, 96);
+  const rows = [
+    ["Damage", dmgPct, dmgRaw],
+    ["Fire Rate", rpmPct, w.rpm],
+    ["Range", rngPct, w.r1 + "m"],
+    ["Control", ctlPct, ctlPct]
+  ];
+  el.innerHTML = rows.map(([lbl, pct, val]) =>
+    `<div class="wstat-row"><span>${lbl}</span><div class="wstat-bar"><i style="width:${pct}%"></i></div><span class="wstat-val">${val}</span></div>`
+  ).join("") + `<div class="wstat-meta">${w.cls} · Mag ${w.mag} · ${AMMO[w.ammo]?.name || w.ammo}</div>`;
+}
 
 export function initHUD(W) {
   H.W = W;
+  H._lastSlotsHtml = "";
+  H._lastFeedHtml = "";
+  H._lastSquadHtml = "";
+  H._lastAmmoHtml = "";
+  H._lastPromptHtml = "";
+  H._lastCompassHtml = "";
+  H._lastDownHtml = "";
+  H._lastAirHtml = "";
+  H._lastInvHtml = "";
+  H._lastPingHtml = "";
+  H._lastPingCount = -1;
+  H._lastInvT = 0;
+
   // map base image
   const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d");
   const img = x.createImageData(S, S), d = img.data;
@@ -39,11 +161,37 @@ export function initHUD(W) {
   const strip = $("compassStrip"); let html = "";
   const dirs = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
   for (let k = -360; k <= 720; k += 15) { const a = ((k % 360) + 360) % 360; html += dirs[a] != null ? `<span class="${a % 90 === 0 ? "c" : ""}" style="left:${(k + 360) * 4}px">${dirs[a]}</span>` : `<i style="left:${(k + 360) * 4}px"></i>`; }
-  strip.innerHTML = html + `<div id="compassMarks"></div>`;
+  if (strip) strip.innerHTML = html + `<div id="compassMarks"></div>`;
+
+  // Initialize operator stats card from saved localStorage if present
+  try {
+    const saved = JSON.parse(localStorage.getItem("dillion:lastzone") || "null");
+    updateOperatorStats(saved || {});
+  } catch (e) { updateOperatorStats({}); }
+
+  // Initialize loadout weapon stat bars & reactive listeners cleanly
+  const primSel = $("ldPrimary"), secSel = $("ldSecondary");
+  const primStats = $("ldPrimStats"), secStats = $("ldSecStats");
+  if (primSel && primStats) {
+    if (!primStats.children.length) renderWeaponStats(primStats, primSel.value || "falcon");
+    primSel.addEventListener("change", () => renderWeaponStats(primStats, primSel.value));
+  }
+  if (secSel && secStats) {
+    if (!secStats.children.length) renderWeaponStats(secStats, secSel.value || "viper");
+    secSel.addEventListener("change", () => renderWeaponStats(secStats, secSel.value));
+  }
+  const clrBtn = $("bClearPings");
+  if (clrBtn) clrBtn.addEventListener("click", () => clearPings());
 }
 
 // world <-> map
 const toMap = (v, S) => (v + HALF) / (2 * HALF) * S;
+
+function pingStyle(p) {
+  if (p && p.kind === "danger") return { col: "#ff4d4f", tag: "!", cls: "danger" };
+  if (p && p.kind === "loot") return { col: p.col || "#38bdf8", tag: "◆", cls: "loot" };
+  return { col: "#ffd166", tag: "", cls: "gold" };
+}
 
 function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
   const inBounds = (px, pz) => px > -20 && pz > -20 && px < S + 20 && pz < S + 20;
@@ -57,6 +205,38 @@ function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
       x.fillStyle = "rgba(12,28,16,0.88)"; x.strokeStyle = "#4ade80"; x.lineWidth = 1.6;
       x.beginPath(); x.arc(px, pz, r, 0, Math.PI * 2); x.fill(); x.stroke();
       x.fillStyle = "#4ade80"; x.fillText("$", px, pz + 0.5);
+    }
+  }
+  // Ziplines (cyan triangles ▲)
+  const zips = (M.W && M.W.ziplines) || [];
+  for (const z of zips) {
+    const pts = [];
+    if (z.x0 != null && z.z0 != null) {
+      pts.push([z.x0, z.z0]);
+      if (z.x1 != null && z.z1 != null && Math.hypot(z.x1 - z.x0, z.z1 - z.z0) > 2) pts.push([z.x1, z.z1]);
+    } else if (z.x != null && z.z != null) {
+      pts.push([z.x, z.z]);
+      if (z.tx != null && z.tz != null && Math.hypot(z.tx - z.x, z.tz - z.z) > 2) pts.push([z.tx, z.tz]);
+    } else if (z.ax != null && z.az != null) {
+      pts.push([z.ax, z.az]);
+      if (z.bx != null && z.bz != null && Math.hypot(z.bx - z.ax, z.bz - z.az) > 2) pts.push([z.bx, z.bz]);
+    } else if (z.bot && z.top) {
+      pts.push([z.bot.x, z.bot.z], [z.top.x, z.top.z]);
+    }
+    if (!pts.length) continue;
+    if (pts.length === 2) {
+      const [p0x, p0z] = w2m(pts[0][0], pts[0][1]), [p1x, p1z] = w2m(pts[1][0], pts[1][1]);
+      if (inBounds(p0x, p0z) || inBounds(p1x, p1z)) {
+        x.save(); x.strokeStyle = "rgba(56,189,248,0.65)"; x.lineWidth = fullMap ? 1.8 : 1.2; x.setLineDash([4, 3]);
+        x.beginPath(); x.moveTo(p0x, p0z); x.lineTo(p1x, p1z); x.stroke(); x.restore();
+      }
+    }
+    const r = fullMap ? 6.5 : 5;
+    for (const [wx, wz] of pts) {
+      const [px, pz] = w2m(wx, wz); if (!inBounds(px, pz)) continue;
+      x.fillStyle = "#38bdf8"; x.strokeStyle = "#000"; x.lineWidth = 1.2;
+      x.beginPath(); x.moveTo(px, pz - r); x.lineTo(px + r * 0.88, pz + r * 0.75); x.lineTo(px - r * 0.88, pz + r * 0.75); x.closePath();
+      x.fill(); x.stroke();
     }
   }
   // Contracts (untaken)
@@ -126,11 +306,13 @@ function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
       if (fullMap) { x.fillStyle = "#7fd0ff"; x.font = "700 12px sans-serif"; x.textAlign = "center"; x.fillText(q.name, px, pz - 12); }
     }
   }
-  // Live UAV Sweep enemy blips
+  // Live UAV Sweep enemy blips (skip Ghost perk enemies moving faster than 1.0 m/s)
   if (me && me.uavT > 0) {
     const pulse = 0.65 + 0.35 * Math.sin(M.t * 8);
     for (const q of M.players) {
       if (q === me || isAlly(me, q) || q.st === "dead" || q.st === "plane" || q.target || q.pitBot) continue;
+      const spd = q.moveSpd != null ? q.moveSpd : Math.hypot(q.vx || 0, q.vz || 0);
+      if (q.perk === "ghost" && spd > 1.0) continue;
       const [px, pz] = w2m(q.x, q.z); if (!inBounds(px, pz)) continue;
       x.fillStyle = `rgba(255,59,59,${pulse})`; x.strokeStyle = "#fff"; x.lineWidth = 1;
       x.beginPath(); x.arc(px, pz, fullMap ? 6 : 4.5, 0, Math.PI * 2); x.fill(); x.stroke();
@@ -139,7 +321,8 @@ function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
 }
 
 export function drawMinimap(M, me, yaw) {
-  const c = $("miniC"), x = c.getContext("2d"), S = c.width;
+  const c = $("miniC"); if (!c) return;
+  const x = c.getContext("2d"), S = c.width;
   const inPit = !!(me && me.st === "pit" && M.W.pit);
   const zoom = inPit ? 24 : me && me.st === "veh" ? 3.5 : me && (me.st === "ground" || me.st === "down") ? 5.2 : 2.2;
   const span = 2 * HALF / zoom;
@@ -148,14 +331,27 @@ export function drawMinimap(M, me, yaw) {
   const w2m = (wx, wz) => [(wx - cx) / span * S + S / 2, (wz - cz) / span * S + S / 2];
   if (inPit) {
     const pit = M.W.pit, k = S / span;
-    const [ax, az] = w2m(pit.x - pit.w / 2, pit.z - pit.d / 2);
+    const pw = pit.w || pit.hw * 2, pd = pit.d || pit.hd * 2;
+    const [ax, az] = w2m(pit.x - pw / 2, pit.z - pd / 2);
     x.fillStyle = "#2d3126"; x.strokeStyle = "#ff7a45"; x.lineWidth = 2;
-    x.fillRect(ax, az, pit.w * k, pit.d * k); x.strokeRect(ax, az, pit.w * k, pit.d * k);
+    x.fillRect(ax, az, pw * k, pd * k); x.strokeRect(ax, az, pw * k, pd * k);
+    if (pit.walls) {
+      x.fillStyle = "#555c47";
+      for (const w of pit.walls) {
+        if (w.kind === "perim") continue;
+        const [wx, wz] = w2m(w.x0, w.z0);
+        x.fillRect(wx, wz, Math.max(2, (w.x1 - w.x0) * k), Math.max(2, (w.z1 - w.z0) * k));
+      }
+    }
     const [ox, oz] = w2m(pit.x, pit.z);
     x.strokeStyle = "#ffd166"; x.beginPath(); x.arc(ox, oz, 3.4 * k, 0, Math.PI * 2); x.stroke();
     if (M.pit) {
       const opp = M.players.find((q) => q.id === M.pit.botId && q.st === "pit");
-      if (opp) { const [ex, ez] = w2m(opp.x, opp.z); x.fillStyle = "#e5484d"; x.beginPath(); x.arc(ex, ez, 5, 0, Math.PI * 2); x.fill(); }
+      const oppVisible = opp && ((M.t - (opp.fireT ?? -99) < 0.9) || M.pit.ot);
+      if (oppVisible) {
+        const [ex, ez] = w2m(opp.x, opp.z);
+        x.fillStyle = "#e5484d"; x.beginPath(); x.arc(ex, ez, 5, 0, Math.PI * 2); x.fill();
+      }
     }
     const [mx, mz] = w2m(me.x, me.z);
     x.translate(mx, mz); x.rotate(-yaw); x.fillStyle = "#ffd166"; x.strokeStyle = "#000"; x.lineWidth = 1.5;
@@ -178,15 +374,29 @@ export function drawMinimap(M, me, yaw) {
   // plane path
   if (M.plane && !M.plane.gone) { const P = M.plane; const [ax, az] = w2m(P.ax, P.az), [bx, bz] = w2m(P.ax + P.dx * P.len, P.az + P.dz * P.len); x.setLineDash([6, 5]); x.strokeStyle = "rgba(255,209,102,.8)"; x.lineWidth = 2; x.beginPath(); x.moveTo(ax, az); x.lineTo(bx, bz); x.stroke(); x.setLineDash([]); const [px, pz] = w2m(P.x, P.z); x.fillStyle = "#ffd166"; x.beginPath(); x.arc(px, pz, 4, 0, 7); x.fill(); }
   // pings
-  for (const p of H.pings) { const [px, pz] = w2m(p.x, p.z); x.fillStyle = "#ffd166"; x.beginPath(); x.moveTo(px, pz); x.lineTo(px - 5, pz - 10); x.lineTo(px + 5, pz - 10); x.fill(); }
-  // recent gunfire (red dots, like a sound radar)
-  for (const s of M.sounds) { if (me && s.pid === me.id) continue; const age = M.t - s.t; if (age > 1.5) continue; const [px, pz] = w2m(s.x, s.z); if (px < 0 || pz < 0 || px > S || pz > S) continue; x.fillStyle = `rgba(229,72,77,${1 - age / 1.5})`; x.beginPath(); x.arc(px, pz, 4, 0, 7); x.fill(); }
+  for (const p of H.pings) {
+    const [px, pz] = w2m(p.x, p.z);
+    if (px < -12 || pz < -12 || px > S + 12 || pz > S + 12) continue;
+    const st = pingStyle(p);
+    x.fillStyle = st.col; x.strokeStyle = "#000"; x.lineWidth = 1.2;
+    x.beginPath(); x.moveTo(px, pz); x.lineTo(px - 5, pz - 10); x.lineTo(px + 5, pz - 10); x.closePath();
+    x.fill(); x.stroke();
+  }
+  // recent gunfire (red dots, like a sound radar; suppressed guns hidden beyond 24m)
+  for (const s of M.sounds) {
+    if (me && s.pid === me.id) continue;
+    if (me && (s.loud ?? 1) < 0.6 && Math.hypot(s.x - me.x, s.z - me.z) > 24) continue;
+    const age = M.t - s.t; if (age > 1.5) continue;
+    const [px, pz] = w2m(s.x, s.z); if (px < 0 || pz < 0 || px > S || pz > S) continue;
+    x.fillStyle = `rgba(229,72,77,${1 - age / 1.5})`; x.beginPath(); x.arc(px, pz, 4, 0, 7); x.fill();
+  }
   // player arrow
   if (me) { x.translate(S / 2, S / 2); x.rotate(-yaw); x.fillStyle = "#ffd166"; x.strokeStyle = "#000"; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(0, 4); x.lineTo(-6, 7); x.closePath(); x.fill(); x.stroke(); }
   x.restore();
   // north tick
   x.fillStyle = "#ff7a45"; x.font = "bold 18px sans-serif"; x.textAlign = "center"; x.fillText("N", S / 2, 18);
 }
+
 function drawZones(x, M, w2m, k, me) {
   const g = M.gas; if (!g) return;
   const [cx, cz] = w2m(g.cx, g.cz);
@@ -204,8 +414,10 @@ function drawZones(x, M, w2m, k, me) {
   }
   x.restore();
 }
+
 export function drawMap(M, me, yaw) {
-  const c = $("mapC"), x = c.getContext("2d"), S = c.width;
+  const c = $("mapC"); if (!c) return;
+  const x = c.getContext("2d"), S = c.width;
   x.drawImage(mapBase, 0, 0, S, S);
   const w2m = (wx, wz) => [toMap(wx, S), toMap(wz, S)];
   const k = S / (2 * HALF);
@@ -214,33 +426,118 @@ export function drawMap(M, me, yaw) {
   x.font = "600 15px 'Barlow Condensed', sans-serif"; x.textAlign = "center"; x.textBaseline = "alphabetic";
   for (const p of POIS) { const [px, pz] = w2m(p.x, p.z); x.fillStyle = "rgba(0,0,0,.55)"; const t = p.name.toUpperCase(); const w = x.measureText(t).width + 10; x.fillRect(px - w / 2, pz - 26, w, 18); x.fillStyle = p.tier >= 4 ? "#ffb52e" : p.tier >= 3 ? "#ff7a45" : "#e8e2d2"; x.fillText(t, px, pz - 12); }
   if (M.plane && !M.plane.gone) { const P = M.plane; const [ax, az] = w2m(P.ax, P.az), [bx, bz] = w2m(P.ax + P.dx * P.len, P.az + P.dz * P.len); x.setLineDash([10, 8]); x.strokeStyle = "rgba(255,209,102,.9)"; x.lineWidth = 3; x.beginPath(); x.moveTo(ax, az); x.lineTo(bx, bz); x.stroke(); x.setLineDash([]); const [px, pz] = w2m(P.x, P.z); x.fillStyle = "#ffd166"; x.beginPath(); x.arc(px, pz, 7, 0, 7); x.fill(); }
-  for (const p of H.pings) { const [px, pz] = w2m(p.x, p.z); x.fillStyle = "#ffd166"; x.beginPath(); x.moveTo(px, pz); x.lineTo(px - 8, pz - 16); x.lineTo(px + 8, pz - 16); x.fill(); }
+  for (const p of H.pings) {
+    const [px, pz] = w2m(p.x, p.z);
+    const st = pingStyle(p);
+    x.fillStyle = st.col; x.strokeStyle = "#000"; x.lineWidth = 1.6;
+    x.beginPath(); x.moveTo(px, pz); x.lineTo(px - 8, pz - 16); x.lineTo(px + 8, pz - 16); x.closePath();
+    x.fill(); x.stroke();
+    if (st.tag) {
+      x.fillStyle = st.col; x.font = "700 12px sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom";
+      x.fillText(st.tag, px, pz - 18);
+    }
+  }
   if (me && me.st !== "pit") { const [px, pz] = w2m(me.x, me.z); x.save(); x.translate(px, pz); x.rotate(-yaw); x.fillStyle = "#ffd166"; x.strokeStyle = "#000"; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -12); x.lineTo(8, 9); x.lineTo(0, 5); x.lineTo(-8, 9); x.closePath(); x.fill(); x.stroke(); x.restore(); }
   // scale bar
-  x.fillStyle = "#e8e2d2"; x.fillRect(20, S - 30, S * 250 / (2 * HALF), 3); x.font = "600 14px sans-serif"; x.textAlign = "left"; x.fillText("250 m", 20, S - 36);
+  x.fillStyle = "#e8e2d2"; x.fillRect(20, S - 30, S * 250 / (2 * HALF), 3); x.font = "600 14px sans-serif"; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillText("250 m", 20, S - 36);
 }
 export function mapToWorld(px, pz, rect) { return [(px - rect.left) / rect.width * 2 * HALF - HALF, (pz - rect.top) / rect.height * 2 * HALF - HALF]; }
 
+export function clearPings() {
+  H.pings = [];
+  H._lastPingCount = 0;
+  H._lastPingHtml = "";
+  const pl = $("pingLayer");
+  if (pl) pl.innerHTML = "";
+  if (H._lastM && $("mapov") && !$("mapov").classList.contains("hidden")) {
+    drawMap(H._lastM, H._lastMe, H._lastYaw);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 export function feed(html, cls = "") {
-  const f = $("feed"), d = document.createElement("div"); d.innerHTML = html; if (cls) d.className = cls; f.prepend(d);
+  const f = $("feed"); if (!f) return;
+  const d = document.createElement("div"); d.innerHTML = html; if (cls) d.className = cls; f.prepend(d);
   while (f.children.length > 6) f.lastChild.remove();
-  setTimeout(() => { d.style.transition = "opacity .5s"; d.style.opacity = "0"; setTimeout(() => d.remove(), 600); }, 7000);
+  H._lastFeedHtml = f.innerHTML;
+  setTimeout(() => { d.style.transition = "opacity .5s"; d.style.opacity = "0"; setTimeout(() => { d.remove(); if ($("feed")) H._lastFeedHtml = $("feed").innerHTML; }, 600); }, 7000);
 }
 export function banner(big, small = "", dur = 3) { $("bannerBig").textContent = big; $("bannerSmall").textContent = small; $("banner").style.opacity = 1; H.bannerT = dur; }
 export function subtitle(html, dur = 4) { if (H.noSubs) return; const s = $("sub"); s.innerHTML = html; s.style.opacity = 1; H.subT = dur; }
 export function toast(t, dur = 2.2) { const e = $("toast"); e.textContent = t; e.style.opacity = 1; H.toastT = dur; }
-export function hitmarker(kind) { const h = $("hitm"); h.className = kind === "kill" ? "kill" : kind === "head" ? "head" : ""; h.style.opacity = 1; h.style.transform = "translate(-50%,-50%) scale(" + (kind === "kill" ? 1.35 : 1) + ")"; H.hitT = kind === "kill" ? 0.4 : 0.22; }
-export function damageDir(ang) { const d = document.createElement("div"); d.style.transform = `rotate(${ang}rad)`; $("dmgdir").appendChild(d); setTimeout(() => { d.style.opacity = 0; }, 700); setTimeout(() => d.remove(), 1400); }
+export function hitmarker(kind) {
+  const h = $("hitm"); if (!h) return;
+  const cls = (kind === "armor" || kind === "break" || kind === "down" || kind === "head" || kind === "kill") ? kind : "";
+  h.className = "";
+  if (cls === "break") void h.offsetWidth; // replay shatter pulse
+  if (cls) h.className = cls;
+  h.style.opacity = 1;
+  const sc = (cls === "kill" || cls === "down") ? 1.35 : cls === "break" ? 1.25 : 1;
+  h.style.transform = `translate(-50%,-50%) scale(${sc})`;
+  H.hitT = cls === "kill" ? 0.42 : (cls === "break" || cls === "down") ? 0.34 : 0.22;
+}
+export function damageDir(ang, srcX = null, srcZ = null) {
+  const cont = $("dmgdir"); if (!cont) return;
+  const d = document.createElement("div");
+  const yawAtSpawn = H._lastYaw || 0;
+  d.style.transform = `rotate(${ang}rad)`;
+  cont.appendChild(d);
+  H.dirs.push({ el: d, ang, srcX, srcZ, yawAtSpawn, t: 0 });
+  while (H.dirs.length > 12) {
+    const old = H.dirs.shift();
+    if (old && old.el) old.el.remove();
+  }
+}
+export function highAlert(side) {
+  if (side !== "left" && side !== "right" && side !== "back") return;
+  H.highAlert[side] = 0.9;
+  const el = $(side === "left" ? "highAlertL" : side === "right" ? "highAlertR" : "highAlertB");
+  if (el) { el.classList.add("on"); el.style.opacity = 1; }
+}
 export function dmgNumber(x, y, z, dmg, cls) { if (H.nums.length > 24) { const o = H.nums.shift(); o.el.remove(); } const el = document.createElement("span"); el.textContent = Math.round(dmg); if (cls) el.className = cls; $("nums").appendChild(el); H.nums.push({ el, x, y, z, t: 0, dx: (Math.random() - 0.5) * 30 }); }
 
+const relAngle = (camYaw, ang) => wrapA(-(ang - Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw))));
+
 const _v = new THREE.Vector3();
+const _dir = new THREE.Vector3();
 export function updateHUD(dt, M, me, cam, view) {
+  H._lastM = M; H._lastMe = me;
+  const camYaw = view && view.yaw != null ? view.yaw : H._lastYaw;
+  H._lastYaw = camYaw;
+
   // timers
   if (H.subT > 0) { H.subT -= dt; if (H.subT <= 0) $("sub").style.opacity = 0; }
   if (H.bannerT > 0) { H.bannerT -= dt; if (H.bannerT <= 0) $("banner").style.opacity = 0; }
   if (H.toastT > 0) { H.toastT -= dt; if (H.toastT <= 0) $("toast").style.opacity = 0; }
   if (H.hitT > 0) { H.hitT -= dt; if (H.hitT <= 0) $("hitm").style.opacity = 0; }
+
+  // High Alert peripheral edge timers (0.9s flash)
+  for (const [side, id] of [["left", "highAlertL"], ["right", "highAlertR"], ["back", "highAlertB"]]) {
+    const el = $(id); if (!el) continue;
+    if (H.highAlert[side] > 0) {
+      H.highAlert[side] = Math.max(0, H.highAlert[side] - dt);
+      const k = clamp(H.highAlert[side] / 0.9, 0, 1);
+      el.style.opacity = k <= 0 ? 0 : (k < 0.35 ? k / 0.35 : 0.72 + 0.28 * Math.sin(H.highAlert[side] * 18));
+      if (H.highAlert[side] <= 0) { el.classList.remove("on"); el.style.opacity = 0; }
+    }
+  }
+
+  // Dynamic directional damage arcs relative to current player yaw (removed after 1.4s)
+  for (let i = H.dirs.length - 1; i >= 0; i--) {
+    const d = H.dirs[i];
+    d.t += dt;
+    if (d.t >= 1.4) { d.el.remove(); H.dirs.splice(i, 1); continue; }
+    let rot = d.ang;
+    if (d.srcX != null && d.srcZ != null && me) {
+      const ang = Math.atan2(d.srcX - me.x, d.srcZ - me.z);
+      rot = relAngle(camYaw, ang);
+    } else {
+      rot = wrapA(d.ang + (camYaw - d.yawAtSpawn));
+    }
+    d.el.style.transform = `rotate(${rot}rad)`;
+    d.el.style.opacity = d.t > 0.7 ? clamp(1 - (d.t - 0.7) / 0.7, 0, 1) : 1;
+  }
+
   // damage numbers
   const W = window.innerWidth, Hh = window.innerHeight;
   for (let i = H.nums.length - 1; i >= 0; i--) {
@@ -248,10 +545,43 @@ export function updateHUD(dt, M, me, cam, view) {
     _v.set(n.x, n.y + n.t * 0.8, n.z).project(cam); if (_v.z > 1) { n.el.style.display = "none"; continue; }
     n.el.style.display = ""; n.el.style.left = ((_v.x * 0.5 + 0.5) * W + n.dx * n.t) + "px"; n.el.style.top = ((-_v.y * 0.5 + 0.5) * Hh) + "px"; n.el.style.opacity = 1 - Math.max(0, n.t - 0.5) / 0.4;
   }
-  // pings in world
-  const pl = $("pingLayer"); let ph = "";
-  for (const p of H.pings) { _v.set(p.x, p.y + 2, p.z).project(cam); if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue; const d = me ? Math.round(Math.hypot(p.x - me.x, p.z - me.z)) : 0; ph += `<span style="left:${(_v.x * 0.5 + 0.5) * W}px;top:${(-_v.y * 0.5 + 0.5) * Hh}px">${d} m</span>`; }
-  pl.innerHTML = ph;
+
+  // Pings: auto-expire after 22s, cap max 3, color-coded 3D tags
+  for (let i = H.pings.length - 1; i >= 0; i--) {
+    const p = H.pings[i];
+    p._age = (p._age || 0) + dt;
+    if (p._age >= 22) H.pings.splice(i, 1);
+  }
+  while (H.pings.length > 3) H.pings.shift();
+  const pl = $("pingLayer");
+  if (pl) {
+    if (H.pings.length === 0) {
+      if (H._lastPingCount !== 0) {
+        pl.innerHTML = "";
+        H._lastPingHtml = "";
+        H._lastPingCount = 0;
+      }
+    } else {
+      let ph = "";
+      for (const p of H.pings) {
+        _v.set(p.x, (p.y != null ? p.y : 0) + 2, p.z).project(cam);
+        if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
+        const d = me ? Math.round(Math.hypot(p.x - me.x, p.z - me.z)) : 0;
+        const st = pingStyle(p);
+        ph += `<span class="ping-${st.cls}" style="left:${Math.round((_v.x * 0.5 + 0.5) * W)}px;top:${Math.round((-_v.y * 0.5 + 0.5) * Hh)}px;color:${st.col}">${st.tag ? st.tag + " " : ""}${d} m</span>`;
+      }
+      if (ph !== H._lastPingHtml || H.pings.length !== H._lastPingCount) {
+        pl.innerHTML = ph;
+        H._lastPingHtml = ph;
+        H._lastPingCount = H.pings.length;
+      }
+    }
+  }
+
+  // Keep cached feed string synced without forcing DOM churn
+  const feedEl = $("feed");
+  if (feedEl && feedEl.children.length === 0 && H._lastFeedHtml !== "") H._lastFeedHtml = "";
+
   if (!M) return;
   $("hAlive").textContent = M.alive; $("hKills").textContent = me ? me.kills : 0;
   // gas box
@@ -308,18 +638,19 @@ export function updateHUD(dt, M, me, cam, view) {
     $("cBar").style.width = pct + "%";
   } else ch.classList.add("hidden");
 
-  // Trios squad HUD
+  // Trios squad HUD (cached DOM string)
   const sq = $("squadHud");
   if (M.squads) {
     const mates = M.players.filter((q) => isAlly(me, q));
     sq.classList.toggle("hidden", !mates.length);
-    sq.innerHTML = mates.map((m) => {
+    const sqHtml = mates.map((m) => {
       const cls = m.st === "dead" ? "dead" : m.st === "down" ? "down" : "";
       const tag = m.st === "dead" ? "KIA · BUY BACK" : m.st === "down" ? `DOWN ${Math.ceil(m.downHp)}%` : m.st === "chute" || m.st === "fall" ? "DROPPING" : `${Math.round(Math.hypot(m.x - me.x, m.z - me.z))}m`;
-      const hpW = m.st === "dead" ? 0 : m.st === "down" ? clamp(m.downHp, 0, 100) : clamp(m.hp, 0, 100);
-      const plW = m.st === "dead" ? 0 : clamp(armor(m) / 150 * 100, 0, 100);
+      const hpW = m.st === "dead" ? 0 : m.st === "down" ? Math.round(clamp(m.downHp, 0, 100)) : Math.round(clamp(m.hp, 0, 100));
+      const plW = m.st === "dead" ? 0 : Math.round(clamp(armor(m) / 150 * 100, 0, 100));
       return `<div class="sqRow ${cls}"><div class="sqTop"><span>${m.name}</span><span style="color:${m.st === "down" ? "#ff6b6b" : "#7fd0ff"}">${tag}</span></div><div class="sqBars"><i class="sHp"><b style="width:${hpW}%"></b></i><i class="sPl"><b style="width:${plW}%"></b></i></div></div>`;
     }).join("");
+    if (sqHtml !== H._lastSquadHtml) { sq.innerHTML = sqHtml; H._lastSquadHtml = sqHtml; }
   } else sq.classList.add("hidden");
 
   // Vehicle HUD
@@ -339,9 +670,10 @@ export function updateHUD(dt, M, me, cam, view) {
   if (me.st === "down") {
     dh.classList.remove("hidden");
     $("dBar").style.width = clamp(me.downHp, 0, 100) + "%";
-    $("dHint").innerHTML = me.selfRev
+    const dHtml = me.selfRev
       ? (me.revT > 0.05 ? `Self-reviving… <b>${Math.round(me.revT / 3.2 * 100)}%</b>` : `<kbd>Hold E</kbd> Use Self-Revive Kit`)
       : `Bleed-out · Crawl to a squadmate to be revived`;
+    if (dHtml !== H._lastDownHtml) { $("dHint").innerHTML = dHtml; H._lastDownHtml = dHtml; }
   } else dh.classList.add("hidden");
 
   // THE PIT 1v1 HUD
@@ -368,12 +700,62 @@ export function updateHUD(dt, M, me, cam, view) {
   const pls = document.querySelectorAll("#vitals .plates b"); pls.forEach((b, i) => { b.style.width = (me.pl[i] / PLATE_HP * 100) + "%"; });
   const hpb = document.querySelector("#vitals .hp b"), hpe = document.querySelector("#vitals .hp em"); hpb.style.width = Math.max(0, me.hp) + "%"; hpe.style.width = Math.max(0, me.hp) + "%"; $("hpN").textContent = Math.max(0, Math.ceil(me.hp));
   const inv = me.inv; $("iPlate").textContent = inv.plate; $("iBand").textContent = inv.bandage; $("iMed").textContent = inv.medkit; $("iFrag").textContent = inv.frag; $("iSmoke").textContent = inv.smoke;
-  // weapon
+  const kStim = $("kStim"); if (kStim) kStim.textContent = inv.stim || 0;
+
+  // Tac-Sprint stamina bar & active Perk badge
+  const tb = $("tacBar");
+  if (tb) {
+    let frac = 1;
+    if (me.tacStam != null) frac = me.tacMax ? me.tacStam / me.tacMax : (me.tacStam > 1 ? me.tacStam / 100 : me.tacStam);
+    else if (me.tac != null) frac = me.tacMax ? me.tac / me.tacMax : (me.tac > 1 ? me.tac / 100 : me.tac);
+    else if (me.tacT != null) frac = clamp(me.tacT / (me.perk === "doubletime" ? 6 : 3), 0, 1);
+    else if (me.stamina != null) frac = me.stamina > 1 ? me.stamina / 100 : me.stamina;
+    frac = clamp(frac, 0, 1);
+    tb.style.width = (frac * 100).toFixed(1) + "%";
+    const tacActive = !!(me.tacActive || me.tacSprinting || (me.sprint && frac < 0.99 && me.moveSpd > 7.5));
+    tb.classList.toggle("active", tacActive);
+    tb.classList.toggle("low", !tacActive && frac < 0.25);
+  }
+  const pb = $("perkBadge");
+  if (pb) {
+    if (me.perk) {
+      const pk = getPerks()[me.perk];
+      pb.textContent = pk ? (pk.short || pk.name) : String(me.perk).toUpperCase();
+      pb.style.borderLeftColor = pk && pk.col ? pk.col : "var(--gold)";
+      pb.style.color = pk && pk.col ? pk.col : "var(--gold)";
+      pb.classList.remove("hidden");
+    } else pb.classList.add("hidden");
+  }
+
+  // weapon (cached DOM strings)
   const w = curWeapon(me);
-  if (w) { const Wd = WEAPONS[w.id], R = RARITY[w.r]; $("wName").textContent = Wd.name; $("wRar").textContent = R.name + " · " + Wd.cls; $("wRar").style.color = R.col; const res = M.infAmmo ? "∞" : inv.ammo[Wd.ammo]; $("wAmmo").innerHTML = `${w.mag}<small>/ ${res}</small>`; $("wAmmo").classList.toggle("low", w.mag <= Math.ceil(Wd.mag * 0.25)); }
-  else { $("wName").textContent = inv.slot === 2 ? "Combat knife" : "Unarmed"; $("wRar").textContent = inv.slot === 2 ? "Melee" : "Find a weapon"; $("wRar").style.color = "#a9a58f"; $("wAmmo").innerHTML = "–"; $("wAmmo").classList.remove("low"); }
-  $("wSlots").innerHTML = [0, 1, 2].map((s) => { const ww = s < 2 ? inv.w[s] : null; const nm = s === 2 ? "Knife" : ww ? WEAPONS[ww.id].name : "Empty"; return `<div class="${inv.slot === s ? "on" : ""}" style="${ww ? "border-top:2px solid " + RARITY[ww.r].col : ""}">${s + 1} ${nm}</div>`; }).join("");
-  // crosshair spread
+  if (w) {
+    const Wd = WEAPONS[w.id], R = RARITY[w.r];
+    $("wName").textContent = Wd.name;
+    $("wRar").textContent = R.name + " · " + Wd.cls;
+    $("wRar").style.color = R.col;
+    const res = M.infAmmo ? "∞" : inv.ammo[Wd.ammo];
+    const ammoHtml = `${w.mag}<small>/ ${res}</small>`;
+    if (ammoHtml !== H._lastAmmoHtml) { $("wAmmo").innerHTML = ammoHtml; H._lastAmmoHtml = ammoHtml; }
+    $("wAmmo").classList.toggle("low", w.mag <= Math.ceil(Wd.mag * 0.25));
+  } else {
+    $("wName").textContent = inv.slot === 2 ? "Combat knife" : "Unarmed";
+    $("wRar").textContent = inv.slot === 2 ? "Melee" : "Find a weapon";
+    $("wRar").style.color = "#a9a58f";
+    if (H._lastAmmoHtml !== "–") { $("wAmmo").innerHTML = "–"; H._lastAmmoHtml = "–"; }
+    $("wAmmo").classList.remove("low");
+  }
+  const slotsHtml = [0, 1, 2].map((s) => {
+    const ww = s < 2 ? inv.w[s] : null;
+    const nm = s === 2 ? "Knife" : ww ? WEAPONS[ww.id].name : "Empty";
+    return `<div class="${inv.slot === s ? "on" : ""}" style="${ww ? "border-top:2px solid " + RARITY[ww.r].col : ""}">${s + 1} ${nm}</div>`;
+  }).join("");
+  if (slotsHtml !== H._lastSlotsHtml) {
+    $("wSlots").innerHTML = slotsHtml;
+    H._lastSlotsHtml = slotsHtml;
+  }
+
+  // crosshair spread & scope optics
   const ground = (me.st === "ground" || me.st === "pit") && me.hp > 0;
   const showCross = ground && !view.scoped && !(view.fp && me.adsT > 0.6);
   $("cross").style.display = showCross ? "" : "none";
@@ -384,51 +766,146 @@ export function updateHUD(dt, M, me, cam, view) {
     cr.style.opacity = me.adsT > 0.5 ? 0.55 : 1;
   }
   $("scope").classList.toggle("hidden", !view.scoped);
-  // interaction prompt
+  if (view.scoped) {
+    const sr = $("scopeRange");
+    if (sr) {
+      let dist = view.range;
+      if (dist == null) {
+        cam.getWorldDirection(_dir);
+        const rh = raycast(M.W, cam.position.x, cam.position.y, cam.position.z, _dir.x, _dir.y, _dir.z, 800);
+        let best = rh ? rh.t : 800;
+        for (const q of M.players) {
+          if (q === me || q.st === "dead" || q.st === "plane") continue;
+          const cx = q.x - cam.position.x, cy = q.y + 1.1 - cam.position.y, cz = q.z - cam.position.z;
+          const t = cx * _dir.x + cy * _dir.y + cz * _dir.z;
+          if (t < 0 || t > best) continue;
+          const px = cam.position.x + _dir.x * t - q.x, py = cam.position.y + _dir.y * t - q.y - 1.0, pz = cam.position.z + _dir.z * t - q.z;
+          if (px * px + pz * pz < 0.25 && Math.abs(py) < 1.0) best = t;
+        }
+        dist = best < 799 ? best : null;
+      }
+      sr.textContent = dist != null ? Math.round(dist) + " m" : "-- m";
+    }
+    const ss = $("scopeSteady");
+    if (ss) {
+      const isSteady = !!(me.steady || (me.steadyT > 0) || view.steady);
+      ss.classList.toggle("on", isSteady);
+      if (isSteady) {
+        const rem = me.steadyT > 0 ? ` (${me.steadyT.toFixed(1)}s)` : "";
+        ss.textContent = `STEADY AIM${rem}`;
+      } else if (me.steadyCd > 0) {
+        ss.textContent = `RECOVERING (${Math.ceil(me.steadyCd)}s)`;
+      } else {
+        ss.textContent = "[SHIFT] STEADY";
+      }
+    }
+  }
+
+  // interaction prompt (supports both { k: ... } and legacy { item, drop, ... } shapes)
   const b = me.st === "ground" && me.hp > 0 ? bestInteract(M, me) : null, pr = $("prompt");
   if (b) {
     let t;
-    if (b.revive) t = `<kbd>Hold E</kbd> Revive <span style="color:#7fd0ff">${b.revive.name}</span> ${b.revive.revT > 0.05 ? `(${Math.round(b.revive.revT / 3 * 100)}%)` : ""}`;
-    else if (b.drop) t = `<kbd>E</kbd> Claim <span style="color:#ffb52e">Loadout Drop</span> · Legendary weapons &amp; full armour`;
-    else if (b.buy) t = `<kbd>E</kbd> Open <span style="color:#4ade80">Buy Station</span> · ${b.buy.name}`;
-    else if (b.contract) t = `<kbd>E</kbd> Accept <span style="color:#ffd166">${CONTRACTS[b.contract.kind].name}</span> ($${CONTRACTS[b.contract.kind].reward})`;
-    else if (b.veh) t = `<kbd>E</kbd> Drive <span style="color:#ff7a45">${VEHICLES[b.veh.kind].name}</span>`;
-    else if (b.crate) t = `<kbd>E</kbd> Open supply crate`;
-    else {
-      const it = b.item;
-      if (it.k === "weapon") { const R = RARITY[it.r || 0]; t = `<kbd>E</kbd> ${WEAPONS[it.w].name} <span class="r" style="color:${R.col}">${R.name}</span>`; }
-      else if (it.k === "ammo") t = `${AMMO[it.a].name} ×${it.n}`;
-      else if (it.k === "cash") t = `<span style="color:#4ade80">$${it.n} Cash</span>`;
-      else t = `${ITEMS[it.k].name}${it.n > 1 ? " ×" + it.n : ""}`;
+    if (b.k === "revive" || b.revive) {
+      const rv = b.p || b.revive;
+      t = `<kbd>Hold E</kbd> Revive <span style="color:#7fd0ff">${rv.name}</span> ${rv.revT > 0.05 ? `(${Math.round(rv.revT / 3 * 100)}%)` : ""}`;
+    } else if (b.k === "zipline" || b.zipline) {
+      const z = b.z || b.zipline || {};
+      const dir = b.dir != null ? b.dir : 1;
+      const lbl = z.label ? ` · <span style="color:#38bdf8">${z.label}</span>` : "";
+      t = `<kbd>E</kbd> Ride Zipline (${dir > 0 ? "UP" : "DOWN"})${lbl}`;
+    } else if (b.k === "loadout" || b.k === "drop" || b.drop) {
+      t = `<kbd>E</kbd> Claim <span style="color:#ffb52e">Custom Loadout Drop</span>`;
+    } else if (b.k === "buy" || b.buy) {
+      const bs = b.buy || b.bs;
+      t = `<kbd>E</kbd> Open <span style="color:#4ade80">Buy Station</span> · ${bs.name || bs.poi || ""}`;
+    } else if (b.k === "contract" || b.contract) {
+      const ct = b.contract || b.ct;
+      t = `<kbd>E</kbd> Accept <span style="color:#ffd166">${CONTRACTS[ct.kind].name}</span> ($${CONTRACTS[ct.kind].reward})`;
+    } else if (b.k === "veh" || b.veh) {
+      const v = b.veh || b.v;
+      t = `<kbd>E</kbd> Drive <span style="color:#ff7a45">${VEHICLES[v.kind].name}</span>`;
+    } else if (b.k === "crate" || b.crate) {
+      t = `<kbd>E</kbd> Open supply crate`;
+    } else {
+      const it = b.it || b.item;
+      if (it && it.k === "weapon") {
+        const Wd = WEAPONS[it.w], R = RARITY[it.r || 0];
+        const cw = curWeapon(me);
+        let diffHtml = "";
+        if (cw && WEAPONS[cw.id]) {
+          const cWd = WEAPONS[cw.id], cR = RARITY[cw.r || 0];
+          const diff = Math.round(Wd.dmg * R.dmg - cWd.dmg * cR.dmg);
+          if (diff > 0) diffHtml = `<span class="wdiff" style="color:#4ade80">▲ +${diff}</span>`;
+          else if (diff < 0) diffHtml = `<span class="wdiff" style="color:#ef4444">▼ ${diff}</span>`;
+          else diffHtml = `<span class="wdiff" style="color:var(--dim)">= 0</span>`;
+        }
+        t = `<kbd>E</kbd> ${Wd.name} <span class="r" style="color:${R.col}">${R.name}</span><span class="wcls">${Wd.cls}</span>${diffHtml}`;
+      } else if (it && it.k === "ammo") t = `${AMMO[it.a].name} ×${it.n}`;
+      else if (it && it.k === "cash") t = `<span style="color:#4ade80">$${it.n} Cash</span>`;
+      else if (it) t = `${ITEMS[it.k]?.name || it.k}${it.n > 1 ? " ×" + it.n : ""}`;
     }
-    pr.innerHTML = t; pr.classList.remove("hidden");
+    if (t) {
+      if (t !== H._lastPromptHtml) { pr.innerHTML = t; H._lastPromptHtml = t; }
+      pr.classList.remove("hidden");
+    } else pr.classList.add("hidden");
   } else pr.classList.add("hidden");
+
   // action bar
   const ab = $("actbar");
-  if (me.act) { ab.classList.remove("hidden"); $("actName").textContent = { reload: "Reloading", plate: "Armour plate", bandage: "Bandaging", medkit: "Med kit" }[me.act.k]; $("actFill").style.width = (me.act.t / me.act.dur * 100) + "%"; } else ab.classList.add("hidden");
+  if (me.act) {
+    ab.classList.remove("hidden");
+    $("actName").textContent = { reload: "Reloading", plate: "Armour plate", bandage: "Bandaging", medkit: "Med kit", stim: "Stim shot", revive: "Reviving", selfrev: "Self-reviving" }[me.act.k] || String(me.act.k).toUpperCase();
+    $("actFill").style.width = (me.act.t / me.act.dur * 100) + "%";
+  } else ab.classList.add("hidden");
+
   // air
   const air = $("air");
   if (me.st === "plane" || me.st === "fall" || me.st === "chute") {
     air.classList.remove("hidden");
     const alt = Math.max(0, Math.round(me.y - Math.max(0, terrainH(H.W, me.x, me.z))));
     $("airAlt").textContent = me.st === "plane" ? "TRANSPORT" : alt + " m";
-    $("airHint").innerHTML = me.st === "plane" ? (M.plane.s > 140 ? "<kbd>Space</kbd> Jump · <kbd>M</kbd> map" : "Ramp opening…") : me.st === "fall" ? `<kbd>W</kbd> dive · <kbd>Shift</kbd> full dive · <kbd>Space</kbd> parachute · ${Math.round(Math.hypot(me.vx, me.vy, me.vz) * 3.6)} km/h` : "<kbd>W</kbd>/<kbd>S</kbd> glide · <kbd>Space</kbd> cut chute";
+    const airHtml = me.st === "plane" ? (M.plane.s > 140 ? "<kbd>Space</kbd> Jump · <kbd>M</kbd> map" : "Ramp opening…") : me.st === "fall" ? `<kbd>W</kbd> dive · <kbd>Shift</kbd> full dive · <kbd>Space</kbd> parachute · ${Math.round(Math.hypot(me.vx, me.vy, me.vz) * 3.6)} km/h` : "<kbd>W</kbd>/<kbd>S</kbd> glide · <kbd>Space</kbd> cut chute";
+    if (airHtml !== H._lastAirHtml) { $("airHint").innerHTML = airHtml; H._lastAirHtml = airHtml; }
   } else air.classList.add("hidden");
+
   // compass
   const deg = ((-yawDeg(view.yaw)) % 360 + 360) % 360;
   $("compassStrip").style.transform = `translateX(${-((deg + 360) * 4) + $("compass").clientWidth / 2}px)`;
   $("compassDeg").textContent = Math.round(deg);
   let mk = "";
-  for (const p of H.pings) { const a = (Math.atan2(p.x - me.x, -(p.z - me.z)) * 180 / Math.PI + 360) % 360; for (const off of [0, 360, -360]) mk += `<b class="mk" style="left:${(a + off + 360) * 4}px;background:#ffd166"></b>`; }
-  if (g) { const a = (Math.atan2(g.nx - me.x, -(g.nz - me.z)) * 180 / Math.PI + 360) % 360; for (const off of [0, 360, -360]) mk += `<b class="mk" style="left:${(a + off + 360) * 4}px;background:#fff"></b>`; }
+  for (const p of H.pings) {
+    const st = pingStyle(p);
+    const a = Math.round((Math.atan2(p.x - me.x, -(p.z - me.z)) * 180 / Math.PI + 360) % 360);
+    for (const off of [0, 360, -360]) mk += `<b class="mk" style="left:${(a + off + 360) * 4}px;background:${st.col}"></b>`;
+  }
+  if (g) {
+    const a = Math.round((Math.atan2(g.nx - me.x, -(g.nz - me.z)) * 180 / Math.PI + 360) % 360);
+    for (const off of [0, 360, -360]) mk += `<b class="mk" style="left:${(a + off + 360) * 4}px;background:#fff"></b>`;
+  }
   if (me.contract) {
     let tx = null, tz = null, col = "#ffd166";
     if (me.contract.kind === "bounty") { const tgt = M.players.find((q) => q.id === me.contract.targetId); if (tgt) { tx = tgt.x; tz = tgt.z; } }
     else if (me.contract.kind === "scavenger") { const cr = M.crates[me.contract.crates[me.contract.stage]]; if (cr) { tx = cr.x; tz = cr.z; col = "#fb923c"; } }
     else if (me.contract.kind === "recon") { tx = me.contract.fx; tz = me.contract.fz; col = "#38bdf8"; }
-    if (tx != null) { const a = (Math.atan2(tx - me.x, -(tz - me.z)) * 180 / Math.PI + 360) % 360; for (const off of [0, 360, -360]) mk += `<b class="mk" style="left:${(a + off + 360) * 4}px;background:${col}"></b>`; }
+    if (tx != null) {
+      const a = Math.round((Math.atan2(tx - me.x, -(tz - me.z)) * 180 / Math.PI + 360) % 360);
+      for (const off of [0, 360, -360]) mk += `<b class="mk" style="left:${(a + off + 360) * 4}px;background:${col}"></b>`;
+    }
   }
-  const cm = $("compassMarks"); if (cm) cm.innerHTML = mk;
+  const cm = $("compassMarks");
+  if (cm && mk !== H._lastCompassHtml) { cm.innerHTML = mk; H._lastCompassHtml = mk; }
+
+  // live-refresh #inventory while open
+  const invEl = $("inventory");
+  if (invEl && !invEl.classList.contains("hidden")) {
+    H._lastInvT = (H._lastInvT || 0) + dt;
+    if (H._lastInvT >= 0.2) {
+      H._lastInvT = 0;
+      fillInventory(me);
+    }
+  } else {
+    H._lastInvT = 1;
+  }
 }
 const yawDeg = (y) => y * 180 / Math.PI;
 
@@ -436,28 +913,44 @@ export function fillBuyMenu(M, me, onBuy, msg) {
   if (!me) return;
   $("buyCash").textContent = "$" + (me.cash || 0);
   if (msg != null) $("buyMsg").textContent = msg;
-  const hasDeadAlly = M && M.squads && M.players.some((q) => q !== me && isAlly(me, q) && q.st === "dead");
+  const squadsOn = !!(M && M.squads);
+  const hasDeadAlly = squadsOn && M.players.some((q) => q !== me && isAlly(me, q) && q.st === "dead");
   const list = $("buyList");
   list.innerHTML = "";
   BUY_ITEMS.forEach((bi, idx) => {
+    if (bi.squadOnly && !squadsOn) return;
     const btn = document.createElement("button");
     btn.className = "bItem";
-    const blocked = me.cash < bi.cost || (bi.id === "buyback" && !hasDeadAlly);
+    let statusTag = "";
+    let extraDesc = "";
+    if (bi.id === "plates" && me.inv.plate >= ITEMS.plate.max) statusTag = "MAXED";
+    else if (bi.id === "gasmask" && me.mask >= GASMASK_DUR - 0.5) statusTag = "MAXED";
+    else if (bi.id === "selfrev" && me.selfRev) statusTag = "OWNED";
+    else if (bi.id === "buyback" && !hasDeadAlly) extraDesc = " (no eliminated squadmate)";
+    const blocked = me.cash < bi.cost || !!statusTag || (bi.id === "buyback" && !hasDeadAlly);
     btn.disabled = blocked;
-    btn.innerHTML = `<span><kbd>${idx + 1}</kbd> ${bi.name}<small>${bi.desc}${bi.id === "buyback" && !hasDeadAlly ? " (no eliminated squadmate)" : ""}</small></span><span class="cost">$${bi.cost}</span>`;
+    btn.innerHTML = `<span><kbd>${bi.key || idx + 1}</kbd> ${bi.name}<small>${bi.desc}${extraDesc}</small></span><span class="costWrap">${statusTag ? `<span class="bTag">${statusTag}</span>` : ""}<span class="cost">$${bi.cost}</span></span>`;
     btn.onclick = () => onBuy(bi.id);
     list.appendChild(btn);
   });
 }
 
 export function fillInventory(me) {
+  if (!me) return;
   const inv = me.inv; const cells = [];
+  const perks = getPerks();
+  const perkName = me.perk ? (perks[me.perk]?.name || me.perk) : "None";
   for (let s = 0; s < 2; s++) { const w = inv.w[s]; cells.push(w ? `<div class="cell" style="border-left-color:${RARITY[w.r].col}">Slot ${s + 1} · <span style="color:${RARITY[w.r].col}">${RARITY[w.r].name}</span><b>${WEAPONS[w.id].name}</b>${WEAPONS[w.id].cls} · ${w.mag}/${WEAPONS[w.id].mag} · ${AMMO[WEAPONS[w.id].ammo].name}</div>` : `<div class="cell">Slot ${s + 1}<b>Empty</b>&nbsp;</div>`); }
   for (const a in AMMO) cells.push(`<div class="cell" style="border-left-color:${AMMO[a].col}">${AMMO[a].name}<b>${inv.ammo[a]} / ${AMMO[a].max}</b></div>`);
   cells.push(`<div class="cell" style="border-left-color:#4ade80">Cash &amp; Killstreaks<b>$${me.cash || 0}</b>Airstrikes: ${me.airstrikes || 0} · UAV: ${me.uavT > 0 ? Math.ceil(me.uavT) + "s" : "—"}</div>`);
-  cells.push(`<div class="cell" style="border-left-color:#7fd0ff">Tactical Gear<b>${me.mask > 0 ? Math.ceil(me.mask) + "s Gas Mask" : "No Gas Mask"}</b>Self-Revive: ${me.selfRev ? "Equipped" : "None"}</div>`);
-  cells.push(`<div class="cell" style="border-left-color:#7fd0ff">Armour plates (carried)<b>${inv.plate} / 5</b>Equipped: ${me.pl.filter((v) => v > 0).length} / 3</div>`);
-  cells.push(`<div class="cell" style="border-left-color:#ff6b6b">Medical &amp; Throwables<b>${inv.bandage} band · ${inv.medkit} med · ${inv.frag} frag · ${inv.smoke} smoke</b></div>`);
+  cells.push(`<div class="cell" style="border-left-color:#7fd0ff">Tactical Gear &amp; Perk<b>${me.mask > 0 ? Math.ceil(me.mask) + "s Gas Mask" : "No Gas Mask"}</b>Self-Revive: ${me.selfRev ? "Equipped" : "None"} · Perk: ${perkName}</div>`);
+  cells.push(`<div class="cell" style="border-left-color:#7fd0ff">Armour plates (carried)<b>${inv.plate} / ${ITEMS.plate.max}</b>Equipped: ${me.pl.filter((v) => v > 0).length} / 3</div>`);
+  cells.push(`<div class="cell" style="border-left-color:#ff6b6b">Medical &amp; Throwables<b>${inv.bandage} band · ${inv.medkit} med · ${inv.stim || 0} stim · ${inv.frag} frag · ${inv.smoke} smoke</b></div>`);
   if (inv.pickle) cells.push(`<div class="cell" style="border-left-color:#ffd166">Golden pickle<b>${inv.pickle}</b>Someone at head office has a sense of humour.</div>`);
-  $("invGrid").innerHTML = cells.join("");
+  const html = cells.join("");
+  if (html !== H._lastInvHtml) {
+    $("invGrid").innerHTML = html;
+    H._lastInvHtml = html;
+  }
 }
+

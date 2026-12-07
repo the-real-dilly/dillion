@@ -43,7 +43,7 @@ export function initBots(M, n, diffName) {
     const tx = sp.x + (r() - 0.5) * 6, tz = sp.z + (r() - 0.5) * 6;
     const sStar = (tx - P.ax) * P.dx + (tz - P.az) * P.dz;
     p.ai = { poi, tx, tz, jumpS: clamp(sStar - 120 - r() * 160, 160, P.eject - 10), mode: "drop", think: r() * 0.3, goal: null, enemy: null, seenT: -99, react: 0, aimY: 0, aimP: 0, errY: 0, errP: 0, trackT: 0,
-      burst: 0, burstCd: 0, strafe: r() < 0.5 ? 1 : -1, strafeT: 0, crouchT: 0, stuckT: 0, lastX: 0, lastZ: 0, detT: 0, detA: 0, wanderT: 0, inv: null, itemId: 0, crate: null, coverT: 0, grenT: 5 + r() * 10, rng: mulberry32(M.seed + i * 977), stuckN: 0, diff: DIFFICULTY[diffName] || DIFFICULTY.normal, heardT: -99, semi: false, lookY: 0, squadAlly: isHumanSquad };
+      burst: 0, burstCd: 0, strafe: r() < 0.5 ? 1 : -1, strafeT: 0, crouchT: 0, stuckT: 0, lastX: 0, lastZ: 0, detT: 0, detA: 0, wanderT: 0, inv: null, itemId: 0, crate: null, coverT: 0, grenT: 5 + r() * 10, rng: mulberry32(M.seed + i * 977), stuckN: 0, diff: DIFFICULTY[diffName] || DIFFICULTY.normal, heardT: -99, semi: false, lookY: 0, squadAlly: isHumanSquad, pitOt: false };
   }
 }
 
@@ -57,7 +57,7 @@ function ensure(M, p, b) {
   b.pers = { kind, agg: clamp(P.agg + j(), 0, 1), caut: clamp(P.caut + j(), 0, 1), rangeMul: P.rangeMul * (1 + j() * 0.5), greed: P.greed * (1 + j()), rotEarly: P.rotEarly * (1 + j()), retreatHp: P.retreatHp * (0.85 + r() * 0.3) * (0.7 + b.diff.heal * 0.7), third: P.third, pref: P.pref };
   Object.assign(b, { vY: 0, vP: 0, vis: false, losT: 0, tac: "strafe", tacT: 0, cover: null, coverRT: 0, mem: null, hsAim: false, rc: b.diff.rcomp, burstLen: 0, shotN0: 0, swapCd: 0, wantSlot: null,
     hideT: 0, peekT: 0, peeking: false, glanceT: 2 + r() * 4, glanceE: 0, glanceA: 0, wp: null, wpT: 0, wpG: null, threats: 0, heardD: 1e9, heardK: null, lootT: 0, lootG: null, smokeT: 0,
-    holdT: 0, lostT: 0, ideal: [10, 50], veh: null, vehT: 0, vehStuck: 0, crawl: null, thirdT: 0, flinchT: -99, revSmoke: -99 });
+    holdT: 0, lostT: 0, ideal: [10, 50], veh: null, vehT: 0, vehStuck: 0, crawl: null, thirdT: 0, flinchT: -99, revSmoke: -99, pitOt: false, pingGoal: null, pingSkipT: -99 });
   if (b.lookY == null) b.lookY = 0;
 }
 
@@ -71,10 +71,12 @@ export function updateBots(M, dt) {
     if (!b) continue;
     ensure(M, p, b);
     if (p.st === "down") { downedAct(M, p, b, inp, dt); continue; }
+    if (p.st === "zip") { inp.fire = false; inp.mx = 0; inp.mz = 0; inp.jump = false; inp.plateHold = false; continue; }
     if (p.st === "pit") {
       if (M.pit && M.pit.countdown <= 0) {
         const tgt = M.players.find((q) => q.id === M.pit.humanId);
         if (tgt && tgt.st === "pit") {
+          b.pitOt = !!(M.pit && M.pit.ot);
           b.think -= dt;
           if (b.think <= 0 || b.enemy !== tgt) {
             b.think = 0.25; const vis = canSee(M, p, tgt);
@@ -87,6 +89,7 @@ export function updateBots(M, dt) {
       }
       continue;
     }
+    b.pitOt = false;
     if (p.st === "plane") {
       inp.yaw = Math.atan2(-M.plane.dx, -M.plane.dz);
       if (b.squadAlly && human) {
@@ -107,14 +110,14 @@ export function updateBots(M, dt) {
 
 function dropSteer(M, p, b, inp) {
   const dx = b.tx - p.x, dz = b.tz - p.z, d = Math.hypot(dx, dz);
-  inp.yaw = Math.atan2(-dx, -dz); inp.pitch = -0.6; inp.mx = 0;
+  inp.yaw = Math.atan2(-dx, -dz); inp.pitch = -0.6; inp.mx = 0; inp.plateHold = false;
   const agl = p.y - Math.max(terrainH(M.W, p.x, p.z), SEA);
   if (p.st === "fall") { inp.mz = d > agl * 0.25 ? 1 : 0; inp.sprint = d < agl * 0.5; }
   else inp.mz = d > 12 ? 1 : d > 4 ? 0 : -1;
 }
 // downed (Trios): crawl to the nearest standing teammate, else away from whoever dropped us
 function downedAct(M, p, b, inp, dt) {
-  inp.fire = false; inp.ads = false; inp.mx = 0; inp.mz = 0;
+  inp.fire = false; inp.ads = false; inp.mx = 0; inp.mz = 0; inp.plateHold = false;
   b.think -= dt;
   if (b.think <= 0) {
     b.think = 0.5; let best = null, bd = 90;
@@ -215,10 +218,11 @@ function perceive(M, p, b, human) {
       if (a && a.st !== "dead" && !isAlly(p, a) && Math.hypot(a.x - p.x, a.z - p.z) < 150) { b.enemy = a; remember(M, b, a, 6); b.seenT = M.t - 1.6; b.vis = false; }
     } else if (M.t - human.lastShotT < 1.5) { b.heard = { x: human.x - Math.sin(human.yaw) * 45, z: human.z - Math.cos(human.yaw) * 45 }; b.heardT = M.t; b.heardK = "callout"; b.heardD = 45; }
   }
-  // gunfire & explosions
+  // gunfire & explosions (ignore own and allied shots)
   let shots = 0;
   for (const s of M.sounds) {
     if (s.pid === p.id || M.t - s.t > 1) continue;
+    if (M.squads && s.pid) { const shooter = M.players.find((q) => q.id === s.pid); if (shooter && isAlly(p, shooter)) continue; }
     const d = Math.hypot(s.x - p.x, s.z - p.z);
     if (d < 140 * s.loud * D.hear && d > 8) { shots++; if (M.t - b.heardT > 0.5 || d < b.heardD) { b.heard = { x: s.x, z: s.z }; b.heardT = M.t; b.heardD = d; b.heardK = "shots"; } }
   }
@@ -231,7 +235,7 @@ function think(M, p, b, claims, human) {
   const D = b.diff, P = b.pers, inv = p.inv, g = M.gas;
   perceive(M, p, b, human);
   if (inv.slot === 2 && (inv.w[0] || inv.w[1])) p.inp.slot = inv.w[0] ? 0 : 1;
-  const armed = hasGun(p), meds = inv.medkit + inv.bandage;
+  const armed = hasGun(p), meds = inv.medkit + inv.bandage + (inv.stim || 0);
   const eArmed = b.enemy && b.enemy.inv && (b.enemy.inv.w[0] || b.enemy.inv.w[1]), eD = b.enemy ? Math.hypot(b.enemy.x - p.x, b.enemy.z - p.z) : 1e9;
   const recentFight = (eArmed && M.t - b.seenT < 4 && eD < 90) || M.t - p.lastAtkT < 4;
   // revive downed teammate when it's safe enough (smoke it if the enemy is still around)
@@ -259,13 +263,33 @@ function think(M, p, b, claims, human) {
   const needHeal = (p.hp < 75 && meds > 0) || (!plateMax(p) && inv.plate > 0 && armor(p) < 150 - (recentFight ? 0 : 1));
   if (needHeal && M.t - b.seenT > 2.5 && M.t - p.lastAtkT > 2.5) { b.mode = "heal"; return; }
   if (gp && gp.urgent) { b.mode = "rotate"; setRotGoal(M, p, b, gp, false); maybeVehicle(M, p, b, gp, claims); return; }
+  // human Trios squad ping context (only when not fighting/reviving/healing/escaping gas)
+  const sp = M.squadPing;
+  const pingActive = !!(b.squadAlly && sp && sp.x != null && sp.z != null && (sp.t == null || M.t - sp.t < 20) && sp.t !== b.pingSkipT);
+  const pingDanger = !!(pingActive && (sp.danger || sp.kind === "danger" || sp.kind === "red" || sp.kind === "enemy" || sp.type === "danger" || sp.type === "red" || sp.col === "#ef4444" || sp.col === "#e5484d"));
+  if (pingDanger && armed && Math.hypot(sp.x - p.x, sp.z - p.z) > 8) {
+    if (!b.pingGoal || b.pingGoal.pingT !== sp.t || b.pingGoal.sx !== sp.x || b.pingGoal.sz !== sp.z) {
+      b.pingGoal = { x: sp.x, z: sp.z, stop: 6, pingT: sp.t, sx: sp.x, sz: sp.z };
+    }
+    b.mode = "investigate"; b.goal = b.pingGoal; return;
+  }
   // loot (not mid-fight; leave the zone slack for the trip)
   if (!recentFight && (!gp || gp.travel * 1.6 < gp.tEdge)) {
     b.lootT -= 1;
     if (b.lootT <= 0 || (b.lootG && b.lootG.item && b.lootG.item.gone) || (b.lootG && b.lootG.crate && b.lootG.crate.open)) { b.lootT = 3; b.lootG = lootTarget(M, p, b, claims); }
     const lt = b.lootG;
-    if (lt && (!b.squadAlly || !armed || Math.hypot(lt.x - p.x, lt.z - p.z) < 18)) { b.mode = "loot"; b.goal = lt; return; }
+    if (lt && (!b.squadAlly || !armed || Math.hypot(lt.x - p.x, lt.z - p.z) < (pingActive ? 10 : 18))) { b.mode = "loot"; b.goal = lt; return; }
   } else b.lootG = null;
+  // human Trios squadmate response to gold/move ping
+  if (pingActive) {
+    const dp = Math.hypot(sp.x - p.x, sp.z - p.z);
+    if (dp > 6) {
+      if (!b.pingGoal || b.pingGoal.pingT !== sp.t || b.pingGoal.sx !== sp.x || b.pingGoal.sz !== sp.z) {
+        b.pingGoal = { x: sp.x + (p.id % 2 ? 2 : -2), z: sp.z + 2, pingT: sp.t, sx: sp.x, sz: sp.z };
+      }
+      b.mode = "follow"; b.goal = b.pingGoal; return;
+    }
+  }
   // squads move as a loose group
   const lead = leaderOf(M, p, human);
   if (lead) {
@@ -302,7 +326,7 @@ function fightPlan(M, p, b) {
   const d = Math.hypot(b.mem.x - p.x, b.mem.z - p.z), Wd = w ? WEAPONS[w.id] : null;
   const id = IDEAL[Wd ? Wd.cls : "Sidearm"]; b.ideal[0] = id[0] * P.rangeMul; b.ideal[1] = id[1] * P.rangeMul;
   b.wantSlot = pickSlot(p, d);
-  const hpT = p.hp + armor(p), canHeal = (inv.medkit + inv.bandage > 0 && p.hp < 90) || (inv.plate > 0 && !plateMax(p));
+  const hpT = p.hp + armor(p), canHeal = (inv.medkit + inv.bandage > 0 && p.hp < 90) || ((inv.stim || 0) > 0 && p.hp < 70) || (inv.plate > 0 && !plateMax(p));
   const hurt = M.t - p.lastAtkT < 1.6, reserve = w ? inv.ammo[Wd.ammo] : 0, needReload = w && w.mag <= Wd.mag * 0.2 && reserve > 0;
   const weakFoe = q.st === "down" || (q.lastAtk === p.id && M.t - q.lastAtkT < 2.5 && armor(q) === 0 && q.hp < 70);
   const keep = M.t < b.tacT;
@@ -513,6 +537,7 @@ function lootTarget(M, p, b, claims) {
     else if (it.k === "ammo") { if (ammoFor.has(it.a) && inv.ammo[it.a] < AMMO[it.a].max * 0.6) v = inv.ammo[it.a] < AMMO[it.a].pickup ? 34 : 20; }
     else if (it.k === "plate") { if (inv.plate < 5) v = inv.plate < 2 ? 28 : 16; }
     else if (it.k === "medkit" || it.k === "bandage") { if (inv[it.k] < ITEMS[it.k].max) v = (it.k === "medkit" ? 16 : 9) * (inv.medkit + inv.bandage < 2 ? 1.6 : 1); }
+    else if (it.k === "stim") { if ((inv.stim || 0) < ITEMS.stim.max) v = 13 * (inv.medkit + inv.bandage + (inv.stim || 0) < 2 ? 1.5 : 1); }
     else if (it.k === "frag" || it.k === "smoke") { if (inv[it.k] < ITEMS[it.k].max) v = 7; }
     else if (it.k === "gasmask" || it.k === "selfrev") v = 12;
     else if (it.k === "pickle") v = 5;
@@ -535,11 +560,17 @@ function act(M, p, b, inp, dt) {
   if (b.enemy && (b.mode === "fight" || b.mode === "cover" || b.mode === "retreat" || b.mode === "push" || b.mode === "hunt")) {
     const r = combat(M, p, b, inp, dt); if (!r) { b.mode = "wander"; b.enemy = null; } else { wish = r.wish; face = r.face; sprint = r.sprint; }
   } else if (b.mode === "heal") {
-    inp.crouch = true;
-    if (!p.act) { if (!plateMax(p) && inv.plate > 0) inp.heal = "plate"; else if (p.hp < 100 && (inv.medkit > 0 || inv.bandage > 0)) inp.heal = "heal"; else b.mode = "wander"; }
+    inp.crouch = !p.inGas;
+    if (!p.act) {
+      if (p.inGas && p.hp < 85 && (inv.stim || 0) > 0) inp.heal = "stim";
+      else if (!plateMax(p) && inv.plate > 0) inp.heal = "plate";
+      else if ((inv.stim || 0) > 0 && (p.hp < 70 || (p.inGas && p.hp < 85))) inp.heal = "stim";
+      else if (p.hp < 100 && (inv.medkit > 0 || inv.bandage > 0)) inp.heal = "heal";
+      else b.mode = "wander";
+    }
     if (p.act && p.act.k === "plate") inp.plateHold = true;
     if (p.inGas && M.gas) wish = toward(p, M.gas.cx, M.gas.cz);
-    const w = curWeapon(p); if (w && w.mag < WEAPONS[w.id].mag * 0.5 && !p.act) inp.reload = true;
+    const w = curWeapon(p); if (w && w.mag < WEAPONS[w.id].mag * 0.5 && !p.act && !inp.heal && inv.ammo[WEAPONS[w.id].ammo] > 0) inp.reload = true;
   } else if (b.mode === "revive" && b.goal && b.goal.mate) {
     const m = b.goal.mate, d = Math.hypot(m.x - p.x, m.z - p.z);
     if (m.st !== "down") { b.mode = "wander"; b.think = 0; }
@@ -548,12 +579,13 @@ function act(M, p, b, inp, dt) {
     // smoke the revive if the enemy was around a moment ago
     if (b.mem && M.t - b.seenT < 6 && inv.smoke > 0 && d < 10 && M.t > b.revSmoke) { b.revSmoke = M.t + 20; inp.throw = "smoke"; inp.yaw = Math.atan2(-(b.mem.x - p.x), -(b.mem.z - p.z)); inp.pitch = -0.1; b.lookY = inp.yaw; return; }
   } else {
-    const w = curWeapon(p); if (w && w.mag < WEAPONS[w.id].mag * 0.4 && !p.act && inv.ammo[WEAPONS[w.id].ammo] > 0) inp.reload = true;
+    if (!p.act && (inv.stim || 0) > 0 && (p.hp < 70 || (p.inGas && p.hp < 85))) inp.heal = "stim";
+    const w = curWeapon(p); if (w && w.mag < WEAPONS[w.id].mag * 0.4 && !p.act && !inp.heal && inv.ammo[WEAPONS[w.id].ammo] > 0) inp.reload = true;
     if (b.mode === "hold") { inp.crouch = true; if (b.goal && Math.hypot(b.goal.x - p.x, b.goal.z - p.z) > 1.2) { wish = toward(p, b.goal.x, b.goal.z); inp.crouch = false; } }
     else if (b.goal) {
       let gx = b.goal.x, gz = b.goal.z;
       const d = Math.hypot(gx - p.x, gz - p.z);
-      if (b.mode === "rotate" || b.mode === "wander" || b.mode === "follow" || b.mode === "flee" || b.mode === "search") { const wp = route(M, p, b, gx, gz); gx = wp.x; gz = wp.z; }
+      if (b.mode === "rotate" || b.mode === "wander" || b.mode === "follow" || b.mode === "flee" || b.mode === "search" || b.mode === "investigate") { const wp = route(M, p, b, gx, gz); gx = wp.x; gz = wp.z; }
       const nav = navPoint(M, p, gx, gz);
       wish = toward(p, nav.x, nav.z);
       // crossing open ground near a known threat: bend the path away from it
@@ -650,9 +682,12 @@ function combat(M, p, b, inp, dt) {
     inp.throw = "frag"; inp.yaw = Math.atan2(-dx, -dz) + (b.rng() - 0.5) * 0.08; inp.pitch = throwPitch(d * (0.92 + b.rng() * 0.16));
     b.aimY = inp.yaw;
   }
-  // patch up / reload when the enemy can't see us
+  // patch up / stim / reload when safe or taking cover
+  const canStim = !p.act && !inp.fire && !inp.reload && !inp.throw && (inv.stim || 0) > 0 && (p.hp < 70 || (p.inGas && p.hp < 85));
   const safe = !vis && M.t - b.seenT > 0.6 && (b.tac === "retreat" || (b.tac === "cover" && !b.peeking) || M.t - b.seenT > 2.5);
-  if (safe && !p.act) {
+  if (canStim && (p.inGas || b.tac === "retreat" || (b.tac === "cover" && !b.peeking) || safe)) {
+    inp.heal = "stim";
+  } else if (safe && !p.act && !inp.fire && !inp.reload && !inp.throw) {
     if (!plateMax(p) && inv.plate > 0 && armor(p) < 150) inp.heal = "plate";
     else if (p.hp < 80 && inv.medkit + inv.bandage > 0) inp.heal = "heal";
   }
@@ -706,10 +741,17 @@ function combat(M, p, b, inp, dt) {
     inp.crouch = M.t < b.crouchT;
     if (!vis && M.t - b.seenT > 0.5) { const n = navPoint(M, p, tx, tz); wish = toward(p, n.x, n.z); }
   }
+  // Pit Overtime: steer toward and hold center flag while aiming/shooting at opponent
+  if (b.pitOt && M.W.pit) {
+    const pit = M.W.pit, dp = Math.hypot(pit.x - p.x, pit.z - p.z);
+    if (dp > 1.8) { wish = toward(p, pit.x, pit.z); if (!vis && dp > 3) inp.ads = false; sprint = dp > 5 && !inp.ads && !inp.fire; inp.crouch = false; }
+    else wish = [(pit.x - p.x) * 0.8 - fz * b.strafe * 0.4, (pit.z - p.z) * 0.8 + fx * b.strafe * 0.4];
+    faceMove = false;
+  }
   if (inp.throw) return { wish, face: true, sprint: false };
   if (faceMove && !p.act) { inp.ads = false; return { wish, face: false, sprint }; }
   if (p.act && p.act.k !== "reload") inp.ads = false;
-  return { wish, face: true, sprint: false };
+  return { wish, face: true, sprint: b.pitOt ? sprint : false };
 }
 function headChance(b, Wd, d, q) {
   if (q.st === "down") return 0;
@@ -766,6 +808,7 @@ function giveUp(M, b) {
   if (g.item) M.claims.set(g.item.id, { id: -1, t: M.t + 60 });
   if (g.crate) M.claims.set("c" + g.crate.id, { id: -1, t: M.t + 60 });
   if (g.veh) M.claims.set("v" + g.veh.id, { id: -1, t: M.t + 60 });
+  if (g.pingT != null) b.pingSkipT = g.pingT;
   if (g === b.rotGoal) b.rotGoal = null;
   b.goal = null; b.lootG = null; b.lootT = 0; b.wanderT = 0; b.wp = null; b.detA = (b.rng() < 0.5 ? 1 : -1) * 1.5; b.detT = M.t + 1.5;
 }

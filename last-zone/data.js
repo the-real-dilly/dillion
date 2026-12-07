@@ -18,30 +18,30 @@ export const AMMO = {
 // Fictional weapons. Models are CC0 Quaternius low-poly guns (assets/guns). Stats are game-balance only.
 // rec: [vertical kick deg, horizontal pattern deg...], spread in degrees, ranges in metres.
 export const WEAPONS = {
-  warden: { name: "Warden P9", cls: "Sidearm", model: "Pistol_1", scale: 0.12, ammo: "light", dmg: 24, rpm: 420, auto: false, mag: 12, reload: 1.35,
+  warden: { name: "Warden P9", cls: "Sidearm", model: "Pistol_1", scale: 0.12, ammo: "light", dmg: 24, rpm: 420, auto: false, mag: 12, reload: 1.35, adsIn: 0.13, adsOut: 0.11,
     r0: 20, r1: 45, minMul: 0.6, hip: 1.6, ads: 0.35, bloom: 0.55, bloomMax: 3.2, rec: [1.1, 0.25, -0.2, 0.3, -0.35], hs: 1.9, zoom: 1.2, move: 1.0, snd: "pistol", tracer: 0.5 },
-  viper: { name: "Viper-9 Tactical", cls: "Sidearm", model: "Pistol_3", scale: 0.125, ammo: "light", dmg: 28, rpm: 380, auto: false, mag: 15, reload: 1.25,
+  viper: { name: "Viper-9 Tactical", cls: "Sidearm", model: "Pistol_3", scale: 0.125, ammo: "light", dmg: 28, rpm: 380, auto: false, mag: 15, reload: 1.25, adsIn: 0.13, adsOut: 0.11,
     r0: 26, r1: 58, minMul: 0.65, hip: 1.25, ads: 0.2, bloom: 0.4, bloomMax: 2.6, rec: [0.85, 0.15, -0.15, 0.2, -0.18], hs: 2.0, zoom: 1.28, move: 1.0, snd: "suppressed", tracer: 0.35 },
-  marshal: { name: "Marshal .44", cls: "Revolver", model: "Revolver_1", scale: 0.115, ammo: "heavy", dmg: 58, rpm: 150, auto: false, mag: 6, reload: 2.4,
+  marshal: { name: "Marshal .44", cls: "Revolver", model: "Revolver_1", scale: 0.115, ammo: "heavy", dmg: 58, rpm: 150, auto: false, mag: 6, reload: 2.4, adsIn: 0.16, adsOut: 0.13,
     r0: 30, r1: 70, minMul: 0.65, hip: 2.2, ads: 0.25, bloom: 1.6, bloomMax: 4, rec: [3.6, 0.6, -0.8], hs: 2.0, zoom: 1.3, move: 1.0, snd: "revolver", tracer: 0.7 },
-  hornet: { name: "Hornet SMG", cls: "SMG", model: "SubmachineGun_1", scale: 0.17, ammo: "light", dmg: 19, rpm: 920, auto: true, mag: 32, reload: 2.0,
+  hornet: { name: "Hornet SMG", cls: "SMG", model: "SubmachineGun_1", scale: 0.17, ammo: "light", dmg: 19, rpm: 920, auto: true, mag: 32, reload: 2.0, adsIn: 0.16, adsOut: 0.13,
     r0: 14, r1: 38, minMul: 0.55, hip: 2.4, ads: 1.0, bloom: 0.22, bloomMax: 3.4, rec: [0.3, 0.2, 0.25, -0.15, 0.3, -0.35, 0.1], hs: 1.45, zoom: 1.25, move: 0.98, snd: "smg", tracer: 0.4 },
-  vandal: { name: "Vandal-45 SMG", cls: "SMG", model: "SubmachineGun_3", scale: 0.17, ammo: "light", dmg: 23, rpm: 740, auto: true, mag: 30, reload: 2.2,
+  vandal: { name: "Vandal-45 SMG", cls: "SMG", model: "SubmachineGun_3", scale: 0.17, ammo: "light", dmg: 23, rpm: 740, auto: true, mag: 30, reload: 2.2, adsIn: 0.16, adsOut: 0.13,
     r0: 18, r1: 45, minMul: 0.55, hip: 2.6, ads: 0.85, bloom: 0.26, bloomMax: 3.6, rec: [0.38, -0.25, -0.3, 0.2, -0.15, 0.25], hs: 1.5, zoom: 1.25, move: 0.97, snd: "smg", tracer: 0.45 },
-  falcon: { name: "Falcon-9 Carbine", cls: "Assault rifle", model: "AssaultRifle_1", scale: 0.21, ammo: "heavy", dmg: 26, rpm: 680, auto: true, mag: 30, reload: 2.3,
+  falcon: { name: "Falcon-9 Carbine", cls: "Assault rifle", model: "AssaultRifle_1", scale: 0.21, ammo: "heavy", dmg: 26, rpm: 680, auto: true, mag: 30, reload: 2.3, adsIn: 0.22, adsOut: 0.17,
     r0: 40, r1: 95, minMul: 0.7, hip: 3.0, ads: 0.35, bloom: 0.2, bloomMax: 3.0, rec: [0.42, 0.18, 0.12, -0.2, 0.25, -0.1, 0.15], hs: 1.6, zoom: 1.45, move: 0.93, snd: "rifle", tracer: 0.6 },
-  kestrel: { name: "Kestrel Bullpup", cls: "Assault rifle", model: "Bullpup_1", scale: 0.18, ammo: "heavy", dmg: 30, rpm: 600, auto: true, mag: 30, reload: 2.6,
+  kestrel: { name: "Kestrel Bullpup", cls: "Assault rifle", model: "Bullpup_1", scale: 0.18, ammo: "heavy", dmg: 30, rpm: 600, auto: true, mag: 30, reload: 2.6, adsIn: 0.22, adsOut: 0.17,
     r0: 50, r1: 115, minMul: 0.72, hip: 3.2, ads: 0.28, bloom: 0.24, bloomMax: 3.2, rec: [0.5, -0.2, -0.25, 0.3, -0.1, 0.2], hs: 1.6, zoom: 1.55, move: 0.91, snd: "rifle2", tracer: 0.6 },
-  ridge: { name: "Ridge-240 LMG", cls: "LMG", model: "AssaultRifle2_1", scale: 0.22, ammo: "heavy", dmg: 29, rpm: 620, auto: true, mag: 60, reload: 3.4,
+  ridge: { name: "Ridge-240 LMG", cls: "LMG", model: "AssaultRifle2_1", scale: 0.22, ammo: "heavy", dmg: 29, rpm: 620, auto: true, mag: 60, reload: 3.4, adsIn: 0.34, adsOut: 0.24,
     r0: 45, r1: 120, minMul: 0.74, hip: 4.0, ads: 0.48, bloom: 0.28, bloomMax: 3.8, rec: [0.46, 0.22, -0.26, 0.28, -0.2, 0.18], hs: 1.55, zoom: 1.4, move: 0.85, snd: "rifle2", tracer: 0.75 },
-  breaker: { name: "Breaker 12", cls: "Shotgun", model: "Shotgun_1", scale: 0.2, ammo: "shell", dmg: 14, pellets: 9, rpm: 72, auto: false, mag: 6, reload: 3.0,
+  breaker: { name: "Breaker 12", cls: "Shotgun", model: "Shotgun_1", scale: 0.2, ammo: "shell", dmg: 14, pellets: 9, rpm: 72, auto: false, mag: 6, reload: 3.0, adsIn: 0.21, adsOut: 0.16,
     r0: 7, r1: 22, minMul: 0.25, hip: 4.6, ads: 3.6, bloom: 0, bloomMax: 0, rec: [5.0, 0.8, -0.8], hs: 1.3, zoom: 1.15, move: 0.95, snd: "shotgun", tracer: 0.3 },
-  sawed: { name: "Stubby Double", cls: "Shotgun", model: "Shotgun_SawedOff", scale: 0.19, ammo: "shell", dmg: 18, pellets: 10, rpm: 145, auto: false, mag: 2, reload: 1.85,
+  sawed: { name: "Stubby Double", cls: "Shotgun", model: "Shotgun_SawedOff", scale: 0.19, ammo: "shell", dmg: 16, pellets: 10, rpm: 145, auto: false, mag: 2, reload: 1.85, adsIn: 0.21, adsOut: 0.16,
     r0: 5, r1: 16, minMul: 0.2, hip: 5.6, ads: 4.4, bloom: 0, bloomMax: 0, rec: [6.4, 1.1, -1.1], hs: 1.35, zoom: 1.12, move: 0.99, snd: "shotgun", tracer: 0.35 },
-  lynx: { name: "Lynx-14 DMR", cls: "DMR", model: "SniperRifle_3", scale: 0.18, ammo: "sniper", dmg: 54, rpm: 185, auto: false, mag: 10, reload: 2.5,
+  lynx: { name: "Lynx-14 DMR", cls: "DMR", model: "SniperRifle_3", scale: 0.18, ammo: "sniper", dmg: 54, rpm: 185, auto: false, mag: 10, reload: 2.5, adsIn: 0.28, adsOut: 0.20,
     r0: 85, r1: 240, minMul: 0.8, hip: 4.4, ads: 0.1, bloom: 0.45, bloomMax: 2.2, rec: [2.6, 0.35, -0.3], hs: 2.0, zoom: 2.6, move: 0.9, snd: "rifle2", tracer: 0.85, scope: true },
-  vigil: { name: "Vigil Marksman", cls: "Sniper", model: "SniperRifle_1", scale: 0.17, ammo: "sniper", dmg: 92, rpm: 46, auto: false, mag: 5, reload: 3.1,
-    r0: 150, r1: 400, minMul: 0.85, hip: 6.0, ads: 0.02, bloom: 0, bloomMax: 0, rec: [6.5, 0.6, -0.5], hs: 2.2, zoom: 4.2, move: 0.88, snd: "sniper", tracer: 1, scope: true }
+  vigil: { name: "Vigil Marksman", cls: "Sniper", model: "SniperRifle_1", scale: 0.17, ammo: "sniper", dmg: 108, rpm: 46, auto: false, mag: 5, reload: 3.1, adsIn: 0.36, adsOut: 0.24,
+    r0: 150, r1: 400, minMul: 0.85, hip: 6.0, ads: 0.02, bloom: 0, bloomMax: 0, rec: [6.5, 0.6, -0.5], hs: 2.4, zoom: 4.2, move: 0.88, snd: "sniper", tracer: 1, scope: true }
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 
@@ -49,6 +49,7 @@ export const ITEMS = {
   plate: { name: "Armour plate", max: 5, col: "#7fd0ff" },
   bandage: { name: "Bandage", max: 6, heal: 25, time: 2.0, col: "#f2f2f2" },
   medkit: { name: "Med kit", max: 3, heal: 100, time: 4.5, col: "#ff6b6b" },
+  stim: { name: "Stim shot", max: 2, heal: 45, time: 0.65, col: "#34d399" },
   frag: { name: "Frag grenade", max: 3, col: "#a4b06a" },
   smoke: { name: "Smoke grenade", max: 2, col: "#cfd6d9" },
   cash: { name: "Cash stack", max: 999999, col: "#4ade80" },
@@ -57,6 +58,14 @@ export const ITEMS = {
   pickle: { name: "Golden pickle", max: 99, col: "#ffd166" }
 };
 export const PLATE_HP = 50, PLATE_TIME = 1.4, MAX_HP = 100, GASMASK_DUR = 18;
+
+export const PERKS = {
+  quickfix: { id: "quickfix", name: "Quick Fix", short: "QF", desc: "Faster plating & instant health regen on elimination or down", col: "#34d399" },
+  doubletime: { id: "doubletime", name: "Double Time", short: "DT", desc: "+40% Tac-Sprint stamina & faster crouch and slide movement", col: "#60a5fa" },
+  ghost: { id: "ghost", name: "Ghost", short: "GH", desc: "Undetectable by enemy UAV sweeps while moving", col: "#a78bfa" },
+  highalert: { id: "highalert", name: "High Alert", short: "HA", desc: "Pulses screen edge when enemies aim at you from outside your FOV", col: "#facc15" }
+};
+export const LOADOUT_DEFAULTS = { primary: "falcon", secondary: "vandal", perk: "quickfix", tactical: "smoke" };
 
 // Buy Station catalog (spend match cash at green Buy Stations around POIs)
 export const BUY_ITEMS = [
@@ -85,9 +94,9 @@ export const CONTRACTS = {
 // loot tier weights per POI tier (1 = outskirts .. 4 = compound)
 export const LOOT_TIERS = {
   1: { rarity: [[0, 52], [1, 30], [2, 13], [3, 4], [4, 1]], kind: [["weapon", 25], ["ammo", 26], ["cash", 15], ["plate", 14], ["bandage", 10], ["medkit", 3], ["frag", 4], ["smoke", 3]] },
-  2: { rarity: [[0, 32], [1, 35], [2, 22], [3, 9], [4, 2]], kind: [["weapon", 26], ["ammo", 24], ["cash", 16], ["plate", 16], ["bandage", 8], ["medkit", 4], ["frag", 4], ["smoke", 2]] },
-  3: { rarity: [[0, 18], [1, 30], [2, 28], [3, 16], [4, 8]], kind: [["weapon", 27], ["ammo", 22], ["cash", 17], ["plate", 16], ["bandage", 6], ["medkit", 5], ["frag", 4], ["gasmask", 2], ["smoke", 1]] },
-  4: { rarity: [[0, 0], [1, 12], [2, 34], [3, 34], [4, 20]], kind: [["weapon", 28], ["ammo", 18], ["cash", 18], ["plate", 16], ["medkit", 6], ["frag", 5], ["gasmask", 5], ["selfrev", 4]] }
+  2: { rarity: [[0, 32], [1, 35], [2, 22], [3, 9], [4, 2]], kind: [["weapon", 26], ["ammo", 23], ["cash", 15], ["plate", 16], ["bandage", 8], ["medkit", 4], ["frag", 4], ["smoke", 2], ["stim", 2]] },
+  3: { rarity: [[0, 18], [1, 30], [2, 28], [3, 16], [4, 8]], kind: [["weapon", 26], ["ammo", 21], ["cash", 17], ["plate", 16], ["bandage", 5], ["medkit", 5], ["frag", 4], ["gasmask", 2], ["smoke", 1], ["stim", 3]] },
+  4: { rarity: [[0, 0], [1, 12], [2, 34], [3, 34], [4, 20]], kind: [["weapon", 27], ["ammo", 18], ["cash", 17], ["plate", 15], ["medkit", 6], ["frag", 5], ["gasmask", 5], ["selfrev", 4], ["stim", 3]] }
 };
 export const WEAPON_WEIGHTS = [["warden", 10], ["viper", 9], ["marshal", 7], ["hornet", 11], ["vandal", 10], ["falcon", 12], ["kestrel", 9], ["ridge", 7], ["breaker", 8], ["sawed", 6], ["lynx", 6], ["vigil", 5]];
 
@@ -123,6 +132,9 @@ export const RADIO = {
   kill: ["Control: Contractor eliminated. Bounty credited.", "Control: Target down. Keep moving."],
   uav: "Control: UAV overhead. Sweeping Zone Nine for hostile transponders.",
   loadout: "Pilot: Loadout crate away. Watch for red smoke.",
+  freeLoadout: "Control: Public Loadout Supply Drop inbound near the safe zone.",
+  bountyHunted: "Control: Warning — a rival contractor has a bounty contract on you!",
+  teamWipe: "Control: Squad wiped. Nice work, contractor.",
   airstrike: "Strike-1: Copy target mark. Twin jets inbound hot — danger close!",
   pitEnter: "Warden: Welcome to The Pit. Win this 1v1 and you earn a ticket back to the sky.",
   pitWin: "Warden: Pit winner cleared for redeployment. Back in the fight, contractor!",

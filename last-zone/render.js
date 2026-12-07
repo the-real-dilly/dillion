@@ -200,8 +200,24 @@ export function applyPreset(name) {
   R.envGround.material.color.set(P.hemiGround); updateEnv();
 }
 export function updateSun(x, z) {
-  const s = R.sun, d = R.sunDir; s.position.set(x + d.x * 400, d.y * 400, z + d.z * 400); s.target.position.set(x, 0, z);
-  // snap to texels to avoid shimmering
+  const s = R.sun, d = R.sunDir;
+  const frustum = s.shadow.camera.right || 70;
+  const mapSize = (s.shadow && s.shadow.mapSize && s.shadow.mapSize.x) || 2048;
+  const texel = (frustum * 2) / mapSize;
+  const hl = Math.hypot(d.z, d.x) || 1;
+  const rx = d.z / hl, rz = -d.x / hl;
+  const ux = d.y * rz, uy = d.z * rx - d.x * rz, uz = -d.y * rx;
+  const u = Math.round((x * rx + z * rz) / texel) * texel;
+  const v = Math.round((x * ux + z * uz) / texel) * texel;
+  const w = x * d.x + z * d.z;
+  const px = rx * u + ux * v + d.x * w;
+  const py = uy * v + d.y * w;
+  const pz = rz * u + uz * v + d.z * w;
+  const k = py / (d.y || 1);
+  const tx = px - d.x * k, tz = pz - d.z * k;
+  s.position.set(tx + d.x * 400, d.y * 400, tz + d.z * 400);
+  s.target.position.set(tx, 0, tz);
+  s.updateMatrixWorld();
   s.target.updateMatrixWorld();
 }
 
@@ -474,7 +490,7 @@ function buildBuildings(W) {
   const roofAcc = A("roof"), tileAcc = A("tiles");
   const white = lin(0xc9c5bc), tmp = new THREE.Color();
   for (const b of W.boxes) {
-    if (b.tree || b.rock || b.car || b.mast || b.prop || b.noray) continue;
+    if (b.tree || b.rock || b.car || b.mast || b.prop || b.noray || b.pit) continue;
     const bld = b.b >= 0 ? W.buildings[b.b] : null;
     let style = b.st2 || (bld ? bld.style : null) || (b.s === 9 ? "metal" : b.s === 8 ? "wood" : "concrete");
     if (bld && bld.solid && !b.st2) style = bld.style === "tower" ? "tower" : bld.style;
@@ -770,7 +786,18 @@ function buildSpecials(W) {
     const dish = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.3, 16).rotateX(Math.PI / 2), std({ color: 0xdedad2 })); dish.position.set(ms.x + 1, ms.y + h * 0.7, ms.z); scene.add(dish);
   }
   // compound watchtowers
-  if (S.watch) for (const w of S.watch) { const g = new THREE.Group(); const wood = std({ map: TX.wood, color: 0x8a7a62 }); const roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.6, 4).rotateY(Math.PI / 4), std({ color: 0x4a4a40 })); roof.position.y = 10.2; g.add(roof); for (const [a, b] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 9.4, 0.2), wood); p.position.set(a, 4.7, b); g.add(p); } const rail = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 4), wood); rail.position.y = 7.8; g.add(rail); g.position.set(w.x, w.y, w.z); g.traverse((o) => { o.castShadow = true; }); scene.add(g); }
+  if (S.watch) for (const w of S.watch) {
+    const g = new THREE.Group(); const wood = std({ map: TX.wood, color: 0x8a7a62 });
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.6, 4).rotateY(Math.PI / 4), std({ color: 0x4a4a40 })); roof.position.y = 10.2; g.add(roof);
+    for (const [a, b] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 9.4, 0.2), wood); p.position.set(a, 4.7, b); g.add(p); }
+    for (const sz of [-1.94, 1.94]) { const r = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 0.12), wood); r.position.set(0, 7.8, sz); g.add(r); }
+    for (const sx of [-1.94, 1.94]) {
+      const open = (w.x < 0 && sx > 0) || (w.x > 0 && sx < 0);
+      if (open) { for (const sz of [-1.39, 1.39]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1, 1.1), wood); r.position.set(sx, 7.8, sz); g.add(r); } }
+      else { const r = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1, 3.76), wood); r.position.set(sx, 7.8, 0); g.add(r); }
+    }
+    g.position.set(w.x, w.y, w.z); g.traverse((o) => { o.castShadow = true; }); scene.add(g);
+  }
   // street lights
   if (W.lights.length) {
     const a = new Acc(), pc = new THREE.Color(0.06, 0.065, 0.07), lc = new THREE.Color(1.6, 1.55, 1.35);
@@ -784,6 +811,60 @@ function buildSpecials(W) {
   { const P = POIS.find((p) => p.id === "compound"); const y = terrainH(W, P.x + 6, P.z + 8); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 12, 6), std({ color: 0x9a9a92, metalness: 0.6 })); pole.position.set(P.x + 6, y + 6, P.z + 8); scene.add(pole);
     const ft = canvasTex(256, 128, (x, w, h) => { x.fillStyle = "#2d3424"; x.fillRect(0, 0, w, h); x.fillStyle = "#ff7a45"; x.fillRect(0, h - 18, w, 18); x.fillStyle = "#ffd166"; x.font = "bold 44px Anton, Impact, sans-serif"; x.textAlign = "center"; x.fillText("DILLION", w / 2, 58); x.font = "bold 20px sans-serif"; x.fillStyle = "#e8e4d8"; x.fillText("GROUP · ZONE NINE", w / 2, 88); }, true, false);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8, 8, 1), std({ map: ft, side: THREE.DoubleSide })); flag.position.set(P.x + 6 + 1.85, y + 11, P.z + 8); scene.add(flag); R.flag = flag; }
+  // tactical zipline ascenders
+  R.zipPulleys = [];
+  if (W.ziplines && W.ziplines.length) {
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, metalness: 0.85, roughness: 0.25 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x2c3238, metalness: 0.72, roughness: 0.35 });
+    const pylonMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.3, roughness: 0.45 });
+    const hazardMat = new THREE.MeshStandardMaterial({ color: 0x16181a, metalness: 0.25, roughness: 0.6 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.65, roughness: 0.3 });
+    const beaconBaseMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const beaconTopMat = new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const lampCyan = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.8, roughness: 0.2 });
+    const lampAmber = new THREE.MeshStandardMaterial({ color: 0xffb52e, emissive: 0xffb52e, emissiveIntensity: 1.8, roughness: 0.2 });
+    const wheelGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.08, 12);
+    const ringGeo = new THREE.RingGeometry(0.52, 0.68, 24).rotateX(-Math.PI / 2);
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const z of W.ziplines) {
+      const grp = new THREE.Group();
+      const dx = z.x1 - z.x0, dz = z.z1 - z.z0, hlen = Math.hypot(dx, dz);
+      const dirX = hlen > 0.05 ? dx / hlen : 0, dirZ = hlen > 0.05 ? dz / hlen : 1;
+      const yaw = Math.atan2(dirX, dirZ);
+      // yellow/black safety pylon base at (x0, y0, z0)
+      const base = new THREE.Group();
+      base.position.set(z.x0, z.y0, z.z0); base.rotation.y = yaw;
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.95), steelMat); pad.position.y = 0.07; base.add(pad);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.55, 0.24), pylonMat); post.position.y = 0.85; base.add(post);
+      for (const hy of [0.42, 0.95, 1.38]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.14, 0.27), hazardMat); band.position.y = hy; base.add(band); }
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.42), steelMat); head.position.set(0, 1.62, 0.08); base.add(head);
+      const baseWheel = new THREE.Mesh(wheelGeo, wheelMat); baseWheel.rotation.z = Math.PI / 2; baseWheel.position.set(0, 1.54, 0.18); base.add(baseWheel);
+      const baseLamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), lampCyan); baseLamp.position.set(0, 1.78, 0.08); base.add(baseLamp);
+      const baseRing = new THREE.Mesh(ringGeo, beaconBaseMat); baseRing.position.y = 0.04; base.add(baseRing);
+      grp.add(base);
+      // top pulley bracket at (x1, y1, z1)
+      const top = new THREE.Group();
+      top.position.set(z.x1, z.y1, z.z1); top.rotation.y = yaw;
+      const stanchion = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.22, 0.18), steelMat); stanchion.position.set(0, 1.11, 0.58); top.add(stanchion);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.82), pylonMat); arm.position.set(0, 2.14, 0.26); top.add(arm);
+      const clampBlk = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.28), hazardMat); clampBlk.position.set(0, 2.02, 0); top.add(clampBlk);
+      const topWheel = new THREE.Mesh(wheelGeo, wheelMat); topWheel.rotation.z = Math.PI / 2; topWheel.position.set(0, 1.98, 0); top.add(topWheel);
+      const topLamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), lampAmber); topLamp.position.set(0, 2.28, 0.1); top.add(topLamp);
+      const topRing = new THREE.Mesh(ringGeo, beaconTopMat); topRing.position.y = 0.04; top.add(topRing);
+      grp.add(top);
+      // industrial steel ascender cable spanning base pulley to top pulley
+      const pA = new THREE.Vector3(z.x0 + dirX * 0.14, z.y0 + 1.54, z.z0 + dirZ * 0.14);
+      const pB = new THREE.Vector3(z.x1, z.y1 + 1.98, z.z1);
+      const cVec = pB.clone().sub(pA), cLen = cVec.length();
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, cLen, 6), cableMat);
+      cable.position.copy(pA).addScaledVector(cVec, 0.5);
+      cable.quaternion.setFromUnitVectors(up, cVec.normalize());
+      grp.add(cable);
+      grp.traverse((o) => { if (o.isMesh && o !== baseRing && o !== topRing) o.castShadow = true; });
+      scene.add(grp);
+      R.zipPulleys.push({ baseWheel, topWheel, baseRing, topRing, phase: z.id * 1.1 });
+    }
+  }
   // range targets backdrop (berm)
   if (S.range) { const b = new THREE.Mesh(new THREE.BoxGeometry(60, 6, 4), std({ color: 0x6a5f4a })); b.position.set(S.range.x, terrainH(W, S.range.x, S.range.z - 235) + 3, S.range.z - 235); scene.add(b); }
 }
@@ -1254,6 +1335,13 @@ function coverTile(ti, tj) {
 }
 function updateCover(cam) {
   const C = R.cover; if (!C) return;
+  if (cam.position.y > 115) {
+    if (C.key !== "high") {
+      for (const Ly of C.layers) { Ly.im.count = 0; Ly.im.visible = false; }
+      C.key = "high";
+    }
+    return;
+  }
   const hi = R.quality === "high", px = cam.position.x, pz = cam.position.z;
   const high = cam.position.y - Math.max(terrainH(C.W, px, pz), 0) > 140;
   const ci = Math.floor(px / 8), cj = Math.floor(pz / 8), key = ci + "," + cj + (hi ? "h" : "l") + (high ? "x" : "");
@@ -1312,6 +1400,15 @@ export function updateWorld(dt, cam) {
   if (R.sky) R.sky.position.copy(cam.position);
   if (R.ferris) { R.ferris.rotation.z = wT * 0.06; for (const c of R.ferrisCabs) c.rotation.z = -R.ferris.rotation.z; }
   if (R.flag) { const p = R.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 1.8 - wT * 4) * 0.12 * (x + 1.8)); } p.needsUpdate = true; }
+  if (R.zipPulleys) {
+    for (const zp of R.zipPulleys) {
+      zp.baseWheel.rotation.x += dt * 1.5;
+      zp.topWheel.rotation.x += dt * 1.5;
+      const pulse = 0.92 + 0.14 * Math.sin(wT * 3.2 + zp.phase);
+      zp.baseRing.scale.setScalar(pulse);
+      zp.topRing.scale.setScalar(pulse);
+    }
+  }
   R.grade.uniforms.time.value = wT;
 }
 export function renderFrame() { R.composer.render(); }

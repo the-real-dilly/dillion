@@ -60,10 +60,14 @@ export function initFX() {
     vertexShader: `varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float time, r, inside; uniform vec3 col; varying vec3 vW; varying vec2 vUv;
       float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+      float vn(vec2 p, float per){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        float x0 = mod(i.x, per), x1 = mod(i.x + 1.0, per);
+        return mix(mix(h21(vec2(x0, i.y)), h21(vec2(x1, i.y)), f.x), mix(h21(vec2(x0, i.y + 1.0)), h21(vec2(x1, i.y + 1.0)), f.x), f.y); }
       void main(){
-        float ang = atan(vW.z, vW.x); vec2 p = vec2(ang * r * 0.02, vW.y * 0.025);
-        float n = vn(p + vec2(time * 0.15, -time * 0.05)) * 0.6 + vn(p * 3.1 + vec2(-time * 0.3, time * 0.1)) * 0.4;
+        float ang = vUv.x * 6.28318;
+        float per = max(8.0, floor(6.28318 * r * 0.02 + 0.5));
+        vec2 p = vec2(ang / 6.28318 * per, vW.y * 0.025);
+        float n = vn(p + vec2(time * 0.15, -time * 0.05), per) * 0.6 + vn(p * 3.0 + vec2(-time * 0.3, time * 0.1), per * 3.0) * 0.4;
         float hfade = 1.0 - smoothstep(60.0, 420.0, vW.y);
         float a = (0.18 + n * 0.32) * hfade;
         float band = smoothstep(0.0, 6.0, vW.y) * (1.0 - smoothstep(6.0, 14.0, vW.y)) * 0.25;
@@ -77,6 +81,8 @@ export function initFX() {
   const fade = document.createElement("canvas"); fade.width = 4; fade.height = 64; { const x = fade.getContext("2d"), g = x.createLinearGradient(0, 64, 0, 0); g.addColorStop(0, "#fff"); g.addColorStop(0.15, "#888"); g.addColorStop(1, "#000"); x.fillStyle = g; x.fillRect(0, 0, 4, 64); }
   FX.nextRing = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 160, 96, 1, true).translate(0, 75, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, alphaMap: new THREE.CanvasTexture(fade), side: THREE.DoubleSide, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   FX.nextRing.frustumCulled = false; R.scene.add(FX.nextRing);
+  FX.rings = [];
+  FX.ringGeo = new THREE.RingGeometry(0.68, 1.0, 36).rotateX(-Math.PI / 2);
   FX.grenades = new Map();
 }
 
@@ -96,6 +102,13 @@ export function bodyHit(x, y, z, armor, blood) {
   if (blood) for (let i = 0; i < 4; i++) FX.smoke.spawn({ x, y, z, vx: rnd(-1, 1), vy: rnd(-0.2, 1), vz: rnd(-1, 1), g: 3, drag: 3, life: rnd(0.25, 0.45), s0: 0.12, s1: 0.4, r: 0.32, gc: 0.05, b: 0.04, a: 0.7 });
   else for (let i = 0; i < 3; i++) FX.smoke.spawn({ x, y, z, vx: rnd(-1, 1), vy: rnd(0, 1), vz: rnd(-1, 1), g: 0, drag: 3, life: rnd(0.25, 0.4), s0: 0.12, s1: 0.45, r: 0.6, gc: 0.58, b: 0.52, a: 0.6 });
 }
+export function armorBreak(x, y, z) {
+  FX.glow.spawn({ x, y, z, vx: 0, vy: 0, vz: 0, life: 0.14, s0: 1.6, s1: 0.3, r: 0.55, gc: 1.35, b: 2.0 });
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2, sp = rnd(4, 10);
+    FX.glow.spawn({ x, y, z, vx: Math.cos(a) * sp, vy: rnd(1.5, 7.5), vz: Math.sin(a) * sp, g: 14, drag: 1.4, life: rnd(0.22, 0.45), s0: rnd(0.08, 0.14), s1: 0.02, r: 0.35, gc: 0.85, b: 1.0 });
+  }
+}
 export function tracer(ax, ay, az, bx, by, bz, bright = 1) {
   if (FX.tracers.length >= FX.trCap) FX.tracers.shift();
   FX.tracers.push({ ax, ay, az, bx, by, bz, t: 0, life: 0.07 + Math.min(0.12, Math.hypot(bx - ax, by - ay, bz - az) / 2500), b: bright });
@@ -111,12 +124,23 @@ export function shell(x, y, z, rx, rz, gy) {
   if (FX.shells.length >= 64) FX.shells.shift();
   FX.shells.push({ x, y, z, vx: rx * rnd(1.5, 2.5) + rnd(-0.3, 0.3), vy: rnd(1.5, 2.6), vz: rz * rnd(1.5, 2.5) + rnd(-0.3, 0.3), t: 0, gy, rot: rnd(0, 6), spin: rnd(10, 20) });
 }
-export function explosion(x, y, z) {
-  FX.glow.spawn({ x, y: y + 0.5, z, vx: 0, vy: 0, vz: 0, life: 0.18, s0: 9, s1: 4, r: 3, gc: 2, b: 1 });
-  for (let i = 0; i < 18; i++) FX.glow.spawn({ x, y: y + 0.4, z, vx: rnd(-7, 7), vy: rnd(2, 9), vz: rnd(-7, 7), g: 6, drag: 2, life: rnd(0.25, 0.5), s0: rnd(1.0, 2.0), s1: 0.3, r: 2.2, gc: 1.1, b: 0.35 });
-  for (let i = 0; i < 26; i++) FX.smoke.spawn({ x: x + rnd(-1, 1), y: y + rnd(0, 1.5), z: z + rnd(-1, 1), vx: rnd(-3, 3), vy: rnd(1, 4), vz: rnd(-3, 3), drag: 1.6, life: rnd(1.8, 3.2), s0: rnd(1.5, 2.5), s1: rnd(5, 8), r: 0.3, gc: 0.29, b: 0.27, a: 0.75 });
-  for (let i = 0; i < 12; i++) FX.glow.spawn({ x, y: y + 0.2, z, vx: rnd(-12, 12), vy: rnd(4, 14), vz: rnd(-12, 12), g: 18, drag: 0.5, life: rnd(0.4, 0.9), s0: 0.1, s1: 0.04, r: 1.8, gc: 1.1, b: 0.4 });
-  FX.light.position.set(x, y + 1, z); FX.light.intensity = 40; FX.lightT = 0.12;
+export function explosion(x, y, z, scale = 1) {
+  const sc = Math.max(0.4, scale);
+  const cnt = (n) => Math.max(1, Math.round(n * sc));
+  FX.glow.spawn({ x, y: y + 0.5 * sc, z, vx: 0, vy: 0, vz: 0, life: 0.18 * (0.8 + 0.2 * sc), s0: 9 * sc, s1: 4 * sc, r: 3, gc: 2, b: 1 });
+  for (let i = 0; i < cnt(18); i++) FX.glow.spawn({ x, y: y + 0.4 * sc, z, vx: rnd(-7, 7) * sc, vy: rnd(2, 9) * sc, vz: rnd(-7, 7) * sc, g: 6, drag: 2, life: rnd(0.25, 0.5) * (0.85 + 0.15 * sc), s0: rnd(1.0, 2.0) * sc, s1: 0.3 * sc, r: 2.2, gc: 1.1, b: 0.35 });
+  for (let i = 0; i < cnt(26); i++) FX.smoke.spawn({ x: x + rnd(-1, 1) * sc, y: y + rnd(0, 1.5) * sc, z: z + rnd(-1, 1) * sc, vx: rnd(-3, 3) * sc, vy: rnd(1, 4) * sc, vz: rnd(-3, 3) * sc, drag: 1.6, life: rnd(1.8, 3.2) * (0.85 + 0.15 * sc), s0: rnd(1.5, 2.5) * sc, s1: rnd(5, 8) * sc, r: 0.3, gc: 0.29, b: 0.27, a: 0.75 });
+  for (let i = 0; i < cnt(12); i++) FX.glow.spawn({ x, y: y + 0.2, z, vx: rnd(-12, 12) * sc, vy: rnd(4, 14) * sc, vz: rnd(-12, 12) * sc, g: 18, drag: 0.5, life: rnd(0.4, 0.9), s0: 0.1 * Math.max(0.8, sc), s1: 0.04, r: 1.8, gc: 1.1, b: 0.4 });
+  if (FX.ringGeo) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffb860, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(FX.ringGeo, mat);
+    mesh.position.set(x, y + 0.22, z);
+    mesh.scale.setScalar(0.8 * sc);
+    mesh.renderOrder = 6;
+    R.scene.add(mesh);
+    FX.rings.push({ mesh, mat, t: 0, life: 0.32 * (0.85 + 0.15 * sc), maxR: 12.5 * sc, s0: 0.8 * sc });
+  }
+  FX.light.position.set(x, y + 1, z); FX.light.intensity = 40 * sc; FX.lightT = 0.12;
 }
 export function smokeCloud(x, y, z, t) {
   // called each frame for active smoke grenades
@@ -125,16 +149,84 @@ export function smokeCloud(x, y, z, t) {
 export function landingDust(x, y, z) { for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; FX.smoke.spawn({ x, y: y + 0.1, z, vx: Math.cos(a) * 3, vy: 0.3, vz: Math.sin(a) * 3, drag: 2.5, life: 1.2, s0: 0.5, s1: 2.2, r: 0.6, gc: 0.56, b: 0.48, a: 0.6 }); } }
 export function splash(x, y, z) { for (let i = 0; i < 12; i++) FX.smoke.spawn({ x, y, z, vx: rnd(-1.5, 1.5), vy: rnd(2, 5), vz: rnd(-1.5, 1.5), g: 10, drag: 1, life: 0.9, s0: 0.3, s1: 1, r: 0.85, gc: 0.9, b: 0.92, a: 0.7 }); }
 export function redSmoke(x, y, z, col = [0.95, 0.22, 0.18]) {
-  if (Math.random() < 0.55) FX.smoke.spawn({ x: x + rnd(-0.35, 0.35), y: y + 0.5, z: z + rnd(-0.35, 0.35), vx: rnd(-0.5, 0.5), vy: rnd(2.2, 4.2), vz: rnd(-0.5, 0.5), drag: 0.35, life: rnd(2.6, 4.2), s0: 0.65, s1: 4.2, r: col[0], gc: col[1], b: col[2], a: 0.65, fadeIn: true });
+  let cr, cg, cb;
+  if (typeof col === "number") {
+    cr = ((col >> 16) & 255) / 255; cg = ((col >> 8) & 255) / 255; cb = (col & 255) / 255;
+  } else if (Array.isArray(col)) {
+    cr = col[0] ?? 0.95; cg = col[1] ?? 0.22; cb = col[2] ?? 0.18;
+  } else if (col && typeof col === "object") {
+    cr = col.r ?? 0.95; cg = col.g ?? 0.22; cb = col.b ?? 0.18;
+  } else {
+    cr = 0.95; cg = 0.22; cb = 0.18;
+  }
+  if (Math.random() < 0.55) FX.smoke.spawn({ x: x + rnd(-0.35, 0.35), y: y + 0.5, z: z + rnd(-0.35, 0.35), vx: rnd(-0.5, 0.5), vy: rnd(2.2, 4.2), vz: rnd(-0.5, 0.5), drag: 0.35, life: rnd(2.6, 4.2), s0: 0.65, s1: 4.2, r: cr, gc: cg, b: cb, a: 0.65, fadeIn: true });
 }
 export function slideDust(x, y, z) {
   for (let i = 0; i < 6; i++) FX.smoke.spawn({ x: x + rnd(-0.3, 0.3), y: y + 0.15, z: z + rnd(-0.3, 0.3), vx: rnd(-1.5, 1.5), vy: rnd(0.2, 1.0), vz: rnd(-1.5, 1.5), drag: 3, life: 0.55, s0: 0.25, s1: 1.1, r: 0.65, gc: 0.6, b: 0.52, a: 0.5 });
+}
+export function vehicleDamageSmoke(x, y, z, fire = false) {
+  if (Math.random() < 0.7) {
+    FX.smoke.spawn({
+      x: x + rnd(-0.35, 0.35), y: y + rnd(0, 0.25), z: z + rnd(-0.35, 0.35),
+      vx: rnd(-0.6, 0.6), vy: rnd(1.8, 3.4), vz: rnd(-0.6, 0.6),
+      drag: 1.1, life: rnd(1.1, 1.9), s0: 0.45, s1: 2.2,
+      r: fire ? 0.14 : 0.24, gc: fire ? 0.12 : 0.23, b: fire ? 0.11 : 0.22, a: fire ? 0.78 : 0.55, fadeIn: true
+    });
+  }
+  if (fire) {
+    FX.glow.spawn({
+      x: x + rnd(-0.25, 0.25), y: y + rnd(0, 0.2), z: z + rnd(-0.25, 0.25),
+      vx: rnd(-0.5, 0.5), vy: rnd(2.0, 4.2), vz: rnd(-0.5, 0.5),
+      drag: 1.8, life: rnd(0.22, 0.45), s0: rnd(0.35, 0.6), s1: 0.08,
+      r: 2.2, gc: rnd(0.65, 1.15), b: 0.18
+    });
+    if (Math.random() < 0.5) {
+      FX.glow.spawn({
+        x: x + rnd(-0.2, 0.2), y: y + 0.15, z: z + rnd(-0.2, 0.2),
+        vx: rnd(-1.6, 1.6), vy: rnd(3.0, 6.0), vz: rnd(-1.6, 1.6),
+        g: 8, drag: 1.2, life: rnd(0.3, 0.6), s0: 0.07, s1: 0.02,
+        r: 2.4, gc: 1.1, b: 0.3
+      });
+    }
+  }
+}
+export function boostExhaust(x, y, z, dx = 0, dz = 1) {
+  FX.glow.spawn({
+    x: x + rnd(-0.12, 0.12), y: y + rnd(-0.05, 0.1), z: z + rnd(-0.12, 0.12),
+    vx: dx * rnd(2.8, 5.5) + rnd(-0.6, 0.6), vy: rnd(0.1, 0.7), vz: dz * rnd(2.8, 5.5) + rnd(-0.6, 0.6),
+    drag: 3.5, life: rnd(0.08, 0.16), s0: 0.34, s1: 0.08,
+    r: 0.65, gc: 1.45, b: 2.4
+  });
+  FX.glow.spawn({
+    x: x + rnd(-0.1, 0.1), y, z: z + rnd(-0.1, 0.1),
+    vx: dx * rnd(2.2, 4.2) + rnd(-0.4, 0.4), vy: rnd(0.2, 0.9), vz: dz * rnd(2.2, 4.2) + rnd(-0.4, 0.4),
+    drag: 3.0, life: rnd(0.12, 0.24), s0: 0.1, s1: 0.03,
+    r: 2.4, gc: 1.25, b: 0.4
+  });
+  if (Math.random() < 0.7) {
+    FX.smoke.spawn({
+      x: x + rnd(-0.15, 0.15), y, z: z + rnd(-0.15, 0.15),
+      vx: dx * rnd(1.5, 3.2) + rnd(-0.5, 0.5), vy: rnd(0.3, 1.0), vz: dz * rnd(1.5, 3.2) + rnd(-0.5, 0.5),
+      drag: 2.5, life: rnd(0.3, 0.55), s0: 0.22, s1: 0.9,
+      r: 0.55, gc: 0.56, b: 0.6, a: 0.42
+    });
+  }
 }
 
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 export function updateFX(dt, cam, M) {
   uScale.value = R.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
   FX.smoke.update(dt); FX.glow.update(dt);
+  if (FX.rings) {
+    for (let i = FX.rings.length - 1; i >= 0; i--) {
+      const rg = FX.rings[i]; rg.t += dt;
+      if (rg.t >= rg.life) { R.scene.remove(rg.mesh); rg.mat.dispose(); FX.rings.splice(i, 1); continue; }
+      const k = rg.t / rg.life;
+      const ease = 1 - (1 - k) * (1 - k);
+      rg.mesh.scale.setScalar(lerp(rg.s0, rg.maxR, ease));
+      rg.mat.opacity = 0.85 * (1 - k) * (1 - k);
+    }
+  }
   // tracers
   let n = 0;
   for (let i = FX.tracers.length - 1; i >= 0; i--) { const t = FX.tracers[i]; t.t += dt; if (t.t > t.life) FX.tracers.splice(i, 1); }

@@ -59,6 +59,8 @@ const GUN = {
   smg: { crack: 2600, cd: 0.06, cv: 0.5, th: 190, td: 0.07, tv: 0.45 },
   rifle: { crack: 2100, cd: 0.1, cv: 0.65, th: 120, td: 0.12, tv: 0.7 },
   rifle2: { crack: 1900, cd: 0.11, cv: 0.7, th: 105, td: 0.13, tv: 0.75 },
+  lmg: { crack: 1650, cd: 0.125, cv: 0.78, th: 92, td: 0.15, tv: 0.85 },
+  dmr: { crack: 2750, cd: 0.13, cv: 0.82, th: 88, td: 0.19, tv: 0.88 },
   shotgun: { crack: 900, cd: 0.25, cv: 0.85, th: 75, td: 0.28, tv: 1.0 },
   sniper: { crack: 3200, cd: 0.16, cv: 0.95, th: 62, td: 0.4, tv: 1.0 }
 };
@@ -83,8 +85,8 @@ export function sfxExplosion(dist, pan) {
   if (!AU.ctx) return; const c = AU.ctx, t = c.currentTime + Math.min(1.5, dist / 343), out = chain(dist, pan, 1.6);
   nhit(t, 0.9, 1.0, "lowpass", 700, out, 0.5); tone(t, 90, 0.7, "sine", 1.0, out, 30); nhit(t, 0.15, 0.6, "highpass", 2000, out);
 }
-export function sfxImpact(s, dist) {
-  if (!AU.ctx || dist > 60) return; const c = AU.ctx, t = c.currentTime, out = chain(dist, 0, 0.6);
+export function sfxImpact(s, dist, pan = 0) {
+  if (!AU.ctx || dist > 60) return; const c = AU.ctx, t = c.currentTime, out = chain(dist, pan, 0.6);
   if (s === 9) tone(t, 2400 + Math.random() * 800, 0.08, "triangle", 0.15, out, 1800); // ricochet ping
   else if (s === 0) nhit(t, 0.15, 0.3, "bandpass", 900, out, 1.2);
   else nhit(t, 0.05, 0.25, "bandpass", s === 8 ? 700 : 1500, out, 1.5);
@@ -92,14 +94,14 @@ export function sfxImpact(s, dist) {
 export function sfxHit(head, kill, armor) {
   if (!AU.ctx) return; const t = AU.ctx.currentTime;
   if (head) { tone(t, 1900, 0.09, "square", 0.08, AU.sfx); tone(t + 0.02, 2800, 0.12, "triangle", 0.1, AU.sfx); }
-  else if (armor) tone(t, 1100, 0.05, "square", 0.06, AU.sfx, 900);
-  else tone(t, 1400, 0.04, "square", 0.07, AU.sfx);
+  if (armor) tone(t, 1100, 0.05, "square", 0.06, AU.sfx, 900);
+  if (!head && !armor) tone(t, 1400, 0.04, "square", 0.07, AU.sfx);
   if (kill) { tone(t + 0.05, 600, 0.25, "sawtooth", 0.07, AU.sfx, 300); nhit(t + 0.05, 0.25, 0.15, "bandpass", 1200, AU.sfx); }
 }
 export function sfxHurt(armor) { if (!AU.ctx) return; const t = AU.ctx.currentTime; if (armor) { nhit(t, 0.08, 0.4, "bandpass", 2400, AU.sfx, 3); tone(t, 700, 0.07, "triangle", 0.1, AU.sfx); } else { nhit(t, 0.12, 0.5, "lowpass", 600, AU.sfx); tone(t, 120, 0.15, "sine", 0.4, AU.sfx, 60); } }
 export function sfxPlateBreak() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.25, 0.5, "highpass", 3000, AU.sfx); tone(t, 1500, 0.2, "triangle", 0.12, AU.sfx, 400); }
-export function sfxStep(surf, v = 0.25, dist = 0) {
-  if (!AU.ctx || dist > 40) return; const c = AU.ctx, t = c.currentTime, out = dist > 0.5 ? chain(dist, 0, 0.6) : AU.sfx;
+export function sfxStep(surf, v = 0.25, dist = 0, pan = 0) {
+  if (!AU.ctx || dist > 40) return; const c = AU.ctx, t = c.currentTime, out = dist > 0.5 ? chain(dist, pan, 0.6) : AU.sfx;
   const S = { 0: ["bandpass", 600, 0.18], 1: ["lowpass", 900, 0.09], 2: ["lowpass", 1400, 0.06], 3: ["bandpass", 2000, 0.05], 4: ["lowpass", 900, 0.08], 5: ["bandpass", 2600, 0.045], 6: ["bandpass", 3000, 0.04], 7: ["lowpass", 1100, 0.07], 8: ["bandpass", 500, 0.07], 9: ["bandpass", 1800, 0.08] }[surf] || ["lowpass", 1400, 0.06];
   nhit(t, S[2], v, S[0], S[1] * (0.85 + Math.random() * 0.3), out, 1.2);
   if (surf === 8) tone(t, 140, 0.06, "sine", v * 0.6, out, 90);
@@ -113,7 +115,7 @@ export function sfxHeal() { if (!AU.ctx) return; const t = AU.ctx.currentTime; n
 export function sfxSwap() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.07, 0.25, "bandpass", 1100, AU.sfx, 2); nhit(t + 0.12, 0.04, 0.25, "highpass", 2200, AU.sfx); }
 export function sfxMelee(hit) { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.12, 0.3, "bandpass", 1600, AU.sfx, 0.8, 0.03); if (hit) { nhit(t + 0.08, 0.1, 0.6, "lowpass", 500, AU.sfx); tone(t + 0.08, 110, 0.12, "sine", 0.5, AU.sfx, 60); } }
 export function sfxThrow() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.03, 0.3, "highpass", 3000, AU.sfx); nhit(t + 0.1, 0.25, 0.2, "bandpass", 900, AU.sfx, 0.8, 0.08); }
-export function sfxSmokePop(dist) { if (!AU.ctx) return; const t = AU.ctx.currentTime, out = chain(dist, 0, 1); nhit(t, 1.6, 0.4, "highpass", 1800, out, 0.5, 0.05); }
+export function sfxSmokePop(dist, pan = 0) { if (!AU.ctx) return; const t = AU.ctx.currentTime, out = chain(dist, pan, 1); nhit(t, 1.6, 0.4, "highpass", 1800, out, 0.5, 0.05); }
 export function sfxChute(open) { if (!AU.ctx) return; const t = AU.ctx.currentTime; if (open) { nhit(t, 0.5, 0.8, "lowpass", 800, AU.sfx, 0.6, 0.02); nhit(t + 0.15, 0.3, 0.6, "bandpass", 300, AU.sfx); } else nhit(t, 0.2, 0.4, "bandpass", 1200, AU.sfx); }
 export function sfxLand(hard) { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.15, hard ? 0.8 : 0.4, "lowpass", 500, AU.sfx); tone(t, 90, 0.15, "sine", hard ? 0.6 : 0.3, AU.sfx, 50); }
 export function sfxUI(kind) { if (!AU.ctx) return; const t = AU.ctx.currentTime; if (kind === "alert") { tone(t, 880, 0.12, "square", 0.05, AU.sfx); tone(t + 0.15, 660, 0.18, "square", 0.05, AU.sfx); } else if (kind === "kill") { tone(t, 330, 0.15, "triangle", 0.08, AU.sfx); tone(t + 0.08, 494, 0.25, "triangle", 0.08, AU.sfx); } else if (kind === "ping") { tone(t, 1320, 0.1, "sine", 0.08, AU.sfx); tone(t + 0.08, 1760, 0.15, "sine", 0.06, AU.sfx); } else tone(t, 1200, 0.04, "square", 0.03, AU.sfx); }
@@ -123,38 +125,111 @@ export function sfxSlide() { if (!AU.ctx) return; const t = AU.ctx.currentTime; 
 export function sfxHorn() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 410, 0.28, "sawtooth", 0.09, AU.sfx); tone(t, 515, 0.28, "sawtooth", 0.07, AU.sfx); }
 export function sfxUav() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 1040, 0.12, "sine", 0.08, AU.sfx, 1560); tone(t + 0.14, 1560, 0.2, "sine", 0.07, AU.sfx); }
 export function sfxJetPass() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 1.9, 0.75, "bandpass", 1400, AU.sfx, 0.6, 0.3); tone(t, 280, 1.8, "sawtooth", 0.14, AU.sfx, 90); }
+export function sfxDown() {
+  if (!AU.ctx) return; const t = AU.ctx.currentTime;
+  nhit(t, 0.14, 0.4, "lowpass", 520, AU.sfx, 0.8);
+  tone(t, 145, 0.15, "sine", 0.35, AU.sfx, 65);
+  tone(t + 0.04, 520, 0.08, "triangle", 0.09, AU.sfx, 680);
+  tone(t + 0.11, 780, 0.11, "triangle", 0.09, AU.sfx, 980);
+}
+export function sfxCrateOpen() {
+  if (!AU.ctx) return; const t = AU.ctx.currentTime;
+  nhit(t, 0.04, 0.35, "highpass", 2400, AU.sfx, 1.4);
+  tone(t, 480, 0.05, "triangle", 0.14, AU.sfx, 280);
+  nhit(t + 0.04, 0.24, 0.22, "bandpass", 3200, AU.sfx, 0.8, 0.02);
+  tone(t + 0.08, 659, 0.14, "sine", 0.08, AU.sfx);
+  tone(t + 0.15, 988, 0.22, "triangle", 0.08, AU.sfx);
+}
+export function sfxZipline() {
+  if (!AU.ctx) return; const t = AU.ctx.currentTime;
+  nhit(t, 0.035, 0.38, "highpass", 2800, AU.sfx, 1.8);
+  tone(t, 820, 0.04, "square", 0.07, AU.sfx, 1450);
+  nhit(t + 0.04, 0.65, 0.24, "bandpass", 1700, AU.sfx, 1.6, 0.04);
+  tone(t + 0.05, 190, 0.6, "sawtooth", 0.07, AU.sfx, 460);
+}
+export function sfxStim() {
+  if (!AU.ctx) return; const t = AU.ctx.currentTime;
+  nhit(t, 0.03, 0.3, "highpass", 3400, AU.sfx);
+  nhit(t + 0.02, 0.28, 0.26, "bandpass", 4200, AU.sfx, 0.9, 0.01);
+  tone(t + 0.03, 75, 0.24, "sine", 0.42, AU.sfx, 48);
+  tone(t + 0.08, 440, 0.18, "triangle", 0.07, AU.sfx, 880);
+}
+export function sfxHighAlert() {
+  if (!AU.ctx) return; const t = AU.ctx.currentTime;
+  tone(t, 1280, 0.09, "sine", 0.09, AU.sfx, 1520);
+  tone(t + 0.11, 1520, 0.13, "triangle", 0.09, AU.sfx, 1280);
+  nhit(t, 0.08, 0.12, "bandpass", 2600, AU.sfx, 2.5);
+}
+export function sfxGrenadeBounce(dist = 0, pan = 0) {
+  if (!AU.ctx || dist > 55) return; const t = AU.ctx.currentTime, out = chain(dist, pan, 0.55);
+  tone(t, 2100 + Math.random() * 450, 0.055, "triangle", 0.16, out, 1400);
+  nhit(t, 0.025, 0.18, "highpass", 3000, out, 1.5);
+}
 
 // ---------------------------------------------------------------------------------------------
-// continuous loops: plane drone, freefall wind, chute flap, gas hiss, ambient wind, birds
+// continuous loops: plane drone, freefall wind, chute flap, gas hiss, vehicle engine/skid, ambient wind, birds
 function loopNoise(buf, type, f, q) { const c = AU.ctx, s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q || 0.7; const g = c.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(AU.sfx); s.start(); return { s, f: fl, g }; }
 function startLoops() {
   const c = AU.ctx, L = AU.loops;
   L.wind = loopNoise(AU.noise, "bandpass", 700, 0.5);
   L.amb = loopNoise(AU.brown, "lowpass", 500, 0.5);
   L.gas = loopNoise(AU.noise, "highpass", 4000, 0.5);
-  L.flap = loopNoise(AU.brown, "bandpass", 220, 1.5);
-  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 9; lg.gain.value = 0.5; lfo.connect(lg); lg.connect(L.flap.g.gain); lfo.start(); L.flapLfo = lfo;
+  // chute flap: flapSrc -> flapBP -> flapMod (9Hz LFO) -> flapOut -> AU.sfx so flapOut.gain = 0 silences LFO completely
+  const flapSrc = c.createBufferSource(); flapSrc.buffer = AU.brown; flapSrc.loop = true;
+  const flapBP = c.createBiquadFilter(); flapBP.type = "bandpass"; flapBP.frequency.value = 220; flapBP.Q.value = 1.5;
+  const flapMod = c.createGain(); flapMod.gain.value = 0.5;
+  const flapOut = c.createGain(); flapOut.gain.value = 0;
+  flapSrc.connect(flapBP); flapBP.connect(flapMod); flapMod.connect(flapOut); flapOut.connect(AU.sfx);
+  flapSrc.start();
+  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 9; lg.gain.value = 0.5; lfo.connect(lg); lg.connect(flapMod.gain); lfo.start();
+  L.flap = { s: flapSrc, f: flapBP, mod: flapMod, g: flapOut }; L.flapLfo = lfo;
   // plane drone: detuned saws + prop buzz
   const g = c.createGain(); g.gain.value = 0; const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = 500; fl.connect(g); g.connect(AU.sfx);
   const os = []; for (const [f, ty] of [[62, "sawtooth"], [63.5, "sawtooth"], [124, "square"], [31, "sine"]]) { const o = c.createOscillator(); o.type = ty; o.frequency.value = f; const og = c.createGain(); og.gain.value = ty === "square" ? 0.08 : 0.25; o.connect(og); og.connect(fl); o.start(); os.push(o); }
   L.plane = { g, f: fl, os };
+  // vehicle engine + tire skid loops
+  const engG = c.createGain(); engG.gain.value = 0;
+  const engF = c.createBiquadFilter(); engF.type = "lowpass"; engF.frequency.value = 240; engF.Q.value = 1.2; engF.connect(engG); engG.connect(AU.sfx);
+  const o1 = c.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = 46;
+  const o1g = c.createGain(); o1g.gain.value = 0.16; o1.connect(o1g); o1g.connect(engF); o1.start();
+  const o2 = c.createOscillator(); o2.type = "triangle"; o2.frequency.value = 92;
+  const o2g = c.createGain(); o2g.gain.value = 0.14; o2.connect(o2g); o2g.connect(engF); o2.start();
+  L.eng = { g: engG, f: engF, o1, o2 };
+  L.skid = loopNoise(AU.noise, "bandpass", 1350, 2.2);
   AU.birdT = 3;
 }
 export function updateLoops(dt, st) {
   if (!AU.ctx) return; const t = AU.ctx.currentTime, L = AU.loops; if (!L.wind) return;
   const set = (node, v, k = 0.15) => node.gain.setTargetAtTime(v, t, k);
-  set(L.wind.g, st.fall ? 0.35 + st.speed * 0.006 : st.chute ? 0.12 : st.alt > 60 ? 0.08 : 0.0);
+  const paused = !!st.paused || AU.muted;
+  set(L.wind.g, paused ? 0 : (st.fall ? 0.35 + st.speed * 0.006 : st.chute ? 0.12 : st.alt > 60 ? 0.08 : 0.0));
   L.wind.f.frequency.setTargetAtTime(st.fall ? 500 + st.speed * 12 : 600, t, 0.2);
-  set(L.flap.g, st.chute ? 0.22 : 0);
-  set(L.gas.g, st.gas * 0.22, 0.3);
-  set(L.amb.g, st.menu ? 0.05 : 0.09);
-  set(L.plane.g, st.plane * 0.55, 0.3); L.plane.f.frequency.setTargetAtTime(300 + st.plane * 500, t, 0.3);
+  set(L.flap.g, !paused && st.chute ? 0.22 : 0);
+  set(L.gas.g, paused ? 0 : (st.gas || 0) * 0.22, 0.3);
+  set(L.amb.g, paused ? 0 : st.menu ? 0.05 : 0.09);
+  set(L.plane.g, paused ? 0 : (st.plane || 0) * 0.55, 0.3); L.plane.f.frequency.setTargetAtTime(300 + (st.plane || 0) * 500, t, 0.3);
   // heartbeat when badly hurt or downed: faster and louder the closer to death
   AU.hbT = (AU.hbT || 0) - dt;
-  if (st.low > 0 && AU.hbT <= 0) { const k = Math.min(1, st.low); AU.hbT = 0.95 - k * 0.35; tone(t, 62, 0.13, "sine", 0.32 * k + 0.1, AU.sfx, 44, 0.01); tone(t + 0.19, 58, 0.11, "sine", 0.22 * k + 0.06, AU.sfx, 42, 0.01); }
+  if (!paused && st.low > 0 && AU.hbT <= 0) { const k = Math.min(1, st.low); AU.hbT = 0.95 - k * 0.35; tone(t, 62, 0.13, "sine", 0.32 * k + 0.1, AU.sfx, 44, 0.01); tone(t + 0.19, 58, 0.11, "sine", 0.22 * k + 0.06, AU.sfx, 42, 0.01); }
+  // vehicle engine & tire skid loops
+  const vehSpd = !paused && !st.menu && st.vehSpeed > 0 ? st.vehSpeed : 0;
+  if (L.eng) {
+    const engGain = vehSpd > 0 ? Math.min(0.28, 0.08 + vehSpd * 0.0065 + (st.vehBoost ? 0.06 : 0)) : 0;
+    const engFreq = vehSpd > 0 ? 44 + Math.min(1.8, vehSpd / 20) * 48 + (st.vehBoost ? 22 : 0) : 44;
+    const engCut = vehSpd > 0 ? 220 + Math.min(1.5, vehSpd / 22) * 380 + (st.vehBoost ? 220 : 0) : 220;
+    set(L.eng.g, engGain, 0.08);
+    L.eng.o1.frequency.setTargetAtTime(engFreq, t, 0.08);
+    L.eng.o2.frequency.setTargetAtTime(engFreq * 2, t, 0.08);
+    L.eng.f.frequency.setTargetAtTime(engCut, t, 0.1);
+  }
+  if (L.skid) {
+    const skidAmt = vehSpd > 0 && st.vehSkid ? (typeof st.vehSkid === "number" ? Math.max(0, Math.min(1, st.vehSkid)) : 1) : 0;
+    set(L.skid.g, skidAmt * 0.2, 0.06);
+    L.skid.f.frequency.setTargetAtTime(1100 + skidAmt * 550, t, 0.08);
+  }
   // birds when calm and on the ground
   AU.birdT -= dt;
-  if (AU.birdT <= 0 && st.calm) { AU.birdT = 4 + Math.random() * 8; const b = t, f = 2200 + Math.random() * 1600; for (let i = 0; i < 3 + Math.floor(Math.random() * 4); i++) tone(b + i * 0.11, f * (1 + (i % 2) * 0.12), 0.07, "sine", 0.025, AU.sfx, f * 0.8); }
+  if (!paused && AU.birdT <= 0 && st.calm) { AU.birdT = 4 + Math.random() * 8; const b = t, f = 2200 + Math.random() * 1600; for (let i = 0; i < 3 + Math.floor(Math.random() * 4); i++) tone(b + i * 0.11, f * (1 + (i % 2) * 0.12), 0.07, "sine", 0.025, AU.sfx, f * 0.8); }
 }
 
 // ---------------------------------------------------------------------------------------------

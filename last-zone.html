@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261203024421";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261207193604";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>DILLION: LAST ZONE</title>
 <meta name="description" content="DILLION: LAST ZONE — early access. An offline battle royale against bots on an island off Los Pepinos. Drop from the plane, loot, fight and outlast the gas. Free in your browser." />
@@ -11,17 +11,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">{ "imports": {
   "three": "./vendor/three.module.js",
-  "lz/main.js": "./last-zone/main.js?v=20261203024421",
-  "./last-zone/sim.js": "./last-zone/sim.js?v=20261203024421",
-  "./last-zone/world.js": "./last-zone/world.js?v=20261203024421",
-  "./last-zone/bots.js": "./last-zone/bots.js?v=20261203024421",
-  "./last-zone/render.js": "./last-zone/render.js?v=20261203024421",
-  "./last-zone/actors.js": "./last-zone/actors.js?v=20261203024421",
-  "./last-zone/fx.js": "./last-zone/fx.js?v=20261203024421",
-  "./last-zone/audio.js": "./last-zone/audio.js?v=20261203024421",
-  "./last-zone/hud.js": "./last-zone/hud.js?v=20261203024421",
-  "./last-zone/data.js": "./last-zone/data.js?v=20261203024421",
-  "./last-zone/util.js": "./last-zone/util.js?v=20261203024421"
+  "lz/main.js": "./last-zone/main.js?v=20261207193604",
+  "./last-zone/sim.js": "./last-zone/sim.js?v=20261207193604",
+  "./last-zone/world.js": "./last-zone/world.js?v=20261207193604",
+  "./last-zone/bots.js": "./last-zone/bots.js?v=20261207193604",
+  "./last-zone/render.js": "./last-zone/render.js?v=20261207193604",
+  "./last-zone/actors.js": "./last-zone/actors.js?v=20261207193604",
+  "./last-zone/fx.js": "./last-zone/fx.js?v=20261207193604",
+  "./last-zone/audio.js": "./last-zone/audio.js?v=20261207193604",
+  "./last-zone/hud.js": "./last-zone/hud.js?v=20261207193604",
+  "./last-zone/data.js": "./last-zone/data.js?v=20261207193604",
+  "./last-zone/util.js": "./last-zone/util.js?v=20261207193604"
 } }</script>
 <style>
   :root { color-scheme: dark;
@@ -49,18 +49,29 @@
   #boot .tip { margin-top: 12px; color: var(--dim); font-size: 16px; letter-spacing: .1em; text-transform: uppercase; }
   /* ------- title ------- */
   #title { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-columns: minmax(300px, 420px) 1fr; pointer-events: none; }
-  #title .side { pointer-events: auto; background: linear-gradient(90deg, rgba(10,11,7,.92) 60%, rgba(10,11,7,0)); padding: 22px 36px 16px 32px; display: flex; flex-direction: column; overflow-y: auto; }
+  #title .side { pointer-events: auto; background: linear-gradient(90deg, rgba(10,11,7,.92) 60%, rgba(10,11,7,0)); padding: 20px 36px 14px 32px; display: flex; flex-direction: column; overflow-y: auto; }
   #title .eyebrow { font-size: 13px; letter-spacing: .3em; color: var(--rust); text-transform: uppercase; font-weight: 700; }
-  #title .logo .b { font-size: 56px; }
-  #title .tag { display: inline-block; background: var(--gold); color: #1a1408; font-weight: 700; padding: 1px 8px; font-size: 13px; letter-spacing: .12em; margin: 6px 0 10px; }
-  #title .blurb { font-size: 16px; line-height: 1.3; color: #cfcab8; margin: 0 0 10px; max-width: 34ch; }
-  #title nav { margin-top: 4px; }
-  #title .foot { margin-top: auto; font-size: 12px; color: var(--dim); letter-spacing: .04em; padding-top: 10px; }
-  #operator { align-self: end; justify-self: end; margin: 0 4vw 6vh 0; pointer-events: none; text-align: right; }
-  #operator .card { display: inline-block; background: var(--glass); border-top: 3px solid var(--rust); padding: 10px 16px; min-width: 240px; }
-  #operator .k { font-size: 12px; letter-spacing: .3em; color: var(--dim); text-transform: uppercase; }
-  #operator .n { font-family: Anton, Impact, sans-serif; font-size: 34px; letter-spacing: .05em; }
-  #operator .d { font-size: 14px; color: #c9c3b0; }
+  #title .logo .b { font-size: 54px; }
+  #title .tag { display: inline-block; background: var(--gold); color: #1a1408; font-weight: 700; padding: 1px 8px; font-size: 13px; letter-spacing: .12em; margin: 5px 0 8px; }
+  #title .blurb { font-size: 15px; line-height: 1.3; color: #cfcab8; margin: 0 0 8px; max-width: 34ch; }
+  #title nav { margin-top: 2px; }
+  #title nav .btn { margin: 3px 0; padding: 7px 14px; }
+  #title .foot { margin-top: auto; font-size: 12px; color: var(--dim); letter-spacing: .04em; padding-top: 8px; }
+  #operator { align-self: end; justify-self: end; margin: 0 4vw 5vh 0; pointer-events: none; text-align: right; }
+  #operator .card { display: inline-block; background: var(--glass); border-top: 3px solid var(--rust); border: 1px solid var(--line); border-top-width: 3px; border-top-color: var(--rust); padding: 12px 16px; min-width: 280px; max-width: 320px; text-align: left; backdrop-filter: blur(4px); }
+  #operator .opTop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #operator .k { font-size: 11px; letter-spacing: .28em; color: var(--dim); text-transform: uppercase; }
+  #operator .n { font-family: Anton, Impact, sans-serif; font-size: 32px; letter-spacing: .05em; line-height: 1; }
+  #operator .d { font-size: 13px; color: #c9c3b0; margin-top: 2px; }
+  .opRank { display: inline-block; background: rgba(255,209,102,.15); border: 1px solid rgba(255,209,102,.45); color: var(--gold); font-size: 12px; font-weight: 700; letter-spacing: .12em; padding: 2px 7px; text-transform: uppercase; white-space: nowrap; }
+  .opXpHead { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; letter-spacing: .08em; color: var(--dim); text-transform: uppercase; }
+  .opXpHead b { color: var(--bone); }
+  .xpBar { height: 6px; background: #1d2115; border: 1px solid rgba(232,226,210,.16); margin-top: 4px; overflow: hidden; }
+  .xpBar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--rust), var(--gold)); transition: width .35s ease-out; }
+  .opStats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; }
+  .opStats div { background: rgba(25,29,18,.75); padding: 4px 4px; }
+  .opStats b { display: block; font-family: Anton, Impact, sans-serif; font-size: 20px; color: var(--bone); line-height: 1.05; }
+  .opStats span { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
   /* ------- panels ------- */
   .modal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(5,6,4,.66); }
   .panel { background: linear-gradient(180deg, #1a1d12, #11130c); border: 1px solid var(--line); border-top: 4px solid var(--rust); width: min(640px, 94vw); max-height: 90vh; overflow-y: auto; padding: 22px 26px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
@@ -71,8 +82,28 @@
   .row input[type=range] { flex: 1; accent-color: var(--rust); }
   .row select { flex: 1; background: #22261a; color: var(--bone); border: 1px solid #3c432b; font: inherit; padding: 4px; }
   .row output { width: 46px; text-align: right; color: var(--gold); }
-  .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 17px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 16px; align-items: baseline; }
+  .keys > kbd { justify-self: start; white-space: nowrap; }
+  .keys > .kgrp { justify-self: start; white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
   .panel .btns { display: flex; gap: 10px; margin-top: 16px; } .panel .btns .btn { text-align: center; }
+  /* ------- Custom Loadout modal ------- */
+  #loadoutModal .panel { width: min(720px, 94vw); }
+  .ldCols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ldBox { background: rgba(24,28,18,.82); border: 1px solid var(--line); padding: 12px 14px; }
+  .ldBox label { display: block; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); font-weight: 700; margin-bottom: 6px; }
+  .ldBox select { width: 100%; background: #1d2116; color: var(--bone); border: 1px solid #444d31; font: inherit; font-size: 17px; font-weight: 600; padding: 6px 8px; }
+  .wstats { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .wstat-row { display: grid; grid-template-columns: 64px 1fr 34px; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .wstat-bar { height: 5px; background: #14170e; border: 1px solid rgba(232,226,210,.14); overflow: hidden; }
+  .wstat-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--rust), var(--gold)); }
+  .wstat-val { text-align: right; color: var(--bone); font-weight: 700; }
+  .wstat-meta { font-size: 12px; color: var(--dim); margin-top: 4px; letter-spacing: .04em; }
+  .ldGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
+  .ldChoice { background: rgba(28,33,21,.9); border: 1px solid rgba(232,226,210,.16); border-left: 4px solid #444d31; color: var(--bone); padding: 9px 12px; text-align: left; font-size: 16px; font-weight: 700; letter-spacing: .04em; transition: background .12s, border-color .12s, transform .1s; }
+  .ldChoice:hover { background: rgba(255,122,69,.16); border-color: rgba(255,122,69,.45); }
+  .ldChoice.on, .ldChoice.active, .ldChoice.selected, .ldChoice[aria-pressed="true"] { background: linear-gradient(90deg, rgba(255,122,69,.26), rgba(43,48,31,.82)); border-color: var(--gold); border-left-color: var(--rust); color: #fff; }
+  .ldChoice b { display: block; text-transform: uppercase; letter-spacing: .06em; }
+  .ldChoice small { display: block; font-size: 13px; font-weight: 500; color: var(--dim); margin-top: 2px; line-height: 1.2; }
   /* ------- lobby ------- */
   #lobby .panel { width: min(720px, 94vw); }
   #lobby .cd { font-family: Anton, Impact, sans-serif; font-size: 64px; color: var(--gold); line-height: 1; }
@@ -81,7 +112,7 @@
   #lobby .radio { font-size: 15px; color: var(--dim); letter-spacing: .08em; } #lobby .radio b { color: var(--gold); }
   @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
   /* ------- HUD ------- */
-  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; }
   #compass { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: min(520px, 60vw); height: 34px; overflow: hidden; background: linear-gradient(90deg, transparent, rgba(10,11,7,.55) 15%, rgba(10,11,7,.55) 85%, transparent); }
   #compass .strip { position: absolute; top: 0; left: 0; height: 100%; white-space: nowrap; }
   #compass .strip span { position: absolute; top: 6px; transform: translateX(-50%); font-size: 15px; font-weight: 600; color: #cfc9b6; }
@@ -101,12 +132,19 @@
   #feed { position: absolute; top: 12px; left: 12px; width: 340px; font-size: 16px; }
   #feed div { background: var(--glass); padding: 3px 9px; margin-bottom: 3px; animation: pop .25s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #feed .me { color: var(--gold); } #feed .w { color: var(--dim); font-size: 13px; margin: 0 6px; letter-spacing: .05em; } #feed .hs { color: var(--rust); font-size: 12px; }
-  #leftStack { position: absolute; left: 16px; bottom: 16px; width: 310px; display: flex; flex-direction: column; gap: 8px; }
+  #leftStack { position: absolute; left: 16px; bottom: 16px; width: 330px; display: flex; flex-direction: column; gap: 8px; }
   #vitals { position: relative; width: 100%; }
   #vitals .plates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 4px; } #vitals .plates i { height: 9px; background: #1d2a33; border: 1px solid rgba(127,208,255,.25); position: relative; } #vitals .plates i b { position: absolute; inset: 0; width: 0; background: linear-gradient(90deg, #6fc0f0, #b9e6ff); }
   #vitals .hp { height: 16px; background: #2a1f1b; border: 1px solid rgba(232,226,210,.25); position: relative; } #vitals .hp b { position: absolute; inset: 0; background: linear-gradient(90deg, #d9d2bd, #f4efe1); transition: width .15s; } #vitals .hp em { position: absolute; inset: 0; background: #b8402c; transition: width .6s .25s; }
-  #vitals .hp span { position: absolute; right: 6px; top: -3px; font-size: 16px; font-weight: 700; color: #111; mix-blend-mode: multiply; }
-  #vitals .inv { display: flex; gap: 8px; margin-top: 6px; font-size: 15px; color: #cfc9b6; flex-wrap: wrap; } #vitals .inv span b { color: var(--bone); font-size: 18px; } #vitals .inv kbd { font-size: 11px; }
+  #vitals .hp span { position: absolute; right: 6px; top: -3px; font-size: 16px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
+  #tacWrap { margin-top: 5px; }
+  #tacWrap .tacRow { display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-bottom: 2px; }
+  #perkBadge { background: var(--glass); border-left: 3px solid var(--gold); padding: 1px 7px; font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--gold); text-transform: uppercase; }
+  #tacWrap .tacTrack { height: 4px; background: rgba(18,24,28,.85); border: 1px solid rgba(127,208,255,.22); overflow: hidden; }
+  #tacBar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #7fd0ff); transition: width .08s linear; }
+  #tacBar.active { background: linear-gradient(90deg, #f59e0b, #ffd166); box-shadow: 0 0 8px rgba(255,209,102,.65); }
+  #tacBar.low { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  #vitals .inv { display: flex; gap: 8px; margin-top: 6px; font-size: 15px; color: #cfc9b6; flex-wrap: wrap; text-shadow: 0 1px 3px rgba(0,0,0,.95); } #vitals .inv span b { color: var(--bone); font-size: 18px; } #vitals .inv kbd { font-size: 11px; }
   #cashPill { background: rgba(14, 24, 16, .82); border-left: 3px solid #4ade80; color: #4ade80; padding: 3px 9px; font-size: 20px; font-weight: 700; letter-spacing: .04em; display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; }
   #tactRow { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; margin-top: 6px; }
   .tbadge { background: var(--glass); border-left: 3px solid var(--gold); padding: 2px 8px; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bone); }
@@ -151,9 +189,11 @@
   #buymenu .bGrid { display: grid; grid-template-columns: 1fr; gap: 6px; }
   #buymenu .bItem { display: flex; justify-content: space-between; align-items: center; background: rgba(30, 36, 24, .92); border: 1px solid rgba(232,226,210,.14); border-left: 4px solid #4ade80; padding: 9px 14px; color: var(--bone); text-align: left; font-size: 19px; font-weight: 700; transition: background .1s, transform .1s; }
   #buymenu .bItem:hover:not(:disabled) { background: rgba(74, 222, 128, .22); transform: translateX(3px); }
-  #buymenu .bItem:disabled { opacity: .45; border-left-color: #555; cursor: not-allowed; }
+  #buymenu .bItem:disabled { opacity: .48; border-left-color: #555; cursor: not-allowed; }
   #buymenu .bItem small { display: block; font-size: 13px; font-weight: 500; color: var(--dim); }
-  #buymenu .bItem .cost { font-family: Anton, Impact, sans-serif; font-size: 24px; color: #4ade80; margin-left: 12px; }
+  #buymenu .bItem .costWrap { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; }
+  #buymenu .bItem .cost { font-family: Anton, Impact, sans-serif; font-size: 24px; color: #4ade80; }
+  #buymenu .bItem .bTag { background: rgba(255,209,102,.18); border: 1px solid rgba(255,209,102,.45); color: var(--gold); font-size: 12px; letter-spacing: .12em; padding: 1px 6px; font-weight: 700; }
   #buymenu .bMsg { min-height: 22px; margin-top: 8px; font-size: 16px; color: var(--gold); text-align: center; }
   #weapon { position: absolute; right: 16px; bottom: 16px; text-align: right; min-width: 260px; }
   #weapon .name { font-size: 22px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
@@ -168,11 +208,23 @@
   #cross .d { width: 2px; height: 2px; left: -1px; top: -1px; }
   #hitm { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); opacity: 0; }
   #hitm i { position: absolute; width: 2px; height: 9px; background: #fff; left: 14px; top: 0; transform-origin: 1px 15px; box-shadow: 0 0 2px #000; }
-  #hitm.kill i { background: var(--red); } #hitm.head i { background: var(--gold); }
+  #hitm.armor i { background: #38bdf8; box-shadow: 0 0 4px rgba(56,189,248,.7); }
+  #hitm.break { filter: drop-shadow(0 0 6px #38bdf8); }
+  #hitm.break i { background: #67e8f9; width: 3px; height: 11px; left: 13.5px; box-shadow: 0 0 8px #38bdf8, 0 0 14px rgba(103,232,249,.95); animation: armorShatter .34s ease-out; }
+  #hitm.down i { background: #fb923c; box-shadow: 0 0 5px rgba(251,146,60,.85); }
+  #hitm.head i { background: #ffd166; box-shadow: 0 0 4px rgba(255,209,102,.75); }
+  #hitm.kill i { background: #ff5454; box-shadow: 0 0 6px rgba(255,84,84,.9); }
+  @keyframes armorShatter { 0% { height: 14px; filter: brightness(1.8); } 45% { height: 11px; filter: brightness(1.3); } 100% { height: 9px; filter: brightness(1); } }
+  #highAlertL, #highAlertR, #highAlertB { position: fixed; pointer-events: none; z-index: 12; opacity: 0; transition: opacity .15s ease-out; }
+  #highAlertL { left: 0; top: 0; bottom: 0; width: 96px; background: linear-gradient(90deg, rgba(251,191,36,.68), rgba(255,122,69,.24) 45%, transparent); }
+  #highAlertR { right: 0; top: 0; bottom: 0; width: 96px; background: linear-gradient(-90deg, rgba(251,191,36,.68), rgba(255,122,69,.24) 45%, transparent); }
+  #highAlertB { left: 0; right: 0; bottom: 0; height: 96px; background: linear-gradient(0deg, rgba(251,191,36,.64), rgba(255,122,69,.22) 45%, transparent); }
   #dmgdir { position: absolute; left: 50%; top: 50%; }
-  #dmgdir div { position: absolute; width: 120px; height: 120px; left: -60px; top: -60px; border-radius: 50%; border: 4px solid transparent; border-top-color: rgba(229,72,77,.85); transition: opacity .6s; }
+  #dmgdir div { position: absolute; width: 120px; height: 120px; left: -60px; top: -60px; border-radius: 50%; border: 4px solid transparent; border-top-color: rgba(229,72,77,.88); }
   #prompt { position: absolute; left: 50%; top: calc(50% + 70px); transform: translateX(-50%); background: var(--glass); padding: 5px 12px; font-size: 18px; white-space: nowrap; border-left: 3px solid var(--gold); }
   #prompt .r { font-size: 13px; letter-spacing: .15em; text-transform: uppercase; }
+  #prompt .wcls { display: inline-block; background: rgba(232,226,210,.12); border: 1px solid rgba(232,226,210,.22); padding: 0 5px; margin-left: 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); vertical-align: 1px; }
+  #prompt .wdiff { font-size: 13px; font-weight: 700; margin-left: 7px; letter-spacing: .05em; }
   #actbar { position: absolute; left: 50%; top: calc(50% + 40px); transform: translateX(-50%); width: 160px; text-align: center; font-size: 14px; letter-spacing: .15em; text-transform: uppercase; }
   #actbar .b { height: 4px; background: rgba(0,0,0,.5); margin-top: 3px; } #actbar .b i { display: block; height: 100%; background: var(--gold); width: 0; }
   #banner { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); text-align: center; pointer-events: none; transition: opacity .4s; }
@@ -183,23 +235,71 @@
   #air .alt { font-family: Anton, Impact, sans-serif; font-size: 40px; } #air .hint { background: var(--glass); padding: 4px 12px; margin-top: 4px; display: inline-block; }
   #scope { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0, transparent 33vh, #000 33.3vh); }
   #scope::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,.85); } #scope::after { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: rgba(0,0,0,.85); }
+  #scope .scopeReticle { position: absolute; left: 50%; top: 50%; width: 66vh; height: 66vh; transform: translate(-50%, -50%); pointer-events: none; }
+  #scopeRange { position: absolute; left: calc(50% + 9vh); top: calc(50% + 14vh); font-family: monospace; font-size: 15px; font-weight: 700; letter-spacing: .06em; color: #4ade80; background: rgba(6,10,6,.72); border: 1px solid rgba(74,222,128,.35); padding: 2px 7px; text-shadow: 0 1px 2px #000; }
+  #scopeSteady { position: absolute; left: 50%; top: calc(50% + 22vh); transform: translateX(-50%); font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--bone); background: rgba(10,12,8,.72); border: 1px solid rgba(232,226,210,.22); padding: 2px 9px; white-space: nowrap; }
+  #scopeSteady.on { color: #38bdf8; border-color: rgba(56,189,248,.65); box-shadow: 0 0 10px rgba(56,189,248,.35); }
   #nums { position: absolute; inset: 0; overflow: hidden; } #nums span { position: absolute; font-weight: 700; font-size: 18px; color: #fff; text-shadow: 0 1px 2px #000; transform: translate(-50%, -50%); } #nums span.a { color: var(--cyan); } #nums span.h { color: var(--gold); font-size: 22px; }
   #spec { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); background: var(--glass); padding: 8px 16px; font-size: 18px; text-align: center; border-top: 3px solid var(--rust); }
   #inventory { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); }
   #inventory .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #inventory .cell { background: rgba(20,22,14,.85); border-left: 3px solid #555; padding: 8px 10px; font-size: 16px; } #inventory .cell b { display: block; font-size: 20px; }
-  #pingLayer { position: absolute; inset: 0; } #pingLayer span { position: absolute; transform: translate(-50%, -100%); color: var(--gold); font-weight: 700; font-size: 14px; text-shadow: 0 1px 2px #000; }
-  #pingLayer span::after { content: "▼"; display: block; text-align: center; color: var(--gold); }
-  #mapov { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(6,7,4,.82); }
-  #mapov canvas { width: min(88vh, 92vw); height: min(88vh, 92vw); border: 2px solid rgba(232,226,210,.25); }
-  #mapov .lg { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 15px; color: var(--dim); text-align: center; width: 92vw; }
+  #pingLayer { position: absolute; inset: 0; } #pingLayer span { position: absolute; transform: translate(-50%, -100%); color: var(--gold); font-weight: 700; font-size: 14px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  #pingLayer span::after { content: "▼"; display: block; text-align: center; color: currentColor; }
+  #mapov { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(6,7,4,.84); padding: 12px; }
+  #mapov canvas { width: min(78vh, 92vw); height: min(78vh, 92vw); border: 2px solid rgba(232,226,210,.25); }
+  #mapov .mapBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; width: min(900px, 94vw); background: rgba(16,18,12,.88); border: 1px solid var(--line); padding: 8px 14px; }
+  #mapov .lg { font-size: 14px; color: var(--dim); text-align: center; line-height: 1.45; }
+  .mbtn { background: #262b1c; color: var(--bone); border: 1px solid #4b5236; border-left: 3px solid var(--rust); padding: 4px 12px; font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; transition: background .12s, border-color .12s; }
+  .mbtn:hover { background: rgba(255,122,69,.24); border-color: var(--rust); }
   #gastint { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: radial-gradient(circle, rgba(200,90,30,.08), rgba(150,60,20,.45)); opacity: 0; transition: opacity .5s; }
   #results .panel { width: min(560px, 94vw); text-align: center; }
-  #results .place { font-family: Anton, Impact, sans-serif; font-size: 96px; line-height: 1; color: var(--gold); }
-  #results .place small { font-size: 36px; color: var(--dim); }
-  #results .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; } #results .stats div { background: #1c2014; padding: 8px; } #results .stats b { display: block; font-size: 28px; } #results .stats span { font-size: 12px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
-  #toast { position: fixed; left: 50%; top: 132px; transform: translateX(-50%); z-index: 45; background: var(--glass); border-left: 3px solid var(--gold); padding: 6px 14px; font-size: 16px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #results .place { font-family: Anton, Impact, sans-serif; font-size: clamp(64px, 10vh, 92px); line-height: 1; color: var(--gold); }
+  #results .place small { font-size: 34px; color: var(--dim); }
+  #results .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; } #results .stats div { background: #1c2014; padding: 8px; } #results .stats b { display: block; font-size: 26px; } #results .stats span { font-size: 12px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+  .resXpWrap { background: rgba(24,28,18,.86); border: 1px solid var(--line); border-left: 3px solid var(--gold); padding: 10px 14px; margin: 10px 0 12px; text-align: left; }
+  #resXp { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: #d6d0bd; }
+  #resXp > div, #resXp .xpRow { display: flex; justify-content: space-between; align-items: center; }
+  #resXp .xpTotal { border-top: 1px solid var(--line); padding-top: 5px; margin-top: 3px; font-weight: 700; color: var(--gold); font-size: 17px; }
+  .resXpProg { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .resXpHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 13px; color: var(--dim); }
+  #toast { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 45; background: var(--glass); border-left: 3px solid var(--gold); padding: 6px 14px; font-size: 16px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #fatal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; text-align: center; background: #0d0f0a; padding: 20px; font-size: 20px; }
-  @media (max-width: 760px) { #title { grid-template-columns: 1fr; } #operator { display: none; } #title .logo .b { font-size: 48px; } #mini { width: 130px; height: 130px; } #topright { top: 146px; width: 140px; } #feed { width: 220px; font-size: 13px; } #weapon .ammo { font-size: 36px; } #leftStack { width: 220px; } }
+  /* ------- Mobile Touch Controls ------- */
+  #touchHud { display: none; position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.touch-on #touchHud { display: block; }
+  #tLook { position: absolute; right: 0; top: 0; bottom: 0; width: 56%; pointer-events: auto; touch-action: none; z-index: 1; }
+  #tStick { position: absolute; left: 20px; bottom: 22px; width: 124px; height: 124px; border-radius: 50%; background: rgba(14,16,10,.46); border: 2px solid rgba(232,226,210,.28); pointer-events: auto; touch-action: none; z-index: 2; }
+  #tStick::before { content: ""; position: absolute; inset: 18px; border-radius: 50%; border: 1px dashed rgba(232,226,210,.2); pointer-events: none; }
+  #tStick .tStickLbl { position: absolute; left: 50%; top: 5px; transform: translateX(-50%); font-size: 10px; font-weight: 700; letter-spacing: .16em; color: var(--gold); opacity: .85; pointer-events: none; }
+  #tKnob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255,122,69,.9), rgba(75,82,54,.92)); border: 2px solid rgba(232,226,210,.68); box-shadow: 0 3px 12px rgba(0,0,0,.55); pointer-events: none; }
+  .tBtn { position: absolute; z-index: 2; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; min-width: 46px; min-height: 46px; border-radius: 50%; border: 1.5px solid rgba(232,226,210,.36); background: rgba(18,21,14,.68); color: var(--bone); font-family: var(--hud); font-size: 13px; font-weight: 700; letter-spacing: .08em; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; box-shadow: 0 3px 10px rgba(0,0,0,.45); }
+  .tBtn:active, .tBtn.on { background: rgba(255,122,69,.55); border-color: var(--gold); color: #fff; transform: scale(.95); }
+  #tFire { right: 24px; bottom: 44px; width: 68px; height: 68px; background: rgba(204,68,36,.68); border-color: rgba(255,160,120,.8); font-size: 16px; }
+  #tAds { right: 104px; bottom: 54px; width: 54px; height: 54px; }
+  #tJump { right: 26px; bottom: 124px; width: 52px; height: 52px; }
+  #tCrouch { right: 92px; bottom: 118px; width: 52px; height: 52px; }
+  #tUse { right: 162px; bottom: 96px; width: 54px; height: 54px; border-color: rgba(255,209,102,.7); color: var(--gold); font-size: 12px; }
+  #tReload { right: 156px; bottom: 32px; width: 48px; height: 48px; }
+  #tSwap { right: 24px; bottom: 186px; width: 48px; height: 48px; }
+  #tPlate { left: 22px; bottom: 160px; width: 48px; height: 48px; border-color: rgba(127,208,255,.55); color: var(--cyan); }
+  #tStim { left: 78px; bottom: 160px; width: 48px; height: 48px; border-color: rgba(74,222,128,.55); color: #86efac; }
+  #tFrag { left: 134px; bottom: 160px; width: 48px; height: 48px; }
+  #tPause { left: 14px; top: 52px; width: 52px; height: 44px; border-radius: 6px; }
+  #tMap { left: 72px; top: 52px; width: 52px; height: 44px; border-radius: 6px; }
+  body.touch-on #leftStack { bottom: 218px; width: min(260px, 60vw); }
+  body.touch-on #weapon { bottom: 244px; min-width: 190px; }
+  @media (max-width: 760px) {
+    #title { grid-template-columns: 1fr; } #title .side { padding: 14px 18px; } #operator { display: none; } #title .logo .b { font-size: 46px; }
+    .ldCols, .ldGrid { grid-template-columns: 1fr; }
+    #mini { width: 120px; height: 120px; top: 8px; right: 8px; } #topright { top: 134px; right: 8px; width: 130px; }
+    #compass { width: min(260px, 52vw); top: 6px; }
+    #feed { width: 175px; font-size: 12px; top: 8px; left: 8px; }
+    #weapon { right: 10px; bottom: 12px; min-width: 180px; } #weapon .ammo { font-size: 34px; } #weapon .slots div { max-width: 82px; font-size: 12px; }
+    #leftStack { left: 10px; bottom: 12px; width: 205px; } #vitals .inv { font-size: 13px; gap: 5px; }
+    body.touch-on #leftStack { bottom: 214px; } body.touch-on #weapon { bottom: 238px; }
+    #results .stats { grid-template-columns: repeat(2, 1fr); }
+    #mapov canvas { width: min(70vh, 92vw); height: min(70vh, 92vw); }
+  }
 </style>
 </head>
 <body>
@@ -214,17 +314,29 @@
     <div class="logo"><div class="b">DILLION:<br>LAST <em>ZONE</em></div></div>
     <div><span class="tag">LIVE · WARZONE EDITION</span></div>
     <p class="blurb">Battle royale off the coast of Los Pepinos. Drop Solo or in Trios across 12 weapons, drivable vehicles, Buy Stations, Contracts, and The Pit 1v1 second-chance arena. Last contractor standing gets paid.</p>
-    <nav>
+    <nav id="menu">
       <button class="btn primary" id="bPlay">Play Solo<small>1 vs 50 rival contractors · The Pit 1v1</small></button>
-      <button class="btn" id="bTrios">Play Trios Squad<small>Dilly + Brine-2 &amp; Gherkin-3 vs 16 rival 3-man squads</small></button>
+      <button class="btn" id="bTrios">Play Trios Squad<small>Dilly + Brine-2 &amp; Gherkin-3 vs 16 rival squads</small></button>
       <button class="btn" id="bRange">Practice range<small>All 12 guns, gear &amp; targets out to 220 m</small></button>
+      <button class="btn" id="bLoadout">Custom Loadout<small>Primary, secondary, perk &amp; tactical kit</small></button>
       <button class="btn" id="bSettings">Settings</button>
       <button class="btn" id="bHelp">How to play</button>
-      <a class="btn" href="index.html?v=20261203024421" id="bBack">Back to Dillion</a>
+      <a class="btn" href="index.html?v=20261207193604" id="bBack">Back to Dillion</a>
     </nav>
-    <div class="foot">Desktop, keyboard + mouse. <kbd>Q</kbd> quality · <kbd>K</kbd> mute. Low-poly CC0 models by Quaternius. A Dilly Gone Mad spin-off.</div>
+    <div class="foot">Desktop, keyboard + mouse, or touch. <kbd>Q</kbd> quality · <kbd>K</kbd> mute. Low-poly CC0 models by Quaternius. A Dilly Gone Mad spin-off.</div>
   </div>
-  <div id="operator"><div class="card"><div class="k">Operator</div><div class="n">DILLY</div><div class="d">Contractor kit · oatmeal fleece, grey trousers</div></div></div>
+  <div id="operator"><div class="card">
+    <div class="opTop"><div><div class="k">Operator</div><div class="n">DILLY</div></div><span class="opRank" id="opRank">LVL 1 · RECRUIT</span></div>
+    <div class="d">Contractor kit · oatmeal fleece, grey trousers</div>
+    <div class="opXpHead"><span>Career XP</span><b id="opXpTxt">0 / 500 XP</b></div>
+    <div class="xpBar"><i id="opXpFill"></i></div>
+    <div class="opStats">
+      <div><b id="opWins">0</b><span>Wins</span></div>
+      <div><b id="opBest">—</b><span>Best</span></div>
+      <div><b id="opKills">0</b><span>Kills</span></div>
+      <div><b id="opPickles">0</b><span>Pickles</span></div>
+    </div>
+  </div></div>
 </div>
 
 <div id="lobby" class="modal hidden"><div class="panel">
@@ -232,7 +344,65 @@
   <div class="row" style="justify-content:space-between"><div><div style="font-size:13px;letter-spacing:.3em;color:var(--dim)">TRANSPORT DEPARTS IN</div><div class="cd" id="lobbyCd">0:20</div></div><div style="text-align:right"><div style="font-size:13px;letter-spacing:.3em;color:var(--dim)">CONTRACTORS</div><div class="cd" id="lobbyN">1/25</div></div></div>
   <div class="list" id="lobbyList"></div>
   <div class="radio">📻 <b>BRINE FM 98.6</b> · <span id="radioNow">"Low Tide Shuffle" — the Pickled Pelicans</span></div>
-  <div class="btns"><button class="btn primary" id="bDeploy">Deploy now</button><button class="btn" id="bLobbyBack">Back</button></div>
+  <div class="btns"><button class="btn primary" id="bDeploy">Deploy now</button><button class="btn" id="bLobbyLoadout">Edit Loadout</button><button class="btn" id="bLobbyBack">Back</button></div>
+</div></div>
+
+<div id="loadoutModal" class="modal hidden"><div class="panel">
+  <h2>Custom Loadout</h2>
+  <div class="ldCols">
+    <div class="ldBox">
+      <label for="ldPrimary">Primary Weapon</label>
+      <select id="ldPrimary">
+        <option value="falcon">Falcon-9 Carbine (AR)</option>
+        <option value="kestrel">Kestrel Bullpup (AR)</option>
+        <option value="hornet">Hornet SMG (SMG)</option>
+        <option value="vandal">Vandal-45 SMG (SMG)</option>
+        <option value="ridge">Ridge-240 LMG (LMG)</option>
+        <option value="breaker">Breaker 12 (Shotgun)</option>
+        <option value="sawed">Stubby Double (Shotgun)</option>
+        <option value="lynx">Lynx-14 DMR (DMR)</option>
+        <option value="vigil">Vigil Marksman (Sniper)</option>
+        <option value="viper">Viper-9 Tactical (Sidearm)</option>
+        <option value="warden">Warden P9 (Sidearm)</option>
+        <option value="marshal">Marshal .44 (Revolver)</option>
+      </select>
+      <div id="ldPrimStats" class="wstats"></div>
+    </div>
+    <div class="ldBox">
+      <label for="ldSecondary">Secondary Weapon</label>
+      <select id="ldSecondary">
+        <option value="viper">Viper-9 Tactical (Sidearm)</option>
+        <option value="warden">Warden P9 (Sidearm)</option>
+        <option value="marshal">Marshal .44 (Revolver)</option>
+        <option value="hornet">Hornet SMG (SMG)</option>
+        <option value="vandal">Vandal-45 SMG (SMG)</option>
+        <option value="sawed">Stubby Double (Shotgun)</option>
+        <option value="breaker">Breaker 12 (Shotgun)</option>
+        <option value="falcon">Falcon-9 Carbine (AR)</option>
+        <option value="kestrel">Kestrel Bullpup (AR)</option>
+        <option value="ridge">Ridge-240 LMG (LMG)</option>
+        <option value="lynx">Lynx-14 DMR (DMR)</option>
+        <option value="vigil">Vigil Marksman (Sniper)</option>
+      </select>
+      <div id="ldSecStats" class="wstats"></div>
+    </div>
+  </div>
+  <h3>Contractor Perk</h3>
+  <div class="ldGrid" id="ldPerks">
+    <button type="button" class="ldChoice" data-perk="quickfix"><b>Quick Fix</b><small>Faster plating &amp; instant health regen on elimination or down</small></button>
+    <button type="button" class="ldChoice" data-perk="doubletime"><b>Double Time</b><small>+40% Tac-Sprint stamina &amp; faster crouch and slide movement</small></button>
+    <button type="button" class="ldChoice" data-perk="ghost"><b>Ghost</b><small>Undetectable by enemy UAV sweeps while moving</small></button>
+    <button type="button" class="ldChoice" data-perk="highalert"><b>High Alert</b><small>Pulses screen edge when enemies aim at you from outside FOV</small></button>
+  </div>
+  <h3>Tactical Gear</h3>
+  <div class="ldGrid" id="ldTactical">
+    <button type="button" class="ldChoice" data-tac="smoke"><b>Smoke Grenade ×2</b><small>Concealing screen for pushes &amp; revives</small></button>
+    <button type="button" class="ldChoice" data-tac="stim"><b>Stim Shot ×2</b><small>Instant heal &amp; Tac-Sprint refresh ([7])</small></button>
+  </div>
+  <div class="btns">
+    <button type="button" class="btn primary" id="bLoadoutSave">Save Loadout</button>
+    <button type="button" class="btn" id="bLoadoutClose">Cancel</button>
+  </div>
 </div></div>
 
 <div id="settings" class="modal hidden"><div class="panel">
@@ -257,23 +427,23 @@
 
 <div id="help" class="modal hidden"><div class="panel">
   <h2>How to play</h2>
-  <p style="font-size:17px;line-height:1.4;color:#d6d0bd;margin-top:0">Drop over Zone Nine Solo or in Trios. Loot 12 weapons, grab Cash &amp; Contracts, hit green <b>Buy Stations</b> for UAV Sweeps, Loadout Drops &amp; Precision Airstrikes, and grab vehicles across the island (including Dilly's Red Convertible in Los Pepinos). First elimination in stages 1–4 drops you into <b>The Pit</b> — win the 1v1 to parachute back in!</p>
+  <p style="font-size:17px;line-height:1.4;color:#d6d0bd;margin-top:0">Drop over Zone Nine Solo or in Trios. Loot 12 weapons, grab Cash &amp; Contracts, hit green <b>Buy Stations</b> for UAV Sweeps, Loadout Drops &amp; Precision Airstrikes, ride <b>Ziplines</b>, and grab vehicles across the island (including Dilly's Red Convertible in Los Pepinos). First elimination in stages 1–4 drops you into <b>The Pit</b> — win the 1v1 to parachute back in!</p>
   <div class="keys">
     <kbd>WASD</kbd><span>Move · drive vehicles · in the air: steer (W dives, S brakes)</span>
     <kbd>Mouse</kbd><span>Look (click the game to lock the pointer) · arrow keys also look</span>
     <kbd>LMB</kbd><span>Fire · <kbd>RMB</kbd> aim down sights</span>
-    <kbd>Space</kbd><span>Jump · near walls/ledges: <b>Vault / Mantle</b> · plane / parachute · vehicle handbrake</span>
-    <kbd>Shift</kbd><span>Sprint · vehicle turbo boost · in free-fall: full dive</span>
+    <kbd>Space</kbd><span>Jump · near walls/ledges: <b>Vault / Mantle</b> · plane / parachute · vehicle <b>Handbrake / Drift</b></span>
+    <kbd>Shift</kbd><span><b>Tac-Sprint</b> / Sprint · sniper <b>Steady Breath</b> · vehicle turbo boost · free-fall full dive</span>
     <kbd>C</kbd><span>Crouch (toggle) · while sprinting: <b>Tactical Slide</b></span>
     <kbd>R</kbd><span>Reload</span>
-    <kbd>E</kbd><span>Loot · Open crates · <b>Drive</b> · <b>Buy Station</b> · <b>Contracts</b> · Hold to <b>Revive / Self-Revive</b></span>
-    <kbd>1</kbd><kbd style="justify-self:start">2 · 3</kbd><span></span><span>Primary · secondary · knife (mouse wheel cycles)</span>
+    <kbd>E</kbd><span>Loot · Open crates · <b>Zipline</b> · <b>Drive</b> · <b>Buy Station</b> · <b>Contracts</b> · Hold to <b>Revive / Self-Revive</b></span>
+    <span class="kgrp"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>Primary · secondary · knife (mouse wheel cycles)</span>
     <kbd>F</kbd><span>Melee</span>
-    <kbd>X</kbd><span>Armour plate (hold to keep plating) · <kbd>4</kbd> plate · <kbd>5</kbd> bandage · <kbd>6</kbd> med kit</span>
+    <kbd>X</kbd><span>Armour plate (hold to keep plating) · <kbd>4</kbd> plate · <kbd>5</kbd> bandage · <kbd>6</kbd> med kit · <kbd>7</kbd> <b>Stim Shot</b></span>
     <kbd>G</kbd><span>Frag grenade · <kbd>H</kbd> smoke grenade (in vehicle: <b>Horn</b>)</span>
     <kbd>J</kbd><span>Call <b>Precision Airstrike</b> on crosshair target</span>
     <kbd>V</kbd><span>Third / first person</span>
-    <kbd>M</kbd><span>Tactical Map · <kbd>B</kbd> or middle click: ping</span>
+    <kbd>M</kbd><span>Tactical Map · <kbd>B</kbd> or middle click: ping · Double-tap <kbd>B</kbd>: <b>Danger Ping</b></span>
     <kbd>Tab</kbd><span>Inventory</span>
     <kbd>Q</kbd><span>Graphics quality · <kbd>K</kbd> mute · <kbd>Esc</kbd> pause</span>
   </div>
@@ -301,11 +471,21 @@
   <div class="place" id="resPlace">#1<small>/25</small></div>
   <div style="font-size:22px;font-weight:700;letter-spacing:.06em;text-transform:uppercase" id="resLine">Last one standing</div>
   <div class="stats"><div><b id="resKills">0</b><span>Eliminations</span></div><div><b id="resDmg">0</b><span>Damage</span></div><div><b id="resTime">0:00</b><span>Survived</span></div><div><b id="resPickle">0</b><span>Golden pickles</span></div></div>
+  <div class="resXpWrap">
+    <div id="resXp"></div>
+    <div class="resXpProg">
+      <div class="resXpHead"><span class="opRank" id="resRank">LVL 1 · RECRUIT</span><span id="resXpTxt">0 / 500 XP</span></div>
+      <div class="xpBar"><i id="resXpFill"></i></div>
+    </div>
+  </div>
   <div style="font-size:15px;color:var(--dim)" id="resNote"></div>
   <div class="btns"><button class="btn primary" id="bReplay">Play again</button><button class="btn" id="bSpectate">Keep watching</button><button class="btn" id="bToTitle">Title</button></div>
 </div></div>
 
 <div id="hud" class="hidden">
+  <div id="highAlertL"></div>
+  <div id="highAlertR"></div>
+  <div id="highAlertB"></div>
   <div id="compass"><div class="strip" id="compassStrip"></div><div class="deg" id="compassDeg">0</div></div>
   <div id="pitHud" class="hidden"><div class="pTit" id="pitTit">THE PIT · 1v1</div><div class="pSub" id="pitSub">Win to redeploy over Zone Nine</div><div class="pBar"><i id="pitBar"></i></div></div>
   <div id="mini"><canvas id="miniC" width="256" height="256"></canvas></div>
@@ -324,10 +504,17 @@
   <div id="leftStack">
     <div id="contractHud" class="hidden"><div class="ck"><span id="cKind">BOUNTY</span><span id="cTime">1:45</span></div><div class="cv" id="cVal">Eliminate target</div><div class="cs" id="cSub">Reward $1500</div><div class="cbar"><i id="cBar"></i></div></div>
     <div id="squadHud" class="hidden"></div>
-    <div id="vitals"><div class="plates"><i><b></b></i><i><b></b></i><i><b></b></i></div><div class="hp"><em></em><b></b><span id="hpN">100</span></div>
-      <div class="inv"><span><kbd>X</kbd> Plates <b id="iPlate">0</b></span><span><kbd>5</kbd> Bandage <b id="iBand">0</b></span><span><kbd>6</kbd> Med <b id="iMed">0</b></span><span><kbd>G</kbd> Frag <b id="iFrag">0</b></span><span><kbd>H</kbd> Smoke <b id="iSmoke">0</b></span></div></div>
+    <div id="vitals">
+      <div class="plates"><i><b></b></i><i><b></b></i><i><b></b></i></div>
+      <div class="hp"><em></em><b></b><span id="hpN">100</span></div>
+      <div id="tacWrap">
+        <div class="tacRow"><span>TAC-SPRINT</span><span id="perkBadge" class="hidden"></span></div>
+        <div class="tacTrack"><i id="tacBar"></i></div>
+      </div>
+      <div class="inv" id="qcounts"><span><kbd>X</kbd> Plates <b id="iPlate">0</b></span><span><kbd>5</kbd> Bandage <b id="iBand">0</b></span><span><kbd>6</kbd> Med <b id="iMed">0</b></span><span><kbd>7</kbd> Stim <b id="kStim">0</b></span><span><kbd>G</kbd> Frag <b id="iFrag">0</b></span><span><kbd>H</kbd> Smoke <b id="iSmoke">0</b></span></div>
+    </div>
   </div>
-  <div id="vehHud" class="hidden"><div class="vTop"><span class="vName" id="vName">Tactical 4×4</span><span class="vSpd"><b id="vSpd">0</b><small>km/h</small></span></div><div class="vBar"><i id="vHp"></i></div><div class="vHint"><kbd>E</kbd> Exit · <kbd>Shift</kbd> Boost · <kbd>Space</kbd> Brake · <kbd>H</kbd> Horn</div></div>
+  <div id="vehHud" class="hidden"><div class="vTop"><span class="vName" id="vName">Tactical 4×4</span><span class="vSpd"><b id="vSpd">0</b><small>km/h</small></span></div><div class="vBar"><i id="vHp"></i></div><div class="vHint"><kbd>E</kbd> Exit · <kbd>Shift</kbd> Boost · <kbd>Space</kbd> Handbrake/Drift · <kbd>H</kbd> Horn</div></div>
   <div id="downHud" class="hidden"><div class="dTit">DOWNED</div><div class="dBar"><i id="dBar"></i></div><div class="dHint" id="dHint">Crawl to cover or teammate</div></div>
   <div id="weapon"><div class="rar" id="wRar"></div><div class="name" id="wName">Unarmed</div><div class="ammo" id="wAmmo">–</div><div class="slots" id="wSlots"></div></div>
   <div id="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
@@ -340,11 +527,55 @@
   <div id="banner" style="opacity:0"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
   <div id="air" class="hidden"><div class="alt" id="airAlt"></div><div class="hint" id="airHint"></div></div>
   <div id="sub" style="opacity:0"></div>
-  <div id="scope" class="hidden"></div>
+  <div id="scope" class="hidden">
+    <svg class="scopeReticle" viewBox="-100 -100 200 200" aria-hidden="true">
+      <line x1="-98" y1="0" x2="-58" y2="0" stroke="rgba(0,0,0,0.9)" stroke-width="2.2" />
+      <line x1="58" y1="0" x2="98" y2="0" stroke="rgba(0,0,0,0.9)" stroke-width="2.2" />
+      <line x1="0" y1="-98" x2="0" y2="-58" stroke="rgba(0,0,0,0.9)" stroke-width="2.2" />
+      <line x1="0" y1="58" x2="0" y2="98" stroke="rgba(0,0,0,0.9)" stroke-width="2.6" />
+      <circle cx="0" cy="0" r="1.4" fill="rgba(229,72,77,0.95)" />
+      <!-- Horizontal mil-dots -->
+      <circle cx="-48" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="-36" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="-24" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="-12" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" />
+      <circle cx="12" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="24" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="36" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="48" cy="0" r="1.3" fill="rgba(0,0,0,0.92)" />
+      <!-- Vertical mil-dots & stadia holdover ticks -->
+      <circle cx="0" cy="-48" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="0" cy="-36" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="0" cy="-24" r="1.3" fill="rgba(0,0,0,0.92)" /><circle cx="0" cy="-12" r="1.3" fill="rgba(0,0,0,0.92)" />
+      <line x1="-3.5" y1="12" x2="3.5" y2="12" stroke="rgba(0,0,0,0.9)" stroke-width="1" />
+      <line x1="-5" y1="24" x2="5" y2="24" stroke="rgba(0,0,0,0.9)" stroke-width="1" />
+      <line x1="-6.5" y1="36" x2="6.5" y2="36" stroke="rgba(0,0,0,0.9)" stroke-width="1" />
+      <line x1="-8" y1="48" x2="8" y2="48" stroke="rgba(0,0,0,0.9)" stroke-width="1" />
+    </svg>
+    <div id="scopeRange">-- m</div>
+    <div id="scopeSteady">[SHIFT] STEADY</div>
+  </div>
   <div id="spec" class="hidden"></div>
-  <div id="inventory" class="hidden"><div class="panel" style="width:100%"><h2>Loadout</h2><div class="grid" id="invGrid"></div><p style="color:var(--dim);font-size:14px;margin-bottom:0">Cash, ammo, plates, masks and med gear are picked up automatically. Press <kbd>E</kbd> for weapons, crates, vehicles, contracts and Buy Stations.</p></div></div>
+  <div id="inventory" class="hidden"><div class="panel" style="width:100%"><h2>Loadout</h2><div class="grid" id="invGrid"></div><p style="color:var(--dim);font-size:14px;margin-bottom:0">Cash, ammo, plates, masks and med gear are picked up automatically. Press <kbd>E</kbd> for weapons, crates, ziplines, vehicles, contracts and Buy Stations.</p></div></div>
+  <div id="touchHud">
+    <div id="tLook"></div>
+    <div id="tStick"><span class="tStickLbl">SPRINT</span><div id="tKnob"></div></div>
+    <button type="button" class="tBtn" id="tFire">FIRE</button>
+    <button type="button" class="tBtn" id="tAds">ADS</button>
+    <button type="button" class="tBtn" id="tJump">JUMP</button>
+    <button type="button" class="tBtn" id="tCrouch">SLIDE</button>
+    <button type="button" class="tBtn" id="tReload">R</button>
+    <button type="button" class="tBtn" id="tUse">USE/REV</button>
+    <button type="button" class="tBtn" id="tPlate">PLATE</button>
+    <button type="button" class="tBtn" id="tSwap">SWAP</button>
+    <button type="button" class="tBtn" id="tFrag">FRAG</button>
+    <button type="button" class="tBtn" id="tStim">STIM</button>
+    <button type="button" class="tBtn" id="tMap">MAP</button>
+    <button type="button" class="tBtn" id="tPause">MENU</button>
+  </div>
 </div>
-<div id="mapov" class="hidden"><canvas id="mapC" width="900" height="900"></canvas><div class="lg"><b style="color:#fff">White</b> safe zone · <b style="color:#ff7a45">orange</b> gas · <b style="color:#4ade80">$</b> Buy Station · <b style="color:#ffd166">★</b> Contracts · <b style="color:#7fd0ff">●</b> Squad · <b style="color:#e5484d">●</b> UAV/Gunfire · <kbd>M</kbd> close</div></div>
+<div id="mapov" class="hidden">
+  <canvas id="mapC" width="900" height="900"></canvas>
+  <div class="mapBar">
+    <div class="lg">
+      <b style="color:#ff7a45">◯</b> Gas · <b style="color:#fff">◯</b> Safe / Next · <b style="color:#d6d0bd">■</b> Vehicle · <b style="color:#4ade80">$</b> Buy Station · <b style="color:#38bdf8">▲</b> Zipline · <b style="color:#ffd166">◆</b> Contract · <b style="color:#7fd0ff">●</b> Squad · <b style="color:#e5484d">●</b> UAV/Gunfire<br>
+      <span>Click map to <b>Ping</b> · Double-click for <b>Danger Ping</b> · <kbd>M</kbd> close</span>
+    </div>
+    <button id="bClearPings" class="mbtn" type="button">Clear Pings</button>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="fatal" class="hidden"></div>
 
