@@ -846,7 +846,7 @@ export function makePlaneMesh() {
     PL.discMat = new THREE.MeshBasicMaterial({ map: PL.disc, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.9 });
   }
   const G = PL.geo, g = new THREE.Group(); g.rotation.order = "YXZ";
-  const body = new THREE.Mesh(G.body, PL.hullMat); body.castShadow = true; body.receiveShadow = false; // self-shadowing at altitude only produces acne g.add(body);
+  const body = new THREE.Mesh(G.body, PL.hullMat); body.castShadow = true; body.receiveShadow = false; g.add(body); // no self-shadowing: it only produced acne
   g.add(new THREE.Mesh(G.interior, PL.inMat));
   const jumpMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.18, 0.12) }); g.add(new THREE.Mesh(G.jump, jumpMat));
   const pivot = new THREE.Group(); pivot.position.set(...RAMP_HINGE); const ramp = new THREE.Mesh(G.ramp, PL.hullMat); ramp.castShadow = true; pivot.add(ramp); g.add(pivot);
