@@ -4,7 +4,7 @@ import { buildWorld, terrainH, groundAt, raycast, POIS, SURF, surfaceAt, HALF, p
 import * as Sim from "./sim.js";
 import { initBots, updateBots } from "./bots.js";
 import { R, createRenderer, buildIsland, applyPreset, updateSun, updateWorld, renderFrame, setQuality } from "./render.js";
-import { A, loadAssets, Avatar, STYLES, rivalStyle, makePlaneMesh, makeItemMesh, makeCrateMesh, makeGun, makeGrenadeMesh, makeVMArms, poseVMArm, FORE, makeVehicleMesh, makeBuyStationMesh, makeContractMesh, makeLoadoutDropMesh, makeStrikeJetMesh } from "./actors.js";
+import { A, loadAssets, Avatar, STYLES, rivalStyle, makePlaneMesh, updatePlaneMesh, planeCamera, makeItemMesh, makeCrateMesh, makeGun, makeGrenadeMesh, makeVMArms, poseVMArm, FORE, makeVehicleMesh, makeBuyStationMesh, makeContractMesh, makeLoadoutDropMesh, makeStrikeJetMesh } from "./actors.js";
 import { FX, initFX, updateFX, impact, bodyHit, tracer, muzzle, shell, explosion, smokeCloud, landingDust, splash, redSmoke, slideDust } from "./fx.js";
 import * as AUD from "./audio.js";
 import * as HUD from "./hud.js";
@@ -590,8 +590,7 @@ function updateCamera(dt) {
   const cy = tY + recY, cp = tP + recP;
   G.camYaw = cy;
   if (target.st === "plane" && M.plane) {
-    const P = M.plane, ox = Math.sin(cy) * 46, oz = Math.cos(cy) * 46;
-    cam.position.set(P.x + ox, P.y + 12 - cp * 30, P.z + oz); cam.lookAt(P.x, P.y - 4, P.z);
+    planeCamera(cam, M.plane, G.plane, cy, cp, dt);
   } else if (target.st === "fall" || target.st === "chute") {
     const back = target.st === "fall" ? 6.5 : 9, up = target.st === "fall" ? 2.2 : 3.5, pp = clamp(cp, -1.2, 0.5);
     const fx = -Math.sin(cy) * Math.cos(pp), fy = Math.sin(pp), fz = -Math.cos(cy) * Math.cos(pp);
@@ -725,7 +724,7 @@ function vmMuzzle(out) { const m = G.vm.userData.muzzle; out.set(0, 0, m).applyM
 function syncView(dt) {
   const M = G.M, me = G.me, cam = R.camera, t = M.t;
   // plane
-  if (M.plane) { const P = M.plane; G.plane.visible = !P.gone; G.plane.position.set(P.x, P.y, P.z); G.plane.rotation.y = Math.atan2(P.dx, P.dz); for (const pr of G.plane.props) pr.rotation.z += dt * 40; }
+  if (M.plane) { const P = M.plane; G.plane.visible = !P.gone; G.plane.position.set(P.x, P.y, P.z); G.plane.rotation.y = Math.atan2(P.dx, P.dz); updatePlaneMesh(G.plane, dt, { jump: P.s > 140, ramp: 1 }); }
   // Buy Station pulsing beacons
   for (let i = 0; i < G.buys.length; i++) {
     const b = G.buys[i].userData.beacon;
@@ -853,7 +852,7 @@ function loop(now) {
     trackFps(dt);
   } else {
     // title: demo plane circles the island
-    const a = t * 0.05; G.demoPlane.visible = true; G.demoPlane.position.set(Math.cos(a) * 600, 300, Math.sin(a) * 600); G.demoPlane.rotation.y = -a + Math.PI; for (const pr of G.demoPlane.props) pr.rotation.z += dt * 40;
+    const a = t * 0.05; G.demoPlane.visible = true; G.demoPlane.position.set(Math.cos(a) * 600, 300, Math.sin(a) * 600); G.demoPlane.rotation.y = -a; updatePlaneMesh(G.demoPlane, dt, { ramp: 0, bank: 0.2 });
     updateFX(dt, R.camera, null); updateSun(R.camera.position.x * 0.2, R.camera.position.z * 0.2);
     AUD.updateLoops(dt, { menu: true, gas: 0, plane: 0, speed: 0, alt: 0 });
   }
