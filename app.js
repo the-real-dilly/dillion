@@ -90,7 +90,7 @@ views.home = () => {
     <div class="dg-flagship-grid">
       <article class="dg-game featured">
         <a class="dg-shot" href="dilly-exchange/index.html">
-          <img src="img/dilly-exchange.jpg" width="1280" height="720" alt="Dilly Exchange live stock market, DillyCast prediction arena, and DX-TV press conferences">
+          <img src="img/cards/dilly-exchange.jpg" width="1280" height="714" alt="Dilly Exchange live stock market, DillyCast prediction arena, and DX-TV press conferences">
           <span class="dg-badge gold">★ FLAGSHIP #1 · STOCK MARKET · DILLYCAST · DILLY CLOUD</span>
         </a>
         <div class="dg-body">
@@ -106,7 +106,7 @@ views.home = () => {
 
       <article class="dg-game featured">
         <a class="dg-shot" href="dilly-gone-mad.html#play">
-          <img src="img/dilly-gone-mad.jpg" width="960" height="430" alt="Dilly Gone Mad flagship 3D open-world action across Los Pepinos and Tomato Island">
+          <img src="img/cards/dilly-gone-mad.jpg" width="1280" height="714" alt="Dilly Gone Mad flagship 3D open-world action across Los Pepinos and Tomato Island">
           <span class="dg-badge gold">★ FLAGSHIP #2 · 3D OPEN-WORLD ACTION · STORY + MULTIPLAYER</span>
         </a>
         <div class="dg-body">
@@ -122,6 +122,24 @@ views.home = () => {
     </div>
   </section>
 
+  <section id="dg-coming-soon" class="dg-section dg-soon" aria-label="Coming soon: Dilly Nite">
+    <img class="dg-soon-art" src="img/dilly-nite-coming-soon.jpg" width="1280" height="714" loading="lazy" alt="Dilly Nite key art: the Battle Bus flies over the island as players skydive in, while a pickle hero stands on freshly built wooden ramps ahead of the purple storm">
+    <div class="dg-soon-copy">
+      <span class="dg-soon-pill"><i></i>COMING SOON</span>
+      <p class="dg-kicker">NEXT FROM DILLY GAMING · 3D BUILD-BATTLE ROYALE</p>
+      <h2>DILLY NITE</h2>
+      <p class="dg-soon-tag">Thank the bus driver. Drop in. Build fast. Be the last pickle standing.</p>
+      <ul class="dg-soon-feats">
+        <li>🚌 Battle Bus drop</li>
+        <li>🪂 Skydive &amp; gliders</li>
+        <li>🧱 Build &amp; edit</li>
+        <li>⛏️ Harvest mats</li>
+        <li>🌀 Closing storm</li>
+        <li>☂️ Victory Royale</li>
+      </ul>
+    </div>
+  </section>
+
   <section id="dg-catalog" class="dg-section">
     <div class="dg-sec-head">
       <div>
@@ -134,7 +152,7 @@ views.home = () => {
     <div class="dg-grid">
       <article class="dg-game">
         <a class="dg-shot" href="empire-tycoon/index.html">
-          <img src="img/empire-tycoon.jpg" width="1280" height="720" loading="lazy" alt="Empire Tycoon 3D idle business simulator">
+          <img src="img/cards/empire-tycoon.jpg" width="1280" height="714" loading="lazy" alt="Empire Tycoon 3D idle business simulator">
           <span class="dg-badge">3D IDLE BUSINESS SIM · DILLY CLOUD</span>
         </a>
         <div class="dg-body">
@@ -149,7 +167,7 @@ views.home = () => {
 
       <article class="dg-game">
         <a class="dg-shot" href="rome-royale/index.html">
-          <img src="img/rome-royale.jpg" width="1280" height="720" loading="lazy" alt="Imperium Royale Roman Clash card arena game">
+          <img src="img/cards/rome-royale.jpg" width="1280" height="714" loading="lazy" alt="Imperium Royale Roman Clash card arena game">
           <span class="dg-badge">CLASH OF ROME · ONLINE PvP</span>
         </a>
         <div class="dg-body">
@@ -164,7 +182,7 @@ views.home = () => {
 
       <article class="dg-game">
         <a class="dg-shot" href="dilly-strike/index.html">
-          <img src="img/dilly-strike.png" width="1280" height="800" loading="lazy" alt="Dilly Strike 3D tactical FPS">
+          <img src="img/cards/dilly-strike.jpg" width="1280" height="714" loading="lazy" alt="Dilly Strike 3D tactical FPS">
           <span class="dg-badge">3D TACTICAL FPS</span>
         </a>
         <div class="dg-body">
@@ -180,7 +198,7 @@ views.home = () => {
 
       <article class="dg-game">
         <a class="dg-shot" href="dillyverse/index.html">
-          <img src="img/dillyverse.png" width="1280" height="800" loading="lazy" alt="DillyVerse 3D voxel sandbox survival world">
+          <img src="img/cards/dillyverse.jpg" width="1280" height="714" loading="lazy" alt="DillyVerse 3D voxel sandbox survival world">
           <span class="dg-badge">3D SANDBOX</span>
         </a>
         <div class="dg-body">
@@ -195,7 +213,7 @@ views.home = () => {
 
       <article class="dg-game">
         <a class="dg-shot" href="dilly-fortress/index.html">
-          <img src="img/dilly-fortress.png" width="1280" height="800" loading="lazy" alt="Dilly Fortress tactical tower defense">
+          <img src="img/cards/dilly-fortress.jpg" width="1280" height="714" loading="lazy" alt="Dilly Fortress tactical tower defense">
           <span class="dg-badge">TOWER DEFENSE</span>
         </a>
         <div class="dg-body">
@@ -225,7 +243,7 @@ views.home = () => {
 
       <article class="dg-game">
         <a class="dg-shot" href="last-zone.html">
-          <img src="img/last-zone/01_title.jpg" width="1280" height="720" loading="lazy" alt="DILLION: LAST ZONE Battle Royale">
+          <img src="img/cards/last-zone.jpg" width="1280" height="714" loading="lazy" alt="DILLION: LAST ZONE Battle Royale">
           <span class="dg-badge">3D BATTLE ROYALE</span>
         </a>
         <div class="dg-body">
@@ -241,7 +259,7 @@ views.home = () => {
 
       <article class="dg-game">
         <a class="dg-shot" href="dilly-goes-wild.html#play">
-          <img src="img/dilly-goes-wild.png" width="1512" height="798" loading="lazy" alt="Dilly Goes Wild top-down neon city action">
+          <img src="img/cards/dilly-goes-wild.jpg" width="1280" height="714" loading="lazy" alt="Dilly Goes Wild top-down neon city action">
           <span class="dg-badge">ARCADE CLASSIC</span>
         </a>
         <div class="dg-body">

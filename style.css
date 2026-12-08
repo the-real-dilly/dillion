@@ -183,6 +183,43 @@ h1 em{
 .dg-body p{margin:0 0 8px;color:#94a3b8;font-size:14px;line-height:1.55}
 .dg-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:auto}
 
+/* Coming Soon: Dilly Nite teaser banner */
+.dg-soon{
+  position:relative;overflow:hidden;border-radius:18px;min-height:420px;
+  display:flex;align-items:flex-end;isolation:isolate;background:#090618;
+  border:1px solid rgba(167,139,250,.45);
+  box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 40px rgba(139,92,246,.22);
+}
+.dg-soon-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform 6s ease}
+.dg-soon:hover .dg-soon-art{transform:scale(1.05)}
+.dg-soon::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,rgba(9,6,24,.92) 0%,rgba(9,6,24,.72) 38%,rgba(9,6,24,0) 70%),
+             linear-gradient(0deg,rgba(9,6,24,.75) 0%,rgba(9,6,24,0) 45%);
+}
+.dg-soon-copy{padding:30px 32px;max-width:540px;display:flex;flex-direction:column;gap:8px}
+.dg-soon-pill{
+  align-self:flex-start;display:inline-flex;align-items:center;gap:8px;
+  padding:6px 12px;border-radius:999px;font-size:12px;font-weight:900;letter-spacing:.18em;
+  color:#fff;background:linear-gradient(90deg,#7c3aed,#db2777);box-shadow:0 4px 18px rgba(219,39,119,.4);
+}
+.dg-soon-pill i{width:8px;height:8px;border-radius:50%;background:#fff;animation:dgSoonPulse 1.4s ease-in-out infinite}
+@keyframes dgSoonPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+.dg-soon .dg-kicker{color:#c4b5fd;margin-top:6px}
+.dg-soon h2{font-size:clamp(38px,6vw,64px);line-height:.95;color:#fff;letter-spacing:.04em;
+  text-shadow:0 4px 0 #6d28d9,0 8px 24px rgba(0,0,0,.6)}
+.dg-soon-tag{margin:4px 0 6px;color:#e2e8f0;font-size:15px;line-height:1.5}
+.dg-soon-feats{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.dg-soon-feats li{padding:5px 10px;border-radius:8px;font-size:12.5px;font-weight:700;color:#f1f5f9;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+@media (max-width:640px){
+  .dg-soon{min-height:0;flex-direction:column;align-items:stretch}
+  .dg-soon-art{position:relative;height:auto;aspect-ratio:16/9}
+  .dg-soon::before{background:linear-gradient(0deg,rgba(9,6,24,1) 42%,rgba(9,6,24,0) 62%)}
+  .dg-soon-copy{padding:18px 18px 22px;max-width:none;margin-top:-28px}
+}
+@media (prefers-reduced-motion:reduce){.dg-soon-pill i{animation:none}.dg-soon-art{transition:none}}
+
 .dg-arcade-strip{
   display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
   padding:24px 28px;border-radius:16px;margin-bottom:44px;
