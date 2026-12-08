@@ -6,7 +6,7 @@ import * as Sim from "./sim.js";
 import { initBots, updateBots } from "./bots.js";
 import {
   R, createRenderer, setQuality, buildIslandScene, updateStormMesh, updateEnvironment, syncWorldProps,
-  syncBuildMeshes, setBuildGhost, spawnFX, renderFrame
+  syncBuildMeshes, setBuildGhost, spawnFX, renderFrame, makeLobbyPineMesh
 } from "./render.js";
 import { CharacterRig, makeBattleBusMesh, updateBattleBusMesh, loadGunModels } from "./actors.js";
 import * as HUD from "./hud.js";
@@ -195,90 +195,176 @@ function openLocker() {
 // lobby stage: Chapter 1 Fortnite grassy cliff overlook + glowing holographic blue pad, stylized pines, hero lights, Battle Bus soaring behind
 const _v3 = new THREE.Vector3(), _v3b = new THREE.Vector3(), _v3c = new THREE.Vector3();
 function makeLobbyPadTex() {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const c = document.createElement("canvas"); c.width = 512; c.height = 512;
   const g = c.getContext("2d");
-  const rg = g.createRadialGradient(128, 128, 12, 128, 128, 126);
-  rg.addColorStop(0, "#1c78f2"); rg.addColorStop(0.55, "#0d3d8c"); rg.addColorStop(0.86, "#092458"); rg.addColorStop(1, "#38bdf8");
-  g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
-  // Subtle blueprint hex / tech grid lines
-  g.strokeStyle = "rgba(125,211,252,0.34)"; g.lineWidth = 2;
-  for (let r = 28; r <= 112; r += 28) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    g.beginPath(); g.moveTo(128 + Math.cos(a) * 28, 128 + Math.sin(a) * 28); g.lineTo(128 + Math.cos(a) * 120, 128 + Math.sin(a) * 120); g.stroke();
+  const rg = g.createRadialGradient(256, 256, 10, 256, 256, 250);
+  rg.addColorStop(0, "#6be5ff"); rg.addColorStop(0.22, "#1c8ef2"); rg.addColorStop(0.58, "#0f429c"); rg.addColorStop(0.88, "#092159"); rg.addColorStop(1, "#38bdf8");
+  g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+  // Concentric blueprint tech circles & glowing geometric runes
+  g.strokeStyle = "rgba(186, 238, 255, 0.62)"; g.lineWidth = 3;
+  for (const r of [62, 118, 174, 218]) { g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke(); }
+  // Dashed precision ring
+  g.save(); g.setLineDash([14, 10]); g.strokeStyle = "rgba(125, 224, 255, 0.72)"; g.lineWidth = 3;
+  g.beginPath(); g.arc(256, 256, 148, 0, Math.PI * 2); g.stroke(); g.restore();
+  // Radial spokes
+  g.strokeStyle = "rgba(155, 228, 255, 0.45)"; g.lineWidth = 2.5;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    g.beginPath(); g.moveTo(256 + Math.cos(a) * 62, 256 + Math.sin(a) * 62); g.lineTo(256 + Math.cos(a) * 218, 256 + Math.sin(a) * 218); g.stroke();
   }
-  g.strokeStyle = "#7dd3fc"; g.lineWidth = 5; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
-  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  // Stylized geometric rune chevrons around the outer ring (174..214)
+  g.strokeStyle = "rgba(210, 245, 255, 0.88)"; g.lineWidth = 3.2; g.lineCap = "round";
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    g.save(); g.translate(256 + Math.cos(a) * 196, 256 + Math.sin(a) * 196); g.rotate(a + Math.PI / 2);
+    g.beginPath();
+    if (i % 3 === 0) { g.moveTo(-7, 6); g.lineTo(0, -7); g.lineTo(7, 6); }
+    else if (i % 3 === 1) { g.moveTo(-6, -5); g.lineTo(6, -5); g.moveTo(0, -5); g.lineTo(0, 7); g.moveTo(-5, 3); g.lineTo(5, 3); }
+    else { g.moveTo(-6, 5); g.lineTo(-6, -6); g.lineTo(6, 5); g.lineTo(6, -6); }
+    g.stroke(); g.restore();
+  }
+  g.strokeStyle = "#7dd3fc"; g.lineWidth = 8; g.beginPath(); g.arc(256, 256, 238, 0, Math.PI * 2); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+}
+function makeLobbyTurfTex() {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const x = c.getContext("2d");
+  x.fillStyle = "#3a8428"; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 220; i++) {
+    const px = ((i * 73) % 256), py = ((i * 139) % 256), r = 10 + (i % 18);
+    x.fillStyle = i % 3 === 0 ? "rgba(92, 168, 52, 0.28)" : (i % 3 === 1 ? "rgba(32, 84, 24, 0.24)" : "rgba(116, 178, 56, 0.18)");
+    x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t;
 }
 function makeLobbyStage() {
   const grp = new THREE.Group();
   const SX = 30, SY = 152, SZ = -40;
-  // Compact sculpted Chapter 1 grassy cliff overlook (narrow enough to reveal the sunlit island vista & lakes behind!)
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x5c6673, roughness: 0.92, metalness: 0.04, flatShading: true });
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x357c28, roughness: 0.92, metalness: 0, flatShading: true });
-  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.2, 4.2, 12), rockMat);
+  // Sculpted Chapter 1 grassy cliff overlook with painted meadow turf, granite rock clusters & instanced grass/flowers
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x626c78, roughness: 0.90, metalness: 0.04, flatShading: true });
+  const rockDarkMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.94, metalness: 0.04, flatShading: true });
+  const grassMat = new THREE.MeshStandardMaterial({ map: makeLobbyTurfTex(), roughness: 0.94, metalness: 0 });
+  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 2.35, 4.2, 14), rockDarkMat);
   cliff.position.set(SX + 0.3, SY - 2.28, SZ - 0.2);
-  const turf = new THREE.Mesh(new THREE.CylinderGeometry(3.65, 3.45, 0.38, 14), grassMat);
+  const turf = new THREE.Mesh(new THREE.CylinderGeometry(3.95, 3.7, 0.38, 18), grassMat);
   turf.position.set(SX + 0.3, SY - 0.22, SZ - 0.2);
+  turf.receiveShadow = true;
   grp.add(cliff, turf);
 
-  // Flanking stylized rocks on the cliff overlook
+  // Sculpted granite boulder clusters flanking the cliff overlook (clean layered stones, zero clipping caps)
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-  for (const [rx, ry, rz, sx, sy, sz, rot] of [
-    [-2.1, -0.06, -1.6, 0.72, 0.45, 0.65, 0.5],
-    [2.1, -0.06, -1.5, 0.68, 0.44, 0.62, 1.3],
-    [2.6, -0.1, 0.3, 0.48, 0.34, 0.5, 2.2]
+  for (const [rx, ry, rz, sx, sy, sz, rot, dark] of [
+    [-2.15, -0.05, -1.65, 0.80, 0.48, 0.68, 0.5, false],
+    [-1.55, -0.14, -1.95, 0.42, 0.28, 0.40, 1.8, true],
+    [2.22, -0.05, -1.52, 0.74, 0.46, 0.64, 1.3, false],
+    [2.65, -0.14, -1.10, 0.38, 0.26, 0.36, 0.2, true],
+    [-2.00, -0.08, 1.18, 0.62, 0.36, 0.56, 1.9, false],
+    [2.58, -0.10, 0.38, 0.52, 0.32, 0.48, 2.2, true]
   ]) {
-    const rk = new THREE.Mesh(rockGeo, rockMat);
+    const rk = new THREE.Mesh(rockGeo, dark ? rockDarkMat : rockMat);
     rk.position.set(SX + rx, SY + ry, SZ + rz); rk.scale.set(sx, sy, sz); rk.rotation.y = rot;
+    rk.castShadow = rk.receiveShadow = true;
     grp.add(rk);
   }
 
-  // Framing Chapter 1 stylized pine trees on the outer edges (keeping the hero & island vista wide open)
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x54351e, roughness: 0.92 });
-  const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x246b31, roughness: 0.86, flatShading: true });
-  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x32843a, roughness: 0.86, flatShading: true });
-  for (const [tx, tz, sc] of [[2.85, -2.15, 0.96], [-2.8, -1.85, 0.86]]) {
-    const tree = new THREE.Group();
-    const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.6, 7), trunkMat);
-    trk.position.y = 0.8; tree.add(trk);
-    for (let k = 0; k < 4; k++) {
-      const c = new THREE.Mesh(new THREE.ConeGeometry(1.22 - k * 0.22, 1.38 - k * 0.14, 7), k % 2 ? leafMat2 : leafMat1);
-      c.position.y = 1.5 + k * 0.82; c.rotation.y = k * 0.6; tree.add(c);
+  // Soft low instanced meadow grass tufts & wildflowers (only 2 draw calls instead of 234!)
+  const tuftGeo = new THREE.BufferGeometry();
+  const tPos = [], tNor = [], tCol = [];
+  for (let b = 0; b < 5; b++) {
+    const a = (b / 5) * Math.PI * 2 + 0.3, lean = 0.14, h = 0.18 + (b % 2) * 0.05;
+    const bx = Math.cos(a) * 0.03, bz = Math.sin(a) * 0.03, tx = Math.cos(a) * lean, tz = Math.sin(a) * lean, sx2 = -Math.sin(a) * 0.032, sz2 = Math.cos(a) * 0.032;
+    tPos.push(bx - sx2, 0, bz - sz2, bx + sx2, 0, bz + sz2, tx, h, tz);
+    tNor.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    tCol.push(0.24, 0.54, 0.16, 0.24, 0.54, 0.16, 0.42, 0.78, 0.24);
+  }
+  tuftGeo.setAttribute("position", new THREE.Float32BufferAttribute(tPos, 3));
+  tuftGeo.setAttribute("normal", new THREE.Float32BufferAttribute(tNor, 3));
+  tuftGeo.setAttribute("color", new THREE.Float32BufferAttribute(tCol, 3));
+  const grassIM = new THREE.InstancedMesh(tuftGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, side: THREE.DoubleSide }), 96);
+  const flGeo = new THREE.CircleGeometry(0.068, 6).rotateX(-Math.PI / 2);
+  const flIM = new THREE.InstancedMesh(flGeo, new THREE.MeshStandardMaterial({ roughness: 0.72, side: THREE.DoubleSide }), 24);
+  const lm = new THREE.Matrix4(), lq = new THREE.Quaternion(), ls = new THREE.Vector3(), lp = new THREE.Vector3(), lc = new THREE.Color(), lUp = new THREE.Vector3(0, 1, 0);
+  let fi = 0;
+  for (let i = 0; i < 96; i++) {
+    const a = (i * 2.39996) + 0.15;
+    const rad = 1.62 + ((i * 37) % 100) / 100 * 1.95;
+    const gx = SX + Math.cos(a) * rad + 0.18, gz = SZ + Math.sin(a) * rad - 0.12;
+    const sc = 0.75 + ((i * 19) % 10) * 0.065;
+    lm.compose(lp.set(gx, SY - 0.04, gz), lq.setFromAxisAngle(lUp, a * 2.1), ls.set(sc, sc, sc));
+    grassIM.setMatrixAt(i, lm);
+    const gv = 0.85 + ((i * 13) % 10) * 0.03;
+    grassIM.setColorAt(i, lc.setRGB(gv * 0.94, gv, gv * 0.88));
+    if (i % 4 === 0 && fi < 24) {
+      lm.compose(lp.set(gx, SY + 0.12, gz), lq.setFromAxisAngle(lUp, a), ls.set(1, 1, 1));
+      flIM.setMatrixAt(fi, lm);
+      flIM.setColorAt(fi, lc.setHex(fi % 3 === 0 ? 0xfde047 : 0xffffff));
+      fi++;
     }
-    tree.position.set(SX + tx, SY - 0.14, SZ + tz); tree.scale.setScalar(sc);
+  }
+  grassIM.instanceMatrix.needsUpdate = true; grassIM.instanceColor.needsUpdate = true;
+  flIM.instanceMatrix.needsUpdate = true; flIM.instanceColor.needsUpdate = true;
+  grp.add(grassIM, flIM);
+
+  // Framing lush painterly multi-tiered pine trees on the outer edges (keeping the hero & island vista wide open!)
+  for (const [tx, tz, sc, ry] of [[3.05, -2.15, 0.56, 0.45], [-2.95, -1.95, 0.52, 2.1]]) {
+    const tree = makeLobbyPineMesh();
+    tree.position.set(SX + tx, SY - 0.14, SZ + tz);
+    tree.rotation.y = ry;
+    tree.scale.setScalar(sc);
     grp.add(tree);
   }
 
-  // Sleek circular Fortnite holographic royal-blue lobby pad with subtle low vertical-fade base aura (no glass tube!)
-  const padRim = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.5, 0.16, 40), new THREE.MeshStandardMaterial({ color: 0x162d5a, roughness: 0.42, metalness: 0.45 }));
+  // Sleek circular Fortnite holographic royal-blue lobby pad with beveled metallic rim, glowing runes & rising energy aura
+  const padRim = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.54, 0.17, 48), new THREE.MeshStandardMaterial({ color: 0x1c2b46, roughness: 0.34, metalness: 0.62 }));
   padRim.position.set(SX, SY + 0.02, SZ);
-  const padTop = new THREE.Mesh(new THREE.CylinderGeometry(1.26, 1.28, 0.07, 40), new THREE.MeshStandardMaterial({ map: makeLobbyPadTex(), roughness: 0.3, metalness: 0.18, emissive: 0x1d72f2, emissiveIntensity: 0.3 }));
+  padRim.receiveShadow = true;
+  const padLowerGlow = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.024, 8, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+  padLowerGlow.position.set(SX, SY + 0.01, SZ);
+  const padTop = new THREE.Mesh(new THREE.CylinderGeometry(1.28, 1.30, 0.07, 48), new THREE.MeshStandardMaterial({ map: makeLobbyPadTex(), roughness: 0.28, metalness: 0.18, emissive: 0x0e58c8, emissiveIntensity: 0.32 }));
   padTop.position.set(SX, SY + 0.1, SZ);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.04, 10, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x56d9ff }));
-  ring.position.set(SX, SY + 0.12, SZ);
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.02, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe234 }));
+  padTop.receiveShadow = true;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.33, 0.036, 10, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x56d9ff }));
+  ring.position.set(SX, SY + 0.125, SZ);
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.016, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9be7ff }));
   innerRing.position.set(SX, SY + 0.142, SZ);
-  // Low vertically fading holographic rim aura (only 0.34m high, fades smoothly to 0 at top)
+  // Low vertically fading holographic rim aura (0.44m tall, smooth zero fade at top)
   const auraC = document.createElement("canvas"); auraC.width = 16; auraC.height = 64;
   const ax = auraC.getContext("2d");
   const ag = ax.createLinearGradient(0, 0, 0, 64);
-  ag.addColorStop(0, "rgba(56,189,248,0)"); ag.addColorStop(0.55, "rgba(56,189,248,0.18)"); ag.addColorStop(1, "rgba(125,211,252,0.58)");
+  ag.addColorStop(0, "rgba(56,189,248,0)"); ag.addColorStop(0.5, "rgba(56,189,248,0.16)"); ag.addColorStop(1, "rgba(125,211,252,0.52)");
   ax.fillStyle = ag; ax.fillRect(0, 0, 16, 64);
   const auraTex = new THREE.CanvasTexture(auraC);
-  const glow = new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.32, 0.36, 32, 1, true), new THREE.MeshBasicMaterial({ map: auraTex, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.position.set(SX, SY + 0.3, SZ);
-  grp.add(padRim, padTop, ring, innerRing, glow);
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.33, 0.44, 36, 1, true), new THREE.MeshBasicMaterial({ map: auraTex, transparent: true, opacity: 0.70, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.position.set(SX, SY + 0.34, SZ);
+  grp.add(padRim, padLowerGlow, padTop, ring, innerRing, glow);
+
+  // Rising glowing cyan energy spark motes drifting up from the holographic pad perimeter
+  const spN = 32, spPos = new Float32Array(spN * 3), spSeed = new Float32Array(spN * 3);
+  for (let i = 0; i < spN; i++) {
+    const a = (i / spN) * Math.PI * 2 + (i % 5) * 0.17;
+    const rad = 1.05 + (i % 7) * 0.05;
+    spSeed[i * 3] = a; spSeed[i * 3 + 1] = rad; spSeed[i * 3 + 2] = (i * 0.31) % 1;
+    spPos[i * 3] = SX + Math.cos(a) * rad; spPos[i * 3 + 1] = SY + 0.16; spPos[i * 3 + 2] = SZ + Math.sin(a) * rad;
+  }
+  const spGeo = new THREE.BufferGeometry();
+  spGeo.setAttribute("position", new THREE.BufferAttribute(spPos, 3));
+  const spTexC = document.createElement("canvas"); spTexC.width = 32; spTexC.height = 32;
+  const sx2 = spTexC.getContext("2d");
+  const sg2 = sx2.createRadialGradient(16, 16, 0, 16, 16, 15);
+  sg2.addColorStop(0, "rgba(255,255,255,1)"); sg2.addColorStop(0.45, "rgba(125,211,252,0.75)"); sg2.addColorStop(1, "rgba(56,189,248,0)");
+  sx2.fillStyle = sg2; sx2.fillRect(0, 0, 32, 32);
+  const sparks = new THREE.Points(spGeo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(spTexC), size: 0.14, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+  grp.add(sparks);
 
   // Balanced Fortnite lobby hero key + cool cyan rim lights (auto-hidden when grp.visible = false in-game)
-  const lobbyKey = new THREE.PointLight(0xfff1d6, 0.55, 14, 1.5);
+  const lobbyKey = new THREE.PointLight(0xfff1d6, 0.62, 14, 1.5);
   lobbyKey.position.set(SX - 2.4, SY + 2.9, SZ + 3.2);
-  const lobbyRim = new THREE.PointLight(0x38bdf8, 0.9, 12, 1.5);
+  const lobbyRim = new THREE.PointLight(0x38bdf8, 1.05, 12, 1.5);
   lobbyRim.position.set(SX + 2.4, SY + 2.3, SZ - 2.0);
   grp.add(lobbyKey, lobbyRim);
 
   R.scene.add(grp);
-  const L = G.lobby = { grp, x: SX, y: SY + 0.14, z: SZ, rig: null, t: 0, ring, innerRing, glow, emote: null, emoteLeft: 0, emoteEl: 0, gliderLeft: 0, nextEmote: 8, fake: null, busA: -1.42 };
+  const L = G.lobby = { grp, x: SX, y: SY + 0.14, z: SZ, rig: null, t: 0, ring, innerRing, padTop, glow, sparks, spSeed, emote: null, emoteLeft: 0, emoteEl: 0, gliderLeft: 0, nextEmote: 8, fake: null, busA: -1.42 };
   L.fake = { st: "ground", lobby: true, x: SX, y: L.y, z: SZ, yaw: 0.55, pitch: 0, speed: 0, vx: 0, vz: 0, onGround: true, crouch: false, ads: false, adsT: 0, emote: null, emoteT: 0, emoteElapsed: 0, recoil: 0 };
   applyLobbyLoadout();
 }
@@ -302,8 +388,19 @@ function lobbyUpdate(dt, t) {
   f.yaw = -0.22 + Math.PI + 0.34 + Math.sin(L.t * 0.35) * 0.14;
   L.rig.update(f, null, dt, L.t);
   L.ring.rotation.y += dt * 0.65;
+  if (L.padTop) L.padTop.rotation.y += dt * 0.16;
   if (L.innerRing) L.innerRing.rotation.y -= dt * 0.45;
-  if (L.glow) L.glow.material.opacity = 0.64 + 0.16 * Math.sin(L.t * 3.0);
+  if (L.glow) L.glow.material.opacity = 0.66 + 0.18 * Math.sin(L.t * 3.0);
+  if (L.sparks && L.spSeed) {
+    const pos = L.sparks.geometry.attributes.position, sd = L.spSeed;
+    for (let i = 0; i < pos.count; i++) {
+      const a0 = sd[i * 3], r0 = sd[i * 3 + 1], ph0 = sd[i * 3 + 2];
+      const cyc = (L.t * 0.38 + ph0) % 1;
+      const a = a0 + L.t * 0.32;
+      pos.setXYZ(i, L.x + Math.cos(a) * r0, L.y + 0.04 + cyc * 1.15, L.z + Math.sin(a) * r0);
+    }
+    pos.needsUpdate = true;
+  }
   // Heroic Fortnite lobby camera: character framed clearly on right, sunlit island vista & flying Battle Bus behind!
   const cam = R.camera, w = window.innerWidth, h = window.innerHeight, portrait = w < h;
   const ang = -0.24 + Math.sin(L.t * 0.12) * 0.06;
@@ -334,6 +431,7 @@ function toLobby() {
   if (G.lobby && G.lobby.rig) G.lobby.rig.root.visible = true;
   document.body.classList.remove("in-game");
   if (R.stormMesh) R.stormMesh.visible = false;
+  if (R.stormCap) R.stormCap.visible = false;
   if (R.nextRing) R.nextRing.visible = false;
   R.stormK = 0;
   HUD.updateWinsBadge(S);

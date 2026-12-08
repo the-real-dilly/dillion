@@ -61,14 +61,9 @@ export function paintGround(W, ext, size) {
   for (const p of W.paint || []) {
     if (p.t === "disc") { g.globalAlpha = p.a == null ? 1 : p.a; g.fillStyle = p.c; g.beginPath(); g.arc(px(p.x), pz(p.z), p.r * S, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
     else if (p.t === "plaza") {
+      // Soft concrete base underlay (crisp 3D tiled plaza slab sits directly above)
       const r = p.r * S, cx = px(p.x), cz = pz(p.z);
-      g.save(); g.beginPath(); g.arc(cx, cz, r, 0, Math.PI * 2); g.clip();
-      g.fillStyle = "#b4b8bf"; g.fillRect(cx - r, cz - r, r * 2, r * 2);
-      g.strokeStyle = "rgba(90,96,108,0.5)"; g.lineWidth = Math.max(1, 0.14 * S); g.beginPath();
-      const st = 4 * S; for (let x = cx - r; x < cx + r; x += st) { g.moveTo(x, cz - r); g.lineTo(x, cz + r); } for (let y = cz - r; y < cz + r; y += st) { g.moveTo(cx - r, y); g.lineTo(cx + r, y); }
-      g.stroke(); g.restore();
-      g.strokeStyle = "#8a909a"; g.lineWidth = 1.2 * S; g.beginPath(); g.arc(cx, cz, r, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = "#d8dce2"; g.lineWidth = 0.7 * S; g.beginPath(); g.arc(cx, cz, r * 0.24, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#9da3ac"; g.beginPath(); g.arc(cx, cz, r + 0.8 * S, 0, Math.PI * 2); g.fill();
     } else if (p.t === "rail") {
       const dx = p.x1 - p.x0, dz = p.z1 - p.z0, L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L;
       g.lineCap = "butt"; g.strokeStyle = "#6b5a46"; g.setLineDash([0.5 * S, 0.9 * S]); g.beginPath(); // sleepers (short dashes, wide stroke)
@@ -78,20 +73,26 @@ export function paintGround(W, ext, size) {
       for (const o of [-0.72, 0.72]) { g.beginPath(); g.moveTo(px(p.x0 + nx * o), pz(p.z0 + nz * o)); g.lineTo(px(p.x1 + nx * o), pz(p.z1 + nz * o)); g.stroke(); }
     }
   }
-  // roads: shoulder, surface, markings (bridge spans are left to the bridge mesh)
+  // roads: subtle terrain-blended verge under 3D asphalt ribbons; dirt tracks stay painted cleanly on terrain
   const onBridge = (x, z) => { for (const b of W.bridges || []) { const hl = b.len / 2 + 1, hw = b.w / 2 + 1; if (Math.abs(x - b.x) < (b.alongX ? hl : hw) && Math.abs(z - b.z) < (b.alongX ? hw : hl)) return true; } return false; };
   const roads = W.roads || [];
   const runs = (r) => { const out = []; let cur = []; for (const p of r.pts) { if (onBridge(p[0], p[1])) { if (cur.length > 1) out.push(cur); cur = []; } else cur.push(p); } if (cur.length > 1) out.push(cur); return out; };
   const order = roads.slice().sort((a, b) => (a.w - b.w));
-  for (const r of order) for (const pts of runs(r)) poly(pts, r.w + (r.type === "asphalt" ? 1.6 : 1.2), r.type === "asphalt" ? "rgba(150,150,146,0.9)" : "rgba(168,138,92,0.55)");
-  for (const r of order) for (const pts of runs(r)) poly(pts, r.w, r.type === "asphalt" ? "#4a4f57" : "#b8955d");
   for (const r of order) for (const pts of runs(r)) {
-    if (r.type === "asphalt" && r.highway) {
-      poly(pts, 0.3, "#e9d24a", [3 * S, 3 * S].map((v) => v)); // centre dashes
-      for (const o of [-1, 1]) { const off = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] + (-dz / l) * (r.w / 2 - 0.5) * o, p[1] + (dx / l) * (r.w / 2 - 0.5) * o]; }); poly(off, 0.22, "rgba(240,240,236,0.85)"); }
-    } else if (r.type !== "asphalt") {
-      for (const o of [-0.9, 0.9]) { const off = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] + (-dz / l) * o, p[1] + (dx / l) * o]; }); poly(off, 0.55, "rgba(110,86,52,0.38)"); }
-    } else if (r.ring) poly(pts, 0.25, "rgba(235,235,230,0.7)", [2.2 * S, 2.2 * S]);
+    if (r.type === "asphalt") {
+      // Narrow subtle concrete/gravel shoulder underlay directly beneath the 3D asphalt ribbon
+      poly(pts, r.w + 0.9, "rgba(116,120,126,0.62)");
+    } else {
+      poly(pts, r.w + 1.2, "rgba(168,138,92,0.52)");
+      poly(pts, r.w, "#b5925b");
+      for (const o of [-0.9, 0.9]) {
+        const off = pts.map((p, i) => {
+          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+          return [p[0] + (-dz / l) * o, p[1] + (dx / l) * o];
+        });
+        poly(off, 0.52, "rgba(110,86,52,0.36)");
+      }
+    }
   }
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.flipY = false; tex.premultiplyAlpha = true; tex.anisotropy = 8; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
@@ -265,10 +266,364 @@ function wires(P, W) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Crisp tiled 3D roads, raised concrete curbs, tiled town plazas, crosswalks & street clutter
+function makeRoadTextures() {
+  const mk = (w, h, draw, srgb = true) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+    const t = new THREE.CanvasTexture(c);
+    if (srgb) t.encoding = THREE.sRGBEncoding;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 16;
+    return t;
+  };
+  const asphaltColor = mk(512, 512, (g, w, h) => {
+    g.fillStyle = "#4b4d50"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(28, 28, 30, 0.24)";
+    for (const lx of [0.22, 0.36, 0.64, 0.78]) g.fillRect(lx * w - 16, 0, 32, h);
+    for (let i = 0; i < 6500; i++) {
+      const x = hash(i, 11) * w, y = hash(i, 29) * h;
+      const v = 54 + ((hash(i, 47) * 44) | 0);
+      g.fillStyle = `rgb(${v + 1},${v},${v - 1})`;
+      g.fillRect(x, y, 2, 2);
+    }
+    g.strokeStyle = "rgba(22, 22, 24, 0.38)"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(w * 0.14, 0); g.lineTo(w * 0.16, h * 0.45); g.lineTo(w * 0.13, h); g.stroke();
+    g.beginPath(); g.moveTo(w * 0.84, 0); g.lineTo(w * 0.81, h * 0.62); g.lineTo(w * 0.85, h); g.stroke();
+    g.fillStyle = "rgba(244, 246, 248, 0.90)";
+    g.fillRect(w * 0.055, 0, 10, h);
+    g.fillRect(w * 0.945 - 10, 0, 10, h);
+    g.fillStyle = "#f4cf3e";
+    g.fillRect(w * 0.5 - 8, h * 0.08, 16, h * 0.36);
+    g.fillRect(w * 0.5 - 8, h * 0.58, 16, h * 0.36);
+    const gl = g.createLinearGradient(0, 0, w * 0.055, 0);
+    gl.addColorStop(0, "rgba(18,18,22,0.45)"); gl.addColorStop(1, "rgba(18,18,22,0)");
+    g.fillStyle = gl; g.fillRect(0, 0, w * 0.055, h);
+    const gr = g.createLinearGradient(w, 0, w * 0.945, 0);
+    gr.addColorStop(0, "rgba(18,18,22,0.45)"); gr.addColorStop(1, "rgba(18,18,22,0)");
+    g.fillStyle = gr; g.fillRect(w * 0.945, 0, w * 0.055, h);
+  }, true);
+
+  const asphaltBump = mk(256, 256, (g, w, h) => {
+    g.fillStyle = "#808080"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4000; i++) {
+      const v = 90 + ((hash(i, 71) * 80) | 0);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(hash(i, 13) * w, hash(i, 37) * h, 2, 2);
+    }
+  }, false);
+
+  const plazaColor = mk(512, 512, (g, w, h) => {
+    g.fillStyle = "#aeb3b9"; g.fillRect(0, 0, w, h);
+    const n = 4, st = w / n;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const hv = hash(c * 17 + r * 53, 9);
+      const base = 166 + ((hv * 20) | 0);
+      const warm = ((hash(c * 31, r * 19) - 0.5) * 10) | 0;
+      g.fillStyle = `rgb(${base + 5 + warm},${base + 3 + ((warm * 0.5) | 0)},${base - 1 - ((warm * 0.5) | 0)})`;
+      g.fillRect(c * st + 3, r * st + 3, st - 6, st - 6);
+      g.fillStyle = "rgba(255,252,244,0.22)";
+      g.fillRect(c * st + 3, r * st + 3, st - 6, 3);
+      g.fillRect(c * st + 3, r * st + 3, 3, st - 6);
+      g.fillStyle = "rgba(38,44,54,0.24)";
+      g.fillRect(c * st + 3, (r + 1) * st - 6, st - 6, 3);
+      g.fillRect((c + 1) * st - 6, r * st + 3, 3, st - 6);
+    }
+    for (let i = 0; i < 3600; i++) {
+      const v = 115 + ((hash(i, 91) * 90) | 0);
+      g.fillStyle = `rgba(${v + 4},${v + 2},${v},0.22)`;
+      g.fillRect(hash(i, 17) * w, hash(i, 41) * h, 2, 2);
+    }
+    g.fillStyle = "#69717c";
+    for (let i = 0; i < n; i++) {
+      g.fillRect(i * st, 0, 3, h);
+      g.fillRect(0, i * st, w, 3);
+    }
+  }, true);
+
+  const plazaBump = mk(256, 256, (g, w, h) => {
+    g.fillStyle = "#b0b0b0"; g.fillRect(0, 0, w, h);
+    const n = 4, st = w / n;
+    for (let i = 0; i < 1800; i++) {
+      const v = 150 + ((hash(i, 61) * 45) | 0);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(hash(i, 5) * w, hash(i, 23) * h, 2, 2);
+    }
+    g.fillStyle = "#303030";
+    for (let i = 0; i < n; i++) { g.fillRect(i * st, 0, 2, h); g.fillRect(0, i * st, w, 2); }
+  }, false);
+
+  return { asphaltColor, asphaltBump, plazaColor, plazaBump };
+}
+
+function addHydrant(P, x, y, z, yaw) {
+  P.push(T(x, y, z, yaw));
+  P.cyl(0.20, 0.24, 0.14, 8, "#b91c1c", 0, 0.07, 0);
+  P.cyl(0.15, 0.17, 0.62, 8, "#dc2626", 0, 0.42, 0);
+  P.cyl(0.19, 0.19, 0.08, 8, "#ef4444", 0, 0.72, 0);
+  P.add(new THREE.SphereGeometry(0.15, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), "#dc2626", T(0, 0.74, 0));
+  P.cyl(0.05, 0.05, 0.1, 6, "#e2e8f0", 0, 0.90, 0);
+  P.box(0.42, 0.12, 0.12, "#cbd5e1", 0, 0.55, 0);
+  P.box(0.12, 0.14, 0.18, "#cbd5e1", 0, 0.52, 0.14);
+  P.pop();
+}
+function addTrashCan(P, x, y, z, yaw) {
+  P.push(T(x, y, z, yaw));
+  P.cyl(0.28, 0.24, 0.84, 10, "#475569", 0, 0.42, 0);
+  P.cyl(0.30, 0.30, 0.07, 10, "#94a3b8", 0, 0.84, 0);
+  P.cyl(0.29, 0.29, 0.05, 10, "#334155", 0, 0.22, 0);
+  P.cyl(0.29, 0.29, 0.05, 10, "#334155", 0, 0.58, 0);
+  P.cyl(0.22, 0.22, 0.04, 10, "#1e293b", 0, 0.88, 0);
+  P.pop();
+}
+function addStormDrain(P, x, y, z, yaw) {
+  P.push(T(x, y + 0.02, z, yaw));
+  P.box(0.95, 0.04, 0.58, "#1e293b", 0, 0, 0);
+  for (let i = -3; i <= 3; i++) P.box(0.06, 0.055, 0.48, "#64748b", i * 0.12, 0.01, 0);
+  P.pop();
+}
+
+function buildRoadsAndPlazas(W, P, group, opts) {
+  const H = opts.H;
+  const tex = makeRoadTextures();
+  const plazas = (W.paint || []).filter((p) => p.t === "plaza");
+  const onBridge = (x, z) => {
+    for (const b of W.bridges || []) {
+      const hl = b.len / 2 + 1.2, hw = b.w / 2 + 1.2;
+      if (Math.abs(x - b.x) < (b.alongX ? hl : hw) && Math.abs(z - b.z) < (b.alongX ? hw : hl)) return true;
+    }
+    return false;
+  };
+  const inPlaza = (x, z, pad = 2) => plazas.some((pl) => Math.hypot(x - pl.x, z - pl.z) < pl.r + pad);
+  const nearBuilding = (x, z, pad = 2.0) => (W.buildings || []).some((b) => Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad);
+
+  // 1. Crisp 3D Tiled Concrete Plaza Slabs
+  if (plazas.length) {
+    const pos = [], uv = [], idx = [];
+    for (const pl of plazas) {
+      const rings = 14, segs = 48;
+      const baseV = pos.length / 3;
+      const cy = H(pl.x, pl.z) + 0.025;
+      pos.push(pl.x, cy, pl.z);
+      uv.push(pl.x / 6.0, pl.z / 6.0);
+      for (let r = 1; r <= rings; r++) {
+        const rad = (r / rings) * pl.r;
+        for (let s = 0; s < segs; s++) {
+          const a = (s / segs) * Math.PI * 2;
+          const x = pl.x + Math.cos(a) * rad, z = pl.z + Math.sin(a) * rad;
+          const y = H(x, z) + (r === rings ? 0.004 : 0.025);
+          pos.push(x, y, z);
+          uv.push(x / 6.0, z / 6.0);
+        }
+      }
+      for (let s = 0; s < segs; s++) {
+        const s1 = (s + 1) % segs;
+        idx.push(baseV, baseV + 1 + s1, baseV + 1 + s);
+      }
+      for (let r = 1; r < rings; r++) {
+        const row0 = baseV + 1 + (r - 1) * segs;
+        const row1 = baseV + 1 + r * segs;
+        for (let s = 0; s < segs; s++) {
+          const s1 = (s + 1) % segs;
+          idx.push(row0 + s, row0 + s1, row1 + s1, row0 + s, row1 + s1, row1 + s);
+        }
+      }
+      for (let s = 0; s < segs; s++) {
+        const a0 = (s / segs) * Math.PI * 2, a1 = ((s + 1) / segs) * Math.PI * 2;
+        const am = (a0 + a1) * 0.5;
+        const cx = pl.x + Math.cos(am) * (pl.r + 0.25), cz = pl.z + Math.sin(am) * (pl.r + 0.25);
+        const segLen = (2 * Math.PI * pl.r) / segs + 0.14;
+        P.box(0.55, 0.18, segLen, "#b0b6be", cx, H(cx, cz) + 0.05, cz, -am);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const pm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+      map: tex.plazaColor, bumpMap: tex.plazaBump, bumpScale: 0.035,
+      roughness: 0.9, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+    }));
+    pm.receiveShadow = true; pm.matrixAutoUpdate = false;
+    group.add(pm);
+  }
+
+  // 2. Crisp 3D Asphalt Road Ribbons + Seamless Continuous Beveled Concrete Curbs + Zebra Crosswalks + Street Clutter
+  const rPos = [], rUv = [], rIdx = [];
+  const cPos = [], cIdx = [];
+  const xPos = [], xIdx = [];
+  const clutterUsed = [];
+  const canPlaceClutter = (x, z) => {
+    if (nearBuilding(x, z, 1.9)) return false;
+    for (const q of clutterUsed) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 14 * 14) return false;
+    clutterUsed.push([x, z]);
+    return true;
+  };
+  const pushCrosswalk = (cx, cz, dx, dz, roadW) => {
+    const nx = -dz, nz = dx;
+    const stripes = Math.max(4, Math.floor((roadW - 1.0) / 0.95));
+    const sw = 0.44, sl = 2.4;
+    for (let k = 0; k < stripes; k++) {
+      const t = ((k + 0.5) / stripes - 0.5) * (roadW - 1.1);
+      const sx = cx + nx * t, sz = cz + nz * t;
+      const ax = sx - nx * (sw * 0.5) - dx * (sl * 0.5), az = sz - nz * (sw * 0.5) - dz * (sl * 0.5);
+      const bx = sx + nx * (sw * 0.5) - dx * (sl * 0.5), bz = sz + nz * (sw * 0.5) - dz * (sl * 0.5);
+      const cx2 = sx + nx * (sw * 0.5) + dx * (sl * 0.5), cz2 = sz + nz * (sw * 0.5) + dz * (sl * 0.5);
+      const dx2 = sx - nx * (sw * 0.5) + dx * (sl * 0.5), dz2 = sz - nz * (sw * 0.5) + dz * (sl * 0.5);
+      const o = xPos.length / 3;
+      xPos.push(ax, H(ax, az) + 0.068, az, bx, H(bx, bz) + 0.068, bz, cx2, H(cx2, cz2) + 0.068, cz2, dx2, H(dx2, dz2) + 0.068, dz2);
+      xIdx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+  };
+  const pushCurbStrip = (samples, side) => {
+    if (samples.length < 2) return;
+    const base = cPos.length / 3;
+    for (const s of samples) {
+      const [px, pz, nx, nz, hw] = s;
+      // 4 cross-section profile points (ordered left-to-right for side=+1, mirrored for side=-1 so winding stays +Y!)
+      const offs = side > 0
+        ? [[hw - 0.02, 0.03], [hw + 0.06, 0.165], [hw + 0.46, 0.165], [hw + 0.52, 0.02]]
+        : [[-hw - 0.52, 0.02], [-hw - 0.46, 0.165], [-hw - 0.06, 0.165], [-hw + 0.02, 0.03]];
+      for (const [d, dy] of offs) {
+        const x = px + nx * d, z = pz + nz * d;
+        cPos.push(x, H(x, z) + dy, z);
+      }
+    }
+    for (let i = 0; i < samples.length - 1; i++) {
+      const a = base + i * 4, b = base + (i + 1) * 4;
+      for (let k = 0; k < 3; k++) {
+        cIdx.push(a + k, a + k + 1, b + k + 1, a + k, b + k + 1, b + k);
+      }
+    }
+  };
+
+  const asphaltRoads = (W.roads || []).filter((r) => r.type === "asphalt");
+  let clutterSeq = 0;
+  for (const r of asphaltRoads) {
+    const runs = []; let cur = [];
+    for (const pt of r.pts) {
+      if (onBridge(pt[0], pt[1])) { if (cur.length > 1) runs.push(cur); cur = []; }
+      else cur.push(pt);
+    }
+    if (cur.length > 1) runs.push(cur);
+
+    const hw = r.w * 0.5;
+    const yBoost = r.highway ? 0.054 : r.ring ? 0.048 : 0.042;
+    for (const raw of runs) {
+      const pts = [raw[0]];
+      for (let i = 1; i < raw.length; i++) {
+        const a = raw[i - 1], b = raw[i], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const steps = Math.max(1, Math.ceil(seg / 4.5));
+        for (let k = 1; k <= steps; k++) pts.push([lerp(a[0], b[0], k / steps), lerp(a[1], b[1], k / steps)]);
+      }
+      if (pts.length < 2) continue;
+
+      const baseV = rPos.length / 3;
+      let arc = 0;
+      let prevInPl = inPlaza(pts[0][0], pts[0][1], 0);
+      const curbL = [], curbR = [];
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (i > 0) arc += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+        const pa = pts[Math.max(0, i - 1)], pb = pts[Math.min(pts.length - 1, i + 1)];
+        let dx = pb[0] - pa[0], dz = pb[1] - pa[1];
+        const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const nx = -dz, nz = dx;
+
+        const lx = p[0] - nx * hw, lz = p[1] - nz * hw;
+        const rx = p[0] + nx * hw, rz = p[1] + nz * hw;
+        const yl = H(lx, lz) + yBoost;
+        const yc = H(p[0], p[1]) + yBoost + 0.018;
+        const yr = H(rx, rz) + yBoost;
+        const v = arc / 8.0;
+
+        rPos.push(lx, yl, lz, p[0], yc, p[1], rx, yr, rz);
+        rUv.push(0, v, 0.5, v, 1, v);
+
+        const curInPl = inPlaza(p[0], p[1], 10);
+        if (curInPl !== prevInPl && i > 1 && i < pts.length - 1) {
+          pushCrosswalk(p[0], p[1], dx, dz, r.w);
+        }
+        prevInPl = curInPl;
+
+        const wantCurb = curInPl && (r.ring || r.highway);
+        const okL = wantCurb && !nearBuilding(p[0] - nx * (hw + 0.28), p[1] - nz * (hw + 0.28), 0.45);
+        const okR = wantCurb && !nearBuilding(p[0] + nx * (hw + 0.28), p[1] + nz * (hw + 0.28), 0.45);
+        if (okL) curbL.push([p[0], p[1], nx, nz, hw]); else { pushCurbStrip(curbL, -1); curbL.length = 0; }
+        if (okR) curbR.push([p[0], p[1], nx, nz, hw]); else { pushCurbStrip(curbR, 1); curbR.length = 0; }
+
+        if (i > 0 && wantCurb && i % 4 === 2 && inPlaza(p[0], p[1], 2)) {
+          const prev = pts[i - 1];
+          const mx = (prev[0] + p[0]) * 0.5, mz = (prev[1] + p[1]) * 0.5;
+          const yaw = Math.atan2(dx, dz);
+          const side = (clutterSeq % 2 === 0) ? 1 : -1;
+          const px = mx + nx * side * (hw + 0.62), pz = mz + nz * side * (hw + 0.62);
+          if (canPlaceClutter(px, pz)) {
+            const kind = clutterSeq % 3;
+            if (kind === 0) addHydrant(P, px, H(px, pz) + 0.04, pz, yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2));
+            else if (kind === 1) addTrashCan(P, px, H(px, pz) + 0.04, pz, yaw);
+            else {
+              const dxG = mx + nx * side * (hw - 0.35), dzG = mz + nz * side * (hw - 0.35);
+              addStormDrain(P, dxG, H(dxG, dzG) + yBoost, dzG, yaw + Math.PI / 2);
+            }
+          }
+          clutterSeq++;
+        }
+      }
+      pushCurbStrip(curbL, -1);
+      pushCurbStrip(curbR, 1);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const o0 = baseV + i * 3, o1 = baseV + (i + 1) * 3;
+        rIdx.push(o0, o0 + 1, o1 + 1, o0, o1 + 1, o1);
+        rIdx.push(o0 + 1, o0 + 2, o1 + 2, o0 + 1, o1 + 2, o1 + 1);
+      }
+    }
+  }
+
+  if (rPos.length) {
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute("position", new THREE.Float32BufferAttribute(rPos, 3));
+    rg.setAttribute("uv", new THREE.Float32BufferAttribute(rUv, 2));
+    rg.setIndex(rIdx);
+    rg.computeVertexNormals();
+    const rm = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({
+      map: tex.asphaltColor, bumpMap: tex.asphaltBump, bumpScale: 0.04,
+      roughness: 0.88, metalness: 0.03, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }));
+    rm.receiveShadow = true; rm.matrixAutoUpdate = false;
+    group.add(rm);
+  }
+  if (cPos.length) {
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute("position", new THREE.Float32BufferAttribute(cPos, 3));
+    cg.setIndex(cIdx);
+    cg.computeVertexNormals();
+    const cm = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({
+      color: 0xc2c6cc, roughness: 0.88, metalness: 0.02
+    }));
+    cm.receiveShadow = true; cm.matrixAutoUpdate = false;
+    group.add(cm);
+  }
+  if (xPos.length) {
+    const xg = new THREE.BufferGeometry();
+    xg.setAttribute("position", new THREE.Float32BufferAttribute(xPos, 3));
+    xg.setIndex(xIdx);
+    xg.computeVertexNormals();
+    const xm = new THREE.Mesh(xg, new THREE.MeshStandardMaterial({
+      color: 0xf4f6f8, roughness: 0.82, metalness: 0,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+    }));
+    xm.receiveShadow = true; xm.matrixAutoUpdate = false;
+    group.add(xm);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 export function buildDetail(W, group, opts) {
   const { hiShadow, stdMat } = opts;
   const out = { blades: null, bladeData: [] };
   const P = new Part();
+  buildRoadsAndPlazas(W, P, group, opts);
   for (const d of W.deco || []) { const f = DECO[d.k]; if (f) f(P, d); }
   bridges(P, W); wires(P, W);
   // sign posts
