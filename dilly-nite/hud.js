@@ -1,4 +1,4 @@
-// DILLY NITE — OG Chapter 1 HUD, cached island minimap/full map, floating damage numbers, locker & summary modals.
+// DILLY NITE — HUD, cached island minimap/full map, floating damage numbers, locker & summary modals.
 import {
   HALF, SEA, POIS, WEAPONS, HEALS, RARITIES, AMMO_CAPS,
   MATS, MAT_LIST, BUILD_PIECES, SKINS, PICKAXES, GLIDERS, EMOTES, STORM_PHASES
@@ -6,6 +6,7 @@ import {
 import { clamp, lerp, wrapA, fmtTime } from "./util.js";
 import { terrainH, surfaceAt, poiAt } from "./world.js";
 
+const LAKE_C = POIS.find((p) => p.id === "lootlake") || { x: 0, z: 0 };
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -65,8 +66,8 @@ function surfaceRGB(surf, h, wx, wz) {
     const depth = clamp(-h / 26, 0, 1);
     return [24 - 10 * depth, 114 - 38 * depth, 186 - 44 * depth];
   }
-  // Loot Lake shallow bright aqua-blue
-  const lakeD = Math.hypot(wx - (-20), wz - (-210));
+  // Glassmere Lake shallow bright aqua-blue
+  const lakeD = Math.hypot(wx - LAKE_C.x, wz - LAKE_C.z);
   if (s === "lake" || (lakeD < 108 && h <= 4.4)) {
     const k = clamp((h - 1.0) / 3.5, 0, 1);
     return [46 + 18 * k, 158 + 20 * k, 224 - 12 * k];
@@ -79,7 +80,7 @@ function surfaceRGB(surf, h, wx, wz) {
   if (s === "road" || s === "asphalt" || s === "concrete" || s === "city" || s === 5 || s === 6) {
     return [108, 116, 128];
   }
-  // Farm / dirt (Fatal Fields / Dusty)
+  // Farm / dirt (Harvest Flats / Rustbelt Yard)
   if (s === "farm" || s === "dirt" || s === "soil" || s === 4) {
     return [176, 146, 84];
   }
@@ -87,7 +88,7 @@ function surfaceRGB(surf, h, wx, wz) {
   if (s === "rock" || s === "cliff" || s === "stone" || s === 3) {
     return [136, 138, 132];
   }
-  // Lush Chapter 1 Fortnite grass (brighter on hills)
+  // Lush grass (brighter on hills)
   const elev = clamp((h - 10) / 38, 0, 1);
   return [
     Math.round(lerp(72, 108, elev)),
@@ -189,7 +190,7 @@ export function ensureMapCache(W) {
     ctx.restore();
   }
 
-  // Classic Chapter 1 map grid overlay (A-J, 1-10 style subtle lines)
+  // Map grid overlay (A-J, 1-10 style subtle lines)
   ctx.save();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
   ctx.lineWidth = 1;
@@ -471,11 +472,11 @@ export function updateWinsBadge(saved = {}) {
   wb.classList.toggle("has-win", wins >= 1);
   const top = wb.querySelector(".wbTop");
   const sub = wb.querySelector(".wbSub");
-  if (top) top.textContent = `${wins} VICTORY ROYALE${wins === 1 ? "" : "S"}`;
+  if (top) top.textContent = `${wins} WIN${wins === 1 ? "" : "S"}`;
   if (sub) {
     sub.textContent = wins >= 1
-      ? `Victory Umbrella Unlocked · ${kills} Elims · Best ${best}`
-      : `Win 1 match for Victory Umbrella · ${kills} Elims`;
+      ? `Champion Parasol Unlocked · ${kills} Elims · Best ${best}`
+      : `Win 1 match for the Champion Parasol · ${kills} Elims`;
   }
 }
 
@@ -522,7 +523,7 @@ export function pushKillFeed(html) {
   if (!kf || !html) return;
   const row = document.createElement("div");
   const lower = String(html).toLowerCase();
-  const cls = lower.includes("bus driver") ? "bus"
+  const cls = lower.includes("pilot") || lower.includes("blimp") ? "bus"
     : lower.includes("dilly") || lower.includes("you ") ? "me"
     : "elim";
   row.className = `kfRow ${cls}`;
@@ -639,7 +640,7 @@ export function updateHUD(M, me, cam, opts = {}) {
   const poiEl = $("poiLabel");
   if (poiEl && me) {
     if (me.st === "bus") {
-      poiEl.textContent = "Battle Bus";
+      poiEl.textContent = "Brine Blimp";
     } else if (W && typeof poiAt === "function") {
       const p = poiAt(W, me.x, me.z);
       poiEl.textContent = p ? (p.name || String(p)) : "The Island";
@@ -653,8 +654,8 @@ export function updateHUD(M, me, cam, opts = {}) {
       const bus = getBus(M);
       const thanked = !!(me.thankedBus || me.thanked);
       busEl.textContent = bus && !bus.canJump
-        ? (thanked ? "WAITING TO ENTER ISLAND AIRSPACE…" : "[B] THANK BUS DRIVER · PREPARING DROP…")
-        : (thanked ? "[SPACE] JUMP FROM BATTLE BUS · [M] MAP" : "[SPACE] JUMP FROM BATTLE BUS · [B] THANK BUS DRIVER");
+        ? (thanked ? "WAITING TO ENTER ISLAND AIRSPACE…" : "[B] SALUTE THE PILOT · PREPARING DROP…")
+        : (thanked ? "[SPACE] JUMP FROM THE BLIMP · [M] MAP" : "[SPACE] JUMP FROM THE BLIMP · [B] SALUTE THE PILOT");
       busEl.classList.remove("hidden");
     } else if (me.st === "fall") {
       const gnd = W ? Math.max(SEA, terrainH(W, me.x, me.z)) : 0;
@@ -736,14 +737,14 @@ export function updateHUD(M, me, cam, opts = {}) {
       const kind = act.label || act.kind || act.k || "ACTION";
       const pretty = {
         reload: "RELOADING",
-        mini: "DRINKING MINI SHIELD",
-        bigpot: "DRINKING SHIELD POTION",
+        mini: "SIPPING SHIELD",
+        bigpot: "DRINKING SHIELD FLASK",
         bandage: "APPLYING BANDAGE",
         medkit: "USING MED KIT",
-        slurp: "DRINKING SLURP JUICE",
-        chug: "DRINKING CHUG JUG",
+        slurp: "DRINKING BRINE JUICE",
+        chug: "DRINKING BIG DILL KEG",
         chest: "OPENING CHEST",
-        llama: "SEARCHING LLAMA",
+        llama: "CRACKING GOLDEN JAR",
         drop: "CLAIMING SUPPLY DROP",
         heal: "HEALING"
       }[String(kind).toLowerCase()] || String(kind).toUpperCase();
@@ -896,17 +897,17 @@ function drawStormOverlay(ctx, S, storm, w2m, scalePxPerWorld, fullMap) {
   const [sx, sz] = w2m(storm.cx, storm.cz);
   const sr = Math.max(0, storm.r * scalePxPerWorld);
 
-  // Translucent purple Storm mask outside the storm circle (even-odd fill rule!)
+  // Translucent green-teal Brine Storm mask outside the storm circle (even-odd fill rule!)
   ctx.save();
-  ctx.fillStyle = "rgba(126, 34, 206, 0.44)";
+  ctx.fillStyle = "rgba(16, 150, 120, 0.42)";
   ctx.beginPath();
   ctx.rect(0, 0, S, S);
   if (sr > 0.5) ctx.arc(sx, sz, sr, 0, Math.PI * 2, true);
   ctx.fill("evenodd");
 
-  // Bright purple Storm border
+  // Bright teal Storm border
   if (sr > 0.5) {
-    ctx.strokeStyle = "#d8b4fe";
+    ctx.strokeStyle = "#5eead4";
     ctx.lineWidth = fullMap ? 2.6 : 1.8;
     ctx.beginPath();
     ctx.arc(sx, sz, sr, 0, Math.PI * 2);
@@ -929,7 +930,7 @@ function drawStormOverlay(ctx, S, storm, w2m, scalePxPerWorld, fullMap) {
 function drawBusOverlay(ctx, bus, w2m, fullMap) {
   if (!bus) return;
   ctx.save();
-  // Dashed Battle Bus flight path
+  // Dashed Brine Blimp flight path
   if (bus.ax != null && bus.az != null && bus.bx != null && bus.bz != null) {
     const [x0, z0] = w2m(bus.ax, bus.az);
     const [x1, z1] = w2m(bus.bx, bus.bz);
@@ -1072,7 +1073,7 @@ export function drawMinimap(M, me, yaw = 0, ping = null) {
     ctx.restore();
   }
 
-  // Battle Bus route & icon
+  // Brine Blimp route & icon
   drawBusOverlay(ctx, getBus(M), w2m, false);
 
   // Supply Drops & Ping
@@ -1124,13 +1125,13 @@ export function drawFullMap(M, me, yaw = 0, ping = null) {
     ctx.restore();
   }
 
-  // Battle Bus dashed flight path + bus icon
+  // Brine Blimp dashed flight path + icon
   drawBusOverlay(ctx, getBus(M), w2m, true);
 
   // Supply Drops & Click-to-Mark pin
   drawDropsAndPin(ctx, M, w2m, ping, true);
 
-  // All 9 OG POI labels
+  // All 9 POI labels
   ctx.save();
   ctx.font = '800 17px "Barlow Condensed", sans-serif';
   ctx.textAlign = "center";
@@ -1225,7 +1226,7 @@ export function showSummaryModal(me, M, won) {
   const survived = (M && M.t) || 0;
 
   if (titleEl) {
-    titleEl.textContent = won ? "#1 VICTORY ROYALE!" : `#${place} ELIMINATED`;
+    titleEl.textContent = won ? "LAST DILL STANDING!" : `#${place} ELIMINATED`;
     titleEl.classList.toggle("loss", !won);
   }
   if (subEl) {
@@ -1251,7 +1252,7 @@ export function showSummaryModal(me, M, won) {
   }
   if (unlockEl) {
     if (won) {
-      unlockEl.textContent = "☂ VICTORY UMBRELLA UNLOCKED IN YOUR LOCKER!";
+      unlockEl.textContent = "☂ CHAMPION PARASOL UNLOCKED IN YOUR LOCKER!";
       unlockEl.classList.remove("hidden");
     } else {
       unlockEl.classList.add("hidden");

@@ -1,5 +1,5 @@
-// DILLY NITE — OG Chapter 1 Island terrain, enterable POI buildings, harvestable props,
-// chests, llamas, floor loot, launch pads, dynamic grid building & spatial collision/raycast.
+// DILLY NITE — island terrain, enterable POI buildings, harvestable props,
+// chests, Golden Jars, floor loot, launch pads, dynamic grid building & spatial collision/raycast.
 
 import { GRID, GRID_H, HALF, SEA, POIS, MATS, WEAPONS, HEALS, RARITIES, AMMO_CAPS } from "./data.js";
 import { clamp, lerp, mulberry32, rayBox, raySphere, dist2D } from "./util.js";
@@ -10,7 +10,8 @@ const STEP_UP_GROUND = 0.92;
 const STEP_UP_COLLIDE = 0.65;
 const WALL_THICK = 0.24;
 
-// Keep references to data imports cleanly available if needed for world loot tier hints
+// Keep references to data imports available for world loot tier hints
+const LAKE = POIS.find((p) => p.id === "lootlake");
 const _WORLD_DATA_CHECK = { WEAPONS, HEALS, RARITIES, AMMO_CAPS };
 
 function smoothstep(e0, e1, x) {
@@ -110,7 +111,7 @@ const _qSeen = new Set();
 
 export function terrainH(W, x, z) {
   const tbl = W._noise;
-  // Rolling OG Chapter 1 hills (3 octaves of smooth value noise)
+  // Rolling hills (3 octaves of smooth value noise)
   const n1 = sampleNoise(tbl, x + W._ox1, z + W._oz1, 210);
   const n2 = sampleNoise(tbl, x + W._ox2, z + W._oz2, 85);
   const n3 = sampleNoise(tbl, x + W._ox3, z + W._oz3, 36);
@@ -133,8 +134,8 @@ export function terrainH(W, x, z) {
     }
   }
 
-  // Carved turquoise Loot Lake basin at (-20, -210) with raised central island (y ~ 4.5)
-  const ld = dist2D(x, z, -20, -210);
+  // Carved turquoise lake basin at the lake POI with a raised central islet (y ~ 4.5)
+  const ld = dist2D(x, z, LAKE.x, LAKE.z);
   if (ld < 128) {
     const lw = sampleNoise(tbl, x + 71, z - 53, 42) * 7.5;
     const ldEff = ld + lw;
@@ -142,7 +143,7 @@ export function terrainH(W, x, z) {
       // Basin drops smoothly to ~ -2.2m depth inside r < 82
       const shoreT = smoothstep(76, 115, ldEff);
       const basinH = lerp(-2.2, h, shoreT);
-      // Raised central island at (-20, -210) with flat top at y ~ 4.5
+      // Raised central islet with flat top at y ~ 4.5
       if (ld < 34) {
         const islT = smoothstep(18, 32, ld);
         h = lerp(4.5, basinH, islT);
@@ -189,10 +190,10 @@ export function surfaceAt(W, x, z) {
   if (poi) {
     const d = dist2D(x, z, poi.x, poi.z);
     if (poi.id === "lootlake" && d < 24) return "grass";
-    if ((poi.id === "tilted" || poi.id === "retail" || poi.id === "dusty") && d < poi.r * 0.72) {
+    if ((poi.id === "tilted" || poi.id === "retail") && d < poi.r * 0.72) {
       return "asphalt";
     }
-    if (poi.id === "fatal" && d < poi.r * 0.75) return "dirt";
+    if ((poi.id === "fatal" || poi.id === "dusty") && d < poi.r * 0.75) return "dirt";
   }
   if (h < SEA + 2.4) return "sand";
   if (h > 32) return "rock";
@@ -839,7 +840,7 @@ export function raycastWorld(W, ox, oy, oz, dx, dy, dz, maxD = 300, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// World Building (Enterable POI Buildings, Props, Chests, Llamas, Loot, Pads)
+// World Building (Enterable POI Buildings, Props, Chests, Golden Jars, Loot, Pads)
 // ---------------------------------------------------------------------------
 
 function addBox(W, minX, minY, minZ, maxX, maxY, maxZ, surf, bldId, extra = null) {
@@ -1067,28 +1068,29 @@ export function buildWorld(seed = 101) {
   };
 
   // -------------------------------------------------------------------------
-  // 1. Build enterable iconic buildings across ALL 9 POIs
+  // 1. Build enterable buildings across ALL 9 POIs
   // -------------------------------------------------------------------------
   const poiById = Object.fromEntries(POIS.map((p) => [p.id, p]));
 
-  // Tilted Towers (-220, -40) — iconic high-rise city with 2–4 story buildings & interior stairs!
+  // Highbrine Plaza — waterfront-style plaza: open paved square, market hall to the north,
+  // mid-rises on three sides, bank & ferry office on the corners.
   {
     const p = poiById.tilted;
     const specs = [
-      { kind: "clock_tower", dx: -24, dz: -22, w: 10, d: 10, floors: 4, color: "#b4533c", roofColor: "#1e293b", accentColor: "#facc15", yaw: 0, surf: "brick" },
-      { kind: "office_tower", dx: 4,  dz: -20, w: 16, d: 14, floors: 3, color: "#64748b", roofColor: "#334155", accentColor: "#38bdf8", yaw: 0, surf: "concrete" },
-      { kind: "twin_apts",    dx: 28, dz: -16, w: 12, d: 12, floors: 3, color: "#991b1b", roofColor: "#3f3f46", accentColor: "#fca5a5", yaw: Math.PI / 2, surf: "brick" },
-      { kind: "corner_apts",  dx: -26, dz: 14, w: 12, d: 12, floors: 3, color: "#d97706", roofColor: "#334155", accentColor: "#fef08a", yaw: Math.PI / 2, surf: "brick" },
-      { kind: "pawn_shop",    dx: 2,  dz: 18,  w: 14, d: 12, floors: 2, color: "#94a3b8", roofColor: "#475569", accentColor: "#22c55e", yaw: 0, surf: "concrete" },
-      { kind: "taco_shop",    dx: 26, dz: 18,  w: 10, d: 10, floors: 2, color: "#fde68a", roofColor: "#0f766e", accentColor: "#14b8a6", yaw: 0, surf: "concrete" },
-      { kind: "garage",       dx: -4, dz: 42,  w: 14, d: 10, floors: 2, color: "#cbd5e1", roofColor: "#475569", accentColor: "#ef4444", yaw: 0, surf: "concrete" }
+      { kind: "market_hall",  dx: 0,   dz: -38, w: 26, d: 12, floors: 1, floorH: 4.8, color: "#fde68a", roofColor: "#0f766e", accentColor: "#14b8a6", yaw: 0, surf: "concrete", openHangar: true },
+      { kind: "midrise_west", dx: -42, dz: 6,   w: 13, d: 13, floors: 3, color: "#64748b", roofColor: "#334155", accentColor: "#38bdf8", yaw: Math.PI / 2, surf: "concrete" },
+      { kind: "midrise_east", dx: 42,  dz: -2,  w: 13, d: 13, floors: 4, color: "#d97706", roofColor: "#475569", accentColor: "#fef08a", yaw: Math.PI / 2, surf: "brick" },
+      { kind: "midrise_south", dx: 6,  dz: 46,  w: 16, d: 12, floors: 3, color: "#94a3b8", roofColor: "#1e293b", accentColor: "#22c55e", yaw: 0, surf: "concrete" },
+      { kind: "plaza_bank",   dx: -36, dz: -30, w: 10, d: 10, floors: 2, color: "#b4533c", roofColor: "#3f3f46", accentColor: "#facc15", yaw: 0, surf: "brick" },
+      { kind: "ferry_office", dx: 36,  dz: -34, w: 10, d: 9,  floors: 2, color: "#e2e8f0", roofColor: "#1d4ed8", accentColor: "#38bdf8", yaw: 0, surf: "concrete" },
+      { kind: "plaza_cafe",   dx: -26, dz: 36,  w: 9,  d: 8,  floors: 1, color: "#fb923c", roofColor: "#7c2d12", accentColor: "#fde047", yaw: 0, surf: "wood" }
     ];
     for (const sp of specs) {
       addBuilding(W, { poiId: p.id, x: p.x + sp.dx, z: p.z + sp.dz, ...sp });
     }
   }
 
-  // Pleasant Park (-340, -340) — suburban neighborhood ringing the central soccer field
+  // Maple Hollow — suburban neighborhood ringing a central green
   {
     const p = poiById.pleasant;
     const houses = [
@@ -1104,73 +1106,82 @@ export function buildWorld(seed = 101) {
     }
   }
 
-  // Loot Lake (-20, -210) — iconic central island house + east/west lakeside warehouses
+  // Glassmere Lake — lighthouse on the central islet, boathouse, lodge & fish shack on the shore
   {
     const p = poiById.lootlake;
     addBuilding(W, {
-      poiId: p.id, kind: "lake_house", x: p.x, z: p.z, y: 4.5, w: 11, d: 10, floors: 2,
-      color: "#f1f5f9", roofColor: "#1e3a8a", accentColor: "#38bdf8", yaw: 0, surf: "wood"
+      poiId: p.id, kind: "lighthouse", x: p.x, z: p.z, y: 4.5, w: 7, d: 7, floors: 4,
+      color: "#f8fafc", roofColor: "#b91c1c", accentColor: "#ef4444", yaw: 0, surf: "concrete"
     });
     addBuilding(W, {
       poiId: p.id, kind: "boathouse_w", x: p.x - 102, z: p.z - 6, w: 12, d: 14, floors: 1,
       color: "#64748b", roofColor: "#334155", accentColor: "#38bdf8", yaw: Math.PI / 2, surf: "metal", openHangar: true
     });
     addBuilding(W, {
-      poiId: p.id, kind: "factory_e", x: p.x + 104, z: p.z + 8, w: 12, d: 14, floors: 2,
-      color: "#9a3412", roofColor: "#475569", accentColor: "#f97316", yaw: Math.PI / 2, surf: "brick"
+      poiId: p.id, kind: "lodge_e", x: p.x + 104, z: p.z + 8, w: 12, d: 14, floors: 2,
+      color: "#92400e", roofColor: "#475569", accentColor: "#f97316", yaw: Math.PI / 2, surf: "wood"
+    });
+    addBuilding(W, {
+      poiId: p.id, kind: "fish_shack", x: p.x + 8, z: p.z + 100, w: 9, d: 8, floors: 1,
+      color: "#0e7490", roofColor: "#164e63", accentColor: "#67e8f9", yaw: 0, surf: "wood"
     });
   }
 
-  // Dusty Depot (40, 20) — 3 iconic colored steel hangars side by side!
+  // Rustbelt Yard — rail yard: shipping containers in rows, locomotive shed, yard office, water tower
   {
     const p = poiById.dusty;
-    const depots = [
-      { kind: "depot_red",  dx: -18, dz: 0, color: "#b91c1c", roofColor: "#7f1d1d", accentColor: "#fca5a5" },
-      { kind: "depot_gray", dx: 0,   dz: 0, color: "#64748b", roofColor: "#334155", accentColor: "#cbd5e1" },
-      { kind: "depot_blue", dx: 18,  dz: 0, color: "#1d4ed8", roofColor: "#1e3a8a", accentColor: "#93c5fd" }
+    const yard = [
+      { kind: "container_a", dx: -34, dz: -22, w: 12, d: 5, color: "#b91c1c", accentColor: "#fca5a5", yaw: 0 },
+      { kind: "container_b", dx: -18, dz: -22, w: 12, d: 5, color: "#1d4ed8", accentColor: "#93c5fd", yaw: 0 },
+      { kind: "container_c", dx: -2,  dz: -22, w: 12, d: 5, color: "#15803d", accentColor: "#86efac", yaw: 0 },
+      { kind: "container_d", dx: -34, dz: -10, w: 12, d: 5, color: "#d97706", accentColor: "#fde68a", yaw: 0 },
+      { kind: "container_e", dx: -10, dz: -10, w: 5,  d: 12, color: "#64748b", accentColor: "#cbd5e1", yaw: Math.PI / 2 },
+      { kind: "container_f", dx: 2,   dz: -10, w: 5,  d: 12, color: "#7c3aed", accentColor: "#c4b5fd", yaw: Math.PI / 2 }
     ];
-    for (const sp of depots) {
+    for (const sp of yard) {
       addBuilding(W, {
-        poiId: p.id, kind: sp.kind, x: p.x + sp.dx, z: p.z + sp.dz,
-        w: 11, d: 18, floors: 1, floorH: 5.2,
-        color: sp.color, roofColor: sp.roofColor, accentColor: sp.accentColor,
-        yaw: 0, surf: "metal", openHangar: true
+        poiId: p.id, kind: sp.kind, x: p.x + sp.dx, z: p.z + sp.dz, w: sp.w, d: sp.d, floors: 1, floorH: 3.2,
+        color: sp.color, roofColor: "#475569", accentColor: sp.accentColor, yaw: sp.yaw, surf: "metal", openHangar: true
       });
     }
+    addBuilding(W, { poiId: p.id, kind: "loco_shed", x: p.x - 14, z: p.z + 26, w: 22, d: 10, floors: 1, floorH: 5.0, color: "#78716c", roofColor: "#292524", accentColor: "#f59e0b", yaw: 0, surf: "metal", openHangar: true });
+    addBuilding(W, { poiId: p.id, kind: "yard_office", x: p.x + 30, z: p.z - 8, w: 12, d: 10, floors: 2, color: "#a16207", roofColor: "#451a03", accentColor: "#fde68a", yaw: Math.PI / 2, surf: "wood" });
+    addBuilding(W, { poiId: p.id, kind: "water_tower", x: p.x + 28, z: p.z + 24, w: 7, d: 7, floors: 5, color: "#0f766e", roofColor: "#134e4a", accentColor: "#5eead4", yaw: 0, surf: "metal" });
   }
 
-  // Retail Row (360, 40) — east shopping strip + west residential neighborhood
+  // Market Mile — pedestrian street: shops along the north side, homes & a corner store to the south
   {
     const p = poiById.retail;
-    const retailBlds = [
-      { kind: "noms_market",  dx: 24,  dz: -20, w: 16, d: 12, floors: 1, floorH: 4.4, color: "#f8fafc", roofColor: "#16a34a", accentColor: "#22c55e", yaw: Math.PI / 2, surf: "concrete", openHangar: true },
-      { kind: "bass_shop",    dx: 24,  dz: 4,   w: 14, d: 12, floors: 2, color: "#d97706", roofColor: "#78350f", accentColor: "#38bdf8", yaw: Math.PI / 2, surf: "brick" },
-      { kind: "strip_store",  dx: 24,  dz: 26,  w: 14, d: 10, floors: 2, color: "#94a3b8", roofColor: "#334155", accentColor: "#f43f5e", yaw: Math.PI / 2, surf: "concrete" },
-      { kind: "retail_home1", dx: -24, dz: -22, w: 10, d: 10, floors: 2, color: "#60a5fa", roofColor: "#1e3a8a", accentColor: "#e2e8f0", yaw: 0, surf: "wood" },
-      { kind: "retail_home2", dx: -24, dz: 4,   w: 10, d: 10, floors: 2, color: "#f87171", roofColor: "#7f1d1d", accentColor: "#fef2f2", yaw: 0, surf: "brick" },
-      { kind: "retail_home3", dx: -24, dz: 28,  w: 10, d: 10, floors: 2, color: "#fde047", roofColor: "#713f12", accentColor: "#fef9c3", yaw: 0, surf: "wood" }
+    const mile = [
+      { kind: "grocer_hall",  dx: -26, dz: -24, w: 16, d: 12, floors: 1, floorH: 4.4, color: "#f8fafc", roofColor: "#16a34a", accentColor: "#22c55e", yaw: 0, surf: "concrete", openHangar: true },
+      { kind: "tackle_shop",  dx: -2,  dz: -24, w: 14, d: 12, floors: 2, color: "#d97706", roofColor: "#78350f", accentColor: "#38bdf8", yaw: 0, surf: "brick" },
+      { kind: "strip_store",  dx: 24,  dz: -24, w: 14, d: 10, floors: 2, color: "#94a3b8", roofColor: "#334155", accentColor: "#f43f5e", yaw: 0, surf: "concrete" },
+      { kind: "mile_home1",   dx: -30, dz: 20,  w: 10, d: 10, floors: 2, color: "#60a5fa", roofColor: "#1e3a8a", accentColor: "#e2e8f0", yaw: 0, surf: "wood" },
+      { kind: "mile_home2",   dx: -6,  dz: 22,  w: 10, d: 10, floors: 2, color: "#f87171", roofColor: "#7f1d1d", accentColor: "#fef2f2", yaw: 0, surf: "brick" },
+      { kind: "mile_home3",   dx: 18,  dz: 20,  w: 10, d: 10, floors: 2, color: "#fde047", roofColor: "#713f12", accentColor: "#fef9c3", yaw: 0, surf: "wood" },
+      { kind: "corner_store", dx: 40,  dz: 8,   w: 9,  d: 9,  floors: 1, color: "#c4b5fd", roofColor: "#4c1d95", accentColor: "#a78bfa", yaw: Math.PI / 2, surf: "concrete" }
     ];
-    for (const sp of retailBlds) {
+    for (const sp of mile) {
       addBuilding(W, { poiId: p.id, x: p.x + sp.dx, z: p.z + sp.dz, ...sp });
     }
   }
 
-  // Salty Springs (10, 220) — classic 5-house suburban cul-de-sac
+  // Cedar Bend — 5 homes curved around a bend in the road plus a roadside fuel stop
   {
     const p = poiById.salty;
-    const saltyHomes = [
-      { kind: "salty_blue",  dx: -24, dz: -18, w: 11, d: 10, floors: 2, color: "#2563eb", roofColor: "#1e293b", accentColor: "#93c5fd", yaw: 0, surf: "wood" },
-      { kind: "salty_brick", dx: 22,  dz: -20, w: 11, d: 10, floors: 2, color: "#b4533c", roofColor: "#451a03", accentColor: "#fde68a", yaw: 0, surf: "brick" },
-      { kind: "salty_white", dx: -26, dz: 18,  w: 10, d: 10, floors: 2, color: "#f1f5f9", roofColor: "#475569", accentColor: "#38bdf8", yaw: Math.PI / 2, surf: "wood" },
-      { kind: "salty_tan",   dx: 24,  dz: 16,  w: 10, d: 10, floors: 2, color: "#d6b88d", roofColor: "#78350f", accentColor: "#f59e0b", yaw: Math.PI / 2, surf: "wood" },
-      { kind: "salty_gas",   dx: 0,   dz: 34,  w: 12, d: 9,  floors: 1, color: "#e2e8f0", roofColor: "#dc2626", accentColor: "#ef4444", yaw: 0, surf: "concrete" }
+    const bendHomes = [
+      { kind: "bend_blue",  dx: -26, dz: -14, w: 11, d: 10, floors: 2, color: "#2563eb", roofColor: "#1e293b", accentColor: "#93c5fd", yaw: 0, surf: "wood" },
+      { kind: "bend_brick", dx: 4,   dz: -26, w: 11, d: 10, floors: 2, color: "#b4533c", roofColor: "#451a03", accentColor: "#fde68a", yaw: 0, surf: "brick" },
+      { kind: "bend_white", dx: 30,  dz: -6,  w: 10, d: 10, floors: 2, color: "#f1f5f9", roofColor: "#475569", accentColor: "#38bdf8", yaw: Math.PI / 2, surf: "wood" },
+      { kind: "bend_tan",   dx: -24, dz: 20,  w: 10, d: 10, floors: 2, color: "#d6b88d", roofColor: "#78350f", accentColor: "#f59e0b", yaw: Math.PI / 2, surf: "wood" },
+      { kind: "bend_fuel",  dx: 14,  dz: 28,  w: 12, d: 9,  floors: 1, color: "#e2e8f0", roofColor: "#dc2626", accentColor: "#ef4444", yaw: 0, surf: "concrete" }
     ];
-    for (const sp of saltyHomes) {
+    for (const sp of bendHomes) {
       addBuilding(W, { poiId: p.id, x: p.x + sp.dx, z: p.z + sp.dz, ...sp });
     }
   }
 
-  // Fatal Fields (120, 420) — big red barn, farmhouse & timber stables
+  // Harvest Flats — big barn, farmhouse, stables & grain shed
   {
     const p = poiById.fatal;
     const farmBlds = [
@@ -1184,30 +1195,31 @@ export function buildWorld(seed = 101) {
     }
   }
 
-  // Tomato Town (260, -290) — Uncle Pete's Pizza Pit + gas station + brick shops
+  // Pepper Ridge — hilltop chili diner, sauce stand, bottling shed & lookout hut
   {
     const p = poiById.tomato;
-    const tomBlds = [
-      { kind: "pizza_pit",   dx: 0,   dz: -12, w: 14, d: 12, floors: 2, color: "#dc2626", roofColor: "#7f1d1d", accentColor: "#fef08a", yaw: 0, surf: "brick" },
-      { kind: "tomato_gas",  dx: -24, dz: 14,  w: 11, d: 9,  floors: 1, color: "#f1f5f9", roofColor: "#16a34a", accentColor: "#ef4444", yaw: 0, surf: "concrete" },
-      { kind: "tomato_shop", dx: 22,  dz: 14,  w: 11, d: 10, floors: 2, color: "#b4533c", roofColor: "#334155", accentColor: "#fb923c", yaw: Math.PI / 2, surf: "brick" }
+    const ridgeBlds = [
+      { kind: "chili_diner",  dx: 0,   dz: -10, w: 15, d: 11, floors: 2, color: "#dc2626", roofColor: "#166534", accentColor: "#fde047", yaw: 0, surf: "wood" },
+      { kind: "sauce_stand",  dx: -26, dz: 12,  w: 8,  d: 7,  floors: 1, floorH: 3.8, color: "#f97316", roofColor: "#991b1b", accentColor: "#fef08a", yaw: 0, surf: "wood", openHangar: true },
+      { kind: "bottling_shed", dx: 24, dz: 14,  w: 12, d: 10, floors: 1, color: "#a8a29e", roofColor: "#44403c", accentColor: "#ef4444", yaw: Math.PI / 2, surf: "metal" },
+      { kind: "lookout_hut",  dx: -2,  dz: 34,  w: 8,  d: 8,  floors: 3, color: "#7c2d12", roofColor: "#14532d", accentColor: "#facc15", yaw: 0, surf: "wood" }
     ];
-    for (const sp of tomBlds) {
+    for (const sp of ridgeBlds) {
       addBuilding(W, { poiId: p.id, x: p.x + sp.dx, z: p.z + sp.dz, ...sp });
     }
   }
 
-  // Greasy Grove (-360, 260) — Durrr Burger + Sporting Goods + suburban homes
+  // Fryer Junction — crossroads: jar-shaped pickle-fry stand, diner, tire shop, motel & truck stop
   {
     const p = poiById.greasy;
-    const greasyBlds = [
-      { kind: "durrr_burger", dx: -4,  dz: -16, w: 15, d: 12, floors: 2, color: "#f97316", roofColor: "#1d4ed8", accentColor: "#fde047", yaw: 0, surf: "concrete" },
-      { kind: "sporting_gds", dx: 24,  dz: -8,  w: 12, d: 11, floors: 2, color: "#78716c", roofColor: "#292524", accentColor: "#22c55e", yaw: Math.PI / 2, surf: "wood" },
-      { kind: "greasy_home1", dx: -28, dz: 16,  w: 10, d: 10, floors: 2, color: "#93c5fd", roofColor: "#1e3a8a", accentColor: "#f8fafc", yaw: 0, surf: "wood" },
-      { kind: "greasy_home2", dx: 0,   dz: 24,  w: 10, d: 10, floors: 2, color: "#fca5a5", roofColor: "#7f1d1d", accentColor: "#fef2f2", yaw: 0, surf: "brick" },
-      { kind: "greasy_home3", dx: 26,  dz: 22,  w: 10, d: 10, floors: 2, color: "#cbd5e1", roofColor: "#334155", accentColor: "#38bdf8", yaw: Math.PI / 2, surf: "wood" }
+    const juncBlds = [
+      { kind: "jar_fry_stand", dx: -16, dz: -16, w: 9,  d: 9,  floors: 2, color: "#86efac", roofColor: "#166534", accentColor: "#facc15", yaw: 0, surf: "concrete" },
+      { kind: "junction_diner", dx: 18, dz: -16, w: 14, d: 10, floors: 2, color: "#f97316", roofColor: "#1d4ed8", accentColor: "#fde047", yaw: 0, surf: "concrete" },
+      { kind: "tire_shop",     dx: -20, dz: 18,  w: 12, d: 10, floors: 1, color: "#78716c", roofColor: "#292524", accentColor: "#22c55e", yaw: 0, surf: "metal", openHangar: true },
+      { kind: "roadside_motel", dx: 22, dz: 24,  w: 16, d: 10, floors: 2, color: "#fca5a5", roofColor: "#7f1d1d", accentColor: "#fef2f2", yaw: 0, surf: "brick" },
+      { kind: "truck_stop",    dx: 0,   dz: -42, w: 14, d: 9,  floors: 1, color: "#cbd5e1", roofColor: "#334155", accentColor: "#38bdf8", yaw: 0, surf: "concrete" }
     ];
-    for (const sp of greasyBlds) {
+    for (const sp of juncBlds) {
       addBuilding(W, { poiId: p.id, x: p.x + sp.dx, z: p.z + sp.dz, ...sp });
     }
   }
@@ -1346,7 +1358,7 @@ export function buildWorld(seed = 101) {
   }
 
   // -------------------------------------------------------------------------
-  // 4. Supply Llamas (3)
+  // 4. Golden Jars (3) — stored in W.llamas for contract compatibility
   // -------------------------------------------------------------------------
   for (let tries = 0; tries < 400 && W.llamas.length < 3; tries++) {
     const a = rng() * Math.PI * 2;
@@ -1368,16 +1380,17 @@ export function buildWorld(seed = 101) {
   // -------------------------------------------------------------------------
   // 5. Launch Pads (8)
   // -------------------------------------------------------------------------
-  const padSpots = [
-    [-160, -40],  // Tilted east hill
-    [-275, -310], // Pleasant park edge
-    [-20, -196],  // Loot Lake island yard
-    [40, -18],    // Dusty Depot north apron
-    [295, 40],    // Retail Row west hill
-    [10, 165],    // Salty Springs north hill
-    [120, 355],   // Fatal Fields north ridge
-    [-295, 245]   // Greasy Grove east road
+  const padRel = [
+    ["tilted", -62, 16],   // Highbrine Plaza west steps
+    ["pleasant", -58, -6], // Maple Hollow west lane
+    ["lootlake", 0, 16],   // Glassmere islet yard
+    ["dusty", 6, 14],      // Rustbelt Yard track apron
+    ["retail", 0, -6],     // Market Mile street
+    ["salty", -4, 0],      // Cedar Bend road bend
+    ["fatal", 0, 8],       // Harvest Flats farmyard
+    ["greasy", 0, 2]       // Fryer Junction crossroads
   ];
+  const padSpots = padRel.map(([id, dx, dz]) => [poiById[id].x + dx, poiById[id].z + dz]);
   for (let i = 0; i < padSpots.length; i++) {
     let [px, pz] = padSpots[i];
     // Nudge slightly if touching a building

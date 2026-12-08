@@ -212,7 +212,7 @@ export function sfxBusHorn() {
     lp.frequency.value = 1150;
     lp.connect(state.sfx);
 
-    // Classic cheerful double Battle Bus airhorn blast ("HONK-HONK!")
+    // Cheerful double Brine Blimp airhorn blast ("HONK-HONK!")
     const blasts = [
       { off: 0.0, dur: 0.24 },
       { off: 0.30, dur: 0.56 }
@@ -420,7 +420,7 @@ export function sfxShot(weaponId = "ar", dist = 0) {
       playNoise(t, 0.11, 0.42 * atten, "bandpass", 1150, state.sfx, 1.1);
       playTone(t, 175, 0.09, "sine", 0.45 * atten, state.sfx, 68);
     } else {
-      // Classic OG Assault Rifle punch
+      // Assault rifle punch
       playNoise(t, 0.095, 0.54 * atten, "highpass", 1950, state.sfx, 0.65);
       playNoise(t, 0.13, 0.46 * atten, "bandpass", 980, state.sfx, 1.0);
       playTone(t, 155, 0.11, "sine", 0.52 * atten, state.sfx, 58);
@@ -448,7 +448,7 @@ export function sfxHit(shield = false, head = false) {
   try {
     const t = ctx.currentTime;
     if (head) {
-      // Iconic bright golden headshot dink!
+      // Bright golden headshot dink!
       playTone(t, 2150, 0.09, "triangle", 0.24, state.sfx, 2600, 0.002);
       playTone(t + 0.018, 3150, 0.12, "sine", 0.2, state.sfx, 2800, 0.002);
       playNoise(t, 0.04, 0.22, "highpass", 3400, state.sfx, 1.2);
@@ -469,7 +469,7 @@ export function sfxShieldBreak() {
   if (!ctx) return;
   try {
     const t = ctx.currentTime;
-    // Iconic Fortnite glass-shatter + electric zap
+    // Glass-shatter + electric zap
     playNoise(t, 0.28, 0.58, "highpass", 2800, state.sfx, 0.85, 0.002);
     playNoise(t + 0.03, 0.24, 0.38, "bandpass", 4200, state.sfx, 1.4, 0.003, 1800);
     const shards = [2850, 2240, 1760, 1280, 920];
@@ -562,7 +562,7 @@ export function sfxEmote(id = "default_dance") {
       return;
     }
 
-    // default_dance: Iconic upbeat 80s funk-pop clap + slap bass + bright synth riff
+    // default_dance: Upbeat 80s funk-pop clap + slap bass + bright synth riff
     const beat = 0.25;
     // Opening punchy clap-clap-stomp
     playNoise(t + 0.0, 0.08, 0.34, "bandpass", 1700, state.sfx, 1.1);
@@ -603,7 +603,7 @@ export function sfxVictory() {
   try {
     const t = ctx.currentTime;
     const dest = state.music || state.sfx;
-    // Triumphant #1 VICTORY ROYALE fanfare!
+    // Triumphant LAST DILL STANDING fanfare!
     const fanfare = [
       { off: 0.00, f: 523.25, d: 0.20 }, // C5
       { off: 0.18, f: 659.25, d: 0.20 }, // E5

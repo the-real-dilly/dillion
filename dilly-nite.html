@@ -4,36 +4,36 @@
 <meta charset="utf-8" />
 <script>window.DILLION_V="20261208134335";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>DILLY NITE · Chapter 1 Battle Royale</title>
-<meta name="description" content="DILLY NITE — Chapter 1 OG Battle Royale in your browser. Drop from the Battle Bus, harvest materials, build &amp; edit, explore 9 classic POIs, and claim the Victory Royale!" />
+<title>DILLY NITE · Build &amp; Fight Battle Royale</title>
+<meta name="description" content="DILLY NITE — a build-and-fight pickle battle royale in your browser. Ride the Brine Blimp, harvest materials, build &amp; edit, explore 9 landmarks, and be the Last Dill Standing!" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Lilita+One&display=swap" rel="stylesheet">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <style>
   :root {
     color-scheme: dark;
-    --fn-navy: #081533;
-    --fn-blue: #143f91;
-    --fn-blue-hi: #1d63d8;
-    --fn-cyan: #38bdf8;
-    --fn-aqua: #00e5ff;
-    --fn-yellow: #ffe234;
-    --fn-gold: #facc15;
-    --fn-gold-dark: #b45309;
-    --fn-storm: #a855f7;
-    --fn-storm-hi: #d8b4fe;
-    --fn-hp: #4ade80;
-    --fn-hp-dark: #15803d;
-    --fn-sh: #38bdf8;
-    --fn-sh-dark: #0369a1;
-    --fn-red: #ef4444;
-    --fn-ink: #f8fafc;
-    --fn-dim: #cbd5e1;
-    --fn-glass: rgba(9, 20, 48, 0.78);
-    --fn-glass-hi: rgba(16, 39, 92, 0.88);
-    --fn-line: rgba(148, 197, 255, 0.28);
-    --font-disp: "Luckiest Guy", "Impact", "Arial Black", sans-serif;
+    --dn-navy: #07231f;
+    --dn-blue: #0f6b57;
+    --dn-blue-hi: #14a37f;
+    --dn-cyan: #38bdf8;
+    --dn-aqua: #00e5ff;
+    --dn-yellow: #ffe234;
+    --dn-gold: #facc15;
+    --dn-gold-dark: #b45309;
+    --dn-storm: #14b8a6;
+    --dn-storm-hi: #5eead4;
+    --dn-hp: #4ade80;
+    --dn-hp-dark: #15803d;
+    --dn-sh: #38bdf8;
+    --dn-sh-dark: #0369a1;
+    --dn-red: #ef4444;
+    --dn-ink: #f8fafc;
+    --dn-dim: #cbd5e1;
+    --dn-glass: rgba(8, 36, 32, 0.78);
+    --dn-glass-hi: rgba(14, 66, 56, 0.88);
+    --dn-line: rgba(150, 235, 200, 0.28);
+    --font-disp: "Lilita One", "Impact", "Arial Black", sans-serif;
     --font-hud: "Barlow Condensed", "Arial Narrow", system-ui, -apple-system, sans-serif;
   }
 
@@ -44,8 +44,8 @@
     width: 100%;
     height: 100%;
     max-width: 100vw;
-    background: #081533;
-    color: var(--fn-ink);
+    background: #07231f;
+    color: var(--dn-ink);
     font-family: var(--font-hud);
     overflow: hidden;
     user-select: none;
@@ -66,9 +66,9 @@
     display: inline-block;
     font-family: var(--font-hud);
     font-weight: 800;
-    background: rgba(8, 21, 51, 0.92);
+    background: rgba(7, 35, 31, 0.92);
     color: #fff;
-    border: 1px solid rgba(148, 197, 255, 0.55);
+    border: 1px solid rgba(150, 235, 200, 0.55);
     border-bottom: 2px solid rgba(56, 189, 248, 0.75);
     border-radius: 4px;
     padding: 0 5px;
@@ -82,7 +82,7 @@
     inset: 0;
     z-index: 8;
     pointer-events: none;
-    background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.08) 38%, rgba(107, 33, 168, 0.52) 100%);
+    background: radial-gradient(circle at 50% 50%, rgba(20, 184, 166, 0.08) 38%, rgba(15, 118, 110, 0.52) 100%);
     opacity: 0;
     transition: opacity 0.35s ease;
   }
@@ -106,20 +106,20 @@
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: radial-gradient(circle at 50% 35%, #194fb3 0%, #0a1b45 58%, #050c21 100%);
+    background: radial-gradient(circle at 50% 35%, #0f7a62 0%, #08342d 58%, #03140f 100%);
   }
   #boot .bootTitle {
     font-family: var(--font-disp);
     font-size: clamp(44px, 9vw, 84px);
     letter-spacing: 0.05em;
     color: #fff;
-    text-shadow: 0 5px 0 #0a1838, 0 0 32px rgba(56, 189, 248, 0.55);
+    text-shadow: 0 5px 0 #06251f, 0 0 32px rgba(56, 189, 248, 0.55);
     line-height: 1;
     text-align: center;
   }
   #boot .bootTitle em {
     font-style: normal;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
   }
   #boot .bootSub {
     margin-top: 6px;
@@ -127,13 +127,13 @@
     font-weight: 700;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: var(--fn-cyan);
+    color: var(--dn-cyan);
   }
   #boot .bootTrack {
     width: min(320px, 82vw);
     height: 10px;
     margin-top: 22px;
-    background: rgba(5, 12, 33, 0.78);
+    background: rgba(4, 22, 20, 0.78);
     border: 2px solid rgba(56, 189, 248, 0.55);
     border-radius: 999px;
     overflow: hidden;
@@ -142,7 +142,7 @@
     display: block;
     width: 10%;
     height: 100%;
-    background: linear-gradient(90deg, var(--fn-cyan), var(--fn-yellow));
+    background: linear-gradient(90deg, var(--dn-cyan), var(--dn-yellow));
     transition: width 0.22s ease;
   }
   #bootTip {
@@ -151,11 +151,11 @@
     font-weight: 600;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--fn-dim);
+    color: var(--dn-dim);
     text-align: center;
   }
 
-  /* ------- Shared Fortnite Buttons ------- */
+  /* ------- Shared Buttons ------- */
   .fnBtn {
     display: flex;
     align-items: center;
@@ -180,7 +180,7 @@
   .fnBtn:hover, .fnBtn:focus-visible {
     transform: translateY(-2px);
     filter: brightness(1.14);
-    border-color: var(--fn-cyan);
+    border-color: var(--dn-cyan);
     outline: none;
   }
   .fnBtn:active { transform: translateY(1px); }
@@ -195,7 +195,7 @@
     background: linear-gradient(180deg, #fff169 0%, #ffe234 45%, #f5b800 100%);
     border: 3px solid #fff9b0;
     border-bottom: 6px solid #a16207;
-    box-shadow: 0 8px 24px rgba(250, 204, 21, 0.35), 0 0 0 2px rgba(8, 21, 51, 0.85);
+    box-shadow: 0 8px 24px rgba(250, 204, 21, 0.35), 0 0 0 2px rgba(7, 35, 31, 0.85);
   }
   .fnBtn.play:hover {
     filter: brightness(1.06);
@@ -219,8 +219,8 @@
     letter-spacing: 0.1em;
     padding: 2px 7px;
     border-radius: 4px;
-    background: rgba(8, 21, 51, 0.68);
-    color: var(--fn-cyan);
+    background: rgba(7, 35, 31, 0.68);
+    color: var(--dn-cyan);
   }
 
   /* ------- Lobby Overlay (#titleScreen) ------- */
@@ -252,7 +252,7 @@
     align-self: flex-start;
     padding: 3px 10px;
     border-radius: 4px;
-    background: linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.28));
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(20, 184, 166, 0.28));
     border: 1px solid rgba(56, 189, 248, 0.65);
     font-size: 12px;
     font-weight: 800;
@@ -267,12 +267,12 @@
     line-height: 0.92;
     letter-spacing: 0.04em;
     color: #fff;
-    text-shadow: 0 5px 0 #0a1838, 0 0 26px rgba(56, 189, 248, 0.45);
+    text-shadow: 0 5px 0 #06251f, 0 0 26px rgba(56, 189, 248, 0.45);
     margin: 0;
   }
   .lobbyTitle em {
     font-style: normal;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
   }
   .lobbySub {
     margin: 6px 0 12px;
@@ -289,7 +289,7 @@
     font-weight: 800;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--fn-cyan);
+    color: var(--dn-cyan);
     margin: 4px 0 6px;
   }
   .modeRow {
@@ -301,7 +301,7 @@
   .modeBtn {
     padding: 9px 10px;
     border-radius: 6px;
-    border: 2px solid rgba(148, 197, 255, 0.35);
+    border: 2px solid rgba(150, 235, 200, 0.35);
     background: rgba(11, 27, 68, 0.84);
     color: #dbeafe;
     text-align: left;
@@ -322,13 +322,13 @@
     color: #93c5fd;
     line-height: 1.2;
   }
-  .modeBtn:hover { border-color: var(--fn-cyan); }
+  .modeBtn:hover { border-color: var(--dn-cyan); }
   .modeBtn.active {
     background: linear-gradient(180deg, rgba(29, 99, 216, 0.92), rgba(14, 52, 130, 0.94));
-    border-color: var(--fn-yellow);
+    border-color: var(--dn-yellow);
     box-shadow: 0 0 16px rgba(250, 204, 21, 0.32);
   }
-  .modeBtn.active b { color: var(--fn-yellow); }
+  .modeBtn.active b { color: var(--dn-yellow); }
 
   .lobbyNav {
     display: flex;
@@ -352,7 +352,7 @@
     line-height: 1.35;
   }
 
-  /* Top-right lobby Victory Umbrella / Wins Badge (leaves center-right completely open!) */
+  /* Top-right lobby Wins Badge (leaves center-right completely open!) */
   .lobbyRight {
     pointer-events: none;
     display: flex;
@@ -375,7 +375,7 @@
     backdrop-filter: blur(5px);
   }
   #winsBadge.has-win {
-    border-color: var(--fn-yellow);
+    border-color: var(--dn-yellow);
     box-shadow: 0 6px 22px rgba(250, 204, 21, 0.25);
   }
   #winsBadge .wbIcon {
@@ -389,7 +389,7 @@
     font-family: var(--font-disp);
     font-size: 18px;
     letter-spacing: 0.04em;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
     line-height: 1.05;
   }
   #winsBadge .wbSub {
@@ -419,7 +419,7 @@
     overflow-x: hidden;
     background: linear-gradient(180deg, #102a63 0%, #091738 100%);
     border: 2px solid rgba(56, 189, 248, 0.55);
-    border-top: 5px solid var(--fn-yellow);
+    border-top: 5px solid var(--dn-yellow);
     border-radius: 10px;
     padding: 20px 22px;
     box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
@@ -439,8 +439,8 @@
     font-weight: 800;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--fn-cyan);
-    border-bottom: 1px solid rgba(148, 197, 255, 0.22);
+    color: var(--dn-cyan);
+    border-bottom: 1px solid rgba(150, 235, 200, 0.22);
     padding-bottom: 4px;
   }
   .panelBtns {
@@ -464,9 +464,9 @@
     gap: 4px;
     padding: 10px 11px;
     border-radius: 7px;
-    border: 2px solid rgba(148, 197, 255, 0.28);
+    border: 2px solid rgba(150, 235, 200, 0.28);
     border-left-width: 5px;
-    background: rgba(8, 21, 51, 0.85);
+    background: rgba(7, 35, 31, 0.85);
     color: #fff;
     text-align: left;
     transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
@@ -476,7 +476,7 @@
     background: rgba(20, 56, 128, 0.9);
   }
   .lkCard.selected {
-    border-color: var(--fn-yellow);
+    border-color: var(--dn-yellow);
     background: linear-gradient(135deg, rgba(29, 99, 216, 0.88), rgba(14, 38, 94, 0.95));
     box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
   }
@@ -518,7 +518,7 @@
     margin-top: 2px;
     font-size: 11px;
     font-weight: 800;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
     background: rgba(180, 83, 9, 0.35);
     border: 1px solid rgba(250, 204, 21, 0.55);
     border-radius: 4px;
@@ -536,7 +536,7 @@
     font-weight: 600;
   }
   .setRow label { flex: 0 0 165px; color: #dbeafe; }
-  .setRow input[type="range"] { flex: 1; accent-color: var(--fn-yellow); min-width: 0; }
+  .setRow input[type="range"] { flex: 1; accent-color: var(--dn-yellow); min-width: 0; }
   .setRow select {
     flex: 1;
     background: #0b1c44;
@@ -546,7 +546,7 @@
     font: inherit;
     padding: 5px 8px;
   }
-  .setRow output { width: 46px; text-align: right; color: var(--fn-yellow); font-weight: 800; }
+  .setRow output { width: 46px; text-align: right; color: var(--dn-yellow); font-weight: 800; }
 
   /* Controls Grid */
   .keyGrid {
@@ -569,13 +569,13 @@
     font-size: clamp(34px, 7vw, 56px);
     line-height: 1.02;
     letter-spacing: 0.04em;
-    color: var(--fn-yellow);
-    text-shadow: 0 4px 0 #0a1838, 0 0 28px rgba(250, 204, 21, 0.45);
+    color: var(--dn-yellow);
+    text-shadow: 0 4px 0 #06251f, 0 0 28px rgba(250, 204, 21, 0.45);
     margin-bottom: 4px;
   }
   #sumTitle.loss {
     color: #f87171;
-    text-shadow: 0 4px 0 #0a1838, 0 0 24px rgba(239, 68, 68, 0.35);
+    text-shadow: 0 4px 0 #06251f, 0 0 24px rgba(239, 68, 68, 0.35);
   }
   #sumSub {
     font-size: 18px;
@@ -592,7 +592,7 @@
     margin: 10px 0 14px;
   }
   .sumStat {
-    background: rgba(8, 21, 51, 0.85);
+    background: rgba(7, 35, 31, 0.85);
     border: 1px solid rgba(56, 189, 248, 0.35);
     border-radius: 7px;
     padding: 10px 8px;
@@ -616,12 +616,12 @@
     padding: 9px 14px;
     border-radius: 7px;
     background: linear-gradient(90deg, rgba(250, 204, 21, 0.2), rgba(56, 189, 248, 0.22));
-    border: 2px solid var(--fn-yellow);
+    border: 2px solid var(--dn-yellow);
     font-size: 16px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
   }
 
   /* ------- Gameplay HUD (#hud) ------- */
@@ -642,7 +642,7 @@
     width: min(460px, 50vw);
     height: 32px;
     overflow: hidden;
-    background: linear-gradient(90deg, transparent, rgba(8, 21, 51, 0.65) 16%, rgba(8, 21, 51, 0.65) 84%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(7, 35, 31, 0.65) 16%, rgba(7, 35, 31, 0.65) 84%, transparent);
     border-radius: 4px;
   }
   #compass::after {
@@ -652,7 +652,7 @@
     top: 0;
     transform: translateX(-50%);
     border: 6px solid transparent;
-    border-top-color: var(--fn-yellow);
+    border-top-color: var(--dn-yellow);
   }
   #compassStrip {
     position: absolute;
@@ -671,7 +671,7 @@
     text-shadow: 0 1px 2px #000;
   }
   #compassStrip span.cardinal {
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
     font-size: 17px;
     top: 4px;
   }
@@ -697,7 +697,7 @@
     transform: translateX(-50%);
     font-size: 11px;
     font-weight: 800;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
     text-shadow: 0 1px 2px #000;
     display: none;
   }
@@ -711,7 +711,7 @@
     padding: 7px 18px;
     border-radius: 999px;
     background: linear-gradient(90deg, rgba(14, 42, 108, 0.92), rgba(24, 72, 168, 0.92));
-    border: 2px solid var(--fn-yellow);
+    border: 2px solid var(--dn-yellow);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
     font-size: 16px;
     font-weight: 800;
@@ -738,8 +738,8 @@
     font-weight: 700;
   }
   .kfRow {
-    background: rgba(8, 21, 51, 0.72);
-    border-left: 3px solid var(--fn-cyan);
+    background: rgba(7, 35, 31, 0.72);
+    border-left: 3px solid var(--dn-cyan);
     padding: 3px 9px;
     border-radius: 3px;
     white-space: nowrap;
@@ -748,9 +748,9 @@
     text-shadow: 0 1px 2px #000;
     animation: kfIn 0.22s ease-out;
   }
-  .kfRow.bus { border-left-color: var(--fn-yellow); color: #fef08a; }
+  .kfRow.bus { border-left-color: var(--dn-yellow); color: #fef08a; }
   .kfRow.elim { border-left-color: #f87171; }
-  .kfRow.me { border-left-color: var(--fn-yellow); background: rgba(20, 63, 145, 0.82); }
+  .kfRow.me { border-left-color: var(--dn-yellow); background: rgba(14, 90, 72, 0.82); }
   @keyframes kfIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 
   /* Minimap & Storm / Alive / Elims (Top-right) */
@@ -770,7 +770,7 @@
     height: 176px;
     padding: 4px;
     border-radius: 8px;
-    background: rgba(8, 21, 51, 0.88);
+    background: rgba(7, 35, 31, 0.88);
     border: 2px solid rgba(56, 189, 248, 0.65);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
   }
@@ -788,7 +788,7 @@
     bottom: 6px;
     padding: 1px 6px;
     border-radius: 4px;
-    background: rgba(8, 21, 51, 0.78);
+    background: rgba(7, 35, 31, 0.78);
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -810,8 +810,8 @@
     justify-content: space-between;
     padding: 4px 8px;
     border-radius: 5px;
-    background: var(--fn-glass);
-    border: 1px solid var(--fn-line);
+    background: var(--dn-glass);
+    border: 1px solid var(--dn-line);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -831,14 +831,14 @@
     border-radius: 5px;
     background: rgba(34, 15, 62, 0.85);
     border: 1px solid rgba(192, 132, 252, 0.55);
-    border-left: 3px solid var(--fn-storm);
+    border-left: 3px solid var(--dn-storm);
   }
   #stormPhase {
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--fn-storm-hi);
+    color: var(--dn-storm-hi);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -853,7 +853,7 @@
     border-color: #e879f9;
     background: rgba(76, 20, 118, 0.88);
   }
-  .mmStorm.shrinking #stormTimer { color: var(--fn-yellow); }
+  .mmStorm.shrinking #stormTimer { color: var(--dn-yellow); }
 
   /* Vitals (Bottom-center) */
   #vitalsWrap {
@@ -871,8 +871,8 @@
     margin-bottom: 4px;
     padding: 6px 14px;
     border-radius: 6px;
-    background: rgba(8, 21, 51, 0.9);
-    border: 2px solid var(--fn-yellow);
+    background: rgba(7, 35, 31, 0.9);
+    border: 2px solid var(--dn-yellow);
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
     font-size: 17px;
     font-weight: 800;
@@ -889,7 +889,7 @@
     margin-bottom: 4px;
     padding: 5px 10px;
     border-radius: 6px;
-    background: rgba(8, 21, 51, 0.88);
+    background: rgba(7, 35, 31, 0.88);
     border: 1px solid rgba(56, 189, 248, 0.55);
     text-align: center;
   }
@@ -899,7 +899,7 @@
     font-weight: 800;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
     margin-bottom: 4px;
   }
   .actTrack {
@@ -912,7 +912,7 @@
     display: block;
     height: 100%;
     width: 0%;
-    background: linear-gradient(90deg, var(--fn-cyan), var(--fn-yellow));
+    background: linear-gradient(90deg, var(--dn-cyan), var(--dn-yellow));
     transition: width 0.06s linear;
   }
   .vitalBar {
@@ -981,8 +981,8 @@
     gap: 6px;
     padding: 4px 10px;
     border-radius: 5px;
-    background: var(--fn-glass);
-    border: 2px solid rgba(148, 197, 255, 0.28);
+    background: var(--dn-glass);
+    border: 2px solid rgba(150, 235, 200, 0.28);
     font-size: 16px;
     font-weight: 800;
     color: #fff;
@@ -990,7 +990,7 @@
     justify-content: space-between;
   }
   .matTile.active {
-    border-color: var(--fn-yellow);
+    border-color: var(--dn-yellow);
     background: rgba(20, 63, 145, 0.9);
     box-shadow: 0 0 10px rgba(250, 204, 21, 0.35);
   }
@@ -1014,8 +1014,8 @@
     justify-content: center;
     padding: 4px 4px;
     border-radius: 5px;
-    background: rgba(8, 21, 51, 0.72);
-    border: 2px solid rgba(148, 197, 255, 0.25);
+    background: rgba(7, 35, 31, 0.72);
+    border: 2px solid rgba(150, 235, 200, 0.25);
     color: #cbd5e1;
     font-size: 12px;
     font-weight: 800;
@@ -1024,7 +1024,7 @@
   }
   .bPiece kbd { font-size: 11px; margin-bottom: 1px; }
   .bPiece.active {
-    border-color: var(--fn-cyan);
+    border-color: var(--dn-cyan);
     background: rgba(14, 116, 144, 0.85);
     color: #fff;
     box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
@@ -1035,7 +1035,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: #bae6fd;
-    background: rgba(8, 21, 51, 0.72);
+    background: rgba(7, 35, 31, 0.72);
     padding: 2px 8px;
     border-radius: 4px;
     border: 1px solid rgba(56, 189, 248, 0.32);
@@ -1060,7 +1060,7 @@
   #ammoReserve .arMag {
     font-family: var(--font-disp);
     font-size: 26px;
-    color: var(--fn-yellow);
+    color: var(--dn-yellow);
     line-height: 1;
   }
   #ammoReserve .arMag.low { color: #f87171; }
@@ -1078,8 +1078,8 @@
     position: relative;
     height: 54px;
     border-radius: 6px;
-    background: rgba(8, 21, 51, 0.8);
-    border: 2px solid rgba(148, 197, 255, 0.3);
+    background: rgba(7, 35, 31, 0.8);
+    border: 2px solid rgba(150, 235, 200, 0.3);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1184,7 +1184,7 @@
   .dmgNum.shield { color: #38bdf8; }
   .dmgNum.crit { color: #facc15; font-size: 28px; }
   .dmgNum.weak { color: #67e8f9; font-size: 26px; }
-  .dmgNum.storm { color: #d8b4fe; }
+  .dmgNum.storm { color: #5eead4; }
   #weakReticle {
     position: absolute;
     width: 38px;
@@ -1266,11 +1266,11 @@
     font-family: var(--font-disp);
     font-size: clamp(30px, 6vw, 52px);
     line-height: 1.02;
-    color: var(--fn-yellow);
-    text-shadow: 0 4px 0 #0a1838, 0 0 24px rgba(56, 189, 248, 0.55);
+    color: var(--dn-yellow);
+    text-shadow: 0 4px 0 #06251f, 0 0 24px rgba(56, 189, 248, 0.55);
   }
-  #banner.storm #bannerTitle { color: var(--fn-storm-hi); text-shadow: 0 4px 0 #2e1065, 0 0 24px rgba(168, 85, 247, 0.65); }
-  #banner.victory #bannerTitle { color: var(--fn-yellow); font-size: clamp(36px, 7vw, 64px); }
+  #banner.storm #bannerTitle { color: var(--dn-storm-hi); text-shadow: 0 4px 0 #2e1065, 0 0 24px rgba(20, 184, 166, 0.65); }
+  #banner.victory #bannerTitle { color: var(--dn-yellow); font-size: clamp(36px, 7vw, 64px); }
   #bannerSub {
     margin-top: 2px;
     font-size: 17px;
@@ -1289,9 +1289,9 @@
     pointer-events: none;
     padding: 6px 16px;
     border-radius: 6px;
-    background: rgba(8, 21, 51, 0.9);
+    background: rgba(7, 35, 31, 0.9);
     border: 1px solid rgba(56, 189, 248, 0.55);
-    border-left: 4px solid var(--fn-yellow);
+    border-left: 4px solid var(--dn-yellow);
     font-size: 16px;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -1351,7 +1351,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  .mapActBtn:hover { border-color: var(--fn-yellow); color: var(--fn-yellow); }
+  .mapActBtn:hover { border-color: var(--dn-yellow); color: var(--dn-yellow); }
 
   /* ------- Mobile Touch Controls (#touchHud) ------- */
   #touchHud {
@@ -1381,7 +1381,7 @@
     width: 112px;
     height: 112px;
     border-radius: 50%;
-    background: rgba(8, 21, 51, 0.54);
+    background: rgba(7, 35, 31, 0.54);
     border: 2px solid rgba(56, 189, 248, 0.52);
     pointer-events: auto;
     touch-action: none;
@@ -1392,7 +1392,7 @@
     position: absolute;
     inset: 16px;
     border-radius: 50%;
-    border: 1px dashed rgba(148, 197, 255, 0.28);
+    border: 1px dashed rgba(150, 235, 200, 0.28);
     pointer-events: none;
   }
   #tKnob {
@@ -1414,7 +1414,7 @@
     pointer-events: auto;
     touch-action: none;
     border-radius: 50%;
-    border: 2px solid rgba(148, 197, 255, 0.55);
+    border: 2px solid rgba(150, 235, 200, 0.55);
     background: rgba(9, 22, 54, 0.74);
     color: #fff;
     font-family: var(--font-hud);
@@ -1431,17 +1431,17 @@
   .tBtn:active, .tBtn.on {
     background: rgba(250, 204, 21, 0.82);
     border-color: #fff;
-    color: #081533;
+    color: #07231f;
     transform: scale(0.94);
   }
   #tFire  { right: 16px;  bottom: 28px;  width: 64px; height: 64px; background: rgba(239, 68, 68, 0.78); border-color: #fca5a5; font-size: 15px; }
   #tAds   { right: 90px;  bottom: 36px;  width: 50px; height: 50px; }
   #tJump  { right: 16px;  bottom: 102px; width: 50px; height: 50px; }
-  #tUse   { right: 76px;  bottom: 98px;  width: 50px; height: 50px; border-color: var(--fn-yellow); color: var(--fn-yellow); }
-  #tBuild { right: 136px; bottom: 98px;  width: 50px; height: 50px; border-color: var(--fn-cyan); color: var(--fn-cyan); }
+  #tUse   { right: 76px;  bottom: 98px;  width: 50px; height: 50px; border-color: var(--dn-yellow); color: var(--dn-yellow); }
+  #tBuild { right: 136px; bottom: 98px;  width: 50px; height: 50px; border-color: var(--dn-cyan); color: var(--dn-cyan); }
   #tWall  { right: 16px;  bottom: 162px; width: 46px; height: 42px; border-radius: 8px; }
   #tRamp  { right: 68px;  bottom: 162px; width: 46px; height: 42px; border-radius: 8px; }
-  #tEdit  { right: 120px; bottom: 162px; width: 46px; height: 42px; border-radius: 8px; border-color: #c084fc; color: #e9d5ff; }
+  #tEdit  { right: 120px; bottom: 162px; width: 46px; height: 42px; border-radius: 8px; border-color: #2dd4bf; color: #e9d5ff; }
   #tPause { left: 8px;    top: 44px;     width: 50px; height: 38px; border-radius: 6px; }
   #tMap   { left: 64px;   top: 44px;     width: 50px; height: 38px; border-radius: 6px; }
 
@@ -1454,7 +1454,7 @@
     justify-content: center;
     text-align: center;
     padding: 24px;
-    background: #081533;
+    background: #07231f;
     font-size: 20px;
     font-weight: 700;
     color: #fecaca;
@@ -1595,23 +1595,23 @@
 <!-- Boot Screen -->
 <div id="boot">
   <div class="bootTitle">DILLY <em>NITE</em></div>
-  <div class="bootSub">Chapter 1 OG · Battle Royale</div>
+  <div class="bootSub">Build · Fight · Be the Last Dill Standing</div>
   <div class="bootTrack"><i id="bootBar"></i></div>
-  <div id="bootTip">Loading the Battle Bus…</div>
+  <div id="bootTip">Inflating the Brine Blimp…</div>
 </div>
 
 <!-- Lobby Overlay (#titleScreen) -->
 <div id="titleScreen" class="hidden">
   <div class="lobbyLeft">
-    <div class="lobbySeason">CHAPTER 1 OG · SEASON 1</div>
+    <div class="lobbySeason">THE BRINE SEASON</div>
     <h1 class="lobbyTitle">DILLY <em>NITE</em></h1>
-    <p class="lobbySub">Chapter 1 OG · Battle Bus · Build &amp; Edit · 9 Classic POIs</p>
+    <p class="lobbySub">Brine Blimp · Build &amp; Edit · 9 Landmarks</p>
 
     <div class="modeLabel">Select Playlist</div>
     <div class="modeRow">
       <button type="button" class="modeBtn active" id="mSolo40" data-mode="solo">
         <b>SOLO · 40</b>
-        <small>Classic OG · 40 Players</small>
+        <small>Classic · 40 Players</small>
       </button>
       <button type="button" class="modeBtn" id="mBlitz20" data-mode="blitz">
         <b>BLITZ · 20</b>
@@ -1634,7 +1634,7 @@
     </div>
 
     <div class="lobbyFoot">
-      Drop from the Battle Bus, harvest trees/brick/metal, build forts (<kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd>), edit windows (<kbd>G</kbd>), and outlast the Storm.
+      Drop from the Brine Blimp, harvest trees/brick/metal, build forts (<kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd>), edit windows (<kbd>G</kbd>), and outlast the Brine Storm.
     </div>
   </div>
 
@@ -1642,8 +1642,8 @@
     <div id="winsBadge">
       <span class="wbIcon" aria-hidden="true">☂</span>
       <div class="wbText">
-        <div class="wbTop">0 VICTORY ROYALES</div>
-        <div class="wbSub">Win 1 match for Victory Umbrella</div>
+        <div class="wbTop">0 WINS</div>
+        <div class="wbSub">Win 1 match for the Champion Parasol</div>
       </div>
     </div>
   </div>
@@ -1708,16 +1708,16 @@
       <span class="kcol"><kbd>Mouse</kbd></span><span>Look &amp; Aim (click canvas to lock pointer)</span>
       <span class="kcol"><kbd>LMB</kbd></span><span>Fire weapon · Swing Pickaxe · Place Build piece</span>
       <span class="kcol"><kbd>RMB</kbd></span><span>Aim Down Sights (Bolt Sniper Scope) · Switch Material while Building</span>
-      <span class="kcol"><kbd>Space</kbd></span><span>Jump · Jump from Battle Bus · Deploy / Cut Glider</span>
-      <span class="kcol"><kbd>B</kbd></span><span>Thank the Bus Driver!</span>
+      <span class="kcol"><kbd>Space</kbd></span><span>Jump · Jump from the Blimp · Deploy / Cut Glider</span>
+      <span class="kcol"><kbd>B</kbd></span><span>Salute the pilot</span>
       <span class="kcol"><kbd>Shift</kbd> / <kbd>Ctrl</kbd></span><span>Sprint / Crouch</span>
-      <span class="kcol"><kbd>E</kbd></span><span>Open Chest / Loot Llama / Supply Drop / Pick Up Loot</span>
+      <span class="kcol"><kbd>E</kbd></span><span>Open Chest / Golden Jar / Supply Drop / Pick Up Loot</span>
       <span class="kcol"><kbd>R</kbd></span><span>Reload weapon · Rotate Ramp while Building</span>
       <span class="kcol"><kbd>1</kbd>–<kbd>6</kbd></span><span>Hotbar: <kbd>1</kbd> Pickaxe · <kbd>2</kbd>–<kbd>6</kbd> Weapons &amp; Heals (or Mouse Wheel)</span>
       <span class="kcol"><kbd>Q</kbd></span><span>Toggle Build Mode on/off</span>
       <span class="kcol"><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd></span><span>Quick-select Wall · Floor · Ramp · Cone</span>
       <span class="kcol"><kbd>G</kbd></span><span>Edit your placed Wall (Solid ↔ Door ↔ Window ↔ Arch)</span>
-      <span class="kcol"><kbd>T</kbd></span><span>Perform equipped Emote (Default Dance, Floss, Take The L, Wave)</span>
+      <span class="kcol"><kbd>T</kbd></span><span>Perform equipped Emote (Dilly Shuffle, Pickle Wiggle, Victory Lap, GG Wave)</span>
       <span class="kcol"><kbd>M</kbd></span><span>Toggle Full Island Map (click map to place marker)</span>
       <span class="kcol"><kbd>Esc</kbd></span><span>Pause Menu</span>
       <span class="kcol"><kbd>Gamepad</kbd></span><span>Sticks Move/Aim · RT Fire/Place · LT ADS/Mat · A Jump · B Build · X Interact/Reload · Y Pickaxe · LB/RB Cycle</span>
@@ -1731,7 +1731,7 @@
 <!-- Victory / Elimination Summary Modal (#summaryModal) -->
 <div id="summaryModal" class="modal hidden">
   <div class="panel">
-    <div id="sumTitle">#1 VICTORY ROYALE!</div>
+    <div id="sumTitle">LAST DILL STANDING!</div>
     <div id="sumSub">LAST PLAYER STANDING</div>
     <div id="sumStats"></div>
     <div id="sumUnlock" class="hidden"></div>
@@ -1749,14 +1749,14 @@
     <div id="compassDeg">0</div>
   </div>
 
-  <div id="busPrompt" class="hidden">[SPACE] JUMP FROM BATTLE BUS · [B] THANK BUS DRIVER</div>
+  <div id="busPrompt" class="hidden">[SPACE] JUMP FROM THE BLIMP · [B] SALUTE THE PILOT</div>
 
   <div id="killFeed"></div>
 
   <div id="minimapWrap">
     <div class="mmBox">
       <canvas id="minimap" width="168" height="168"></canvas>
-      <div id="poiLabel">Battle Bus</div>
+      <div id="poiLabel">Brine Blimp</div>
     </div>
     <div class="mmStorm" id="mmStormBox">
       <span id="stormPhase">STORM 1</span>
@@ -1857,7 +1857,7 @@
 <div id="mapModal" class="hidden">
   <canvas id="fullMap" width="720" height="720"></canvas>
   <div class="mapBar">
-    <span><b style="color:#c084fc">◯</b> Storm · <b style="color:#ffffff">◯</b> Safe Zone · <b style="color:#facc15">- -</b> Battle Bus · <b style="color:#38bdf8">■</b> Supply Drop · Click to Pin</span>
+    <span><b style="color:#2dd4bf">◯</b> Storm · <b style="color:#ffffff">◯</b> Safe Zone · <b style="color:#facc15">- -</b> Brine Blimp · <b style="color:#38bdf8">■</b> Supply Drop · Click to Pin</span>
     <button type="button" class="mapActBtn" id="bClearPing">CLEAR PIN</button>
     <button type="button" class="mapActBtn" id="bMapClose">CLOSE [M]</button>
   </div>

@@ -1,4 +1,4 @@
-// DILLY NITE — Stylized OG Chapter 1 3D models: characters, gliders, pickaxes, Battle Bus, chests, llamas, builds, loot & gun OBJ loader.
+// DILLY NITE — Stylized 3D models: characters, gliders, pickaxes, Brine Blimp, chests, Golden Jars, builds, loot & gun OBJ loader.
 import * as THREE from "three";
 import { OBJLoader } from "../vendor/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "../vendor/jsm/loaders/MTLLoader.js";
@@ -350,32 +350,24 @@ export function makePickaxeMesh(pickaxeId) {
     strap.position.set(0, 0.86, 0);
     g.add(strap);
   } else if (def.id === "rainbow") {
-    // Rainbow Smash: iconic bright pink llama head with golden unicorn horn!
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.26), headMat);
-    head.position.set(0, 0.86, -0.05);
-    g.add(head);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.14), new THREE.MeshStandardMaterial({ color: 0xfce7f3, roughness: 0.6 }));
-    snout.position.set(0, 0.83, -0.22);
-    g.add(snout);
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.28, 8).rotateX(-Math.PI * 0.32), accMat);
-    horn.position.set(0, 1.02, -0.16);
-    g.add(horn);
-    for (const sx of [-0.055, 0.055]) {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.05), headMat);
-      ear.position.set(sx, 1.0, 0.02);
-      g.add(ear);
-    }
-    const maneColors = [0xef4444, 0xfacc15, 0x22c55e, 0x38bdf8, 0xa855f7];
-    for (let i = 0; i < maneColors.length; i++) {
-      const tuft = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.06, 0.07),
-        new THREE.MeshStandardMaterial({ color: maneColors[i], roughness: 0.5 })
+    // Prism Mallet: chunky barrel mallet head with rainbow bands
+    const mhead = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.34, 12).rotateZ(Math.PI / 2), headMat);
+    mhead.position.set(0, 0.86, 0);
+    g.add(mhead);
+    const bandColors = [0xef4444, 0xfacc15, 0x22c55e, 0x38bdf8, 0xa855f7];
+    for (let i = 0; i < bandColors.length; i++) {
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.108, 0.108, 0.04, 12).rotateZ(Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: bandColors[i], roughness: 0.45 })
       );
-      tuft.position.set(0, 0.94 - i * 0.045, 0.11);
-      g.add(tuft);
+      band.position.set(-0.14 + i * 0.07, 0.86, 0);
+      g.add(band);
     }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), accMat);
+    cap.position.set(0, 0.95, 0);
+    g.add(cap);
   } else if (def.id === "reaper") {
-    // Reaper Scythe: sweeping curved silver scythe blade
+    // Harvest Hook: sweeping curved silver blade
     const collar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.1), accMat);
     collar.position.set(0, 0.86, 0);
     g.add(collar);
@@ -391,7 +383,7 @@ export function makePickaxeMesh(pickaxeId) {
     spike.position.set(0, 0.87, 0.12);
     g.add(spike);
   } else {
-    // Standard Issue OG tactical pickaxe
+    // Standard Issue pickaxe
     const hub = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.12), accMat);
     hub.position.set(0, 0.85, 0);
     g.add(hub);
@@ -433,7 +425,7 @@ export function makeGliderMesh(gliderId) {
   const frameMat = new THREE.MeshStandardMaterial({ color: def.frame, roughness: 0.45, metalness: 0.65 });
 
   if (def.style === "umbrella") {
-    // Victory Umbrella: iconic metallic octagonal canopy + chrome shaft & curved handle
+    // Champion Parasol: metallic octagonal canopy + chrome shaft & curved handle
     const dome = new THREE.Mesh(new THREE.ConeGeometry(1.38, 0.52, 8, 1, true), canopyMat);
     dome.position.set(0, 0.92, 0);
     g.add(dome);
@@ -455,8 +447,9 @@ export function makeGliderMesh(gliderId) {
     handle.position.set(0, 0, 0);
     g.add(handle);
   } else if (def.id === "bus_glider") {
-    // Paper Bus Glider: folded origami Battle Bus with paper wings & mini balloon!
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.46, 1.45), canopyMat);
+    // Paper Blimp: folded paper pickle-blimp with paper wings & a mini balloon!
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), canopyMat);
+    hull.scale.set(0.8, 0.62, 1.5);
     hull.position.set(0, 0.72, 0);
     g.add(hull);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.11, 1.48), trimMat);
@@ -483,7 +476,7 @@ export function makeGliderMesh(gliderId) {
     bar.position.set(0, 0, 0);
     g.add(bar);
   } else {
-    // Classic Chapter 1 Swept Wing Glider
+    // Classic swept-wing glider
     const center = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 1.25), frameMat);
     center.position.set(0, 0.72, 0);
     g.add(center);
@@ -618,7 +611,7 @@ function makeHealProp(healId) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Stylized OG Fortnite CharacterRig
+// Stylized CharacterRig
 export class CharacterRig {
   constructor(skinId = "jonesy", pickaxeId = "default", gliderId = "og_glider") {
     this.root = new THREE.Group();
@@ -759,7 +752,7 @@ export class CharacterRig {
     const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const eyePupil = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
-    // --- Torso (heroic V-tapered stylized OG proportions) ---
+    // --- Torso (heroic V-tapered stylized proportions) ---
     const chest = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.25), priMat);
     chest.position.set(0, 0.26, 0);
     this.torsoVisual.add(chest);
@@ -784,7 +777,7 @@ export class CharacterRig {
 
     // --- Back-Bling (+Z back) ---
     if (s.id === "black_knight") {
-      // Iconic Black Shield back-bling!
+      // Brine Knight shield back-bling
       const shield = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.06), bootMat);
       shield.position.set(0, 0.28, 0.18);
       this.torsoVisual.add(shield);
@@ -803,7 +796,7 @@ export class CharacterRig {
       core.position.set(0, 0.3, 0.27);
       this.torsoVisual.add(core);
     } else {
-      // Stylized OG rucksack / back-bling
+      // Rucksack / back-bling
       const pack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.38, 0.16), blingMat);
       pack.position.set(0, 0.28, 0.2);
       this.torsoVisual.add(pack);
@@ -843,7 +836,7 @@ export class CharacterRig {
       shades.position.set(0, 0.19, -0.14);
       this.headVisual.add(shades);
     } else if (s.helmet === "mask") {
-      // Raptor: iconic bright yellow balaclava + aviator goggles + headset
+      // Sky Courier: bright balaclava + aviator goggles + headset
       const bala = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.305, 0.285), secMat);
       bala.position.set(0, 0.16, 0);
       this.headVisual.add(bala);
@@ -862,7 +855,7 @@ export class CharacterRig {
         this.headVisual.add(cup);
       }
     } else if (s.helmet === "kitsune") {
-      // Drift: white & crimson gold-trimmed Kitsune fox mask + pointed ears + golden hood!
+      // Neon Runner: white fox mask with pointed ears and a hood, glowing slit eyes in the skin's accent colour
       const hood = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.31, 0.28), priMat);
       hood.position.set(0, 0.17, 0.02);
       this.headVisual.add(hood);
@@ -873,7 +866,7 @@ export class CharacterRig {
       const snout = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 4).rotateX(-Math.PI / 2), maskWhite);
       snout.position.set(0, 0.11, -0.19);
       this.headVisual.add(snout);
-      const glowEye = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+      const glowEye = new THREE.MeshBasicMaterial({ color: s.secondary });
       for (const sx of [-0.065, 0.065]) {
         const slit = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.02), glowEye);
         slit.position.set(sx, 0.19, -0.168);
@@ -885,11 +878,11 @@ export class CharacterRig {
         this.headVisual.add(ear);
       }
     } else if (s.helmet === "knight") {
-      // Black Knight: matte-black great helm with glowing crimson visor slit
+      // Brine Knight: great helm with a glowing green visor slit
       const helm = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.33, 0.31), priMat);
       helm.position.set(0, 0.17, 0);
       this.headVisual.add(helm);
-      const visorGlow = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const visorGlow = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
       const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.036, 0.03), visorGlow);
       slit.position.set(0, 0.19, -0.155);
       this.headVisual.add(slit);
@@ -897,11 +890,11 @@ export class CharacterRig {
       crest.position.set(0, 0.35, 0);
       this.headVisual.add(crest);
     } else if (s.helmet === "visor") {
-      // Omega: sleek dark cyber helmet with glowing neon orange V-visor
+      // Voltline: sleek cyber helmet with a glowing neon visor in the skin's bling colour
       const helm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.3), priMat);
       helm.position.set(0, 0.17, 0);
       this.headVisual.add(helm);
-      const neon = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const neon = new THREE.MeshBasicMaterial({ color: s.bling });
       const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.055, 0.04), neon);
       visor.position.set(0, 0.19, -0.145);
       this.headVisual.add(visor);
@@ -912,7 +905,7 @@ export class CharacterRig {
         this.headVisual.add(fin);
       }
     } else {
-      // Jonesy OG: iconic spiky blonde hair + tactical headband!
+      // Dilly Classic: messy hair + tactical headband
       const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.295, 0.11, 0.295), hairMat);
       hairTop.position.set(0, 0.32, 0.01);
       this.headVisual.add(hairTop);
@@ -944,7 +937,7 @@ export class CharacterRig {
       grp.add(hand);
     }
 
-    // --- Legs (trousers, knee pads & chunky Fortnite combat boots) ---
+    // --- Legs (trousers, knee pads & chunky combat boots) ---
     const pantsMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(s.primary).multiplyScalar(0.75),
       roughness: 0.78
@@ -1057,7 +1050,7 @@ export class CharacterRig {
     const step = clamp(dt || 0.016, 0, 0.1);
     const st = p.state || p.st || "ground";
 
-    // Hidden while riding Battle Bus
+    // Hidden while riding the Brine Blimp
     if (st === "bus" || st === "plane") {
       this.root.visible = false;
       return;
@@ -1096,7 +1089,7 @@ export class CharacterRig {
     this.headGroup.rotation.set(0, 0, 0);
 
     if (isFall) {
-      // Iconic Fortnite skydiving sprawl!
+      // Skydiving sprawl
       this._tiltX = lerp(this._tiltX, -1.28, Math.min(1, step * 8));
       this.bodyPivot.position.set(0, 0.95, 0);
       this.bodyPivot.rotation.set(this._tiltX, 0, Math.sin(t * 2.8) * 0.08);
@@ -1229,33 +1222,34 @@ export class CharacterRig {
   }
 
   _animateEmote(id, et) {
+    // Original simple emotes (ids are contract identifiers; see data.js EMOTES for display names)
     if (id === "floss") {
-      // Iconic Floss: rapid opposing hip sway + straight arms whipping front & back!
-      const s = Math.sin(et * 9.6);
-      const c = Math.cos(et * 9.6);
-      this.bodyPivot.position.set(s * 0.14, 0.86 + Math.abs(c) * 0.03, 0);
-      this.bodyPivot.rotation.set(0, 0, -s * 0.14);
-      this.torsoGroup.rotation.set(0, -s * 0.15, s * 0.18);
-      this.leftArm.rotation.set(c * 0.78, 0, -s * 0.72 - 0.12);
-      this.rightArm.rotation.set(-c * 0.78, 0, -s * 0.72 + 0.12);
-      this.leftLeg.rotation.set(0, 0, s * 0.18 - 0.08);
-      this.rightLeg.rotation.set(0, 0, s * 0.18 + 0.08);
-      this.headGroup.rotation.set(0, s * 0.14, -s * 0.08);
+      // Pickle Wiggle: whole body wobbles side to side like a jar of pickles, arms dangling & swaying
+      const s = Math.sin(et * 8.0);
+      const c = Math.cos(et * 8.0);
+      this.bodyPivot.position.set(s * 0.1, 0.86 + Math.abs(c) * 0.025, 0);
+      this.bodyPivot.rotation.set(0, s * 0.22, -s * 0.16);
+      this.torsoGroup.rotation.set(0, -s * 0.22, s * 0.1);
+      this.leftArm.rotation.set(0.25, 0, -0.35 - s * 0.55);
+      this.rightArm.rotation.set(0.25, 0, 0.35 - s * 0.55);
+      this.leftLeg.rotation.set(0, 0, s * 0.1 - 0.06);
+      this.rightLeg.rotation.set(0, 0, s * 0.1 + 0.06);
+      this.headGroup.rotation.set(0, s * 0.2, -s * 0.12);
     } else if (id === "take_l") {
-      // Take The L: bouncy alternating high-kick hop + right hand L-salute on forehead!
-      const beat = et * 7.5;
+      // Victory Lap: jog on the spot with both arms thrown high in a V
+      const beat = et * 8.0;
       const stepL = Math.max(0, Math.sin(beat));
       const stepR = Math.max(0, -Math.sin(beat));
-      const hop = Math.abs(Math.sin(beat)) * 0.16;
-      this.bodyPivot.position.set(Math.cos(beat) * 0.07, 0.88 + hop, 0);
-      this.bodyPivot.rotation.set(-0.08, Math.sin(beat) * 0.18, Math.cos(beat) * 0.1);
-      this.rightArm.rotation.set(2.35, -0.55, -0.45); // L-sign up by forehead
-      this.leftArm.rotation.set(0.35, 0, -0.75 - Math.sin(beat) * 0.35);
-      this.leftLeg.rotation.set(stepL * 1.15 - 0.15, 0, -0.15);
-      this.rightLeg.rotation.set(stepR * 1.15 - 0.15, 0, 0.15);
-      this.headGroup.rotation.set(-0.1, Math.sin(beat) * 0.2, Math.cos(beat) * 0.12);
+      const hop = Math.abs(Math.sin(beat)) * 0.12;
+      this.bodyPivot.position.set(0, 0.88 + hop, 0);
+      this.bodyPivot.rotation.set(-0.06, 0, Math.sin(beat) * 0.05);
+      this.leftArm.rotation.set(Math.PI * 0.92, 0, -0.55 - Math.sin(beat * 0.5) * 0.12);
+      this.rightArm.rotation.set(Math.PI * 0.92, 0, 0.55 + Math.sin(beat * 0.5) * 0.12);
+      this.leftLeg.rotation.set(stepL * 0.9 - 0.1, 0, -0.06);
+      this.rightLeg.rotation.set(stepR * 0.9 - 0.1, 0, 0.06);
+      this.headGroup.rotation.set(-0.22, Math.sin(beat * 0.5) * 0.12, 0);
     } else if (id === "wave") {
-      // GG Wave: friendly energetic wave with right hand raised high
+      // GG Wave: friendly wave with the right hand raised high
       this.bodyPivot.position.set(0, 0.88 + Math.sin(et * 4) * 0.02, 0);
       this.bodyPivot.rotation.set(0, 0, 0.05);
       this.rightArm.rotation.set(2.65, 0, 0.35 + Math.sin(et * 12) * 0.42);
@@ -1264,31 +1258,18 @@ export class CharacterRig {
       this.rightLeg.rotation.set(0, 0, 0.05);
       this.headGroup.rotation.set(-0.06, Math.sin(et * 3) * 0.1, 0.12);
     } else {
-      // default_dance: Iconic clap-clap -> funky alternating hip-groove & shoulder-pop!
-      const loopT = et % 5.5;
-      if (loopT < 0.85) {
-        // Opening clap-clap!
-        const clap = Math.abs(Math.sin(loopT * Math.PI * 3.5));
-        this.bodyPivot.position.set(0, 0.88 + clap * 0.06, 0);
-        this.bodyPivot.rotation.set(0.05, 0, 0);
-        this.leftArm.rotation.set(1.25, 0.65 - clap * 0.45, -0.15);
-        this.rightArm.rotation.set(1.25, -0.65 + clap * 0.45, 0.15);
-        this.leftLeg.rotation.set(0.12 * clap, 0, -0.1);
-        this.rightLeg.rotation.set(-0.12 * clap, 0, 0.1);
-      } else {
-        // Funky groove strut & rhythmic arm swings
-        const gt = (loopT - 0.85) * 6.4;
-        const sway = Math.sin(gt);
-        const bounce = Math.abs(Math.sin(gt * 2)) * 0.09;
-        this.bodyPivot.position.set(sway * 0.12, 0.86 + bounce, 0);
-        this.bodyPivot.rotation.set(0.06, sway * 0.32, -sway * 0.08);
-        this.torsoGroup.rotation.y = sway * 0.25;
-        this.leftArm.rotation.set(1.1 + Math.sin(gt) * 0.9, 0.25, -0.45 - Math.cos(gt) * 0.35);
-        this.rightArm.rotation.set(1.1 - Math.sin(gt) * 0.9, -0.25, 0.45 + Math.cos(gt) * 0.35);
-        this.leftLeg.rotation.set(Math.max(0, Math.sin(gt)) * 0.65, 0, -0.14);
-        this.rightLeg.rotation.set(Math.max(0, -Math.sin(gt)) * 0.65, 0, 0.14);
-        this.headGroup.rotation.set(Math.sin(gt * 2) * 0.12, -sway * 0.18, sway * 0.1);
-      }
+      // Dilly Shuffle: relaxed side-to-side foot shuffle with pumping elbows
+      const gt = et * 6.0;
+      const sway = Math.sin(gt);
+      const bounce = Math.abs(Math.sin(gt)) * 0.06;
+      this.bodyPivot.position.set(sway * 0.16, 0.86 + bounce, 0);
+      this.bodyPivot.rotation.set(0.05, sway * 0.18, -sway * 0.07);
+      this.torsoGroup.rotation.y = sway * 0.14;
+      this.leftArm.rotation.set(1.0 + Math.sin(gt * 2) * 0.35, 0.2, -0.3);
+      this.rightArm.rotation.set(1.0 - Math.sin(gt * 2) * 0.35, -0.2, 0.3);
+      this.leftLeg.rotation.set(0.08, 0, -0.1 + Math.max(0, sway) * 0.28);
+      this.rightLeg.rotation.set(0.08, 0, 0.1 - Math.max(0, -sway) * 0.28);
+      this.headGroup.rotation.set(Math.sin(gt * 2) * 0.08, -sway * 0.14, sway * 0.06);
     }
   }
 
@@ -1300,158 +1281,151 @@ export class CharacterRig {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Battle Bus (local -Z = front nose, +Y = up; matches yaw convention (-sin, -cos))
+// Brine Blimp (local -Z = front nose, +Y = up; matches yaw convention (-sin, -cos))
+// A pickle-shaped airship with a gondola, tail fins, side propellers and DILLY NITE livery.
+// (Exported under the contract name makeBattleBusMesh.)
+function makeLiveryTexture() {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 128;
+  const x = c.getContext("2d");
+  x.clearRect(0, 0, 512, 128);
+  x.font = "900 76px Impact, 'Arial Black', sans-serif";
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.lineWidth = 10; x.strokeStyle = "#14532d";
+  x.strokeText("DILLY NITE", 256, 66);
+  x.fillStyle = "#fde047";
+  x.fillText("DILLY NITE", 256, 66);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export function makeBattleBusMesh() {
   const g = new THREE.Group();
   g.rotation.order = "YXZ";
 
-  const blueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.42, metalness: 0.22 });
-  const darkBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.48, metalness: 0.25 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38, metalness: 0.32 });
+  const pickleMat = new THREE.MeshStandardMaterial({ color: 0x4d9a2a, roughness: 0.6, metalness: 0.05 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x2f6f1c, roughness: 0.65 });
+  const wartMat = new THREE.MeshStandardMaterial({ color: 0x6fb83a, roughness: 0.7 });
+  const gondolaMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, metalness: 0.2 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.5 });
   const windowMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.55, roughness: 0.15, metalness: 0.4 });
-  const headMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+  const finMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.55 });
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 });
 
-  // Main bus chassis (10.5m long along Z, nose at -Z)
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.7, 9.6), blueMat);
-  hull.position.set(0, 0.5, 0.3);
-  g.add(hull);
+  // Envelope: elongated ellipsoid, 17m long (Z), 5.6m wide
+  const env = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), pickleMat);
+  env.scale.set(2.8, 2.8, 8.5);
+  env.position.set(0, 3.2, 0);
+  g.add(env);
 
-  // Tapered front engine hood (-Z)
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.65, 2.3), darkBlue);
-  hood.position.set(0, -0.02, -5.55);
-  g.add(hood);
+  // Dark-green rings around the envelope, like pickle ridges
+  for (let i = -3; i <= 3; i++) {
+    const zz = i * 2.0;
+    const k = Math.sqrt(Math.max(0.02, 1 - (zz / 8.5) * (zz / 8.5)));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8 * k + 0.02, 0.07, 6, 28), stripeMat);
+    ring.position.set(0, 3.2, zz);
+    g.add(ring);
+  }
 
-  // Front grille & bumper
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 0.15), darkMetal);
-  grille.position.set(0, 0.0, -6.72);
-  g.add(grille);
+  // Warty bumps
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 34; i++) {
+    const a = rnd() * Math.PI * 2;
+    const zz = (rnd() * 2 - 1) * 7.0;
+    const k = Math.sqrt(Math.max(0.02, 1 - (zz / 8.5) * (zz / 8.5)));
+    const wart = new THREE.Mesh(new THREE.SphereGeometry(0.2 + rnd() * 0.12, 6, 5), wartMat);
+    wart.position.set(Math.cos(a) * 2.8 * k, 3.2 + Math.sin(a) * 2.8 * k, zz);
+    g.add(wart);
+  }
 
-  const fBumper = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.45, 0.5), goldMat);
-  fBumper.position.set(0, -0.68, -6.7);
-  g.add(fBumper);
+  // Livery on both sides
+  const tex = makeLiveryTexture();
+  if (tex) {
+    const liveryMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    for (const sx of [-1, 1]) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5), liveryMat);
+      plane.position.set(sx * 2.86, 3.5, -0.2);
+      plane.rotation.y = sx * Math.PI / 2;
+      g.add(plane);
+    }
+  }
 
-  const rBumper = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.45, 0.5), goldMat);
-  rBumper.position.set(0, -0.68, 5.25);
-  g.add(rBumper);
-
-  // Golden side racing stripes
-  for (const sx of [-1.72, 1.72]) {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 9.65), goldMat);
-    stripe.position.set(sx, 0.15, 0.3);
-    g.add(stripe);
-    // Glowing passenger windows
-    for (let i = 0; i < 5; i++) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.82, 1.35), windowMat);
-      win.position.set(sx, 0.95, -3.1 + i * 1.75);
+  // Gondola
+  const gondola = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.3, 5.2), gondolaMat);
+  gondola.position.set(0, -0.35, -0.4);
+  g.add(gondola);
+  const gNose = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.9), windowMat);
+  gNose.position.set(0, -0.2, -3.2);
+  g.add(gNose);
+  for (const sx of [-1.02, 1.02]) {
+    for (let i = 0; i < 4; i++) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.8), windowMat);
+      win.position.set(sx, -0.1, -1.9 + i * 1.15);
       g.add(win);
     }
   }
+  const skid = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 5.6), darkMetal);
+  skid.position.set(0, -1.08, -0.4);
+  g.add(skid);
 
-  // Front windshield
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.95, 1.0, 0.14), windowMat);
-  windshield.position.set(0, 1.15, -4.52);
-  windshield.rotation.x = -0.18;
-  g.add(windshield);
-
-  // Headlights & Taillights
-  for (const sx of [-1.05, 1.05]) {
-    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.15, 10).rotateX(Math.PI / 2), headMat);
-    hl.position.set(sx, -0.1, -6.74);
-    g.add(hl);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 0.12), tailMat);
-    tl.position.set(sx, -0.05, 5.14);
-    g.add(tl);
+  // Gondola struts up to the envelope
+  for (const [cx, cz] of [[-0.8, -2.4], [0.8, -2.4], [-0.8, 1.6], [0.8, 1.6]]) {
+    const a = new THREE.Vector3(cx, 0.3, cz);
+    const b = new THREE.Vector3(cx * 1.9, 1.6, cz);
+    const dir = b.clone().sub(a);
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, dir.length(), 6), cableMat);
+    strut.position.copy(a).addScaledVector(dir, 0.5);
+    strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    g.add(strut);
   }
 
-  // Chunky bus wheels
-  const wheels = [];
-  for (const sx of [-1.75, 1.75]) {
-    for (const sz of [-4.1, 3.0]) {
-      const wheel = new THREE.Group();
-      wheel.position.set(sx, -0.95, sz);
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.55, 14).rotateZ(Math.PI / 2), tireMat);
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.6, 8).rotateZ(Math.PI / 2), goldMat);
-      wheel.add(tire, rim);
-      g.add(wheel);
-      wheels.push(wheel);
+  // Cross-shaped tail fins (+Z)
+  for (const rot of [0, Math.PI / 2]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.2, 2.8), finMat);
+    fin.position.set(0, 3.2, 7.4);
+    fin.rotation.z = rot;
+    g.add(fin);
+  }
+
+  // Side propellers on pylons
+  const propellers = [];
+  for (const sx of [-1, 1]) {
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.4), darkMetal);
+    pylon.position.set(sx * 1.45, -0.25, 1.0);
+    g.add(pylon);
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.9, 10).rotateX(Math.PI / 2), darkMetal);
+    pod.position.set(sx * 1.9, -0.25, 1.0);
+    g.add(pod);
+    const prop = new THREE.Group();
+    prop.position.set(sx * 1.9, -0.25, 0.5);
+    for (let i = 0; i < 3; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.05), gondolaMat);
+      blade.rotation.z = (i / 3) * Math.PI * 2;
+      blade.position.set(0, 0, 0);
+      const holder = new THREE.Group();
+      holder.rotation.z = (i / 3) * Math.PI * 2;
+      blade.rotation.z = 0;
+      blade.position.y = 0.75;
+      holder.add(blade);
+      prop.add(holder);
     }
+    g.add(prop);
+    propellers.push(prop);
   }
 
-  // Roof rack + DJ speakers
-  const rack = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.24, 8.2), darkMetal);
-  rack.position.set(0, 1.96, 0.3);
-  g.add(rack);
-
-  // Rear glowing blue jet thruster (+Z)
-  const thruster = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.9, 1.2, 12).rotateX(Math.PI / 2), darkMetal);
-  thruster.position.set(0, 0.35, 5.45);
-  g.add(thruster);
+  // Warm glow at the stern
   const thrusterFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.72, 3.2, 10).rotateX(Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+    new THREE.ConeGeometry(0.45, 1.8, 8).rotateX(Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.55 })
   );
-  thrusterFlame.position.set(0, 0.35, 7.35);
+  thrusterFlame.position.set(0, 3.2, 10.6);
   g.add(thrusterFlame);
 
-  // Giant Hot-Air Balloon floating above the bus!
-  const balloonGroup = new THREE.Group();
-  balloonGroup.position.set(0, 9.2, 0.2);
-  g.add(balloonGroup);
-
-  const balloonMain = new THREE.Mesh(
-    new THREE.SphereGeometry(4.8, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.58, metalness: 0.08 })
-  );
-  balloonMain.scale.set(1.0, 1.15, 1.0);
-  balloonGroup.add(balloonMain);
-
-  // Equatorial bright gold stripe around balloon
-  const eqBand = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.86, 4.86, 1.35, 16, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, side: THREE.DoubleSide })
-  );
-  balloonGroup.add(eqBand);
-
-  // Cyan top cap & skirt
-  const topCap = new THREE.Mesh(
-    new THREE.SphereGeometry(2.6, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 })
-  );
-  topCap.position.y = 3.2;
-  balloonGroup.add(topCap);
-
-  const skirt = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.8, 1.65, 2.3, 14),
-    new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.6 })
-  );
-  skirt.position.y = -4.9;
-  balloonGroup.add(skirt);
-
-  // Glowing hot-air burner flame inside the skirt!
-  const burnerFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.68, 1.7, 8),
-    new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.92 })
-  );
-  burnerFlame.position.y = -6.0;
-  balloonGroup.add(burnerFlame);
-
-  // 4 rigging cables from bus roof up to balloon skirt
-  const cableMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 });
-  for (const [cx, cz] of [[-1.35, -1.8], [1.35, -1.8], [-1.35, 2.2], [1.35, 2.2]]) {
-    const pA = new THREE.Vector3(cx, 2.0, cz);
-    const pB = new THREE.Vector3(cx * 0.9, 4.3, 0.2 + (cz - 0.2) * 0.55);
-    const dir = pB.clone().sub(pA);
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, dir.length(), 6), cableMat);
-    cable.position.copy(pA).addScaledVector(dir, 0.5);
-    cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    g.add(cable);
-  }
-
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  g.userData = { balloonGroup, thrusterFlame, burnerFlame, wheels, time: 0 };
+  g.userData = { propellers, thrusterFlame, time: 0 };
   return g;
 }
 
@@ -1483,21 +1457,17 @@ export function updateBattleBusMesh(mesh, bus, dt = 0.016) {
     mesh.rotation.x = Math.sin(t * 0.9) * 0.025;
   }
 
+  if (ud.propellers) {
+    for (const p of ud.propellers) p.rotation.z += step * 24;
+  }
   if (ud.thrusterFlame) {
     const pulse = 0.85 + Math.sin(t * 28) * 0.22;
     ud.thrusterFlame.scale.set(0.9 + Math.sin(t * 20) * 0.1, 0.9 + Math.cos(t * 23) * 0.1, pulse);
   }
-  if (ud.burnerFlame) {
-    const flick = 0.75 + Math.sin(t * 18) * 0.25 + Math.cos(t * 31) * 0.12;
-    ud.burnerFlame.scale.set(0.85 + flick * 0.2, flick, 0.85 + flick * 0.2);
-  }
-  if (ud.balloonGroup) {
-    ud.balloonGroup.rotation.z = Math.sin(t * 1.5) * 0.03;
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Chest, Loot Llama & Supply Drop meshes
+// Chest, Golden Jar & Supply Drop meshes
 export function makeChestMesh() {
   const g = new THREE.Group();
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65, metalness: 0.08 });
@@ -1558,73 +1528,77 @@ export function makeChestMesh() {
   return g;
 }
 
+// Golden Jar: large glowing gold jar with a lid and a gentle wobble (exported as makeLlamaMesh for the contract)
 export function makeLlamaMesh() {
   const g = new THREE.Group();
-  const purp = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.58 });
-  const cyan = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.52 });
-  const pink = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.55 });
-  const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.5 });
-  const dark = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.65 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.9 });
+  const lidMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.7 });
+  const label = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.6 });
+  const dark = new THREE.MeshBasicMaterial({ color: 0x14532d });
 
-  // 4 stubby piñata legs
-  for (const [lx, lz] of [[-0.22, -0.34], [0.22, -0.34], [-0.22, 0.34], [0.22, 0.34]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.18), cyan);
-    leg.position.set(lx, 0.29, lz);
-    g.add(leg);
+  // Wobbling jar assembly (pivot at the base so it rocks in place)
+  const jar = new THREE.Group();
+  g.add(jar);
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.62, 1.55, 16), glass);
+  body.position.y = 0.88;
+  // Self-driven wobble so any renderer gets the animation for free
+  body.onBeforeRender = () => {
+    const t = performance.now() * 0.001;
+    jar.rotation.z = Math.sin(t * 2.2) * 0.07;
+    jar.rotation.x = Math.cos(t * 1.7) * 0.05;
+  };
+  jar.add(body);
+  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.72, 0.28, 16), glass);
+  shoulder.position.y = 1.78;
+  jar.add(shoulder);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.2, 16), gold);
+  neck.position.y = 1.99;
+  jar.add(neck);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.14, 16), gold);
+  base.position.y = 0.07;
+  jar.add(base);
+
+  // Lid with a knob
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.5, 0.18, 16), lidMat);
+  lid.position.y = 2.18;
+  jar.add(lid);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), lidMat);
+  knob.position.y = 2.34;
+  jar.add(knob);
+
+  // Label band with a pickle emblem on the -Z face
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.735, 0.735, 0.5, 16, 1, true), label);
+  band.position.y = 0.92;
+  jar.add(band);
+  const pick = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.26, 4, 8), new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.5 }));
+  pick.rotation.z = Math.PI / 2.6;
+  pick.position.set(0, 0.92, -0.74);
+  jar.add(pick);
+  for (const sx of [-0.1, 0.1]) {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), dark);
+    dot.position.set(sx, 0.95, -0.84);
+    jar.add(dot);
   }
 
-  // Layered colorful piñata body
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 1.06), purp);
-  body.position.set(0, 0.82, 0);
-  g.add(body);
-
-  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.34, 0.56), pink);
-  saddle.position.set(0, 0.88, 0.04);
-  g.add(saddle);
-
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.6), gold);
-  trim.position.set(0, 0.72, 0.04);
-  g.add(trim);
-
-  // Tall neck & blocky llama head (-Z forward)
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.68, 0.32), purp);
-  neck.position.set(0, 1.34, -0.38);
-  g.add(neck);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.44), cyan);
-  head.position.set(0, 1.72, -0.46);
-  g.add(head);
-
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.24), white);
-  snout.position.set(0, 1.66, -0.74);
-  g.add(snout);
-
-  for (const sx of [-0.14, 0.14]) {
-    const ear = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.1), pink);
-    ear.position.set(sx, 2.02, -0.36);
-    ear.rotation.z = sx > 0 ? -0.15 : 0.15;
-    g.add(ear);
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.08), dark);
-    eye.position.set(sx * 1.35, 1.76, -0.56);
-    g.add(eye);
-  }
-
-  // Fluffy tail
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.18), white);
-  tail.position.set(0, 0.96, 0.58);
-  g.add(tail);
-
-  // Subtle purple sparkle glow
-  const glow = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.55, 2.8, 10, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  // Golden glowing contents + light column
+  const inner = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  glow.position.y = 1.4;
+  inner.position.y = 1.0;
+  jar.add(inner);
+
+  const glow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.7, 3.0, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  );
+  glow.position.y = 1.5;
   g.add(glow);
 
-  g.traverse((o) => { if (o.isMesh && o !== glow) { o.castShadow = true; o.receiveShadow = true; } });
-  g.userData = { glow };
+  g.traverse((o) => { if (o.isMesh && o !== glow && o !== inner) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData = { glow, jar, wobble(t) { jar.rotation.z = Math.sin(t * 2.2) * 0.07; jar.rotation.x = Math.cos(t * 1.7) * 0.05; } };
   return g;
 }
 
@@ -1761,7 +1735,7 @@ export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false
     // Solid sloped deck base
     addBox(W - 0.1, 0.18, slopeLen, mainMat, 0, H * 0.5, 0, slopeAng, 0, 0);
 
-    // Crisp individual Fortnite stair treads along the slope
+    // Crisp individual stair treads along the slope
     const steps = 7;
     const treadD = W / steps;
     const treadH = H / steps;
@@ -1885,7 +1859,7 @@ export function makeLootMesh(item = {}) {
     glowHex = 0xfacc15;
   }
 
-  // Iconic Fortnite vertical glowing rarity light beam
+  // Vertical glowing rarity light beam
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.055, 0.24, 3.2, 10, 1, true),
     new THREE.MeshBasicMaterial({
