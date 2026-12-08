@@ -191,25 +191,94 @@ function openLocker() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// lobby stage: pedestal in the sky above the island, the player's locker character, a circling Brine Blimp
+// lobby stage: Chapter 1 Fortnite grassy cliff overlook + glowing holographic blue pad, stylized pines, hero lights, Battle Bus soaring behind
 const _v3 = new THREE.Vector3(), _v3b = new THREE.Vector3(), _v3c = new THREE.Vector3();
+function makeLobbyPadTex() {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const g = c.getContext("2d");
+  const rg = g.createRadialGradient(128, 128, 12, 128, 128, 126);
+  rg.addColorStop(0, "#1c78f2"); rg.addColorStop(0.55, "#0d3d8c"); rg.addColorStop(0.86, "#092458"); rg.addColorStop(1, "#38bdf8");
+  g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
+  // Subtle blueprint hex / tech grid lines
+  g.strokeStyle = "rgba(125,211,252,0.34)"; g.lineWidth = 2;
+  for (let r = 28; r <= 112; r += 28) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    g.beginPath(); g.moveTo(128 + Math.cos(a) * 28, 128 + Math.sin(a) * 28); g.lineTo(128 + Math.cos(a) * 120, 128 + Math.sin(a) * 120); g.stroke();
+  }
+  g.strokeStyle = "#7dd3fc"; g.lineWidth = 5; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+}
 function makeLobbyStage() {
   const grp = new THREE.Group();
-  const SX = 30, SY = 150, SZ = -40;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.95, 0.55, 40), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5, metalness: 0.25 }));
-  base.position.set(SX, SY - 0.28, SZ);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.5, 0.12, 40), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.1 }));
-  top.position.set(SX, SY + 0.04, SZ);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.07, 10, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-  ring.position.set(SX, SY - 0.02, SZ);
-  const glow = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 6, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
-  glow.position.set(SX, SY + 3, SZ);
-  const under = new THREE.Mesh(new THREE.ConeGeometry(1.95, 2.2, 32, 1, true).rotateX(Math.PI), new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.7 }));
-  under.position.set(SX, SY - 1.6, SZ);
-  grp.add(base, top, ring, under);
+  const SX = 30, SY = 152, SZ = -40;
+  // Compact sculpted Chapter 1 grassy cliff overlook (narrow enough to reveal the sunlit island vista & lakes behind!)
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x5c6673, roughness: 0.92, metalness: 0.04, flatShading: true });
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x357c28, roughness: 0.92, metalness: 0, flatShading: true });
+  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.2, 4.2, 12), rockMat);
+  cliff.position.set(SX + 0.3, SY - 2.28, SZ - 0.2);
+  const turf = new THREE.Mesh(new THREE.CylinderGeometry(3.65, 3.45, 0.38, 14), grassMat);
+  turf.position.set(SX + 0.3, SY - 0.22, SZ - 0.2);
+  grp.add(cliff, turf);
+
+  // Flanking stylized rocks on the cliff overlook
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  for (const [rx, ry, rz, sx, sy, sz, rot] of [
+    [-2.1, -0.06, -1.6, 0.72, 0.45, 0.65, 0.5],
+    [2.1, -0.06, -1.5, 0.68, 0.44, 0.62, 1.3],
+    [2.6, -0.1, 0.3, 0.48, 0.34, 0.5, 2.2]
+  ]) {
+    const rk = new THREE.Mesh(rockGeo, rockMat);
+    rk.position.set(SX + rx, SY + ry, SZ + rz); rk.scale.set(sx, sy, sz); rk.rotation.y = rot;
+    grp.add(rk);
+  }
+
+  // Framing Chapter 1 stylized pine trees on the outer edges (keeping the hero & island vista wide open)
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x54351e, roughness: 0.92 });
+  const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x246b31, roughness: 0.86, flatShading: true });
+  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x32843a, roughness: 0.86, flatShading: true });
+  for (const [tx, tz, sc] of [[2.85, -2.15, 0.96], [-2.8, -1.85, 0.86]]) {
+    const tree = new THREE.Group();
+    const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.6, 7), trunkMat);
+    trk.position.y = 0.8; tree.add(trk);
+    for (let k = 0; k < 4; k++) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(1.22 - k * 0.22, 1.38 - k * 0.14, 7), k % 2 ? leafMat2 : leafMat1);
+      c.position.y = 1.5 + k * 0.82; c.rotation.y = k * 0.6; tree.add(c);
+    }
+    tree.position.set(SX + tx, SY - 0.14, SZ + tz); tree.scale.setScalar(sc);
+    grp.add(tree);
+  }
+
+  // Sleek circular Fortnite holographic royal-blue lobby pad with subtle low vertical-fade base aura (no glass tube!)
+  const padRim = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.5, 0.16, 40), new THREE.MeshStandardMaterial({ color: 0x162d5a, roughness: 0.42, metalness: 0.45 }));
+  padRim.position.set(SX, SY + 0.02, SZ);
+  const padTop = new THREE.Mesh(new THREE.CylinderGeometry(1.26, 1.28, 0.07, 40), new THREE.MeshStandardMaterial({ map: makeLobbyPadTex(), roughness: 0.3, metalness: 0.18, emissive: 0x1d72f2, emissiveIntensity: 0.3 }));
+  padTop.position.set(SX, SY + 0.1, SZ);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.04, 10, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x56d9ff }));
+  ring.position.set(SX, SY + 0.12, SZ);
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.02, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe234 }));
+  innerRing.position.set(SX, SY + 0.142, SZ);
+  // Low vertically fading holographic rim aura (only 0.34m high, fades smoothly to 0 at top)
+  const auraC = document.createElement("canvas"); auraC.width = 16; auraC.height = 64;
+  const ax = auraC.getContext("2d");
+  const ag = ax.createLinearGradient(0, 0, 0, 64);
+  ag.addColorStop(0, "rgba(56,189,248,0)"); ag.addColorStop(0.55, "rgba(56,189,248,0.18)"); ag.addColorStop(1, "rgba(125,211,252,0.58)");
+  ax.fillStyle = ag; ax.fillRect(0, 0, 16, 64);
+  const auraTex = new THREE.CanvasTexture(auraC);
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.32, 0.36, 32, 1, true), new THREE.MeshBasicMaterial({ map: auraTex, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.position.set(SX, SY + 0.3, SZ);
+  grp.add(padRim, padTop, ring, innerRing, glow);
+
+  // Balanced Fortnite lobby hero key + cool cyan rim lights (auto-hidden when grp.visible = false in-game)
+  const lobbyKey = new THREE.PointLight(0xfff1d6, 0.55, 14, 1.5);
+  lobbyKey.position.set(SX - 2.4, SY + 2.9, SZ + 3.2);
+  const lobbyRim = new THREE.PointLight(0x38bdf8, 0.9, 12, 1.5);
+  lobbyRim.position.set(SX + 2.4, SY + 2.3, SZ - 2.0);
+  grp.add(lobbyKey, lobbyRim);
+
   R.scene.add(grp);
-  const L = G.lobby = { grp, x: SX, y: SY + 0.1, z: SZ, rig: null, t: 0, ring, glow, emote: null, emoteLeft: 0, emoteEl: 0, gliderLeft: 0, nextEmote: 6, fake: null, busA: 0 };
-  L.fake = { st: "ground", x: SX, y: L.y, z: SZ, yaw: 0.6, pitch: 0, speed: 0, vx: 0, vz: 0, onGround: true, crouch: false, ads: false, adsT: 0, emote: null, emoteT: 0, emoteElapsed: 0, recoil: 0 };
+  const L = G.lobby = { grp, x: SX, y: SY + 0.14, z: SZ, rig: null, t: 0, ring, innerRing, glow, emote: null, emoteLeft: 0, emoteEl: 0, gliderLeft: 0, nextEmote: 8, fake: null, busA: -1.42 };
+  L.fake = { st: "ground", lobby: true, x: SX, y: L.y, z: SZ, yaw: 0.55, pitch: 0, speed: 0, vx: 0, vz: 0, onGround: true, crouch: false, ads: false, adsT: 0, emote: null, emoteT: 0, emoteElapsed: 0, recoil: 0 };
   applyLobbyLoadout();
 }
 function applyLobbyLoadout(ld) {
@@ -228,24 +297,27 @@ function lobbyUpdate(dt, t) {
   if (L.emoteLeft <= 0 && L.nextEmote <= 0 && !modalOpen()) { L.emote = S.loadout.emote; L.emoteLeft = (EMOTES.find((e) => e.id === L.emote) || EMOTES[0]).dur; L.emoteEl = 0; L.nextEmote = 12; }
   if (L.emoteLeft > 0) { L.emoteLeft -= dt; L.emoteEl += dt; f.emote = L.emote; f.emoteT = L.emoteLeft; f.emoteElapsed = L.emoteEl; } else { f.emote = null; f.emoteT = 0; }
   if (L.gliderLeft > 0) { L.gliderLeft -= dt; f.st = "glide"; f.y = L.y + 0.9; } else { f.st = "ground"; f.y = L.y; }
-  f.yaw = -0.28 + Math.PI + 0.45 + Math.sin(L.t * 0.35) * 0.3;
+  f.lobby = true;
+  f.yaw = -0.22 + Math.PI + 0.34 + Math.sin(L.t * 0.35) * 0.14;
   L.rig.update(f, null, dt, L.t);
-  L.ring.rotation.y += dt * 0.6;
-  // camera: slightly low, looking up at the hero with the island below / sky above; hero offset to the right of the lobby panel
+  L.ring.rotation.y += dt * 0.65;
+  if (L.innerRing) L.innerRing.rotation.y -= dt * 0.45;
+  if (L.glow) L.glow.material.opacity = 0.64 + 0.16 * Math.sin(L.t * 3.0);
+  // Heroic Fortnite lobby camera: character framed clearly on right, sunlit island vista & flying Battle Bus behind!
   const cam = R.camera, w = window.innerWidth, h = window.innerHeight, portrait = w < h;
-  const ang = -0.28 + Math.sin(L.t * 0.12) * 0.12;
-  const dist = portrait ? 11 : 8.6;
-  _v3.set(L.x + Math.sin(ang) * dist, L.y + 1.5, L.z + Math.cos(ang) * dist);
+  const ang = -0.24 + Math.sin(L.t * 0.12) * 0.06;
+  const dist = portrait ? 7.6 : 5.75;
+  _v3.set(L.x + Math.sin(ang) * dist, L.y + (portrait ? 1.55 : 1.48), L.z + Math.cos(ang) * dist);
   cam.position.copy(_v3);
-  const side = portrait ? 0.0 : -2.0;
-  _v3b.set(L.x + Math.cos(ang) * side, L.y + (portrait ? 0.7 : 1.05), L.z - Math.sin(ang) * side);
+  const side = portrait ? 0.0 : -1.16;
+  _v3b.set(L.x + Math.cos(ang) * side, L.y + (portrait ? 0.78 : 0.98), L.z - Math.sin(ang) * side);
   cam.lookAt(_v3b);
-  cam.fov = portrait ? 52 : 38; cam.updateProjectionMatrix();
+  cam.fov = portrait ? 48 : 37; cam.updateProjectionMatrix();
   G.camPos.copy(cam.position);
-  // blimp circles the island in the background
-  L.busA += dt * 0.07;
-  const r = 330, bx = Math.cos(L.busA) * r, bz = Math.sin(L.busA) * r;
-  const fake = { x: bx, y: 235, z: bz, vx: -Math.sin(L.busA), vz: Math.cos(L.busA), active: true };
+  // Iconic blue Battle Bus & balloon cruising across the sunlit sky behind the lobby overlook
+  L.busA += dt * 0.045;
+  const r = 235, bx = Math.cos(L.busA) * r, bz = Math.sin(L.busA) * r;
+  const fake = { x: bx, y: 174, z: bz, vx: -Math.sin(L.busA), vz: Math.cos(L.busA), active: true };
   updateBattleBusMesh(G.busMesh, fake, dt);
 }
 
@@ -765,7 +837,10 @@ function handleEvents(fx = true) {
             if (en.kind === "miss") spawnFX("tracer", { x: ox, y: oy, z: oz, x1: en.x, y1: en.y, z1: en.z, color: rare });
             else spawnFX("tracer", { x: ox, y: oy, z: oz, x1: en.x, y1: en.y, z1: en.z, color: rare });
             if (en.kind !== "miss" && en.kind !== "player") spawnFX("impact", { x: en.x, y: en.y, z: en.z, nx: en.nx || 0, ny: en.ny == null ? 1 : en.ny, nz: en.nz || 0, surf: surfFor(en.kind, en.x, en.z) });
-            else if (en.kind === "player") spawnFX("impact", { x: en.x, y: en.y, z: en.z, surf: "water", nx: 0, ny: 1, nz: 0, soft: true });
+            else if (en.kind === "player") {
+              const v = en.pid != null ? G.M.players.find((q) => q.id === en.pid) : null;
+              spawnFX("impact", { x: en.x, y: en.y, z: en.z, surf: (v && v.shield > 0) ? "shield" : "body", nx: 0, ny: 1, nz: 0, soft: true });
+            }
           }
         }
         if (d < 300) AUD.sfxShot(e.wid, d);
@@ -909,8 +984,9 @@ function updateCamera(dt, a) {
   let eyeX = px, eyeY, eyeZ = pz;
   if (st === "bus") {
     const B = M.bus;
-    px = lerp(G._bpx, B.x, a); py = lerp(G._bpy, B.y, a) + 3.5; pz = lerp(G._bpz, B.z, a);
-    dist = 34; shoulder = 0; lift = 0; eyeY = py;
+    px = lerp(G._bpx, B.x, a); py = lerp(G._bpy, B.y, a) + 7.2; pz = lerp(G._bpz, B.z, a);
+    dist = 33; shoulder = 4.6; lift = 5.4; eyeY = py;
+    fovT = baseFov + 4;
   } else if (st === "fall" || st === "glide") {
     py += 1.1; dist = st === "fall" ? 8 : 10; shoulder = 0.7; lift = 0.5; eyeY = py;
     fovT = baseFov + (st === "fall" ? 8 : 2);

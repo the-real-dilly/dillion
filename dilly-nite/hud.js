@@ -797,19 +797,22 @@ export function updateHUD(M, me, cam, opts = {}) {
     }
   }
 
-  // Hotbar 6 slots + ammo readout
+  // Hotbar 6 slots + ammo readout (Fortnite radial rarity-burst tiles + crisp weapon/item silhouettes)
   const { slots, activeSlot } = getPlayerSlots(me);
   const ammoBag = me.ammo || (me.inv && me.inv.ammo) || {};
   let hbHtml = "";
   for (let i = 0; i < 6; i++) {
     const meta = getSlotMeta(slots[i]);
     const isAct = !inBuild && activeSlot === i;
-    const bgTint = meta ? `background:linear-gradient(180deg, ${meta.color}44, rgba(8,21,51,0.92));border-color:${isAct ? "#ffffff" : meta.color};` : "";
-    hbHtml += `<div class="hSlot${isAct ? " active" : ""}" data-slot="${i}" style="${bgTint}">`
+    const bgTint = meta
+      ? `background:radial-gradient(circle at 50% 42%, ${meta.color}cc 0%, ${meta.color}55 56%, rgba(8,22,58,0.96) 100%);border-color:${isAct ? "#ffffff" : meta.color};`
+      : "";
+    const iconSvg = meta ? slotIconSvg(meta) : "";
+    hbHtml += `<div class="hSlot${isAct ? " active" : ""}${meta ? " filled" : ""}" data-slot="${i}" style="${bgTint}">`
       + `<span class="hsKey">${i + 1}</span>`
       + (meta
-        ? `<span class="hsLabel">${esc(meta.label)}</span><span class="hsSub">${esc(meta.sub)}</span>`
-        : `<span class="hsLabel" style="opacity:0.3">—</span>`)
+        ? `${iconSvg}<span class="hsLabel">${esc(meta.label)}</span><span class="hsSub">${esc(meta.sub)}</span>`
+        : `<span class="hsLabel" style="opacity:0.28">—</span>`)
       + `</div>`;
   }
   const hbEl = $("hotbar");
@@ -890,6 +893,30 @@ export function updateHUD(M, me, cam, opts = {}) {
   }
 }
 
+// Crisp Fortnite-style inline SVG silhouettes for hotbar weapons, pickaxe & heals
+const SLOT_ICONS = {
+  pickaxe: `<path d="M10 30 L26 14" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M18 7 C25 7 32 10 35 16 L30 18 C27 14 23 12 18 12 Z" fill="#fff"/><path d="M16 11 L21 6 L24 9 L19 14 Z" fill="#38bdf8"/>`,
+  ar: `<path d="M4 22 L10 17 L13 17 L15 14 L29 14 L30 16 L39 16 L39 18.5 L30 18.5 L28 21 L24 21 L25.5 28 L22 28.5 L20.5 21 L15 21 L13 26 L10 26 L11.5 21 L5 24 Z" fill="#fff"/><rect x="17" y="11.5" width="7" height="2" rx="0.8" fill="#dbeafe"/>`,
+  burst: `<path d="M4 22 L10 15 L28 15 L31 17 L39 17 L39 19.5 L30 19.5 L27 22 L16 22 L15 28 L12 28 L12.5 22 L5 24 Z" fill="#fff"/><path d="M14 15 L17 11 L26 11 L27 15 Z" fill="#dbeafe"/>`,
+  pump: `<path d="M4 23 L11 18 L39 16 L39 18.5 L26 19.5 L26 21.5 L16 21.5 L12 25 L5 26 Z" fill="#fff"/><rect x="20" y="19.5" width="9" height="3" rx="1" fill="#fde047"/>`,
+  tac: `<path d="M4 22 L11 16 L34 15 L39 16 L39 19 L33 19.5 L29 22 L15 22 L12 26 L5 25.5 Z" fill="#fff"/><rect x="13" y="13" width="17" height="2.4" rx="1" fill="#f87171"/>`,
+  smg: `<path d="M9 17 L28 16 L37 16.5 L37 19 L29 19.5 L27 21 L23 21 L24 29 L20.8 29 L19.8 21 L15 21 L13.5 26 L10.5 26 L11.5 20.5 L8 20 Z" fill="#fff"/>`,
+  pistol: `<path d="M9 15 L26 15 L26 16.2 L38 16.2 L38 19 L26 19 L25 20.5 L17 20.5 L15 28 L11 28 L12.5 20.5 L9 19.5 Z" fill="#fff"/>`,
+  bolt: `<path d="M3 22 L11 17 L26 17 L27 18 L41 18 L41 19.8 L27 19.8 L25 21.5 L15 21.5 L12 25.5 L4 25 Z" fill="#fff"/><rect x="14" y="12.2" width="13" height="3.2" rx="1.4" fill="#bae6fd"/><rect x="18" y="15.2" width="2" height="2" fill="#fff"/><rect x="23" y="15.2" width="2" height="2" fill="#fff"/>`,
+  rpg: `<rect x="6" y="15" width="24" height="6.5" rx="2" fill="#fff"/><path d="M30 14.2 L40 18.2 L30 22.2 Z" fill="#facc15"/><path d="M13 21.5 L11 27 L14.5 27 L16 21.5 Z" fill="#dbeafe"/><rect x="4" y="14" width="3" height="8.5" rx="1" fill="#dbeafe"/>`,
+  mini: `<rect x="18" y="8" width="8" height="3.2" rx="1" fill="#e0f2fe"/><path d="M17 11.2 L27 11.2 L29 15 L29 27 C29 29 27.5 30 25.5 30 L18.5 30 C16.5 30 15 29 15 27 L15 15 Z" fill="#38bdf8" stroke="#fff" stroke-width="1.6"/><path d="M17 20 L27 20 L27 27 L17 27 Z" fill="#bae6fd" opacity="0.55"/>`,
+  bigpot: `<rect x="18" y="7" width="8" height="3.5" rx="1" fill="#fde68a"/><circle cx="22" cy="21" r="9.5" fill="#0ea5e9" stroke="#fff" stroke-width="1.8"/><path d="M15 21 A7 7 0 0 0 29 21 Z" fill="#7dd3fc" opacity="0.6"/>`,
+  bandage: `<rect x="12" y="11" width="20" height="17" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/><rect x="20" y="14.5" width="4" height="10" rx="1" fill="#ef4444"/><rect x="17" y="17.5" width="10" height="4" rx="1" fill="#ef4444"/>`,
+  medkit: `<path d="M17 11 L17 8.5 C17 7.5 18 7 19 7 L25 7 C26 7 27 7.5 27 8.5 L27 11" fill="none" stroke="#fff" stroke-width="2"/><rect x="10" y="11" width="24" height="18" rx="3.5" fill="#22c55e" stroke="#fff" stroke-width="1.6"/><rect x="20" y="15" width="4" height="10" rx="1" fill="#fff"/><rect x="17" y="18" width="10" height="4" rx="1" fill="#fff"/>`,
+  slurp: `<rect x="17" y="7" width="10" height="3.2" rx="1" fill="#e2e8f0"/><rect x="14" y="10.5" width="16" height="19" rx="3.5" fill="#34d399" stroke="#fff" stroke-width="1.6"/><rect x="16" y="16" width="12" height="11" rx="2" fill="#38bdf8" opacity="0.7"/>`,
+  chug: `<rect x="13" y="8" width="18" height="22" rx="4" fill="#eab308" stroke="#fff" stroke-width="1.8"/><line x1="13" y1="14" x2="31" y2="14" stroke="#fff" stroke-width="1.6"/><line x1="13" y1="24" x2="31" y2="24" stroke="#fff" stroke-width="1.6"/><circle cx="22" cy="19" r="3" fill="#38bdf8"/>`
+};
+function slotIconSvg(meta) {
+  const key = meta.kind === "pickaxe" ? "pickaxe" : (meta.id || "");
+  const body = SLOT_ICONS[key] || `<circle cx="22" cy="19" r="6" fill="#fff"/>`;
+  return `<svg class="hsIcon" viewBox="0 0 44 34" aria-hidden="true">${body}</svg>`;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Map Overlay Helpers (shared between Minimap & Full Map)
 function drawStormOverlay(ctx, S, storm, w2m, scalePxPerWorld, fullMap) {
@@ -897,18 +924,18 @@ function drawStormOverlay(ctx, S, storm, w2m, scalePxPerWorld, fullMap) {
   const [sx, sz] = w2m(storm.cx, storm.cz);
   const sr = Math.max(0, storm.r * scalePxPerWorld);
 
-  // Translucent green-teal Brine Storm mask outside the storm circle (even-odd fill rule!)
+  // Iconic Fortnite electric purple Storm mask outside the storm circle (even-odd fill rule!)
   ctx.save();
-  ctx.fillStyle = "rgba(16, 150, 120, 0.42)";
+  ctx.fillStyle = "rgba(139, 46, 224, 0.44)";
   ctx.beginPath();
   ctx.rect(0, 0, S, S);
   if (sr > 0.5) ctx.arc(sx, sz, sr, 0, Math.PI * 2, true);
   ctx.fill("evenodd");
 
-  // Bright teal Storm border
+  // Bright electric violet-magenta Storm border
   if (sr > 0.5) {
-    ctx.strokeStyle = "#5eead4";
-    ctx.lineWidth = fullMap ? 2.6 : 1.8;
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = fullMap ? 2.8 : 2.0;
     ctx.beginPath();
     ctx.arc(sx, sz, sr, 0, Math.PI * 2);
     ctx.stroke();
