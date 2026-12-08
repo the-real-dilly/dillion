@@ -1,6 +1,8 @@
-# DILLY NITE — handoff for Claude (WORK IN PROGRESS, NOT YET PLAYABLE)
+# DILLY NITE — developer notes
 
-User request: "Build a Fortnite clone called Dilly Nite, as close as possible to the original Fortnite with the battle bus and everything." Target: OG Chapter 1 Battle Royale, zero-build Three.js ES modules (no bundler), same conventions as `last-zone/` (importmap, `?q=low`, `window.DN` test API, Playwright E2E with `HOLD_RAF` + SwiftShader).
+An original build-and-fight battle royale for the Dilly Gaming site: zero-build Three.js ES modules (no bundler), same conventions as `last-zone/` (importmap, `?q=low`, `window.DN` test API, Playwright E2E with SwiftShader).
+
+Originality rule: this is our own game, not a recreation of any existing one. Use only our names (Brine Blimp, Golden Jar, Last Dill Standing, the POI / heal / cosmetic names in `data.js`), our own layouts and our own look. Some internal ids (`tilted`, `llama`, `chug`, `jumpFromBus`…) are legacy code identifiers only and never shown to players.
 
 ## Status (as of this commit)
 | File | State |
@@ -21,14 +23,14 @@ First step: `ls dilly-nite/`, `for f in dilly-nite/*.js; do node --check $f; don
 - `render.js`: `R`, `createRenderer(canvas,quality)`, `buildIslandScene(W)`, `updateStormMesh`, `updateEnvironment`, `syncWorldProps`, `syncBuildMeshes` (rebuild on `b.version` change), `spawnFX`, `updateFX`, `renderFrame`, `disposeWorldScene`.
 - `main.js`: game loop, input (kb/mouse/gamepad/touch), lobby scene, career in localStorage `dillion:dillynite`, exposes `window.DN_G`, `DN_R`, `DN` (`state, play, title, jumpBus, thankDriver, teleport, look, input, give, giveMats, buildMode, placeBuild, editWall, harvest, openNearestChest, emote, spawnSupplyDrop, step, advance, god, forceVictory, spawnBotsNear`).
 
-## Gameplay requirements (OG Fortnite fidelity)
-1. **Battle Bus**: flies a seeded diagonal over the island at y≈235, 46 m/s; players start in it, `Space` jumps, `B` thanks the bus driver (killfeed), auto-eject at end. Hot-air-balloon bus mesh.
+## Gameplay
+1. **Brine Blimp**: flies a seeded line over the island at y≈235, 46 m/s; players start aboard, `Space` jumps, `B` salutes the pilot (killfeed), auto-eject at the end.
 2. **Skydive/Glider**: W dives; glider auto-deploys <55 m AGL; Space toggles above that; landing -> ground.
-3. **9 POIs**: Tilted Towers, Pleasant Park, Loot Lake, Dusty Depot, Retail Row, Salty Springs, Fatal Fields, Tomato Town, Greasy Grove (positions in `data.js`).
-4. **Looting**: floor loot, 85+ golden chests, 3 llamas, supply drops (legendary + chug/big pot), rarity colors/beams, ammo types, 8 weapons incl. RPG, heals (mini, big pot, bandage, medkit, slurp, chug).
-5. **Harvest + build**: pickaxe with weak-point crits; wood/brick/metal; wall/floor/ramp/cone on 4 m grid, turbo build, mat cycle, ramp rotate, wall edit (doorway), walkable ramps, structure HP, RPG/shotgun build damage.
-6. **Storm**: 6 phases from `STORM_PHASES`, purple wall, minimap/map circles.
-7. **Extras**: launch pads, emotes, Locker (skins/pickaxes/gliders/emotes; Victory Umbrella unlocks on win), Victory Royale summary, mobile touch controls (390x844, 0px overflow).
+3. **9 POIs** from `data.js` (Highbrine Plaza, Maple Hollow, Glassmere Lake, Rustbelt Yard, Market Mile, Cedar Bend, Harvest Flats, Pepper Ridge, Fryer Junction).
+4. **Looting**: floor loot, golden chests, 3 Golden Jars, supply drops, rarity colours/beams, ammo types, 8 weapons incl. rocket launcher, heals (Shield Sip, Shield Flask, Bandages, Med Kit, Brine Juice, Big Dill Keg).
+5. **Harvest + build**: pickaxe with weak-point crits; wood/brick/metal; wall/floor/ramp/cone on a 4 m grid, turbo build, wall edit (doorway), walkable ramps, structure HP.
+6. **Brine Storm**: 6 phases from `STORM_PHASES`, green-teal wall, minimap/map circles.
+7. **Extras**: launch pads, emotes, Locker (skins/pickaxes/gliders/emotes; Champion Parasol unlocks on a win), "Last Dill Standing" summary, mobile touch controls.
 
 ## Remaining work, in order
 1. Cross-check existing files' exports vs contracts; fix mismatches.
