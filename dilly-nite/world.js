@@ -4,7 +4,7 @@
 import { GRID, GRID_H, HALF, SEA, POIS, MATS, WEAPONS, HEALS, RARITIES, AMMO_CAPS } from "./data.js";
 import { clamp, lerp, mulberry32, rayBox, raySphere, dist2D } from "./util.js";
 import {
-  featureAdd, padsApply, riverCarve, riverRd, buildRiverField, occInit, occRect, occCircle, occTest, OCC, roadKindAt, genRoads, genBridges, rasterRoads, genMapDetail
+  featureAdd, padsApply, bayouCarve, coveMask, riverCarve, riverRd, buildRiverField, occInit, occRect, occCircle, occTest, OCC, roadKindAt, genRoads, genBridges, rasterRoads, genMapDetail
 } from "./mapgen.js";
 
 const CELL = 16;
@@ -131,14 +131,16 @@ export function terrainH(W, x, z) {
   for (let i = 0; i < POIS.length; i++) {
     const poi = POIS[i];
     if (poi.id === "lootlake") continue;
-    const d = dist2D(x, z, poi.x, poi.z);
-    const rOut = poi.r * 1.18;
-    if (d < rOut) {
-      const rIn = poi.r * 0.62;
+    const rOut = poi.r * 1.18, pdx = x - poi.x, pdz = z - poi.z;
+    if (pdx * pdx + pdz * pdz < rOut * rOut) {
+      const d = Math.sqrt(pdx * pdx + pdz * pdz);
+      const rIn = poi.r * (poi.core || 0.62);
       const t = smoothstep(rIn, rOut, d);
       h = lerp(poi.baseH, h, t);
     }
   }
+  // Gherkin Bayou pools (before the pads, so every stilt-house islet stays dry)
+  h = bayouCarve(x, z, h);
   // Landmark pads + the stepped quarry pit
   h = padsApply(W, x, z, h);
 
@@ -169,7 +171,7 @@ export function terrainH(W, x, z) {
   const coastWob = sampleNoise(tbl, x - 37, z + 91, 140) * 22;
   const rEff = r + coastWob;
   if (rEff > 520) {
-    const cl = smoothstep(0.05, 0.4, sampleNoise(tbl, (x / r) * 150 + 211, (z / r) * 150 - 77, 95));
+    const cl = smoothstep(0.05, 0.4, sampleNoise(tbl, (x / r) * 150 + 211, (z / r) * 150 - 77, 95)) * (1 - coveMask(x, z));
     // beach profile: drop to a sandy shelf, then ease into the water
     let hb = lerp(h, 2.6, smoothstep(555, 590, rEff));
     hb = lerp(hb, SEA - 0.15, smoothstep(590, 628, rEff));

@@ -118,7 +118,16 @@ export const POIS = [
   { id: "salty",    name: "Cedar Bend",      x: -40,  z: 330,  r: 75,  baseH: 19, theme: "suburb" },
   { id: "fatal",    name: "Harvest Flats",   x: -360, z: 390,  r: 95,  baseH: 15, theme: "farm" },
   { id: "tomato",   name: "Pepper Ridge",    x: 40,   z: -120, r: 70,  baseH: 16, theme: "tomato" },
-  { id: "greasy",   name: "Fryer Junction",  x: 380,  z: -320, r: 85,  baseH: 17, theme: "greasy" }
+  { id: "greasy",   name: "Fryer Junction",  x: 380,  z: -320, r: 85,  baseH: 17, theme: "greasy" },
+  // second wave: eight medium places (layouts live in places.js, terrain tweaks in mapgen.js)
+  { id: "gullet",   name: "Gullet Cove",       x: -395, z: -367, r: 56, baseH: 15,   theme: "harbor", core: 0.86 },
+  { id: "cannery",  name: "Crock Cannery",     x: 60,   z: 60,   r: 62, baseH: 24,   theme: "cannery", core: 0.86 },
+  { id: "chalets",  name: "Saltback Chalets",  x: -150, z: 150,  r: 52, baseH: 37, theme: "alpine", core: 0.86 },
+  { id: "bayou",    name: "Gherkin Bayou",     x: -125, z: 535,  r: 64, baseH: 1.4,  theme: "bayou", core: 0.86 },
+  { id: "mesa",     name: "Parch Mesa",        x: 385,  z: -75,  r: 60, baseH: 36.3, theme: "mesa", core: 0.86 },
+  { id: "fair",     name: "Wobbly Wheel Fair", x: 205,  z: -90,  r: 62, baseH: 23.9, theme: "fair", core: 0.86 },
+  { id: "observ",   name: "Skyjar Observatory", x: 140, z: -490, r: 48, baseH: 47,   theme: "observatory", core: 0.86 },
+  { id: "resort",   name: "Spray Point Resort", x: 530, z: 190,  r: 66, baseH: 3.6,  theme: "resort", core: 0.86 }
 ];
 
 export const STORM_PHASES = [

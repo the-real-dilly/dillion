@@ -251,7 +251,220 @@ function billboardFrame(P, o) {
   P.box(w + 1, 0.12, 1.6, "#64748b", 0, hgt - 0.6, 0.3); for (const x of [-w * 0.3, 0, w * 0.3]) P.box(0.3, 0.3, 0.3, "#fde68a", x, hgt + hh + 0.8, 0.5);
   P.pop();
 }
-const DECO = { pylon, radio, turbine: turbineTower, tent, firepit, canopy, pump, pricesign, silo, flag, portal, pier, boat, gazebo, fountain, conveyor, billboard: billboardFrame };
+// ---------------------------------------------------------------------------------------------
+// second-wave place decoration (places.js): fair rides, factory plant, mesa tower, observatory domes, alpine roofs,
+// bayou cypress + boardwalks, resort palms / slide, harbour docks. All merge into the single deco mesh.
+const flipGeo = (g) => { // reverse the winding (and normals) so a concave dish is visible from inside
+  const p = g.attributes.position.array, n = g.attributes.normal.array;
+  for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const a = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = a; const b = n[i + 3 + k]; n[i + 3 + k] = -n[i + 6 + k]; n[i + 6 + k] = -b; }
+  for (let i = 0; i < n.length; i++) n[i] = -n[i];
+  return g;
+};
+// triangles oriented away from an interior point (no need to think about winding when building prisms / cones)
+function orientedTris(tris, inner) {
+  const pos = [];
+  for (const t of tris) {
+    let [a, b, c] = t; const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, cx = (a[0] + b[0] + c[0]) / 3 - inner[0], cy = (a[1] + b[1] + c[1]) / 3 - inner[1], cz = (a[2] + b[2] + c[2]) / 3 - inner[2];
+    if (nx * cx + ny * cy + nz * cz < 0) { const q = b; b = c; c = q; }
+    pos.push(...a, ...b, ...c);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+function prism(P, w, d, h, color, x, y, z) { // gable roof, ridge along the longer side
+  const hx = w / 2, hz = d / 2, long = w >= d;
+  const A = [-hx, 0, -hz], B = [hx, 0, -hz], C = [hx, 0, hz], D = [-hx, 0, hz], R1 = long ? [-hx, h, 0] : [0, h, -hz], R2 = long ? [hx, h, 0] : [0, h, hz];
+  const tris = long ? [[A, B, R2], [A, R2, R1], [C, D, R1], [C, R1, R2], [A, R1, D], [B, C, R2]] : [[A, D, R2], [A, R2, R1], [B, C, R2], [B, R2, R1], [A, B, R1], [D, C, R2]];
+  P.add(orientedTris(tris, [0, h * 0.3, 0]), color, T(x, y, z));
+}
+function gableRoof(P, o) {
+  P.push(T(o.x, o.y, o.z)); prism(P, o.w, o.d, o.hgt, o.color || "#7f1d1d", 0, 0, 0);
+  if (o.snow) prism(P, o.w + 0.2, o.d + 0.2, o.hgt + 0.1, "#f3f7fb", 0, 0.28, 0);
+  P.pop();
+}
+function coneStripes(P, r, h, n, c1, c2, x, y, z) {
+  const tris = [], apex = [0, h, 0];
+  for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU; P.add(orientedTris([[[Math.cos(a0) * r, 0, Math.sin(a0) * r], [Math.cos(a1) * r, 0, Math.sin(a1) * r], apex]], [0, h * 0.2, 0]), i % 2 ? c1 : c2, T(x, y, z)); }
+  void tris;
+}
+const TAU = Math.PI * 2;
+function ferris(P, o) {
+  const r = o.r || 13, hy = r + 2.2, N = 20, col = ["#ef4444", "#facc15", "#38bdf8", "#4ade80", "#f472b6", "#fb923c"];
+  P.push(T(o.x, o.y, o.z, o.yaw || 0));
+  for (const sz of [-1.5, 1.5]) {
+    for (let i = 0; i < N; i++) { const a0 = i / N * TAU, a1 = (i + 1) / N * TAU; P.strut(Math.cos(a0) * r, hy + Math.sin(a0) * r, sz, Math.cos(a1) * r, hy + Math.sin(a1) * r, sz, 0.28, i % 2 ? "#f8fafc" : "#dc2626"); }
+    for (let i = 0; i < N; i += 2) { const a = i / N * TAU; P.strut(0, hy, sz, Math.cos(a) * r, hy + Math.sin(a) * r, sz, 0.14, "#cbd5e1"); }
+    P.strut(-r * 0.62, 0, sz * 1.9, 0, hy, sz, 0.42, "#64748b"); P.strut(r * 0.62, 0, sz * 1.9, 0, hy, sz, 0.42, "#64748b");
+  }
+  P.add(new THREE.CylinderGeometry(0.9, 0.9, 4.2, 10).rotateX(Math.PI / 2), "#334155", T(0, hy, 0));
+  for (let i = 0; i < N; i += 2) { const a = i / N * TAU, gx = Math.cos(a) * r, gy = hy + Math.sin(a) * r; P.strut(gx, gy, -1.5, gx, gy, 1.5, 0.12, "#94a3b8"); P.box(1.7, 1.25, 1.9, col[(i / 2) % col.length], gx, gy - 0.95, 0); P.box(1.9, 0.14, 2.1, "#334155", gx, gy - 0.28, 0); }
+  P.box(5, 0.5, 6, "#475569", 0, 0.25, 0); P.pop();
+}
+function carousel(P, o) {
+  const r = o.r || 6.6; P.push(T(o.x, o.y, o.z));
+  P.cyl(r, r + 0.1, 0.5, 14, "#d6d3d1", 0, 0.25, 0); P.cyl(0.55, 0.55, 5.2, 8, "#f8fafc", 0, 3.0, 0);
+  P.cyl(r + 0.5, r + 0.5, 0.4, 14, "#be123c", 0, 5.2, 0); coneStripes(P, r + 0.9, 2.3, 14, "#fef3c7", "#dc2626", 0, 5.4, 0);
+  P.cyl(0.14, 0.14, 1.4, 5, "#facc15", 0, 8.4, 0);
+  const hc = ["#f8fafc", "#fbbf24", "#f472b6", "#38bdf8"];
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = Math.cos(a) * r * 0.68, z = Math.sin(a) * r * 0.68; P.cyl(0.08, 0.08, 4.3, 4, "#facc15", x, 2.9, z); P.box(0.55, 0.7, 1.4, hc[i % 4], x, 1.5 + (i % 2) * 0.5, z, -a); P.box(0.35, 0.5, 0.35, hc[i % 4], x + Math.cos(a + 1.57) * 0.0, 2.2 + (i % 2) * 0.5, z, -a); }
+  P.pop();
+}
+function bigtop(P, o) {
+  P.push(T(o.x, o.y, o.z)); const r = o.r || 11.5, h = o.hgt || 7.5;
+  P.cyl(r, r, 1.3, 16, "#be123c", 0, 0.65, 0); coneStripes(P, r, h, 16, "#f8fafc", "#dc2626", 0, 1.2, 0);
+  P.cyl(0.12, 0.12, 2.6, 5, "#cbd5e1", 0, 1.2 + h + 1.3, 0); P.box(1.6, 0.9, 0.06, "#facc15", 0.8, 1.2 + h + 2.2, 0); P.pop();
+}
+function dome(P, o) {
+  const r = o.r; P.push(T(o.x, o.y, o.z));
+  P.cyl(r + 0.35, r + 0.35, 0.9, 16, "#475569", 0, 0.35, 0);
+  P.add(new THREE.SphereGeometry(r, 14, 6, 0, TAU, 0, Math.PI / 2), o.color || "#f8fafc", T(0, 0.8, 0));
+  P.box(r * 0.34, r * 0.95, 0.5, "#0f172a", 0, 0.8 + r * 0.62, r * 0.9 - 0.15);
+  P.box(r * 0.42, 0.25, 0.7, "#94a3b8", 0, 0.8 + r * 0.08, r * 1.0 - 0.2); P.pop();
+}
+function dish(P, o) {
+  const r = o.r || 8; P.push(T(o.x, o.y, o.z, o.yaw || 0));
+  P.cyl(0.9, 1.3, 3.5, 8, "#64748b", 0, 1.75, 0); P.box(2.6, 0.7, 2.6, "#475569", 0, 3.8, 0);
+  const cap = new THREE.SphereGeometry(r * 1.25, 22, 6, 0, TAU, 0, 0.86).toNonIndexed(); cap.computeVertexNormals();
+  const g = new THREE.Matrix4().compose(new THREE.Vector3(0, 4.6 + r * 1.25, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI - 0.7, 0, 0)), new THREE.Vector3(1, 1, 1));
+  P.add(cap, "#f1f5f9", g); P.add(flipGeo(cap.clone()), "#cbd5e1", g);
+  P.strut(0, 5.4, 0, 0, 5.4 + r * 0.8, r * 0.38, 0.22, "#94a3b8"); P.box(0.7, 0.7, 0.7, "#ef4444", 0, 5.4 + r * 0.82, r * 0.4); P.pop();
+}
+function stack(P, o) {
+  const h = o.hgt || 34, r = o.r || 1.7; P.push(T(o.x, o.y, o.z)); const n = 6;
+  for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n; P.add(new THREE.CylinderGeometry(lerp(r * 1.5, r, t1), lerp(r * 1.5, r, t0), h / n + 0.02, 12), i % 2 ? "#f8fafc" : "#dc2626", T(0, (t0 + t1) * h / 2, 0)); }
+  P.cyl(r * 1.1, r * 1.1, 0.5, 12, "#1f2937", 0, h + 0.1, 0); P.cyl(r * 2.2, r * 2.2, 1.2, 12, "#78716c", 0, 0.6, 0);
+  for (let i = 0; i < 3; i++) P.add(new THREE.SphereGeometry(1.2 + i * 0.5, 7, 5), "#e5e7eb", T(0.8 * i, h + 2 + i * 2.2, 0.5 * i)); P.pop();
+}
+function vat(P, o) {
+  const r = o.r, h = o.hgt; P.push(T(o.x, o.y, o.z));
+  P.cyl(r, r, h, 10, "#a8b4bd", 0, h / 2, 0); for (const f of [0.45]) P.cyl(r + 0.1, r + 0.1, 0.2, 10, "#64748b", 0, h * f, 0);
+  P.cyl(r + 0.2, r + 0.2, 0.4, 10, "#475569", 0, h, 0); P.cyl(r - 0.3, r - 0.3, 0.18, 10, o.color || "#4ade80", 0, h + 0.1, 0);
+  P.box(0.5, h, 0.12, "#334155", r + 0.1, h / 2, 0); P.cyl(0.25, 0.25, 2.2, 6, "#e2e8f0", -r * 0.5, h + 1.2, r * 0.3); P.pop();
+}
+function giantjar(P, o) {
+  const h = o.hgt || 11, r = h * 0.3; P.push(T(o.x, o.y, o.z, o.yaw || 0));
+  P.add(new THREE.CylinderGeometry(r, r * 1.04, h * 0.7, 16), "#b6e3cf", T(0, h * 0.35, 0)); P.cyl(r * 0.68, r, h * 0.12, 16, "#b6e3cf", 0, h * 0.76, 0);
+  P.cyl(r * 0.7, r * 0.7, h * 0.07, 16, "#15803d", 0, h * 0.84, 0);
+  P.add(new THREE.CylinderGeometry(r * 1.06, r * 1.06, h * 0.26, 16), "#fb923c", T(0, h * 0.33, 0)); P.add(new THREE.CylinderGeometry(r * 1.08, r * 1.08, h * 0.04, 16), "#fef3c7", T(0, h * 0.2, 0)); P.add(new THREE.CylinderGeometry(r * 1.08, r * 1.08, h * 0.04, 16), "#fef3c7", T(0, h * 0.46, 0));
+  const pk = new THREE.CapsuleGeometry(r * 0.42, h * 0.38, 4, 10);
+  P.add(pk, "#4f9a2a", new THREE.Matrix4().compose(new THREE.Vector3(r * 0.1, h * 0.92, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.28)), new THREE.Vector3(1, 1, 1)));
+  for (let i = 0; i < 7; i++) P.add(new THREE.SphereGeometry(0.22, 5, 4), "#2f6b17", T(r * 0.1 + Math.sin(i * 2.1) * r * 0.36, h * 0.82 + i * 0.5, Math.cos(i * 2.1) * r * 0.36)); P.pop();
+}
+function skilift(P, o) {
+  const pts = o.pts; let prev = o.base ? [o.base[0], o.base[2], o.base[1]] : null; const hgt = 9;
+  pts.forEach(([x, z, y], i) => {
+    P.push(T(x, y, z)); P.box(0.5, hgt, 0.5, "#64748b", 0, hgt / 2, 0); P.box(3.4, 0.3, 0.3, "#475569", 0, hgt - 0.3, 0); P.box(0.7, 0.7, 0.7, "#334155", 0, hgt - 0.1, 0); P.pop();
+    const cur = [x, y + hgt - 0.3, z];
+    if (prev) for (const s of [-1.5, 1.5]) { P.strut(prev[0] + s, prev[1], prev[2], cur[0] + s, cur[1], cur[2], 0.07, "#1f2937"); }
+    if (prev && i > 0) { const m = [(prev[0] + cur[0]) / 2, (prev[1] + cur[1]) / 2 - 1.8, (prev[2] + cur[2]) / 2]; P.strut(m[0] - 1.5, m[1] + 1.7, m[2], m[0] - 1.5, m[1] + 0.2, m[2], 0.06, "#1f2937"); P.box(1.0, 0.6, 1.2, i % 2 ? "#ef4444" : "#facc15", m[0] - 1.5, m[1], m[2]); }
+    prev = cur;
+  });
+}
+function cypress(P, o) {
+  const s = o.s || 1; P.push(T(o.x, o.y, o.z, o.yaw || 0, s));
+  P.add(new THREE.CylinderGeometry(0.34, 0.95, 6.4, 6), "#6b5238", T(0, 3.1, 0)); for (let i = 0; i < 2; i++) { const a = i * 3.1; P.add(new THREE.ConeGeometry(0.28, 1.0, 4), "#6b5238", T(Math.cos(a) * 1.3, 0.4, Math.sin(a) * 1.3)); }
+  P.add(new THREE.SphereGeometry(2.9, 6, 4).scale(1, 0.5, 1), "#456b3a", T(0, 6.5, 0)); P.add(new THREE.SphereGeometry(1.9, 5, 4).scale(1, 0.55, 1), "#56793f", T(0.6, 7.6, -0.4));
+  for (let i = 0; i < 4; i++) { const a = i * 1.6 + 0.3; P.box(0.09, 1.7 + (i % 2) * 0.6, 0.09, "#a3b072", Math.cos(a) * 2.5, 5.3, Math.sin(a) * 2.5); } P.pop();
+}
+function cactus(P, o) {
+  const s = o.s || 1; P.push(T(o.x, o.y, o.z, o.yaw || 0, s)); const G1 = "#4f8f45";
+  P.add(new THREE.CylinderGeometry(0.32, 0.38, 3.4, 5), G1, T(0, 1.7, 0));
+  P.box(1.0, 0.45, 0.45, G1, 0.55, 1.6, 0); P.box(0.4, 1.3, 0.4, G1, 1.0, 2.2, 0); P.box(0.9, 0.4, 0.4, G1, -0.45, 2.0, 0); P.box(0.36, 1.0, 0.36, G1, -0.9, 2.5, 0); P.pop();
+}
+function wtower(P, o) {
+  const h = o.hgt || 17, r = o.r || 5; P.push(T(o.x, o.y, o.z));
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.strut(sx * 3.6, 0, sz * 3.6, sx * 2.9, h, sz * 2.9, 0.34, "#6b4a2a");
+  for (const lv of [0.3, 0.6, 0.9]) { const k = 3.6 - 0.7 * lv, y = h * lv; P.strut(-k, y, -k, k, y, -k, 0.16, "#8a5a2e"); P.strut(-k, y, k, k, y, k, 0.16, "#8a5a2e"); P.strut(-k, y, -k, -k, y, k, 0.16, "#8a5a2e"); P.strut(k, y, -k, k, y, k, 0.16, "#8a5a2e"); }
+  P.strut(-3.6, 0, -3.6, 2.6, h * 0.6, -2.6, 0.12, "#8a5a2e"); P.strut(3.6, 0, 3.6, -2.6, h * 0.6, 2.6, 0.12, "#8a5a2e");
+  P.cyl(r, r, 4.8, 14, "#b45f3a", 0, h + 2.4, 0); for (const f of [0.2, 0.5, 0.8]) P.cyl(r + 0.1, r + 0.1, 0.18, 14, "#3f2a1a", 0, h + 4.8 * f, 0);
+  P.add(new THREE.ConeGeometry(r + 0.5, 2.2, 14), "#7c2d12", T(0, h + 5.9, 0)); P.box(0.3, h + 4.8, 0.3, "#6b4a2a", r + 0.2, (h + 4.8) / 2, 0); P.pop();
+}
+function windmill(P, o) {
+  const h = o.hgt || 13; P.push(T(o.x, o.y, o.z));
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.strut(sx * 1.8, 0, sz * 1.8, sx * 0.5, h, sz * 0.5, 0.2, "#a8a29e");
+  for (const lv of [0.25, 0.5, 0.75]) { const k = 1.8 - 1.3 * lv, y = h * lv; P.strut(-k, y, -k, k, y, k, 0.1, "#94a3b8"); P.strut(k, y, -k, -k, y, k, 0.1, "#94a3b8"); }
+  P.box(1.2, 1.1, 2.4, "#78716c", 0, h + 0.3, 0); P.cyl(0.35, 0.35, 0.6, 6, "#64748b", 0, h + 0.3, 1.5);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; P.strut(Math.cos(a) * 0.3, h + 0.3 + Math.sin(a) * 0.3, 1.8, Math.cos(a) * 3.1, h + 0.3 + Math.sin(a) * 3.1, 1.8, 0.28, i % 2 ? "#e2e8f0" : "#b45f3a"); }
+  P.strut(0, h + 0.3, -1.2, 0, h + 0.8, -4.2, 0.1, "#6b7280"); P.box(0.1, 1.5, 2.2, "#dc2626", 0, h + 0.9, -3.4); P.pop();
+}
+function dock(P, o) { // straight pier along one axis, any length; local z runs along the deck
+  const dx = o.x1 - o.x0, dz = o.z1 - o.z0, L = Math.hypot(dx, dz), w = o.w || 3, y = o.y, cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2;
+  P.push(T(cx, 0, cz, Math.abs(dx) > Math.abs(dz) ? Math.PI / 2 : 0));
+  P.box(w, 0.3, L, "#a07a4a", 0, y - 0.15, 0); P.box(w * 0.5, 0.05, L, "#8a6636", 0, y + 0.01, 0);
+  for (let z = -L / 2 + 1; z <= L / 2; z += 5) for (const s of [-1, 1]) { P.box(0.34, y + 3.2, 0.34, DWOOD, s * (w / 2 - 0.2), (y - 3.2) / 2, z); if (z < L / 2 - 4) P.box(0.3, 1.1, 0.3, WOOD, s * (w / 2 - 0.05), y + 0.55, z); }
+  for (const s of [-1, 1]) P.box(0.1, 0.1, L, "#c9a374", s * (w / 2 - 0.05), y + 1.05, 0);
+  P.pop();
+}
+function boardwalk(P, o) {
+  const dx = o.x1 - o.x0, dz = o.z1 - o.z0, L = Math.hypot(dx, dz), w = o.w || 2.6, y = o.y, cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2;
+  P.push(T(cx, 0, cz, Math.abs(dx) > Math.abs(dz) ? Math.PI / 2 : 0));
+  P.box(w, 0.22, L, "#a98558", 0, y - 0.11, 0); P.box(w * 0.5, 0.05, L, "#98744a", 0, y + 0.01, 0);
+  for (let z = -L / 2 + 0.8; z <= L / 2; z += 8) for (const s of [-1, 1]) P.box(0.26, y + 2.4, 0.26, DWOOD, s * (w / 2 - 0.15), (y - 2.4) / 2, z);
+  if (o.rail) { for (const s of [-1, 1]) { P.box(0.07, 0.08, L, "#c9a374", s * (w / 2 - 0.05), y + 0.9, 0); for (let z = -L / 2 + 0.8; z <= L / 2; z += 6) P.box(0.18, 0.9, 0.18, WOOD, s * (w / 2 - 0.05), y + 0.45, z); } }
+  P.pop();
+}
+function crane(P, o) {
+  P.push(T(o.x, o.y, o.z, o.yaw || 0)); const h = o.hgt || 9;
+  P.box(2.6, 0.6, 2.6, "#475569", 0, 0.3, 0); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.strut(sx * 1.1, 0.5, sz * 1.1, sx * 0.5, h, sz * 0.5, 0.2, "#f59e0b");
+  P.box(1.6, 1.4, 1.6, "#f59e0b", 0, h + 0.7, 0); P.strut(0, h + 1.2, 0, 0, h + 0.4, 7.5, 0.4, "#f59e0b"); P.strut(0, h + 1.0, 0, 0, h + 2.6, -2.6, 0.3, "#475569");
+  P.strut(0, h + 0.5, 7.2, 0, 1.6, 7.2, 0.05, "#111827"); P.box(0.9, 0.5, 0.9, "#ef4444", 0, 1.4, 7.2); P.pop();
+}
+function beacon(P, o) {
+  const r = o.r || 3; P.push(T(o.x, o.y, o.z));
+  P.cyl(r + 0.7, r + 0.7, 0.35, 12, "#1f2937", 0, 0.17, 0); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; P.box(0.12, 0.8, 0.12, "#1f2937", Math.cos(a) * (r + 0.55), 0.7, Math.sin(a) * (r + 0.55)); }
+  P.cyl(r * 0.62, r * 0.62, 2.3, 10, "#fff4b8", 0, 1.5, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.7; P.box(0.14, 2.3, 0.14, "#1f2937", Math.cos(a) * r * 0.62, 1.5, Math.sin(a) * r * 0.62); }
+  P.add(new THREE.ConeGeometry(r * 0.85, 1.8, 10), "#b91c1c", T(0, 3.55, 0)); P.cyl(0.07, 0.07, 1.2, 4, "#cbd5e1", 0, 4.9, 0); P.pop();
+}
+function palm(P, o) {
+  const s = o.s || 1; P.push(T(o.x, o.y, o.z, o.yaw || 0, s)); const lean = 0.35;
+  for (let i = 0; i < 3; i++) P.strut(lean * i * 0.5, i * 2.0, 0, lean * (i + 1) * 0.5, (i + 1) * 2.0, 0, 0.5 - i * 0.09, "#8a6a47");
+  const tx = lean * 1.5, ty = 6.0;
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; P.strut(tx, ty, 0, tx + Math.cos(a) * 4.0, ty - 1.6, Math.sin(a) * 4.0, 0.34, i % 2 ? "#3f9a4a" : "#2f8a3e"); }
+  P.box(0.6, 0.6, 0.6, "#6b4a2a", tx, ty - 0.4, 0); P.pop();
+}
+function umbrella(P, o) { P.push(T(o.x, o.y, o.z)); P.cyl(0.05, 0.05, 2.6, 4, "#e2e8f0", 0, 1.3, 0); P.add(new THREE.ConeGeometry(1.7, 0.7, 8), o.color || "#ef4444", T(0, 2.75, 0)); P.pop(); }
+function slide(P, o) {
+  const h = o.hgt || 14; P.push(T(o.x, o.y, o.z)); const cols = ["#38bdf8", "#f472b6", "#facc15"];
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.strut(sx * 2.8, 0, sz * 2.8, sx * 2.4, h, sz * 2.4, 0.34, "#e2e8f0");
+  for (const lv of [0.35, 0.7]) P.box(5.8 - lv, 0.2, 5.8 - lv, "#cbd5e1", 0, h * lv, 0);
+  P.box(6.2, 0.35, 6.2, "#f1f5f9", 0, h, 0); P.add(new THREE.ConeGeometry(4.0, 1.6, 4).rotateY(Math.PI / 4), "#0ea5e9", T(0, h + 1.2, 0));
+  const n = 28; let px = 4.6, py = h - 0.6, pz = 0;
+  for (let i = 1; i <= n; i++) { const t = i / n, a = t * TAU * 2.2, r = 5.6 + t * 1.2, x = Math.cos(a) * r, z = Math.sin(a) * r, y = h - 0.6 - t * (h - 1.2); P.strut(px, py, pz, x, y, z, 1.25, cols[i % 3]); px = x; py = y; pz = z; }
+  P.pop();
+}
+function arch(P, o) {
+  const w = o.w || 14, h = o.hgt || 7.5; P.push(T(o.x, o.y, o.z, o.yaw || 0));
+  for (const s of [-1, 1]) { P.box(1.0, h, 1.0, "#fde68a", s * w / 2, h / 2, 0); P.box(1.5, 0.6, 1.5, "#dc2626", s * w / 2, 0.3, 0); P.add(new THREE.SphereGeometry(0.7, 8, 6), "#dc2626", T(s * w / 2, h + 0.5, 0)); }
+  P.box(w + 1.4, 1.8, 0.7, "#dc2626", 0, h + 0.2, 0); P.box(w + 1.5, 0.3, 0.8, "#fde68a", 0, h + 1.2, 0); P.box(w - 1, 0.9, 0.8, "#facc15", 0, h + 0.1, 0.05);
+  for (let i = 0; i < 5; i++) P.add(new THREE.SphereGeometry(0.26, 5, 3), "#fff7c2", T(-w / 2 + 0.5 + i * (w - 1) / 4, h - 0.9, 0.45)); P.pop();
+}
+function coaster(P, o) {
+  const L = o.len || 44; P.push(T(o.x, o.y, o.z, o.yaw || 0)); const n = Math.round(L / 2.4), hy = (t) => 1.6 + 11 * Math.abs(Math.sin(t * Math.PI * 1.5)) * (t < 0.67 ? 1 : 0.8);
+  let prev = null;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, z = -L / 2 + t * L, y = hy(t);
+    if (prev) for (const s of [-0.7, 0.7]) P.strut(s, prev[0], prev[1], s, y, z, 0.22, "#dc2626");
+    if (i % 2 === 0) { P.box(0.3, y, 0.3, "#f8fafc", -0.9, y / 2, z); P.box(0.3, y, 0.3, "#f8fafc", 0.9, y / 2, z); P.box(1.9, 0.2, 0.25, "#475569", 0, y * 0.5, z); P.box(1.9, 0.2, 0.3, "#334155", 0, y - 0.2, z); }
+    prev = [y, z];
+  }
+  for (let k = 0; k < 3; k++) { const t = 0.18 - k * 0.04, z = -L / 2 + t * L; P.box(1.5, 0.7, 1.7, ["#facc15", "#38bdf8", "#4ade80"][k], 0, hy(t) + 0.6, z); }
+  P.pop();
+}
+function gantry(P, o) {
+  const L = o.len || 24, h = o.hgt || 6; P.push(T(o.x, o.y, o.z, o.yaw || 0));
+  P.box(1.7, 0.35, L, "#475569", 0, h, 0); P.box(0.2, 0.7, L, "#94a3b8", -0.8, h + 0.4, 0); P.box(0.2, 0.7, L, "#94a3b8", 0.8, h + 0.4, 0);
+  for (let z = -L / 2 + 1; z <= L / 2; z += 5) { P.box(0.3, h, 0.3, "#64748b", -0.8, h / 2, z); P.box(0.3, h, 0.3, "#64748b", 0.8, h / 2, z); P.box(1.9, 0.2, 0.2, "#64748b", 0, h * 0.55, z); }
+  for (let z = -L / 2 + 1.2; z < L / 2; z += 4.4) P.box(0.4, 0.4, 1.1, "#5fa83a", 0, h + 0.55, z);
+  P.pop();
+}
+function tallsign(P, o) {
+  const w = o.w || 11; P.push(T(o.x, o.y, o.z)); P.box(w * 0.8, 0.5, 0.5, "#475569", 0, 0.25, 0);
+  P.add(new THREE.CylinderGeometry(2.6, 2.6, 0.5, 18).rotateX(Math.PI / 2), o.color || "#fde047", T(0, 3.2, 0));
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; P.strut(Math.cos(a) * 3.1, 3.2 + Math.sin(a) * 3.1, 0, Math.cos(a) * 4.5, 3.2 + Math.sin(a) * 4.5, 0, 0.5, "#f97316"); }
+  P.strut(-2, 0.4, 0, -1.2, 1.0, 0, 0.3, "#475569"); P.strut(2, 0.4, 0, 1.2, 1.0, 0, 0.3, "#475569"); P.pop();
+}
+const DECO = { pylon, radio, turbine: turbineTower, tent, firepit, canopy, pump, pricesign, silo, flag, portal, pier, boat, gazebo, fountain, conveyor, billboard: billboardFrame,
+  gable: gableRoof, ferris, carousel, bigtop, dome, dish, stack, vat, giantjar, skilift, cypress, cactus, wtower, windmill, dock, boardwalk, crane, beacon, palm, umbrella, slide, arch, coaster, gantry, tallsign };
 
 function bridges(P, W) {
   for (const b of W.bridges || []) {
@@ -281,7 +494,9 @@ export function buildDetail(W, group, opts) {
   const { hiShadow, stdMat } = opts;
   const out = { blades: null, bladeData: [] };
   const P = new Part();
-  for (const d of W.deco || []) { const f = DECO[d.k]; if (f) f(P, d); }
+  const kst = {};
+  for (const d of W.deco || []) { const f = DECO[d.k]; if (f) { const n0 = P.g.length; let t0 = 0; for (let i = 0; i < n0; i++) t0 += 0; f(P, d); let t = 0; for (let i = n0; i < P.g.length; i++) t += P.g[i].attributes.position.count / 3; kst[d.k] = (kst[d.k] || 0) + t; } }
+  out.decoTris = kst;
   bridges(P, W); wires(P, W);
   // sign posts
   const sgn = W.signs || [];

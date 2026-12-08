@@ -4,6 +4,7 @@
 // so this module never imports world.js (no import cycle). All randomness comes from the seeded rng passed in.
 import { POIS, SEA } from "./data.js";
 import { clamp, lerp } from "./util.js";
+import { genPlaces } from "./places.js";
 
 export const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export function segD(px, pz, ax, az, bx, bz) {
@@ -45,6 +46,23 @@ export const BIOME_ZONES = {
   farm: [{ x: -362, z: 392, r: 175 }, { x: 330, z: 385, r: 0 }]
 };
 const SUMMIT = MOUNTAINS[0];
+// second-wave terrain: a sheltered cove cut into the NW cliffs, a flat-topped mesa and a flooded bayou
+export const COVES = [{ x: -442, z: -412, r: 54 }];
+export const MESAS = [{ x: 385, z: -75, top: 9, flat: 36, edge: 66 }];
+export const BAYOU = { x: -125, z: 535, r: 74 };
+export function coveMask(x, z) {
+  let m = 0;
+  for (let i = 0; i < COVES.length; i++) { const c = COVES[i], dx = x - c.x, dz = z - c.z, d2 = dx * dx + dz * dz; if (d2 < c.r * c.r) m = Math.max(m, ss(c.r, c.r * 0.5, Math.sqrt(d2))); }
+  return m;
+}
+// shallow pools between the stilt-house islets (wadeable, below sea level); runs before the pads so each islet stays dry
+export function bayouCarve(x, z, h) {
+  const dx = x - BAYOU.x, dz = z - BAYOU.z, d2 = dx * dx + dz * dz;
+  if (d2 > BAYOU.r * BAYOU.r) return h;
+  const d = Math.sqrt(d2), n = vn2(x * 0.05 + 17, z * 0.05 - 9) * 0.65 + vn2(x * 0.13 + 3, z * 0.13 + 41) * 0.35;
+  const pool = ss(0.46, 0.56, n) * ss(BAYOU.r, BAYOU.r * 0.62, d);
+  return pool > 0 ? lerp(h, -0.95, pool) : h;
+}
 
 export function featureAdd(x, z) {
   let a = 0;
@@ -55,6 +73,10 @@ export function featureAdd(x, z) {
     const u = d / m.r; let f = 1 - u * u; f *= f;
     if (m.terrace) { const s = f * m.terrace, fl = Math.floor(s), fr = s - fl; f = lerp(f, (fl + ss(0.4, 0.85, fr)) / m.terrace, 0.72); }
     a += m.h * f * (1 + (vn2(x * 0.021 + 3.1, z * 0.021 - 7.7) - 0.5) * 0.4) + (vn2(x * 0.075 + 11, z * 0.075 + 5) - 0.5) * 2 * m.rough * Math.min(1, f * 3);
+  }
+  for (let i = 0; i < MESAS.length; i++) {
+    const m = MESAS[i], mdx = x - m.x, mdz = z - m.z, md2 = mdx * mdx + mdz * mdz;
+    if (md2 < m.edge * m.edge) { const d = Math.sqrt(md2); a += m.top * ss(m.edge, m.flat, d) * (1 + (vn2(x * 0.06 + 2, z * 0.06 - 5) - 0.5) * 0.12 * ss(m.flat, m.edge, d)); }
   }
   for (let i = 0; i < HILLS.length; i++) {
     const h = HILLS[i], dx = x - h[0], dz = z - h[1], r = h[2], d2 = dx * dx + dz * dz;
@@ -235,7 +257,10 @@ const POI = Object.fromEntries(POIS.map((p) => [p.id, p]));
 // edges between POI ids; asphalt highways. Lake roads stop on the crater rim (lake centre is water).
 const ROAD_EDGES = [
   ["tilted", "tomato"], ["tomato", "dusty"], ["tilted", "greasy"], ["tilted", "pleasant"], ["pleasant", "salty"], ["salty", "fatal"],
-  ["fatal", "lootlake"], ["lootlake", "retail"], ["retail", "dusty"], ["dusty", "greasy"], ["tomato", "lootlake"], ["tilted", "salty"]
+  ["fatal", "lootlake"], ["lootlake", "retail"], ["retail", "dusty"], ["dusty", "greasy"], ["tomato", "lootlake"], ["tilted", "salty"],
+  // second-wave places
+  ["retail", "gullet"], ["tomato", "cannery"], ["cannery", "tilted"], ["lootlake", "chalets"], ["chalets", "salty"], ["salty", "bayou"],
+  ["greasy", "mesa"], ["mesa", "tilted"], ["tomato", "fair"], ["fair", "mesa"], ["dusty", "observ"], ["greasy", "observ"], ["pleasant", "resort"], ["tilted", "resort"]
 ];
 
 export function genRoads(W, ctx) {
@@ -423,7 +448,7 @@ function findSpot(G, o) {
   }
   return best && bs < maxRange * 2.4 ? best : null;
 }
-const props = (G, kind, x, z, sc = 1, yaw, mask) => {
+export const props = (G, kind, x, z, sc = 1, yaw, mask) => {
   const D = PROPDEF[kind]; if (!D) return null;
   if (occTest(G.W, x, z, D.r * sc * 0.6, mask == null ? (OCC.BLD | OCC.ROAD | OCC.DECO | OCC.BRIDGE | OCC.PAINT) : mask)) return null;
   if (riverRd(G.W, x, z) < 1.5) return null;
@@ -758,11 +783,12 @@ function townStreets(G) {
     for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
       const x = ox + i * GS, z = oz + j * GS, k = j * NN + i;
       if (occTest(W, x, z, 0.5, OCC.BLD | OCC.DECO | OCC.PAINT | OCC.PROP)) blk[k] = 1;
-      else if (riverRd(W, x, z) < 6 || ctx.H(x, z) < 1.2) blk[k] = 1;
+      else if (riverRd(W, x, z) < 6) blk[k] = 1;
       if (occTest(W, x, z, 0.5, OCC.ROAD) && !blk[k]) goal[k] = 1;
     }
     const s = (NN >> 1) * NN + (NN >> 1); blk[s] = 0; if (goal[s]) continue;
     const gc = new Float32Array(NN * NN).fill(1e9), par = new Int32Array(NN * NN).fill(-1), done = new Uint8Array(NN * NN), heap = new Heap();
+    const hc = new Float32Array(NN * NN).fill(NaN), hAt = (i, j) => { const k = j * NN + i; let v = hc[k]; if (v !== v) v = hc[k] = ctx.H(ox + i * GS, oz + j * GS); return v; };
     gc[s] = 0; heap.push(0, s); let gotG = -1;
     while (heap.size) {
       const c = heap.pop(); if (done[c]) continue; done[c] = 1; if (goal[c]) { gotG = c; break; }
@@ -770,7 +796,8 @@ function townStreets(G) {
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue; const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= NN || j >= NN) continue;
         const n = j * NN + i; if (blk[n] || done[n]) continue;
-        const ng = gc[c] + (di && dj ? 1.414 : 1) * GS * (1 + Math.abs(ctx.H(ox + i * GS, oz + j * GS) - ctx.H(ox + ci * GS, oz + cj * GS)) * 0.8);
+        if (hAt(i, j) < 1.2) { blk[n] = 1; continue; }
+        const ng = gc[c] + (di && dj ? 1.414 : 1) * GS * (1 + Math.abs(hAt(i, j) - hAt(ci, cj)) * 0.8);
         if (ng < gc[n]) { gc[n] = ng; par[n] = c; heap.push(ng + Math.hypot(di, dj) * 0, n); }
       }
     }
@@ -778,7 +805,7 @@ function townStreets(G) {
     const path = []; for (let c = gotG; c >= 0; c = par[c]) { path.push([ox + (c % NN) * GS, oz + ((c / NN) | 0) * GS]); if (c === s) break; }
     path.reverse(); path.unshift([dAlongZ ? b.x : (fx > b.x ? b.x + b.w / 2 : b.x - b.w / 2), dAlongZ ? (fz > b.z ? b.z + b.d / 2 : b.z - b.d / 2) : b.z]);
     const sm = resample(chaikin(simplify(path, 1.5), 1), 3);
-    const asph = ["city", "retail", "suburb", "greasy"].includes(poi.theme);
+    const asph = ["city", "retail", "suburb", "greasy", "cannery", "fair", "mesa", "resort"].includes(poi.theme);
     A.addRoad(asph ? "asphalt" : "dirt", asph ? 4.2 : 3.4, sm, b.id, null, { drive: true });
     occPolyline(W, sm, asph ? 4.2 : 3.4, OCC.ROAD);
   }
@@ -859,6 +886,7 @@ export function genMapDetail(W, ctx) {
   G.pad(401, 276, 16, 14.4); occCircle(W, 401, 276, 13, OCC.DECO);
   townExtras(G);
   remoteLandmarks(G);
+  genPlaces(G, { OCC, occTest, occCircle, occRect, props });
   genRoads(W, ctx);
   // trim highways at suburb rings
   for (const r of W.roads) {

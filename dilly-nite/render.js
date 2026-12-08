@@ -385,6 +385,7 @@ export function buildIslandScene(W) {
 let DETAIL = null, detailTex = null;
 function buildMapDetail(W) {
   DETAIL = buildDetail(W, worldGroup, { hiShadow: R.q.shadow > 0, stdMat, H: (x, z) => terrainH(W, x, z) });
+  R.decoTris = DETAIL.decoTris;
   if (R.terrainGrid) DETAIL.roads = buildRoadRibbons(W, worldGroup, { Hm: terrainMeshH, mat: roadMat() });
 }
 // height of the rendered (LOD0) terrain surface: same triangle split as the chunk index buffers
@@ -648,8 +649,11 @@ function cullWorld() {
     const want = d < 160 ? 0 : d < 950 || t.meshes.length < 3 ? 1 : 2, lod = Math.min(want, t.meshes.length - 1);
     for (let i = 0; i < t.meshes.length; i++) t.meshes[i].visible = i === lod;
   }
+  // building trim (window frames, awnings, parapets ...) is sub-pixel past ~0.5 km: drop whole 160 m clusters out there
+  if (R.trimLOD) for (const m of R.trimLOD) { const b = m.geometry.boundingSphere, dx = cp.x - b.center.x, dy = cp.y - b.center.y, dz = cp.z - b.center.z; m.visible = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius < TRIM_LOD; }
   packProps(cp);
 }
+const TRIM_LOD = 470;
 
 // ---- building textures / materials -------------------------------------------------------------
 // light, high-contrast procedural patterns that the per-building vertex colour tints (bricks, clapboard siding,
@@ -721,7 +725,13 @@ const SHOP_SIGNS = {
   junction_diner: "JUNCTION DINER", tire_shop: "TIRE TOWN", roadside_motel: "MOTEL", truck_stop: "TRUCK STOP", harbor_hotel: "HARBOR HOTEL", arcade_hall: "ARCADE",
   fish_market_hall: "FISH MARKET", brine_bakery: "BRINE BAKERY", hollow_hall: "TOWN HALL", maple_cafe: "MAPLE CAFE", bait_hut: "BAIT", mile_bookshop: "BOOKS",
   mile_clinic: "CLINIC", mile_florist: "FLOWERS", mile_gym: "GYM", bend_bait: "BAIT & TACKLE", farm_stand: "FARM STAND", car_wash_bay: "CAR WASH", diner_annex: "DINER",
-  pickle_outlet: "PICKLE OUTLET", pickle_pump_shop: "PUMP SHOP", quarry_office: "QUARRY OFFICE", chili_smokehouse: "SMOKEHOUSE", tower_flats: "TOWER FLATS"
+  pickle_outlet: "PICKLE OUTLET", pickle_pump_shop: "PUMP SHOP", quarry_office: "QUARRY OFFICE", chili_smokehouse: "SMOKEHOUSE", tower_flats: "TOWER FLATS",
+  cannery_hall: "CROCK CANNERY", cannery_warehouse: "COLD STORE", cannery_office: "CANNERY OFFICE", brine_lab: "BRINE LAB", boiler_house: "BOILER HOUSE", cannery_canteen: "CANTEEN",
+  big_top: "BIG TOP", funhouse: "FUN HOUSE", spook_house: "SPOOK HOUSE", ticket_booth: "TICKETS", bumper_pavilion: "BUMPER CARS", snack_bar: "SNACKS",
+  dust_motel: "DUST MOTEL", cactus_cafe: "CACTUS CAFE", dust_stop_shop: "DUST STOP", desert_garage: "GARAGE", sheriff_office: "SHERIFF", trading_post: "TRADING POST",
+  observatory_main: "SKYJAR OBSERVATORY", visitor_center: "VISITORS", telescope_annex: "TELESCOPES", star_dorm: "STAR DORM", weather_hut: "WEATHER",
+  grand_lodge: "SALTBACK LODGE", ski_cafe: "SKI CAFE", gondola_station: "GONDOLA", bayou_cookhouse: "COOKHOUSE",
+  spray_hotel: "SPRAY HOTEL", tiki_bar: "TIKI BAR", lifeguard_tower: "LIFEGUARD", gull_inn: "GULL INN", net_loft: "NET LOFT", cove_cottage_a: "COVE COTTAGE", cove_cottage_b: "COVE COTTAGE"
 };
 function signAtlasTex(items) { // items: [{text, bg, fg}] -> canvas atlas 4 x N of 512 x 128 cells
   const cw = 512, ch = 128, cols = 4, rows = Math.max(1, Math.ceil(items.length / cols)), c = document.createElement("canvas"); c.width = cw * cols; c.height = ch * rows;
@@ -746,7 +756,7 @@ function buildBuildings(W) {
   const q = R.q;
   // geometry is split into spatial clusters so off-screen towns drop out of both the main and the shadow pass
   // (only the heavy trim layer is clustered; textured shells stay merged to keep draw calls down)
-  const CLS = new Map(), CELL = 280, GLASS = new MeshBuilder();
+  const CLS = new Map(), CELL = 160, GLASS = new MeshBuilder();
   const CAT = { brick: new MeshBuilder(), wood: new MeshBuilder(), concrete: new MeshBuilder(), metal: new MeshBuilder(), roof: new MeshBuilder(), flat: new MeshBuilder(), floor: new MeshBuilder() };
   const clusterAt = (x, z) => {
     const k = Math.floor(x / CELL) + "," + Math.floor(z / CELL);
@@ -772,7 +782,7 @@ function buildBuildings(W) {
   const WHITE = C(0xf7f4ec), STONE = C(0x8d877c), DARK = C(0x2c333c);
   const rng = mulberry32(W.seed ^ 0x51ed);
   const signItems = [], signQuads = [];
-  const themeSign = { city: ["#16324f", "#ffd23f"], suburb: ["#7c2d12", "#fff4d6"], retail: ["#b91c1c", "#ffffff"], depot: ["#1f2937", "#fbbf24"], farm: ["#14532d", "#fef3c7"], tomato: ["#991b1b", "#fde68a"], greasy: ["#1e3a8a", "#fde047"], lake: ["#0f4c5c", "#e0f7ff"] };
+  const themeSign = { city: ["#16324f", "#ffd23f"], suburb: ["#7c2d12", "#fff4d6"], retail: ["#b91c1c", "#ffffff"], depot: ["#1f2937", "#fbbf24"], farm: ["#14532d", "#fef3c7"], tomato: ["#991b1b", "#fde68a"], greasy: ["#1e3a8a", "#fde047"], lake: ["#0f4c5c", "#e0f7ff"], harbor: ["#164e63", "#fef3c7"], cannery: ["#14532d", "#fde68a"], alpine: ["#5b2c0e", "#fff1d6"], bayou: ["#3f3f12", "#f5f5c6"], mesa: ["#9a3412", "#fff0cf"], fair: ["#be185d", "#fef08a"], observatory: ["#1e1b4b", "#c7d2fe"], resort: ["#0e7490", "#fff7ed"] };
   for (const b of W.buildings) {
     const cl = clusterAt(b.x, b.z), cat = cl.cat; ({ trim, glass } = cl);
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, floorH = b.h / b.floors, roofY = b.y + b.h;
@@ -887,14 +897,14 @@ function buildBuildings(W) {
     brick: stdMat({ map: T.brick }), wood: stdMat({ map: T.wood }), concrete: stdMat({ map: T.concrete }),
     metal: stdMat({ map: T.metal }), roof: stdMat({ map: T.roof }), flat: stdMat({ map: T.flat }), floor: stdMat({ map: T.floor })
   };
-  R.buildingMeshes = [];
+  R.buildingMeshes = []; R.trimLOD = [];
   const trimMat = stdMat({}), glassMat = new THREE.MeshBasicMaterial({ map: T.glass, vertexColors: true });
   for (const k of Object.keys(CAT)) {
     if (CAT[k].empty) continue;
     const m = new THREE.Mesh(CAT[k].geo(), mats[k]); m.castShadow = q.shadow > 0; m.receiveShadow = true; m.matrixAutoUpdate = false; worldGroup.add(m); R.buildingMeshes.push(m);
   }
   for (const c of CLS.values()) {
-    if (!c.trim.empty) { const tm = new THREE.Mesh(c.trim.geo(), trimMat); tm.castShadow = q.shadow > 0; tm.receiveShadow = true; tm.matrixAutoUpdate = false; worldGroup.add(tm); R.buildingMeshes.push(tm); }
+    if (!c.trim.empty) { const tm = new THREE.Mesh(c.trim.geo(), trimMat); tm.castShadow = q.shadow > 0; tm.receiveShadow = true; tm.matrixAutoUpdate = false; worldGroup.add(tm); R.buildingMeshes.push(tm); R.trimLOD.push(tm); }
   }
   if (!GLASS.empty) { const gm = new THREE.Mesh(GLASS.geo(), glassMat); gm.matrixAutoUpdate = false; worldGroup.add(gm); R.buildingMeshes.push(gm); }
   if (signQuads.length) {
