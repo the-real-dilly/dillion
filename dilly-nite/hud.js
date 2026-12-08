@@ -642,7 +642,7 @@ export function updateHUD(M, me, cam, opts = {}) {
     if (me.st === "bus") {
       poiEl.textContent = "Brine Blimp";
     } else if (W && typeof poiAt === "function") {
-      const p = poiAt(W, me.x, me.z);
+      const p = poiAt(me.x, me.z);
       poiEl.textContent = p ? (p.name || String(p)) : "The Island";
     }
   }
