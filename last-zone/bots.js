@@ -4,7 +4,7 @@
 // Expensive work (LOS rays, cover search, loot scans, route checks) only happens in think() or on timers.
 import { clamp, wrapA, mulberry32 } from "./util.js";
 import { WEAPONS, AMMO, DIFFICULTY, CALLSIGNS, ITEMS, GAS_STAGES } from "./data.js";
-import { POIS, losClear, terrainH, boxesNear, buildingAt, SEA, groundAt } from "./world.js";
+import { POIS, losClear, terrainH, boxesNear, buildingAt, SEA, groundAt, stairWaypoint } from "./world.js";
 import { addPlayer, curWeapon, eyeY, itemsNear, armor, smokeBlocks, plateMax, isAlly } from "./sim.js";
 
 const CLS_VAL = { LMG: 54, "Assault rifle": 50, SMG: 46, DMR: 44, Shotgun: 40, Sniper: 34, Revolver: 24, Sidearm: 14 };
@@ -586,14 +586,14 @@ function act(M, p, b, inp, dt) {
       let gx = b.goal.x, gz = b.goal.z;
       const d = Math.hypot(gx - p.x, gz - p.z);
       if (b.mode === "rotate" || b.mode === "wander" || b.mode === "follow" || b.mode === "flee" || b.mode === "search" || b.mode === "investigate") { const wp = route(M, p, b, gx, gz); gx = wp.x; gz = wp.z; }
-      const nav = navPoint(M, p, gx, gz);
+      const nav = navPoint(M, p, gx, gz, b.goal.y);
       wish = toward(p, nav.x, nav.z);
       // crossing open ground near a known threat: bend the path away from it
       if (b.mem && M.t - b.mem.t < 15 && (b.mode === "rotate" || b.mode === "wander")) { const tx = p.x - b.mem.x, tz = p.z - b.mem.z, td = Math.hypot(tx, tz); if (td < 70) { const l = Math.hypot(wish[0], wish[1]) || 1; wish = [wish[0] / l + tx / td * 0.6, wish[1] / l + tz / td * 0.6]; } }
       sprint = d > 14 && !p.act;
       // no progress toward this goal for a while (unreachable loot, wall oscillation): give it up
-      if (b.progG !== b.goal) { b.progG = b.goal; b.progD = d; b.progT = M.t; }
-      else if (d < b.progD - 1) { b.progD = d; b.progT = M.t; }
+      if (b.progG !== b.goal) { b.progG = b.goal; b.progD = d + (b.goal.y != null ? Math.abs(b.goal.y - p.y) : 0); b.progT = M.t; }
+      else if (d + (b.goal.y != null ? Math.abs(b.goal.y - p.y) : 0) < b.progD - 1) { b.progD = d + (b.goal.y != null ? Math.abs(b.goal.y - p.y) : 0); b.progT = M.t; }
       else if (M.t - b.progT > 6 && d > 3) { giveUp(M, b); b.progG = null; wish = null; }
       if (b.mode === "loot" && d < 1.7) {
         if (b.goal.slot >= 0 && inv.slot !== b.goal.slot) inp.slot = b.goal.slot;
@@ -726,20 +726,20 @@ function combat(M, p, b, inp, dt) {
     // no cover in sight while hurt and seen: smoke ourselves
     if (!c && vis && inv.smoke > 0 && M.t > b.smokeT && d > 12) { b.smokeT = M.t + 18; inp.throw = "smoke"; inp.yaw = Math.atan2(-dx, -dz); inp.pitch = -0.15; }
   } else if (b.tac === "push") {
-    const n = navPoint(M, p, tx, tz); wish = toward(p, n.x, n.z);
+    const n = navPoint(M, p, tx, tz, q.y); wish = toward(p, n.x, n.z);
     const l = Math.hypot(wish[0], wish[1]) || 1; wish[0] /= l; wish[1] /= l;
     if (vis && d > 4) { wish[0] += -fz * b.strafe * 0.45; wish[1] += fx * b.strafe * 0.45; }
     if (q.st === "down" && d < 3) wish = null;
     sprint = !vis && d > 8; faceMove = sprint;
   } else if (b.tac === "hunt") {
     const hold = P.agg > 0.6 ? 2 : Math.max(4, hi * 0.5);
-    if (d > hold) { const n = navPoint(M, p, tx, tz); wish = toward(p, n.x, n.z); sprint = d > 30 && P.caut < 0.7; faceMove = sprint; }
+    if (d > hold) { const n = navPoint(M, p, tx, tz, q.y); wish = toward(p, n.x, n.z); sprint = d > 30 && P.caut < 0.7; faceMove = sprint; }
     inp.crouch = d <= hold && P.caut > 0.6;
   } else {
     const along = d > hi ? 1 : d < lo ? -1 : 0;
     wish = b.still ? (along ? strafeWish(along, 0) : null) : strafeWish(along, 0.85);
     inp.crouch = M.t < b.crouchT;
-    if (!vis && M.t - b.seenT > 0.5) { const n = navPoint(M, p, tx, tz); wish = toward(p, n.x, n.z); }
+    if (!vis && M.t - b.seenT > 0.5) { const n = navPoint(M, p, tx, tz, q.y); wish = toward(p, n.x, n.z); }
   }
   // Pit Overtime: steer toward and hold center flag while aiming/shooting at opponent
   if (b.pitOt && M.W.pit) {
@@ -816,14 +816,16 @@ function toward(p, x, z) { return [x - p.x, z - p.z]; }
 function blocked(M, p, a) {
   const px = p.x + Math.sin(a) * 1.1, pz = p.z + Math.cos(a) * 1.1;
   boxesNear(M.W, px, pz, 0.35, _bx);
-  for (const bx of _bx) if (bx.y1 > p.y + 0.6 && bx.y0 < p.y + 1.7) return true;
+  for (const bx of _bx) if (!bx.stair && bx.y1 > p.y + 0.6 && bx.y0 < p.y + 1.7) return true;
   if (terrainH(M.W, px, pz) < -1 && terrainH(M.W, p.x, p.z) > -1) return true;
   if (groundAt(M.W, px, pz, p.y + 0.5) < p.y - 9) return true;
   return false;
 }
 // route through doorways when entering/leaving buildings
-function navPoint(M, p, gx, gz) {
+function navPoint(M, p, gx, gz, gy) {
   const W = M.W, cb = buildingAt(W, p.x, p.z), gb = buildingAt(W, gx, gz);
+  // multi-storey (Mason Heights) blocks: climb/descend the stair core first
+  if (cb && cb.lv && (gy != null || cb !== gb)) { const sw = stairWaypoint(cb, p.x, p.y, p.z, gx, gy, gz); if (sw) return sw; }
   if (cb === gb) return { x: gx, z: gz };
   const bld = cb || gb, leaving = !!cb && cb !== gb;
   if (!bld || !bld.doors.length) return { x: gx, z: gz };

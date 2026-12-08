@@ -22,9 +22,13 @@ export const POIS = [
   { id: "caraway", name: "Caraway", sub: "hamlet", x: 240, z: -200, tier: 1, w: 2, r: 70 },
   { id: "hollow", name: "Mill Hollow", sub: "hamlet", x: -190, z: 360, tier: 1, w: 2, r: 70 },
   { id: "relayN", name: "Relay North", sub: "radio mast", x: -120, z: -300, tier: 2, w: 1, r: 30 },
-  { id: "relayE", name: "Relay East", sub: "radio mast", x: 380, z: -470, tier: 2, w: 1, r: 30 }
+  { id: "relayE", name: "Relay East", sub: "radio mast", x: 380, z: -470, tier: 2, w: 1, r: 30 },
+  { id: "mason", name: "Mason Heights", sub: "high-rise blocks", x: 350, z: -120, tier: 3, w: 5, r: 80 }
 ];
 export const POI = Object.fromEntries(POIS.map((p) => [p.id, p]));
+
+// Mason Heights: dense high-rise hot drop east of Caraway (flat pad height, see buildMason)
+export const MH = { x: 350, z: -120, h: 29.5, FH: 3.6 };
 
 const BLOBS = [[0, 0, 640], [-480, 160, 380], [-330, -440, 360], [120, -520, 330], [420, -250, 290], [330, 320, 360], [-420, 520, 300], [430, 470, 220]];
 
@@ -78,6 +82,7 @@ export function buildWorld() {
       if (d < b) h = lerp(h, ph, 1 - smooth(0, b, d));
     }
     for (const [cx, cz, rad, ph, b] of circs) { const d = Math.hypot(x - cx, z - cz); if (d < rad + b) h = lerp(h, ph, 1 - smooth(rad, rad + b, d)); }
+    { const d = Math.hypot(Math.max(MH.x - 70 - x, 0, x - MH.x - 72), Math.max(MH.z - 72 - z, 0, z - MH.z - 72)); if (d < 40) h = lerp(h, MH.h, 1 - smooth(0, 40, d)); } // Mason Heights pad (after the hamlet circles)
     // quarry pit: terraced bowl
     { const d = Math.hypot(x - 120, z - 560 * -1); if (d < 150) { const floor = 6, prof = floor + Math.floor(Math.max(0, d - 55) * 0.55 / 4.5) * 4.5 + Math.max(0, d - 55) * 0.08; h = Math.min(h, prof); } }
     H[j * N + i] = h;
@@ -95,7 +100,8 @@ export function buildWorld() {
     [[-40, 40], [-200, 60], [-380, 100]],                                                 // compound -> airfield
     [[-190, 360], [80, 380], [290, 410]],                                                 // hollow -> LP
     [[-120, -300], [-60, -160], [30, -30]],                                               // relay north spur
-    [[380, -470], [300, -330], [240, -200]]                                               // relay east spur
+    [[380, -470], [300, -330], [240, -200]],                                              // relay east spur
+    [[243, -96], [282, -120], [320, -120], [350, -120], [380, -120], [418, -120], [456, -92], [492, -38], [536, 6]] // caraway road -> Mason Heights -> port road
   ];
   for (const R of ROUTES) {
     const pts = catmull(R, 4);
@@ -138,10 +144,12 @@ export function buildWorld() {
   buildCompound(B, W, r);
   buildHamlet(B, W, r, POI.saltbrush, 6); buildHamlet(B, W, r, POI.caraway, 5); buildHamlet(B, W, r, POI.hollow, 6);
   buildRelay(B, W, r, POI.relayN); buildRelay(B, W, r, POI.relayE);
+  buildMason(W);
   for (const rd of W.roads) for (const p of rd.pts) { const i = Math.round((p[0] + HALF) / CELL), j = Math.round((p[2] + HALF) / CELL); for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < N && jj < N && W.S[jj * N + ii] !== SURF.WATER && W.S[jj * N + ii] !== SURF.CONCRETE) W.S[jj * N + ii] = SURF.ROAD; } }
   scatterNature(W, r, nz);
   decorate(W);
   buildWarzoneFeatures(W);
+  masonFeatures(W);
   W.special.spawnRange = { x: -520, z: 440, yaw: 0 };
   dressWorld(W);
   return W;
@@ -860,7 +868,7 @@ function dressWorld(W) {
 
   // 1. porch steps under raised doors (walkable boxes; each rise < 0.3 m so the step-up logic climbs them)
   for (const b of W.buildings) {
-    if (!b.enter || b.lobbyOf != null) continue;
+    if (!b.enter || b.mh || b.lobbyOf != null) continue;
     for (const d of b.doors) {
       if (d.w > 4) continue;
       const out = 0.14, gx = d.x + d.ox * (out + 0.6), gz = d.z + d.oz * (out + 0.6), G = terrainH(W, gx, gz), rise = b.y - G;
@@ -881,7 +889,7 @@ function dressWorld(W) {
   }
   // 2. wall-mounted AC units on houses / shops (above head height, solid so bullets stop)
   for (const b of W.buildings) {
-    if (!b.enter || b.lobbyOf != null || b.h < 3 || b.type === "hangar" || b.type === "warehouse" || b.type === "kiosk" || b.style === "barn" || r() < 0.45) continue;
+    if (!b.enter || b.mh || b.lobbyOf != null || b.h < 3 || b.type === "hangar" || b.type === "warehouse" || b.type === "kiosk" || b.style === "barn" || r() < 0.45) continue;
     const k = r.pick(["n", "s", "e", "w"]), ops = b[k + "Ops"] || [], len = k === "n" || k === "s" ? b.x1 - b.x0 : b.z1 - b.z0;
     let u = -1; for (let t = 0; t < 6; t++) { const c = 1.2 + r() * (len - 2.4); if (!ops.some((o) => Math.abs(o.u - c) < o.w / 2 + 0.9)) { u = c; break; } }
     if (u < 0) continue;
@@ -1014,6 +1022,332 @@ function dressWorld(W) {
   D.parasols = [];
   for (let k = 0; k < 60 && D.parasols.length < 22; k++) { const x = r.range(290, 590), z = r.range(578, 640), y = terrainH(W, x, z); if (y < 0.9 || surfaceAt(W, x, z) !== SURF.SAND || nearPt(x, z, 1.5) || Math.abs(x - 430) < 12) continue; D.parasols.push({ x, y, z, col: r.pick([0xd8442a, 0x2a6ad8, 0xf2c230, 0x3aa070, 0xeeeeea]), rot: r() * 6.28, tilt: (r() - 0.5) * 0.3 }); addPt(x, z, 2.5); }
   W.special.windsock = { x: -488, z: 330, y: terrainH(W, -488, 330) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// MASON HEIGHTS - an original high-rise hot drop: ten tightly packed 3-7 storey blocks round a paved square
+// (apartments over shops, glass-ribbon offices, a split-level parking garage with car ramps and a building
+// site with scaffolding and a tower crane). Every block has a switchback stair core (12 x 0.3 m risers per
+// storey, under the 0.45 m step-up) so every floor and the roof are reachable; plank bridges and a skybridge
+// tie roofs to neighbouring floors, two ziplines climb to the roofs. It is all boxes, so walls stop bullets,
+// window openings let them through and the island-wide merged meshes draw it for free. Own RNG so the rest of
+// the island's layout is untouched. Stair/ramp boxes carry {stair:true} (bots ignore them as obstacles).
+const MH_DEFS = [
+  { id: "A1", kind: "apt", dx: -40, dz: -38, w: 20, d: 16, F: 5, front: "s", style: "brick", col: 0xa86a56 },
+  { id: "A2", kind: "office", dx: -8, dz: -40, w: 22, d: 20, F: 6, front: "s", style: "tower", col: 0x8c96a0, name: 16 },
+  { id: "A3", kind: "apt", dx: 24, dz: -36, w: 16, d: 14, F: 4, front: "s", style: "plaster", col: 0xd8c6a5 },
+  { id: "A4", kind: "site", dx: 50, dz: -40, w: 18, d: 22, F: 7, front: "s", style: "concrete", col: 0xb4b0a6 },
+  { id: "B1", kind: "garage", dx: -38, dz: 40, w: 26, d: 30, F: 3, front: "n", style: "concrete", col: 0xb8b4aa },
+  { id: "B2", kind: "apt", dx: -6, dz: 38, w: 18, d: 16, F: 5, front: "n", style: "plaster", col: 0xc9a98a },
+  { id: "B3", kind: "office", dx: 24, dz: 40, w: 18, d: 18, F: 4, front: "n", style: "tower", col: 0x6f8290, name: 17 },
+  { id: "B4", kind: "apt", dx: 50, dz: 42, w: 14, d: 16, F: 3, front: "n", style: "brick", col: 0x8a6a58 },
+  { id: "C1", kind: "apt", dx: -60, dz: -17, w: 12, d: 14, F: 3, front: "e", style: "plaster", col: 0xb8c2b0 },
+  { id: "C2", kind: "apt", dx: 62, dz: -17, w: 12, d: 14, F: 4, front: "w", style: "brick", col: 0x9a5a48 }
+];
+// roof/floor links: building a level L <-> building b level L, crossing at world z = MH.z + at
+const MH_BRIDGES = [
+  { a: "A1", b: "A2", L: 5, at: -34, kind: "sky" },
+  { a: "A2", b: "A3", L: 4, at: -33, kind: "plank" },
+  { a: "A3", b: "A4", L: 4, at: -33, kind: "plank" },
+  { a: "B1", b: "B2", L: 3, at: 34, kind: "plank" },
+  { a: "B2", b: "B3", L: 4, at: 35, kind: "plank" }
+];
+export const MH_SHOPS = ["BRINEHOUSE DELI", "KETTLE & CROCK", "JARWORKS HARDWARE", "COPPERPOT NOODLES", "DILLWEED BOOKS", "HIGH SHELF PHARMACY", "CROCK ST. MARKET", "LIDS & LATCHES", "SPICEBOX GRILL", "THE TALL JAR", "BRINE & BEAN", "SEVEN STOREYS CAFE",
+  "MASON HEIGHTS", "MASON PARKING", "COMING SOON  ·  THE BRINE TOWER", "LEVEL", "STACKHOUSE TRUST", "VERJUICE & PARTNERS"];
+const OPP = { n: "s", s: "n", e: "w", w: "e" };
+// stair core frame: origin just inside the back wall's left corner, u along the back wall, v inward
+function coreFrame(b, back) {
+  const m = 0.2;
+  if (back === "n") return { ox: b.x0 + m, oz: b.z0 + m, ux: 1, uz: 0, vx: 0, vz: 1 };
+  if (back === "s") return { ox: b.x1 - m, oz: b.z1 - m, ux: -1, uz: 0, vx: 0, vz: -1 };
+  if (back === "w") return { ox: b.x0 + m, oz: b.z1 - m, ux: 0, uz: -1, vx: 1, vz: 0 };
+  return { ox: b.x1 - m, oz: b.z0 + m, ux: 0, uz: 1, vx: -1, vz: 0 };
+}
+const cw = (c, u, v) => [c.ox + c.ux * u + c.vx * v, c.oz + c.uz * u + c.vz * v];
+const cuv = (c, x, z) => { const dx = x - c.ox, dz = z - c.oz; return [dx * c.ux + dz * c.uz, dx * c.vx + dz * c.vz]; };
+// world AABB of a core-space rect
+function cRect(c, u0, u1, v0, v1) { const a = cw(c, u0, v0), b = cw(c, u1, v1); return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])]; }
+// [a,b] minus intervals -> list of [a,b]
+function ivSub(a, b, cut) {
+  const out = []; let u = a;
+  for (const [c0, c1] of cut.slice().sort((p, q) => p[0] - q[0])) { if (c1 <= u || c0 >= b) continue; if (c0 > u) out.push([u, c0]); u = Math.max(u, c1); }
+  if (u < b) out.push([u, b]); return out;
+}
+// rect minus holes -> boxes (column decomposition)
+function rectSub(x0, x1, z0, z1, holes) {
+  const xs = [x0, x1]; for (const h of holes) { if (h[0] > x0 && h[0] < x1) xs.push(h[0]); if (h[1] > x0 && h[1] < x1) xs.push(h[1]); }
+  xs.sort((a, b) => a - b); const out = [];
+  for (let i = 0; i < xs.length - 1; i++) {
+    const a = xs[i], b = xs[i + 1]; if (b - a < 0.01) continue; const m = (a + b) / 2;
+    for (const [c, d] of ivSub(z0, z1, holes.filter((h) => m > h[0] && m < h[1]).map((h) => [h[2], h[3]]))) out.push([a, b, c, d]);
+  }
+  return out;
+}
+// one storey of an axis-aligned wall: bands below/above the window line, piers between windows, door heads
+function wallRun(W, bi, alongX, x0, z0, len, y, H, wy0, wy1, wins, doors, s, st2, th = 0.3, D) {
+  const seg = (u0, u1, a, b) => {
+    if (u1 - u0 < 0.02 || b - a < 0.02) return;
+    if (alongX) addBox(W, x0 + u0, x0 + u1, y + a, y + b, z0 - th / 2, z0 + th / 2, s, bi, { st2 });
+    else addBox(W, x0 - th / 2, x0 + th / 2, y + a, y + b, z0 + u0, z0 + u1, s, bi, { st2 });
+  };
+  if (!wins.length) { wy0 = H; wy1 = H; }
+  const dIv = doors.map((d) => [d.u - d.w / 2, d.u + d.w / 2, d.h]);
+  for (const [a, b] of ivSub(0, len, dIv)) seg(a, b, 0, wy0);
+  for (const [a, b] of ivSub(0, len, dIv.concat(wins.map((w) => [w.u - w.w / 2, w.u + w.w / 2])))) seg(a, b, wy0, wy1);
+  for (const [a, b, h] of dIv) { if (h < wy0) seg(a, b, h, wy0); if (h < wy1) seg(a, b, Math.max(h, wy0), wy1); if (h > wy1) seg(a, b, h, H); }
+  for (const [a, b] of ivSub(0, len, dIv.filter((d) => d[2] > wy1))) seg(a, b, wy1, H);
+  if (D) for (const w of wins) {
+    const a = w.u - w.w / 2, b = w.u + w.w / 2;
+    if (alongX) D.glass.push({ ax: x0 + a, az: z0, bx: x0 + b, bz: z0, y0: y + wy0, y1: y + wy1, pane: w.pane, sill: w.sill });
+    else D.glass.push({ ax: x0, az: z0 + a, bx: x0, bz: z0 + b, y0: y + wy0, y1: y + wy1, pane: w.pane, sill: w.sill });
+  }
+}
+
+function buildMason(W) {
+  const P = POI.mason, X = P.x, Z = P.z, FH = MH.FH, base = MH.h + 0.15, r = mulberry32(MAP_SEED ^ 0x3a50), dr = mulberry32(MAP_SEED ^ 0x3a51);
+  W.paint(X - 70, X + 72, Z - 72, Z + 72, SURF.CONCRETE);
+  const D = W.district = { id: "mason", x: X, z: Z, base, FH, glass: [], signs: [], lights: [], scaffold: [], bridges: [], tanks: [], ac: [], stripes: [], posts: [], blds: [], crane: null, jar: null };
+  const byId = {};
+  // ---- plan buildings + bridge openings
+  for (const df of MH_DEFS) {
+    const cx = X + df.dx, cz = Z + df.dz, b = { i: W.buildings.length, type: "mh-" + df.kind, x0: cx - df.w / 2, x1: cx + df.w / 2, z0: cz - df.d / 2, z1: cz + df.d / 2, y: base, h: df.F * FH, enter: true, style: df.style, roof: "none", col: df.col, doors: [], tier: 3, poi: "mason", mh: df.kind, F: df.F, def: df };
+    b.lv = []; for (let L = 0; L <= df.F; L++) b.lv.push(base + L * FH);
+    b.back = OPP[df.front]; b.core = coreFrame(b, b.back); b.open = {}; // open[L][side] = [{u,w,h}]
+    W.buildings.push(b); byId[df.id] = b; D.blds.push(b.i);
+  }
+  const open = (b, L, side, u, w, h) => { const o = b.open[L] || (b.open[L] = {}); (o[side] || (o[side] = [])).push({ u, w, h }); };
+  for (const br of MH_BRIDGES) {
+    const a = byId[br.a], b = byId[br.b], z = Z + br.at, y = base + br.L * FH, wd = br.kind === "sky" ? 2.4 : 1.5;
+    const [xa, xb] = a.x1 < b.x0 ? [a.x1, b.x0] : [a.x0, b.x1], sa = a.x1 < b.x0 ? "e" : "w", sb = OPP[sa];
+    open(a, br.L, sa, z - a.z0, wd + 0.4, 2.5); open(b, br.L, sb, z - b.z0, wd + 0.4, 2.5);
+    const x0 = Math.min(xa, xb) - 0.2, x1 = Math.max(xa, xb) + 0.2;
+    addBox(W, x0, x1, y - (br.kind === "sky" ? 0.35 : 0.14), y, z - wd / 2, z + wd / 2, br.kind === "sky" ? SURF.METAL : SURF.WOOD, -1, { st2: br.kind === "sky" ? "metal" : "wood", bridge: true });
+    if (br.kind === "sky") for (const s of [-1, 1]) addBox(W, x0 + 0.3, x1 - 0.3, y, y + 1.05, z + s * wd / 2 - 0.06, z + s * wd / 2 + 0.06, SURF.METAL, -1, { st2: "metal", rail: true });
+    D.bridges.push({ x0, x1, z, y, w: wd, kind: br.kind });
+  }
+  // ---- emit
+  const shops = MH_SHOPS.slice(0, 12); let shopN = Math.floor(r() * 12);
+  for (const b of D.blds.map((i) => W.buildings[i])) {
+    const df = b.def, bi = b.i, F = df.F, c = b.core, s = df.kind === "garage" || df.kind === "site" ? SURF.CONCRETE : df.style === "tower" ? SURF.METAL : SURF.CONCRETE;
+    const tierAt = (L) => (L >= 3 || L === F ? 4 : 3);
+    // ground slab + upper slabs with the stair (and car ramp) holes
+    addBox(W, b.x0 - 0.15, b.x1 + 0.15, base - 1.4, base, b.z0 - 0.15, b.z1 + 0.15, SURF.CONCRETE, bi, { floor: true });
+    const ramp = df.kind === "garage" ? { x0: b.x0 + 0.2, xm: b.x0 + 4.2, x1: b.x0 + 8.2, z0: b.z0 + 6, z1: b.z0 + 18, n: 15 } : null;
+    for (let L = 1; L <= F; L++) {
+      const arr = (L - 1) % 2, holes = [cRect(c, 1.4, 5.0, arr ? 1.4 : 0, arr ? 2.8 : 1.4)];
+      if (ramp) holes.push(arr ? [ramp.xm, ramp.x1, ramp.z0, ramp.z1] : [ramp.x0, ramp.xm, ramp.z0, ramp.z1]);
+      if (df.kind === "site" && L === F) holes.push([b.x0 + 9.5, b.x1 + 1, b.z0 + 6, b.z1 + 1]); // top deck only half poured
+      for (const q of rectSub(b.x0, b.x1, b.z0, b.z1, holes)) {
+        addBox(W, q[0], q[1], b.lv[L] - 0.3, b.lv[L], q[2], q[3], SURF.CONCRETE, bi, L === F ? { roof: df.kind !== "garage" && df.kind !== "site", floor: df.kind === "garage" || df.kind === "site" } : { floor: true });
+      }
+    }
+    // stair core: flights, divider, rails
+    for (let L = 0; L <= F; L++) {
+      const y = b.lv[L], top = L === F, Hc = top ? 2.8 : FH - 0.3;
+      if (!top) { // departing flight
+        const lane = L % 2, v0 = lane ? 1.4 : 0, v1 = lane ? 2.8 : 1.4;
+        for (let i = 0; i < 12; i++) { const ua = lane ? 5.0 - (i + 1) * 0.3 : 1.4 + i * 0.3, R = cRect(c, ua, ua + 0.3, v0 + (lane ? 0.08 : 0), v1 - (lane ? 0 : 0.08)); addBox(W, R[0], R[1], y - 0.1, y + (i + 1) * 0.3, R[2], R[3], SURF.CONCRETE, bi, { stair: true, st2: "concrete" }); }
+      }
+      const dv = cRect(c, 1.4, 5.0, 1.33, 1.47); addBox(W, dv[0], dv[1], y, y + (top ? 1.1 : Hc), dv[2], dv[3], SURF.CONCRETE, bi, { st2: "concrete", core: true });
+      if (L >= 1) {
+        const arr = (L - 1) % 2;
+        if (arr) { const q = cRect(c, 1.4, 5.0, 2.75, 2.85); addBox(W, q[0], q[1], y, y + 1.1, q[2], q[3], SURF.METAL, bi, { st2: "metal", rail: true }); const e = cRect(c, 4.95, 5.05, 1.4, 2.8); addBox(W, e[0], e[1], y, y + 1.1, e[2], e[3], SURF.METAL, bi, { st2: "metal", rail: true }); }
+        else { const e = cRect(c, 1.35, 1.45, 0, 1.33); addBox(W, e[0], e[1], y, y + 1.1, e[2], e[3], SURF.METAL, bi, { st2: "metal", rail: true }); }
+      }
+    }
+    // roof bulkhead over the core (door on the arrival landing) for walled blocks
+    if (df.kind !== "site" && df.kind !== "garage") {
+      const y = b.lv[F], arrTopU = (F - 1) % 2 ? 0.7 : 5.7, st2 = df.style, Hb = 2.8;
+      const pa = cw(c, -0.15, 2.95), pb = cw(c, 6.7, 2.95), pd = cw(c, arrTopU, 2.95), alongX = Math.abs(c.ux) > 0;
+      if (alongX) { const xa = Math.min(pa[0], pb[0]); wallRun(W, bi, true, xa, pa[1], Math.abs(pb[0] - pa[0]), y, Hb, 0, 0, [], [{ u: pd[0] - xa, w: 1.3, h: 2.3 }], s, st2, 0.2); }
+      else { const za = Math.min(pa[1], pb[1]); wallRun(W, bi, false, pa[0], za, Math.abs(pb[1] - pa[1]), y, Hb, 0, 0, [], [{ u: pd[1] - za, w: 1.3, h: 2.3 }], s, st2, 0.2); }
+      const ea = cw(c, 6.6, 0), eb = cw(c, 6.6, 2.85); // far end wall
+      if (alongX) addBox(W, ea[0] - 0.1, ea[0] + 0.1, y, y + Hb, Math.min(ea[1], eb[1]), Math.max(ea[1], eb[1]), s, bi, { st2 }); else addBox(W, Math.min(ea[0], eb[0]), Math.max(ea[0], eb[0]), y, y + Hb, ea[1] - 0.1, ea[1] + 0.1, s, bi, { st2 });
+      const R = cRect(c, -0.3, 6.8, -0.3, 3.1); addBox(W, R[0], R[1], y + Hb, y + Hb + 0.2, R[2], R[3], SURF.CONCRETE, bi, { roof: true });
+      D.lights.push({ x: (R[0] + R[1]) / 2, z: (R[2] + R[3]) / 2, y: y + Hb - 0.02, w: 1.0, d: 0.3 });
+    }
+    // reserved floor area (core + approach corridor + openings) for props/loot
+    const coreR = cRect(c, -0.4, 6.8, -0.4, 5.4);
+    const busy = (x, z, m) => (x > coreR[0] - m && x < coreR[1] + m && z > coreR[2] - m && z < coreR[3] + m);
+    const ext = [];
+    const spot = (L, m = 0.9, inset = 1.0, rng = r) => { for (let t = 0; t < 20; t++) { const x = lerp(b.x0 + inset, b.x1 - inset, rng()), z = lerp(b.z0 + inset, b.z1 - inset, rng()); if (busy(x, z, m) || ext.some((e) => e.L === L && Math.hypot(e.x - x, e.z - z) < e.r + m)) continue; return [x, z]; } return null; };
+    const claim = (L, x, z, rr) => ext.push({ L, x, z, r: rr });
+    if (df.kind === "garage") buildGarage(W, b, ramp, D, claim, r);
+    else if (df.kind === "site") buildSite(W, b, D, claim, r);
+    else {
+      // facade: per storey, per side
+      const isOff = df.kind === "office";
+      const sides = { n: [true, b.x0 - 0.15, b.z0, df.w + 0.3, 0.15], s: [true, b.x0 - 0.15, b.z1, df.w + 0.3, 0.15], w: [false, b.x0, b.z0 + 0.15, df.d - 0.3, -0.15], e: [false, b.x1, b.z0 + 0.15, df.d - 0.3, -0.15] };
+      const front = df.front, back = b.back, sideK = front === "n" || front === "s" ? (bi % 2 ? "e" : "w") : "n";
+      for (let L = 0; L < F; L++) {
+        const y = b.lv[L], H = FH - 0.3;
+        for (const k of ["n", "s", "e", "w"]) {
+          const [ax, x0, z0, len, off] = sides[k], doors = [], wins = [];
+          for (const o of (b.open[L] && b.open[L][k]) || []) { doors.push({ u: o.u + off, w: o.w, h: o.h }); const ox = k === "e" ? b.x1 - 1.6 : k === "w" ? b.x0 + 1.6 : b.x0 + o.u, oz = k === "n" ? b.z0 + 1.6 : k === "s" ? b.z1 - 1.6 : b.z0 + o.u; claim(L, ox, oz, 2.2); }
+          if (L === 0 && k === front) { const u = len / 2 + (r() - 0.5) * 2; doors.push({ u, w: 1.8, h: 2.5 }); const [dx2, dz2] = ax ? [x0 + u, z0] : [x0, z0 + u]; b.doors.push({ x: dx2, z: dz2, ox: k === "e" ? 1 : k === "w" ? -1 : 0, oz: k === "s" ? 1 : k === "n" ? -1 : 0, w: 1.8 }); claim(0, dx2 - (k === "e" ? 1.5 : k === "w" ? -1.5 : 0), dz2 - (k === "s" ? 1.5 : k === "n" ? -1.5 : 0), 1.8); }
+          if (L === 0 && k === sideK) {
+            // side door near the front corner
+            const u = front === "s" || front === "e" ? len - 2.2 : 2.2; doors.push({ u, w: 1.3, h: 2.3 });
+            const [dx2, dz2] = ax ? [x0 + u, z0] : [x0, z0 + u]; b.doors.push({ x: dx2, z: dz2, ox: k === "e" ? 1 : k === "w" ? -1 : 0, oz: k === "s" ? 1 : k === "n" ? -1 : 0, w: 1.3 }); claim(0, dx2, dz2, 1.8);
+          }
+          const shop = L === 0 && k === front && !isOff, sp = isOff ? 3.0 : shop ? 3.4 : 3.1, ww = isOff ? 2.55 : shop ? 2.6 : 1.4;
+          const n = Math.floor((len - 1.2) / sp);
+          for (let q = 0; q < n; q++) {
+            const u = (len - n * sp) / 2 + (q + 0.5) * sp;
+            if (doors.some((d) => Math.abs(d.u - u) < d.w / 2 + ww / 2 + 0.25)) continue;
+            if (k === back) { const [cu] = cuv(c, ax ? x0 + u : x0, ax ? z0 : z0 + u); if (cu > -0.3 - ww / 2 && cu < 6.7 + ww / 2) continue; }
+            else { const [cu, cv] = cuv(c, ax ? x0 + u : x0, ax ? z0 : z0 + u); if (cv < 3.6 + ww / 2 && cu > -1 && cu < 7.4) continue; }
+            wins.push({ u, w: ww, pane: isOff || shop || dr() < 0.72, sill: !isOff });
+          }
+          const wy0 = isOff ? 0.55 : shop ? 0.3 : 1.0, wy1 = isOff ? 3.0 : shop ? 2.75 : 2.5;
+          wallRun(W, bi, ax, x0, z0, len, y, H, wy0, wy1, wins, doors, s, df.style, 0.3, D);
+          if (shop) { const nm = shops[shopN++ % shops.length], u = len / 2; D.signs.push({ side: k, x: ax ? x0 + u : x0, z: ax ? z0 : z0 + u, y: y + H - 0.05, w: Math.min(7, len * 0.55), h: 0.7, name: MH_SHOPS.indexOf(nm), awn: true }); }
+        }
+        if (isOff) for (let gx = b.x0 + 2; gx < b.x1 - 1; gx += 3.2) for (let gz = b.z0 + 2; gz < b.z1 - 1; gz += 3.6) if (!busy(gx, gz, 0.3)) D.lights.push({ x: gx, z: gz, y: b.lv[L + 1] - 0.31, w: 1.2, d: 0.3 });
+        // a part-height partition (rooms) on apartment floors, clear of the core
+        if (!isOff && L > 0) {
+          const [eu, ev] = [8.4, Math.min(5.5, (df.kind === "apt" ? (back === "n" || back === "s" ? df.d : df.w) : 6) * 0.42)];
+          const span = back === "n" || back === "s" ? df.w : df.d;
+          if (span - eu > 4) { const R = cRect(c, eu, eu + 0.14, 0, ev); addBox(W, R[0], R[1], y, y + H, R[2], R[3], SURF.CONCRETE, bi, { st2: "plaster" }); const pc = cw(c, eu, ev / 2); claim(L, pc[0], pc[1], ev / 2 + 0.6); }
+        }
+      }
+      // roof parapet (with bridge gaps) + roof clutter
+      { const y = b.lv[F];
+        for (const k of ["n", "s", "e", "w"]) { const [ax, x0, z0, len, off] = sides[k], doors = ((b.open[F] && b.open[F][k]) || []).map((o) => ({ u: o.u + off, w: o.w, h: 9 })); wallRun(W, bi, ax, x0, z0, len, y, 1.0, 0, 0, [], doors, s, df.style, 0.3); }
+        if (df.kind === "apt" && F >= 4) { const p = spot(F, 1.8, 2.5, dr); if (p) { D.tanks.push({ x: p[0], z: p[1], y }); addBox(W, p[0] - 1.3, p[0] + 1.3, y, y + 4.3, p[1] - 1.3, p[1] + 1.3, SURF.METAL, -1, { prop: true }); claim(F, p[0], p[1], 2); } }
+        for (let k = 0; k < 2 + (bi % 2); k++) { const p = spot(F, 1.2, 1.6, dr); if (!p) continue; D.ac.push({ x: p[0], z: p[1], y }); addBox(W, p[0] - 0.8, p[0] + 0.8, y, y + 1.2, p[1] - 0.6, p[1] + 0.6, SURF.METAL, -1, { prop: true }); claim(F, p[0], p[1], 1.4); }
+        if (df.name != null) { const fr = sides[front]; D.signs.push({ side: front, x: fr[0] ? b.x0 + df.w / 2 : fr[1], z: fr[0] ? fr[2] : b.z0 + df.d / 2, y: y + 2.6, w: Math.min(16, (fr[0] ? df.w : df.d) * 0.7), h: 2.0, name: df.name, roof: true }); }
+      }
+      if (bi === byId.B2.i) { const fr = sides[front]; D.signs.push({ side: front, x: b.x0 + df.w / 2, z: fr[2], y: b.lv[F] + 3.2, w: 15, h: 1.9, name: 12, roof: true }); }
+      // furniture per storey (decor RNG), then loot spots
+      const furn = isOff ? ["desk", "desk", "shelf", "chair", "lamp", "counter", "crates"] : ["sofa", "bed", "table", "tv", "bookcase", "fridge", "counter", "lamp", "rug", "shelf"];
+      for (let L = 0; L < F; L++) {
+        const y = b.lv[L], nl = 1 + (dr() < (L === 0 ? 0.4 : 0.55) ? 1 : 0);
+        for (let q = 0; q < nl; q++) { const p = spot(L, 0.9, 1.0); if (!p) continue; W.loot.push({ x: p[0], y, z: p[1], tier: tierAt(L), b: bi }); claim(L, p[0], p[1], 1.0); }
+        const nf = Math.max(3, Math.floor(df.w * df.d / 60));
+        for (let q = 0; q < nf; q++) {
+          const kind = dr.pick(L === 0 && !isOff ? ["shelf", "counter", "crates", "table", "shelf"] : furn), p = spot(L, 1.0, 1.1, dr); if (!p) continue;
+          const rot = dr() < 0.5 ? 0 : Math.PI / 2; W.props.push({ kind, x: p[0], y, z: p[1], rot }); claim(L, p[0], p[1], 1.3);
+          const hh = { shelf: 1.85, bookcase: 1.85, fridge: 1.8, crates: 1.0, counter: 0.95, desk: 1.1 }[kind];
+          if (hh) { const hx = kind === "desk" ? (rot ? 0.5 : 1.4) : 0.45, hz = kind === "desk" ? (rot ? 1.4 : 0.5) : 0.45; addBox(W, p[0] - hx, p[0] + hx, y, y + hh, p[1] - hz, p[1] + hz, SURF.WOOD, bi, { prop: true }); }
+        }
+      }
+      const p = spot(F, 1.0, 1.5); if (p) W.loot.push({ x: p[0], y: b.lv[F], z: p[1], tier: 4, b: bi });
+      if (df.id === "A2" || df.id === "B2") { const q = spot(F, 1.2, 2); if (q) { W.crates.push({ x: q[0], y: b.lv[F], z: q[1], tier: 3 }); claim(F, q[0], q[1], 1.5); } }
+    }
+  }
+  // ---- the square: paving is the concrete paint; a jar sculpture on a plinth, planters, benches, lamps, loot
+  const jy = terrainH(W, X, Z - 10);
+  D.jar = { x: X, z: Z - 11, y: jy };
+  addBox(W, X - 2.4, X + 2.4, jy - 0.5, jy + 0.9, Z - 13.4, Z - 8.6, SURF.CONCRETE, -1, { prop: true, plinth: true });
+  addBox(W, X - 1.5, X + 1.5, jy + 0.9, jy + 5.2, Z - 12.5, Z - 9.5, SURF.METAL, -1, { prop: true });
+  D.planters = [];
+  for (const [dx, dz] of [[-12, -12], [12, -12], [-12, 12], [12, 12], [-6, 14], [6, 14]]) { const x = X + dx, z = Z + dz, y = terrainH(W, x, z); D.planters.push({ x, y, z }); addBox(W, x - 1.1, x + 1.1, y - 0.3, y + 0.9, z - 1.1, z + 1.1, SURF.CONCRETE, -1, { prop: true }); }
+  for (const [dx, dz] of [[-16, -16], [16, -16], [-16, 16], [16, 16], [-30, -8], [30, -8], [-30, 8], [30, 8]]) W.lights.push([X + dx, Z + dz]);
+  for (const [dx, dz] of [[-6, -16], [6, -16]]) W.props.push({ kind: "bench", x: X + dx, y: terrainH(W, X + dx, Z + dz), z: Z + dz, rot: 0 });
+  for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + 0.4, d = 9 + (k % 3) * 3, x = X + Math.cos(a) * d * 1.4, z = Z + Math.sin(a) * d; if (Math.abs(z - Z) < 5 || D.planters.some((q) => Math.hypot(q.x - x, q.z - z) < 2.2) || Math.hypot(x - X, z - (Z - 11)) < 3.6) continue; W.loot.push({ x, y: terrainH(W, x, z), z, tier: 3, b: -1 }); }
+  W.crates.push({ x: X + 9, y: terrainH(W, X + 9, Z + 10), z: Z + 10, tier: 3 });
+}
+function buildGarage(W, b, ramp, D, claim, r) {
+  const bi = b.i, F = b.F, FH = MH.FH;
+  // car ramps: lane 1 climbs +z on even levels, lane 2 climbs -z on odd levels (0.24 m steps; vehicles step 0.75)
+  for (let L = 0; L < F; L++) {
+    const y = b.lv[L], l2 = L % 2, xa = l2 ? ramp.xm : ramp.x0, xb = l2 ? ramp.x1 : ramp.xm, run = (ramp.z1 - ramp.z0) / ramp.n;
+    for (let i = 0; i < ramp.n; i++) { const za = l2 ? ramp.z1 - (i + 1) * run : ramp.z0 + i * run; addBox(W, xa, xb, y - 0.1, y + (i + 1) * FH / ramp.n, za, za + run, SURF.CONCRETE, bi, { stair: true, ramp: true, st2: "concrete" }); }
+    D.ramps = D.ramps || []; D.ramps.push({ x0: xa, x1: xb, z0: ramp.z0, z1: ramp.z1, y, up: l2 ? -1 : 1 });
+  }
+  // columns, perimeter parapets (open fronts on level 0 for the entrance), back wall
+  for (let L = 0; L < F; L++) {
+    const y = b.lv[L], H = FH - 0.3;
+    for (const [x, z] of [[b.x0 + 12.5, b.z0 + 9], [b.x0 + 12.5, b.z0 + 19], [b.x0 + 19.5, b.z0 + 9], [b.x0 + 19.5, b.z0 + 19]]) addBox(W, x - 0.3, x + 0.3, y, y + H, z - 0.3, z + 0.3, SURF.CONCRETE, bi, { st2: "concrete" });
+    const opn = (k) => ((b.open[L] && b.open[L][k]) || []).map((o) => ({ u: o.u, w: o.w, h: 9 }));
+    const pH = L === 0 ? H : 1.1;
+    if (L === 0) {
+      wallRun(W, bi, true, b.x0, b.z0, b.x1 - b.x0, y, pH, 0, 0, [], [{ u: 6.5, w: 12.6, h: 9 }, { u: 19.5, w: 7, h: 9 }], SURF.CONCRETE, "concrete", 0.3);
+      b.doors.push({ x: b.x0 + 6.5, z: b.z0, ox: 0, oz: -1, w: 12 }); b.doors.push({ x: b.x0 + 19.5, z: b.z0, ox: 0, oz: -1, w: 6 });
+      wallRun(W, bi, false, b.x1, b.z0 + 0.15, b.z1 - b.z0 - 0.3, y, pH, 1.0, H - 0.5, [{ u: 7, w: 9 }, { u: 17, w: 7 }], [], SURF.CONCRETE, "concrete", 0.3);
+    } else {
+      wallRun(W, bi, true, b.x0, b.z0, b.x1 - b.x0, y, pH, 0, 0, [], opn("n"), SURF.CONCRETE, "concrete", 0.3);
+      wallRun(W, bi, false, b.x1, b.z0 + 0.15, b.z1 - b.z0 - 0.3, y, pH, 0, 0, [], opn("e"), SURF.CONCRETE, "concrete", 0.3);
+    }
+    wallRun(W, bi, false, b.x0, b.z0 + 0.15, b.z1 - b.z0 - 0.3, y, L === 0 ? H : pH, 0, 0, [], opn("w"), SURF.CONCRETE, "concrete", 0.3);
+    wallRun(W, bi, true, b.x0, b.z1, b.x1 - b.x0, y, L === 0 ? H : pH, 0, 0, [], [], SURF.CONCRETE, "concrete", 0.3);
+    // bays: painted stripes + loot
+    for (let k = 0; k < 4; k++) D.stripes.push({ x: b.x0 + 10 + k * 3, z0: b.z0 + 12, z1: b.z0 + 17, y });
+    for (let q = 0; q < 2; q++) { const x = b.x0 + 11 + r() * 12, z = b.z0 + (q ? 23 : 11) + r() * 3; W.loot.push({ x, y, z, tier: L >= 2 ? 4 : 3, b: bi }); }
+    for (let k = 0; k < 4; k++) D.lights.push({ x: b.x0 + 11 + k * 4, z: b.z0 + 14, y: b.lv[L + 1] - 0.31, w: 1.4, d: 0.25 });
+  }
+  { const y = b.lv[F]; const opn = (k) => ((b.open[F] && b.open[F][k]) || []).map((o) => ({ u: o.u, w: o.w, h: 9 }));
+    wallRun(W, bi, true, b.x0, b.z0, b.x1 - b.x0, y, 1.1, 0, 0, [], [], SURF.CONCRETE, "concrete", 0.3); wallRun(W, bi, true, b.x0, b.z1, b.x1 - b.x0, y, 1.1, 0, 0, [], [], SURF.CONCRETE, "concrete", 0.3);
+    wallRun(W, bi, false, b.x0, b.z0 + 0.15, b.z1 - b.z0 - 0.3, y, 1.1, 0, 0, [], opn("w"), SURF.CONCRETE, "concrete", 0.3); wallRun(W, bi, false, b.x1, b.z0 + 0.15, b.z1 - b.z0 - 0.3, y, 1.1, 0, 0, [], opn("e"), SURF.CONCRETE, "concrete", 0.3);
+    W.loot.push({ x: b.x0 + 16, y, z: b.z0 + 22, tier: 4, b: bi }); W.loot.push({ x: b.x0 + 20, y, z: b.z0 + 6, tier: 4, b: bi });
+    D.signs.push({ side: "n", x: b.x0 + 19.5, z: b.z0, y: b.lv[1] - 0.45, w: 6.5, h: 0.8, name: 13 }); }
+}
+function buildSite(W, b, D, claim, r) {
+  const bi = b.i, F = b.F, FH = MH.FH;
+  // bare frame: columns on a 6 m grid (stair core corner left clear), hoarding round the ground floor
+  const xs = [b.x0 + 0.3, b.x0 + 9, b.x1 - 0.3], zs = [b.z0 + 0.3, b.z0 + 7.5, b.z0 + 14.5, b.z1 - 0.3];
+  for (let L = 0; L < F; L++) {
+    const y = b.lv[L];
+    for (const x of xs) for (const z of zs) { if (x < b.x0 + 8 && z < b.z0 + 6) continue; if (L === F - 1 && x > b.x0 + 9.5 && z > b.z0 + 6) continue; addBox(W, x - 0.3, x + 0.3, y, y + FH - 0.3, z - 0.3, z + 0.3, SURF.CONCRETE, bi, { st2: "concrete" }); }
+    if (L >= 1 && L < F) { // scaffold deck on the south face
+      addBox(W, b.x0, b.x1, y - 0.12, y, b.z1, b.z1 + 1.4, SURF.WOOD, -1, { st2: "wood", deck: true });
+      addBox(W, b.x0, b.x1, y + 0.9, y + 1.0, b.z1 + 1.35, b.z1 + 1.45, SURF.METAL, -1, { st2: "metal", rail: true, noray: true });
+    }
+    if (L > 0) { const p = [lerp(b.x0 + 9, b.x1 - 1.5, r()), lerp(b.z0 + 6.5, b.z1 - 1.5, r())]; W.loot.push({ x: p[0], y, z: p[1], tier: L >= 3 ? 4 : 3, b: bi }); }
+    if (L % 2 === 0) W.props.push({ kind: r() < 0.5 ? "crates" : "pallet", x: b.x1 - 2, y, z: b.z0 + 3 + r() * 3, rot: 0 });
+  }
+  D.scaffold.push({ x0: b.x0, x1: b.x1, z: b.z1, y0: b.lv[0], y1: b.lv[F - 1] + 1.0, n: F - 1 });
+  // hoarding with gap at the front and on the stair side
+  const y0 = b.lv[0];
+  wallRun(W, bi, true, b.x0 - 1.8, b.z1 + 2.2, b.x1 - b.x0 + 3.6, y0, 2.4, 0, 0, [], [{ u: (b.x1 - b.x0 + 3.6) / 2, w: 4, h: 9 }], SURF.WOOD, "wood", 0.12);
+  b.doors.push({ x: (b.x0 + b.x1) / 2, z: b.z1, ox: 0, oz: 1, w: 4 }, { x: b.x0, z: b.z0 + 10, ox: -1, oz: 0, w: 4 });
+  D.signs.push({ side: "s", x: (b.x0 + b.x1) / 2 - 6, z: b.z1 + 2.2, y: y0 + 2.3, w: 7, h: 0.9, name: 14 });
+  const ty = b.lv[F];
+  W.crates.push({ x: b.x0 + 5, y: ty, z: b.z0 + 9, tier: 4 }); W.loot.push({ x: b.x0 + 3, y: ty, z: b.z0 + 13, tier: 4, b: bi });
+  // tower crane on the north-east corner (mast collides; jib is out of reach)
+  const cx = b.x1 + 4, cz = b.z0 - 4, h = 44;
+  D.crane = { x: cx, z: cz, y: y0, h, jib: 34, cj: 11, rot: Math.PI };
+  addBox(W, cx - 1.1, cx + 1.1, y0 - 0.5, y0 + h, cz - 1.1, cz + 1.1, SURF.METAL, -1, { prop: true, crane: true });
+}
+// ziplines + a parked 4x4 by the garage (after buildWarzoneFeatures resets W.ziplines)
+function masonFeatures(W) {
+  const D = W.district; if (!D) return;
+  const bb = (id) => W.buildings.find((b) => b.def && b.def.id === id);
+  const a2 = bb("A2"), b4 = bb("B4"), a4 = bb("A4");
+  const zx = a2.x1 - 4.5;
+  W.ziplines.push({ id: W.ziplines.length, x0: zx, y0: D.base, z0: a2.z1 + 3.2, x1: zx, y1: a2.lv[a2.F], z1: a2.z1 - 2.2, label: "Stackhouse Roof" });
+  W.ziplines.push({ id: W.ziplines.length, x0: (b4.x0 + b4.x1) / 2 + 2, y0: b4.lv[b4.F], z0: b4.z0 + 3, x1: (a4.x0 + a4.x1) / 2 + 2, y1: a4.lv[a4.F], z1: a4.z0 + 4.5, label: "Brine Tower Line" });
+  const g = bb("B1"), x = g.x0 + 2.2, z = g.z0 - 8; W.vehSpawns.push({ id: W.vehSpawns.length, kind: "suv", x, y: groundAt(W, x, z, 999), z, yaw: Math.PI });
+}
+// bot navigation inside a multi-storey Mason Heights block: next waypoint toward level of gy (ground when gy is
+// null or outside this block). Returns null when no stair work is needed.
+export function stairWaypoint(b, x, y, z, gx, gy, gz) {
+  if (!b || !b.lv) return null;
+  const c = b.core, lv = b.lv, F = b.F;
+  let k = 0, kf = 0, near = 1e9; for (let L = 0; L <= F; L++) { if (lv[L] <= y + 0.15) kf = L; if (Math.abs(y - lv[L]) < near) { near = Math.abs(y - lv[L]); k = L; } }
+  const inB = (px, pz) => px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1;
+  let tl = 0; if (gy != null && inB(gx, gz)) { for (let L = 0; L <= F; L++) if (lv[L] <= gy + 0.5) tl = L; }
+  const [u, v] = cuv(c, x, z), P = (uu, vv) => { const q = cw(c, uu, vv); return { x: q[0], z: q[1] }; };
+  const inWell = u > -0.3 && u < 6.7 && v > -0.3 && v < 2.95;
+  // mid-flight: keep going to the landing in the travel direction
+  if (inWell && u > 1.3 && u < 5.1 && near > 0.2) { const lane = v > 1.4 ? 1 : 0, topU = lane ? 0.7 : 5.7, botU = lane ? 5.7 : 0.7; return P(tl > kf ? topU : botU, lane ? 2.1 : 0.7); }
+  if (tl === k) {
+    // same level: step out of the stair well through a landing first
+    if (inWell && !(gx != null && cuv(c, gx, gz)[1] < 2.95 && cuv(c, gx, gz)[0] > -0.3 && cuv(c, gx, gz)[0] < 6.7)) { const lu = u < 3.2 ? 0.7 : 5.7; return Math.abs(u - lu) < 0.8 ? P(lu, 4.2) : P(lu, v); }
+    return null;
+  }
+  const up = tl > k, L = k;
+  const lane = up ? L % 2 : (L - 1) % 2, lvv = lane ? 2.1 : 0.7;
+  const su = up ? (L % 2 ? 5.7 : 0.7) : ((L - 1) % 2 ? 0.7 : 5.7), tu = up ? (L % 2 ? 0.7 : 5.7) : ((L - 1) % 2 ? 5.7 : 0.7);
+  if (inWell) {
+    if (Math.abs(v - lvv) < 0.6 && (Math.abs(u - su) < 0.75 || (u > 1.3 && u < 5.1))) return P(tu, lvv);
+    if (Math.abs(u - su) > 0.8) return P(su, v > 1.4 ? 2.1 : 0.7);
+    return P(su, lvv);
+  }
+  if (Math.abs(u - su) < 0.9 && v < 4.6) return P(su, lvv);
+  if (v < 3.3) return P(clamp(u, -1.5, 7.9), 4.2);
+  return P(su, 4.2);
 }
 
 export function poiAt(x, z) {
