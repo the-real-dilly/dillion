@@ -2,9 +2,9 @@
 import {
   HALF, SEA, POIS, WEAPONS, HEALS, RARITIES, AMMO_CAPS,
   MATS, MAT_LIST, BUILD_PIECES, SKINS, PICKAXES, GLIDERS, EMOTES, STORM_PHASES
-} from "./data.js";
-import { clamp, lerp, wrapA, fmtTime } from "./util.js";
-import { terrainH, surfaceAt, poiAt } from "./world.js";
+} from "./data.js?v=20261208233859";
+import { clamp, lerp, wrapA, fmtTime } from "./util.js?v=20261208233859";
+import { terrainH, surfaceAt, poiAt } from "./world.js?v=20261208233859";
 
 const LAKE_C = POIS.find((p) => p.id === "lootlake") || { x: 0, z: 0 };
 const $ = (id) => document.getElementById(id);

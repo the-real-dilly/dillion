@@ -1,20 +1,20 @@
 // DILLY NITE - entry point: game loop, input (keyboard / mouse / gamepad / touch), cameras, lobby scene,
 // character + Brine Blimp sync, event wiring (render FX / audio / HUD) and the window.DN test API.
 import * as THREE from "three";
-import { buildWorld, terrainH, groundAt, raycastWorld, surfaceAt, computeBuildSlot, poiAt } from "./world.js";
-import * as Sim from "./sim.js";
-import { initBots, updateBots } from "./bots.js";
+import { buildWorld, terrainH, groundAt, raycastWorld, surfaceAt, computeBuildSlot, poiAt } from "./world.js?v=20261208233859";
+import * as Sim from "./sim.js?v=20261208233859";
+import { initBots, updateBots } from "./bots.js?v=20261208233859";
 import {
   R, createRenderer, setQuality, buildIslandScene, updateStormMesh, updateEnvironment, syncWorldProps,
   syncBuildMeshes, setBuildGhost, spawnFX, renderFrame, makeLobbyPineMesh
-} from "./render.js";
-import { CharacterRig, makeBattleBusMesh, updateBattleBusMesh, loadGunModels } from "./actors.js";
-import * as HUD from "./hud.js";
-import * as AUD from "./audio.js";
+} from "./render.js?v=20261208233859";
+import { CharacterRig, makeBattleBusMesh, updateBattleBusMesh, loadGunModels } from "./actors.js?v=20261208233859";
+import * as HUD from "./hud.js?v=20261208233859";
+import * as AUD from "./audio.js?v=20261208233859";
 import {
   WEAPONS, HEALS, MATS, MAT_LIST, SKINS, PICKAXES, GLIDERS, EMOTES, LOADOUT_DEFAULT, POIS, BUILD_PIECES, GRID_H
-} from "./data.js";
-import { clamp, lerp, wrapA, fmtTime } from "./util.js";
+} from "./data.js?v=20261208233859";
+import { clamp, lerp, wrapA, fmtTime } from "./util.js?v=20261208233859";
 
 const $ = (id) => document.getElementById(id);
 const DT = Sim.DT;

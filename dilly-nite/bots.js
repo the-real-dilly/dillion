@@ -2,10 +2,10 @@
 // so the sim treats them exactly like players.
 // Layout: updateBots -> per bot: (staggered) think() = perception + decisions, every tick act() = aim/move/fire.
 // Expensive work (line-of-sight rays, loot/prop scans, path waypoints) only happens in think().
-import { clamp, mulberry32 } from "./util.js";
-import { WEAPONS, HEALS, POIS, BOT_NAMES } from "./data.js";
-import { raycastWorld, terrainH } from "./world.js";
-import { addPlayer, curSlotItem, eyeY, itemsNear } from "./sim.js";
+import { clamp, mulberry32 } from "./util.js?v=20261208233859";
+import { WEAPONS, HEALS, POIS, BOT_NAMES } from "./data.js?v=20261208233859";
+import { raycastWorld, terrainH } from "./world.js?v=20261208233859";
+import { addPlayer, curSlotItem, eyeY, itemsNear } from "./sim.js?v=20261208233859";
 
 export const BOT_DIFF = {
   easy:   { err: 0.13,  flick: 0.30, react: 1.0,  track: 2.0, head: 0.03, view: 50,  build: 0.2,  think: 0.42, heal: 0.6,  agg: 0.06, pause: 1.0 },

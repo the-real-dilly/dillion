@@ -2,8 +2,8 @@
 // (A* between POIs and landmarks, bridges, street signs) and landmark / town-detail generation.
 // Pure data + deterministic generation: world.js passes a context of helpers (addBuilding, addProp ...)
 // so this module never imports world.js (no import cycle). All randomness comes from the seeded rng passed in.
-import { POIS, SEA } from "./data.js";
-import { clamp, lerp } from "./util.js";
+import { POIS, SEA } from "./data.js?v=20261208233859";
+import { clamp, lerp } from "./util.js?v=20261208233859";
 
 export const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export function segD(px, pz, ax, az, bx, bz) {

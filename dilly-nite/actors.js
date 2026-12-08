@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { OBJLoader } from "../vendor/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "../vendor/jsm/loaders/MTLLoader.js";
-import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js";
-import { clamp, lerp } from "./util.js";
+import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js?v=20261208233859";
+import { clamp, lerp } from "./util.js?v=20261208233859";
 
 export const ASSETS = {
   guns: {},
