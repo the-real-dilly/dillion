@@ -35,7 +35,7 @@ class Part {
 
 // ---------------------------------------------------------------------------------------------
 // ground paint: one canvas covering the island, sampled in the terrain shader (alpha-blended over the vertex colours)
-export function paintGround(W, ext, size) {
+export function paintGround(W, ext, size, opts = {}) {
   const c = document.createElement("canvas"); c.width = c.height = size;
   const g = c.getContext("2d"), S = size / (ext * 2), px = (x) => (x + ext) * S, pz = (z) => (z + ext) * S;
   g.lineCap = "round"; g.lineJoin = "round";
@@ -63,8 +63,8 @@ export function paintGround(W, ext, size) {
     else if (p.t === "plaza") {
       const r = p.r * S, cx = px(p.x), cz = pz(p.z);
       g.save(); g.beginPath(); g.arc(cx, cz, r, 0, Math.PI * 2); g.clip();
-      g.fillStyle = "#b4b8bf"; g.fillRect(cx - r, cz - r, r * 2, r * 2);
-      g.strokeStyle = "rgba(90,96,108,0.5)"; g.lineWidth = Math.max(1, 0.14 * S); g.beginPath();
+      g.fillStyle = "#a39a8c"; g.fillRect(cx - r, cz - r, r * 2, r * 2);
+      g.strokeStyle = "rgba(90,96,108,0.0)"; g.lineWidth = Math.max(1, 0.14 * S); g.beginPath();
       const st = 4 * S; for (let x = cx - r; x < cx + r; x += st) { g.moveTo(x, cz - r); g.lineTo(x, cz + r); } for (let y = cz - r; y < cz + r; y += st) { g.moveTo(cx - r, y); g.lineTo(cx + r, y); }
       g.stroke(); g.restore();
       g.strokeStyle = "#8a909a"; g.lineWidth = 1.2 * S; g.beginPath(); g.arc(cx, cz, r, 0, Math.PI * 2); g.stroke();
@@ -93,9 +93,21 @@ export function paintGround(W, ext, size) {
       for (const o of [-0.9, 0.9]) { const off = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] + (-dz / l) * o, p[1] + (dx / l) * o]; }); poly(off, 0.55, "rgba(110,86,52,0.38)"); }
     } else if (r.ring) poly(pts, 0.25, "rgba(235,235,230,0.7)", [2.2 * S, 2.2 * S]);
   }
+  // soft contact darkening: blurred footprints around buildings, canopy-shade splats under trees / boulders
+  // (nudged away from the sun so low quality, which has no shadow maps, still reads trees as standing on the ground)
+  const so = opts.shadowOff || [0, 0];
+  g.fillStyle = "rgba(24,34,22,0.11)";
+  for (const b of W.buildings || []) for (const e of [3.4, 2.2, 1.0]) { const w = b.w + e, d = b.d + e; g.fillRect(px(b.x - w / 2 + so[0] * 1.2), pz(b.z - d / 2 + so[1] * 1.2), w * S, d * S); }
+  for (const p of W.props || []) {
+    const tree = p.kind === "pine" || p.kind === "oak" || p.kind === "maple"; if (!tree && p.kind !== "boulder") continue;
+    const r = (p.kind === "boulder" ? 2.0 : p.kind === "pine" ? 3.3 : 4.4) * p.scale, off = tree ? 1.6 * p.scale : 0.5, cx = px(p.x + so[0] * off), cz = pz(p.z + so[1] * off), rr = r * S;
+    const gr = g.createRadialGradient(cx, cz, 0, cx, cz, rr); gr.addColorStop(0, "rgba(16,40,14,0.46)"); gr.addColorStop(0.55, "rgba(16,40,14,0.28)"); gr.addColorStop(1, "rgba(16,40,14,0)");
+    g.fillStyle = gr; g.fillRect(cx - rr, cz - rr, rr * 2, rr * 2);
+  }
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.flipY = false; tex.premultiplyAlpha = true; tex.anisotropy = 8; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
-  return tex;
+  let data = null; try { data = g.getImageData(0, 0, size, size).data; } catch (e) { data = null; }
+  return { tex, data, size };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -326,4 +338,53 @@ export function updateDetail(D, t) {
     _p.set(b.x + Math.sin(b.yaw) * 3.0, b.y, b.z + Math.cos(b.yaw) * 3.0); _m.compose(_p, _q, _s); D.blades.setMatrixAt(i, _m);
   });
   D.blades.instanceMatrix.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// road ribbons: crisp near-field road surfaces draped on the terrain mesh (the painted ground keeps the far view and
+// the soft shoulders). Markings are drawn in the shader from (across, along) metres. One merged mesh, no shadows.
+export function buildRoadRibbons(W, group, opts) {
+  const { Hm, mat } = opts, roads = W.roads || [];
+  const onBridge = (x, z) => { for (const b of W.bridges || []) { const hl = b.len / 2 + 0.5, hw = b.w / 2 + 1; if (Math.abs(x - b.x) < (b.alongX ? hl : hw) && Math.abs(z - b.z) < (b.alongX ? hw : hl)) return true; } return false; };
+  // split into ~240 m cells so off-screen stretches are frustum culled
+  const CELLS = new Map(), CS = 240;
+  const cellOf = (x, z) => { const k = Math.floor(x / CS) + "," + Math.floor(z / CS); let c = CELLS.get(k); if (!c) CELLS.set(k, c = { pos: [], nor: [], uv: [], inf: [], col: [], idx: [] }); return c; };
+  const ACR = [-1, -0.5, 0, 0.5, 1], NA = ACR.length;
+  const order = roads.slice().sort((a, b) => (a.highway ? 1 : 0) - (b.highway ? 1 : 0) || a.w - b.w);
+  order.forEach((r, rank) => {
+    const kind = r.type !== "asphalt" ? 0 : r.highway ? 2 : r.ring ? 3 : 1, hw = r.w / 2, lift = 0.06 + rank * 0.0015;
+    const P = [];
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 1.6));
+      for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+    }
+    if (r.pts.length) P.push(r.pts[r.pts.length - 1]);
+    if (P.length < 2) return;
+    // cross sections (null on bridges)
+    let along = 0; const X = [];
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], a = P[Math.max(0, i - 2)], b = P[Math.min(P.length - 1, i + 2)];
+      if (i > 0) along += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
+      if (onBridge(p[0], p[1])) { X.push(null); continue; }
+      let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      X.push(ACR.map((t) => { const x = p[0] - dz * hw * t, z = p[1] + dx * hw * t; return [x, Hm(x, z) + lift, z, hw * t, along]; }));
+    }
+    for (let i = 1; i < X.length; i++) {
+      const A = X[i - 1], B = X[i]; if (!A || !B) continue;
+      const c = cellOf((A[2][0] + B[2][0]) / 2, (A[2][2] + B[2][2]) / 2), base = c.pos.length / 3;
+      for (const S of [A, B]) for (const v of S) { c.pos.push(v[0], v[1], v[2]); c.nor.push(0, 1, 0); c.uv.push(v[3], v[4]); c.inf.push(hw, kind); c.col.push(1, 1, 1); }
+      for (let k = 0; k < NA - 1; k++) { const p0 = base + k, p1 = base + k + 1, q0 = base + NA + k, q1 = base + NA + k + 1; c.idx.push(p0, p1, q0, p1, q1, q0); }
+    }
+  });
+  const out = [];
+  for (const c of CELLS.values()) {
+    if (!c.idx.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(c.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(c.nor, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(c.uv, 2)); g.setAttribute("rinfo", new THREE.Float32BufferAttribute(c.inf, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(c.col, 3));
+    g.setIndex(c.pos.length / 3 > 65000 ? new THREE.Uint32BufferAttribute(c.idx, 1) : new THREE.Uint16BufferAttribute(c.idx, 1));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); out.push(m);
+  }
+  return out;
 }
