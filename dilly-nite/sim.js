@@ -713,6 +713,17 @@ export function tryPlaceBuild(M, p, piece, rot) {
   ev(M, "build", { pid: p.id, b, key: b.key, piece: b.piece, mat: b.mat, x: b.x, y: b.y, z: b.z });
   return b;
 }
+// Ghost preview helper for the view layer: { slot, valid } for what the next tryPlaceBuild would do (no side effects).
+export function previewBuild(M, p) {
+  if (!p || p.st !== "ground") return null;
+  const slot = computeBuildSlot(p, p.buildPiece || "wall", p.buildRot || 0);
+  let valid = !M.W.builds.has(slot.key) && MAT_LIST.some((m) => p.mats[m] >= BUILD_COST);
+  if (valid) {
+    const probe = { piece: slot.piece, gx: slot.gx, gy: slot.gy, gz: slot.gz, rot: slot.rot, x: slot.x, y: slot.y, z: slot.z, hp: 1 };
+    valid = hasSupport(M, probe);
+  }
+  return { slot, valid };
+}
 function updateGrowth(M, dt) {
   const G = M.growing;
   for (let i = G.length - 1; i >= 0; i--) {

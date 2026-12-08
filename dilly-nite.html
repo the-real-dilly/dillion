@@ -549,6 +549,13 @@
   .setRow output { width: 46px; text-align: right; color: var(--dn-yellow); font-weight: 800; }
 
   /* Controls Grid */
+  #bindList { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+  .bindRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; color: #dbeafe; min-width: 0; }
+  .bindRow span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bindBtn { flex: 0 0 auto; min-width: 74px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--dn-line); background: rgba(8, 36, 32, 0.9); color: var(--dn-yellow); font-family: var(--font-hud); font-weight: 700; font-size: 15px; cursor: pointer; }
+  .bindBtn.listening { background: var(--dn-yellow); color: #07231f; }
+  #bindMsg { min-height: 18px; font-size: 14px; color: var(--dn-storm-hi); margin-bottom: 6px; }
+  @media (max-width: 760px) { #bindList { grid-template-columns: 1fr; } }
   .keyGrid {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -1693,6 +1700,10 @@
     <div class="setRow"><label for="sMusic">Music Volume</label><input type="range" id="sMusic" min="0" max="1" step="0.05"><output id="oMusic">55%</output></div>
     <h3>Graphics</h3>
     <div class="setRow"><label for="sQual">Quality Preset</label><select id="sQual"><option value="high">High (Shadows &amp; Detail)</option><option value="low">Performance (Fast)</option></select></div>
+    <h3>Controls (click an action, then press a key or mouse button · Esc cancels)</h3>
+    <div id="bindMsg"></div>
+    <div id="bindList"></div>
+    <button type="button" class="fnBtn secondary" id="bBindReset" style="font-size:16px;padding:8px 12px;margin-top:8px;">RESET TO DEFAULTS</button>
     <div class="panelBtns">
       <button type="button" class="fnBtn play" id="bSettingsClose" style="font-size:22px;padding:10px 16px;">DONE</button>
     </div>
