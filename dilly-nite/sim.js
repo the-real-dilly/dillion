@@ -11,7 +11,7 @@ import {
   BUILD_PIECES, STORM_PHASES, EMOTES
 } from "./data.js";
 import {
-  terrainH, groundAt, raycastWorld, computeBuildSlot, placeBuild, damageBuild, editBuildWall, collideWorld
+  terrainH, groundAt, raycastWorld, computeBuildSlot, placeBuild, damageBuild, editBuildWall, collideWorld, EDIT_NAMES
 } from "./world.js";
 
 export const DT = 1 / 60;
@@ -20,7 +20,10 @@ const JUMP_V = 7.4;
 const RAD = 0.38;
 export const STAND_H = 1.8;
 export const CROUCH_H = 1.3;
-const RUN = 5.6, SPRINT = 6.8, CROUCH_SPD = 3.0, ADS_SPD = 3.8, HEAL_SPD = 2.6;
+const RUN = 5.9, SPRINT = 7.0, TAC_SPRINT = 9.0, CROUCH_SPD = 3.2, ADS_SPD = 3.9, HEAL_SPD = 2.7;
+const SLIDE_MIN_SPD = 5.5, SLIDE_INIT_SPD = 10.6, SLIDE_MAX_SPD = 13.6, SLIDE_DUR = 0.95;
+const COYOTE_TIME = 0.13, JUMP_BUF_TIME = 0.14;
+const STAMINA_MAX = 100, STAMINA_DRAIN = 25, STAMINA_REGEN = 34, STAMINA_DELAY = 1.15;
 const BUS_Y = 235, BUS_SPEED = 46, BUS_HALF = 700, BUS_JUMP_R = 600;
 const GLIDE_AGL = 55;
 const ISLAND_R = 660;
@@ -28,7 +31,7 @@ const MAX_HP = 100, MAX_SHIELD = 100;
 const HARVEST_MUL = 1.5;
 const PICK_RANGE = 3.4;
 const BUILD_COST = 10;
-const TURBO_CD = 0.11;
+const TURBO_CD = 0.085;
 const ACT_LABEL = { reload: "Reloading", chest: "Opening Chest", llama: "Cracking Golden Jar", drop: "Claiming Supply Drop" };
 const WEAPON_WEIGHTS = { ar: 22, burst: 10, pump: 14, tac: 12, smg: 16, pistol: 14, bolt: 6, rpg: 4 };
 const HEAL_WEIGHTS = { bandage: 28, mini: 28, medkit: 14, bigpot: 14, slurp: 9, chug: 3 };
@@ -126,13 +129,18 @@ export function addPlayer(M, name, o = {}) {
   const p = {
     id, name: name || ("Player" + id), bot: !!o.bot, human: !!o.human, team: id,
     x: 0, y: BUS_Y, z: 0, vx: 0, vy: 0, vz: 0, yaw: o.yaw || 0, pitch: 0, speed: 0,
-    st: "bus", onGround: false, crouch: false, sprint: false, ads: false, adsT: 0,
+    st: "bus", onGround: false, crouch: false, sprint: false, tacSprint: false, ads: false, adsT: 0,
+    stamina: STAMINA_MAX, staminaCd: 0,
+    sliding: false, slideT: 0, slideCd: 0, slideVx: 0, slideVz: 0,
+    mantleT: 0, mantleDur: 0.32, mantleX0: 0, mantleY0: 0, mantleZ0: 0, mantleX1: 0, mantleY1: 0, mantleZ1: 0,
+    coyoteT: 0, jumpBufT: 0, wasCrouch: false,
     hp: MAX_HP, shield: 0, slurpLeft: 0, slurpT: 0,
     slots: [PICKAXE_ITEM(), null, null, null, null, null], slot: 0,
     ammo: { light: 0, medium: 0, heavy: 0, shells: 0, rockets: 0 },
     mats: { wood: 0, brick: 0, metal: 0 }, mat: "wood",
-    buildMode: false, buildPiece: "wall", buildRot: 0, buildCd: 0,
-    act: null, cd: 0, bloom: 0, bloomAcc: 0, recoil: 0, trig: false, burstLeft: 0, burstT: 0, lastShotT: -99,
+    buildMode: false, buildPiece: "wall", buildRot: 0, buildCd: 0, lastBuildKey: null,
+    act: null, cd: 0, bloom: 0, bloomAcc: 0, recoil: 0, fsaReady: false, lastWeaponCls: null,
+    trig: false, burstLeft: 0, burstT: 0, lastShotT: -99,
     swingCd: 0, swingT: 0, lastSwingT: -99, weakPoint: null,
     emote: null, emoteT: 0, emoteElapsed: 0,
     inStorm: false, stormTick: 0, lastDmgT: -99, lastAtk: 0, lastAtkT: -99, hurtT: -99,
@@ -146,7 +154,7 @@ export function addPlayer(M, name, o = {}) {
   return p;
 }
 export const isAlive = (p) => p.st !== "dead";
-export function eyeY(p) { return p.y + (p.st === "ground" ? (p.crouch ? 1.15 : 1.6) : 1.2); }
+export function eyeY(p) { return p.y + (p.st === "ground" ? (p.sliding ? 0.92 : p.crouch ? 1.15 : 1.6) : 1.2); }
 export function curSlotItem(p) { return p && p.slots ? p.slots[p.slot] || null : null; }
 export function curWeapon(p) { const it = curSlotItem(p); return it && it.type === "weapon" ? it : null; }
 export function aimDir(yaw, pitch) {
@@ -451,7 +459,11 @@ function takeItem(M, p, it, forceSwap = true) {
   if (it.type === "heal" && it.count > copy.count) { it.count -= copy.count; ev(M, "itemChanged", { item: it }); }
   else removeItem(M, it);
   ev(M, "pickup", { pid: p.id, item: copy, slot: s });
-  if (p.slot === 0 && !p.buildMode && it.type === "weapon" && p.bot) p.slot = s;
+  if (p.slot === 0 && !p.buildMode && it.type === "weapon") {
+    p.slot = s;
+    const w = WEAPONS[it.id];
+    if (w) p.lastWeaponCls = w.cls;
+  }
   return true;
 }
 function dropItemObj(M, p, obj) {
@@ -488,6 +500,14 @@ export function bestInteract(M, p) {
     const dd = Math.hypot(it.x - p.x, it.z - p.z);
     consider("item", it, dd, "Pick up " + itemLabel(it));
   }
+  // Repair damaged friendly build under crosshair (lower priority than adjacent chests/items)
+  const tb = targetBuild(M, p, 4.6);
+  if (tb && tb.hp > 0 && !tb.growing && tb.hp < tb.maxHp * 0.92 && (tb.ownerId == null || tb.ownerId === p.id)) {
+    const cost = repairCost(tb);
+    if (p.mats[tb.mat] >= cost) {
+      consider("repair", tb, 2.4, `Repair ${MATS[tb.mat].name} (${cost} ${MATS[tb.mat].name})`);
+    }
+  }
   return best;
 }
 const _near = [];
@@ -521,12 +541,26 @@ function eliminate(M, p, atk, wid, o = {}) {
   let killer = atk && atk !== p ? atk : null;
   if (!killer && p.lastAtk && M.t - p.lastAtkT < 12) killer = M.players.find((q) => q.id === p.lastAtk) || null;
   p.st = "dead"; p.hp = 0; p.shield = 0; p.deathT = M.t; p.act = null; p.buildMode = false; p.emote = null;
+  p.sliding = false; p.mantleT = 0; p.tacSprint = false;
   p.vx = p.vy = p.vz = 0; p.speed = 0;
   p.place = M.alive;
   M.alive--;
   M.stats.elims++;
   M.lastKilled = p;
-  if (killer && killer !== p) { killer.kills++; killer.elims = killer.kills; p.eliminatedBy = killer.name; }
+  if (killer && killer !== p) {
+    killer.kills++; killer.elims = killer.kills; p.eliminatedBy = killer.name;
+    // Elimination Siphon: reward aggressive play with instant HP/Shield + bonus building mats
+    if (killer.st !== "dead") {
+      const siphonPool = M.mode === "blitz" ? 50 : 25;
+      const hpGain = Math.min(MAX_HP - killer.hp, siphonPool);
+      killer.hp += hpGain;
+      const shGain = Math.min(MAX_SHIELD - killer.shield, siphonPool - hpGain);
+      killer.shield += shGain;
+      const matsGain = M.mode === "blitz" ? 50 : 30;
+      for (const m of MAT_LIST) killer.mats[m] = Math.min(MATS[m].max, killer.mats[m] + matsGain);
+      ev(M, "siphon", { pid: killer.id, hpGain: Math.round(hpGain), shGain: Math.round(shGain), matsGain });
+    }
+  }
   // drop everything
   const list = [];
   for (let s = 1; s < 6; s++) if (p.slots[s]) { const q = p.slots[s]; list.push({ type: q.type, id: q.id, rarity: q.rarity, mag: q.mag, count: q.count }); p.slots[s] = null; }
@@ -575,7 +609,7 @@ function rayPlayers(M, shooter, ox, oy, oz, dx, dy, dz, maxD) {
   let best = null, bt = maxD;
   for (const q of M.players) {
     if (q === shooter || q.st === "dead" || q.st === "bus") continue;
-    const h = q.st === "ground" && q.crouch ? CROUCH_H : STAND_H;
+    const h = q.st === "ground" ? (q.sliding ? 1.05 : q.crouch ? CROUCH_H : STAND_H) : STAND_H;
     const lx = q.x - ox, ly = q.y + h * 0.5 - oy, lz = q.z - oz;
     const t = lx * dx + ly * dy + lz * dz;
     if (t < -1 || t > bt + 1.5) continue;
@@ -684,6 +718,21 @@ export function hitBuild(M, b, dmg, atk, o = {}) {
   if (gone) onBuildGone(M, b, "damage");
   return gone;
 }
+function resolveBuildSlot(M, p, piece, rot) {
+  const slot0 = computeBuildSlot(p, piece, rot, 0);
+  if (M.W.builds.has(slot0.key)) return { slot: slot0, grounded: false, supported: false, occupied: true };
+  const probe0 = { piece: slot0.piece, gx: slot0.gx, gy: slot0.gy, gz: slot0.gz, rot: slot0.rot, x: slot0.x, y: slot0.y, z: slot0.z, hp: 1 };
+  const grounded0 = isGrounded(M, probe0);
+  if (grounded0 || hasSupport(M, probe0)) return { slot: slot0, grounded: grounded0, supported: true, occupied: false };
+  // Hillside / slope terrain-snap fallback: drop 1 vertical tier if primary slot floats above sloping terrain
+  const slot1 = computeBuildSlot(p, piece, rot, -1);
+  if (!M.W.builds.has(slot1.key)) {
+    const probe1 = { piece: slot1.piece, gx: slot1.gx, gy: slot1.gy, gz: slot1.gz, rot: slot1.rot, x: slot1.x, y: slot1.y, z: slot1.z, hp: 1 };
+    const grounded1 = isGrounded(M, probe1);
+    if (grounded1 || hasSupport(M, probe1)) return { slot: slot1, grounded: grounded1, supported: true, occupied: false };
+  }
+  return { slot: slot0, grounded: false, supported: false, occupied: false };
+}
 export function tryPlaceBuild(M, p, piece, rot) {
   if (!p || p.st !== "ground") return null;
   piece = piece || p.buildPiece || "wall";
@@ -693,18 +742,16 @@ export function tryPlaceBuild(M, p, piece, rot) {
     if (!alt) { ev(M, "buildFail", { pid: p.id, why: "mats" }); return null; }
     p.mat = alt;
   }
-  const slot = computeBuildSlot(p, piece, rot);
-  if (M.W.builds.has(slot.key)) return null;
-  // support: grounded, or touching an existing piece
-  const probe = { piece: slot.piece, gx: slot.gx, gy: slot.gy, gz: slot.gz, rot: slot.rot, x: slot.x, y: slot.y, z: slot.z, hp: 1 };
-  const grounded = isGrounded(M, probe);
-  if (!grounded && !hasSupport(M, probe)) { ev(M, "buildFail", { pid: p.id, why: "support" }); return null; }
-  const b = placeBuild(M.W, p, piece, rot);
+  const res = resolveBuildSlot(M, p, piece, rot);
+  if (res.occupied) return null;
+  if (!res.supported) { ev(M, "buildFail", { pid: p.id, why: "support" }); return null; }
+  const b = placeBuild(M.W, p, piece, rot, res.slot);
   if (!b) return null;
-  b.grounded = grounded;
+  b.grounded = res.grounded;
   b.buildT = 0; b.growing = true; b.placedT = M.t;
   p.mats[p.mat] -= BUILD_COST;
   p.buildsPlaced++;
+  p.lastBuildKey = b.key;
   M.stats.builds++;
   bgridAdd(M, b);
   M.growing.push(b);
@@ -716,13 +763,9 @@ export function tryPlaceBuild(M, p, piece, rot) {
 // Ghost preview helper for the view layer: { slot, valid } for what the next tryPlaceBuild would do (no side effects).
 export function previewBuild(M, p) {
   if (!p || p.st !== "ground") return null;
-  const slot = computeBuildSlot(p, p.buildPiece || "wall", p.buildRot || 0);
-  let valid = !M.W.builds.has(slot.key) && MAT_LIST.some((m) => p.mats[m] >= BUILD_COST);
-  if (valid) {
-    const probe = { piece: slot.piece, gx: slot.gx, gy: slot.gy, gz: slot.gz, rot: slot.rot, x: slot.x, y: slot.y, z: slot.z, hp: 1 };
-    valid = hasSupport(M, probe);
-  }
-  return { slot, valid };
+  const res = resolveBuildSlot(M, p, p.buildPiece || "wall", p.buildRot || 0);
+  const valid = !res.occupied && res.supported && MAT_LIST.some((m) => p.mats[m] >= BUILD_COST);
+  return { slot: res.slot, valid };
 }
 function updateGrowth(M, dt) {
   const G = M.growing;
@@ -746,7 +789,26 @@ export function tryEditBuild(M, p, b) {
   if (!b || b.piece !== "wall" || b.hp <= 0) return false;
   if (b.ownerId != null && b.ownerId !== p.id) return false;
   if (!editBuildWall(M.W, b)) return false;
-  ev(M, "edit", { pid: p.id, b, door: b.editDoor, x: b.x, y: b.y, z: b.z });
+  const editMode = b.editMode != null ? b.editMode : (b.editDoor ? 1 : 0);
+  ev(M, "edit", { pid: p.id, b, editMode, editName: EDIT_NAMES[editMode] || "Solid", door: b.editDoor, x: b.x, y: b.y, z: b.z });
+  return true;
+}
+export function repairCost(b) {
+  if (!b || b.maxHp <= 0) return BUILD_COST;
+  return Math.max(2, Math.ceil(BUILD_COST * (1 - clamp(b.hp / b.maxHp, 0, 1)) * 0.6));
+}
+export function repairBuild(M, p, b) {
+  if (!p || p.st !== "ground") return false;
+  b = b || targetBuild(M, p, 4.6);
+  if (!b || b.hp <= 0 || b.growing || b.hp >= b.maxHp * 0.92) return false;
+  if (b.ownerId != null && b.ownerId !== p.id) return false;
+  const cost = repairCost(b);
+  if ((p.mats[b.mat] || 0) < cost) return false;
+  p.mats[b.mat] -= cost;
+  b.hp = b.maxHp;
+  b.version++;
+  M.W.version++;
+  ev(M, "repair", { pid: p.id, b, mat: b.mat, cost, x: b.x, y: b.y, z: b.z });
   return true;
 }
 
@@ -890,7 +952,7 @@ function spreadFor(M, p, w) {
   if (p.crouch && p.onGround) base *= 0.8;
   if (p.ads) base *= w.cls === "Shotgun" ? 0.85 : 0.55;
   let s = Math.min(w.bloomMax, base + p.bloomAcc);
-  if (w.fsa && !moving && M.t - p.lastShotT > 0.34 && w.pellets === 1) s = 0;
+  if (w.fsa && !moving && M.t - p.lastShotT > 0.30 && w.pellets === 1) s = 0;
   return s;
 }
 export function currentSpread(M, p) { const it = curWeapon(p); return it ? spreadFor(M, p, WEAPONS[it.id]) : 0; }
@@ -940,7 +1002,7 @@ function fireWeapon(M, p, it) {
       const acc = _hitAcc.get(hp.p) || { dmg: 0, head: false, x: 0, y: 0, z: 0 };
       acc.dmg += d; acc.head = acc.head || hp.head; acc.x = ex + dx * hp.t; acc.y = ey + dy * hp.t; acc.z = ez + dz * hp.t;
       _hitAcc.set(hp.p, acc);
-      ends.push({ x: acc.x, y: acc.y, z: acc.z, kind: "player" });
+      ends.push({ x: acc.x, y: acc.y, z: acc.z, kind: "player", pid: hp.p.id });
     } else if (hw) {
       ends.push({ x: hw.x, y: hw.y, z: hw.z, kind: hw.kind, nx: hw.nx, ny: hw.ny, nz: hw.nz });
       if (hw.kind === "build") {
@@ -1008,12 +1070,21 @@ function updateWeapon(M, p, inp, dt) {
   const w = it && it.type === "weapon" ? WEAPONS[it.id] : null;
   p.bloomAcc = Math.max(0, p.bloomAcc - dt * (w ? (w.bloomMax - w.bloomBase) * 2.2 : 0.1));
   p.bloom = w ? spreadFor(M, p, w) : 0.02;
+  p.fsaReady = !!(p.st === "ground" && !p.buildMode && w && w.fsa && w.pellets === 1 && p.speed <= 0.6 && p.onGround && M.t - p.lastShotT > 0.30);
   if (p.st !== "ground") { p.trig = inp.fire; return; }
 
   if (p.buildMode) {
-    if (inp.fire && p.buildCd <= 0) {
-      const b = tryPlaceBuild(M, p, p.buildPiece, p.buildRot);
-      p.buildCd = b ? TURBO_CD : 0.05;
+    if (inp.fire) {
+      let ready = p.buildCd <= 0;
+      // Snappy turbo-build sweep: allow rapid placement after 0.035s when sweeping into a brand-new grid cell
+      if (!ready && p.buildCd <= TURBO_CD - 0.035) {
+        const res = resolveBuildSlot(M, p, p.buildPiece, p.buildRot);
+        if (!res.occupied && res.supported && res.slot.key !== p.lastBuildKey) ready = true;
+      }
+      if (ready) {
+        const b = tryPlaceBuild(M, p, p.buildPiece, p.buildRot);
+        p.buildCd = b ? TURBO_CD : 0.04;
+      }
     }
     p.trig = inp.fire; return;
   }
@@ -1071,6 +1142,7 @@ function moveAir(M, p, inp, dt) {
   const g = floorAt(W, p.x, p.z, p.y);
   const agl = p.y - g;
   p.fallT += dt;
+  p.sliding = false; p.tacSprint = false; p.mantleT = 0;
   if (p.st === "fall") {
     if (inp.jump && agl > GLIDE_AGL && p.fallT > 0.25) { setGlide(M, p, true); }
     else if (agl < GLIDE_AGL && p.vy <= 0) { setGlide(M, p, true); }
@@ -1091,7 +1163,7 @@ function moveAir(M, p, inp, dt) {
   collideWorld(W, p, RAD, STAND_H);
   const g2 = floorAt(W, p.x, p.z, p.y + 0.5);
   if (p.y <= g2 + 0.02 && p.vy <= 0) {
-    p.y = g2; p.st = "ground"; p.onGround = true; p.vy = 0; p.landT = M.t; p.airVy = 0;
+    p.y = g2; p.st = "ground"; p.onGround = true; p.vy = 0; p.landT = M.t; p.airVy = 0; p.coyoteT = COYOTE_TIME;
     ev(M, "glide", { pid: p.id, open: false });
     ev(M, "land", { pid: p.id, x: p.x, y: p.y, z: p.z, skydive: true });
   }
@@ -1101,27 +1173,179 @@ function setGlide(M, p, open) {
   if (open && p.st !== "glide") { p.st = "glide"; p.fallT = 0; ev(M, "glide", { pid: p.id, open: true }); }
   else if (!open && p.st === "glide") { p.st = "fall"; p.fallT = 0; ev(M, "glide", { pid: p.id, open: false }); }
 }
+function tryStartMantle(M, p, inp) {
+  const W = M.W;
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  const probeD = 0.96;
+  const lx = p.x + fx * probeD, lz = p.z + fz * probeD;
+  const ledgeY = groundAt(W, lx, lz, p.y + 1.85);
+  if (ledgeY <= SEA - 0.5) return false;
+  const dy = ledgeY - p.y;
+  if (dy < 0.45 || dy > 2.45) return false;
+  // Require a genuine elevated ledge step above normal step-up height relative to ground under feet
+  const feetG = groundAt(W, p.x, p.z, p.y);
+  if (ledgeY - feetG < 0.85) return false;
+  // Confirm clear space above ledge and no solid wall blocking chest height above the lip
+  if (raycastWorld(W, lx, ledgeY + 0.16, lz, 0, 1, 0, 1.5)) return false;
+  if (raycastWorld(W, p.x, ledgeY + 0.35, p.z, fx, 0, fz, probeD + 0.05)) return false;
+  p.mantleDur = 0.32;
+  p.mantleT = p.mantleDur;
+  p.mantleX0 = p.x; p.mantleY0 = p.y; p.mantleZ0 = p.z;
+  p.mantleX1 = lx; p.mantleY1 = ledgeY; p.mantleZ1 = lz;
+  p.vx = 0; p.vy = 0; p.vz = 0;
+  p.sliding = false; p.crouch = false; p.tacSprint = false; p.jumpBufT = 0; p.coyoteT = 0;
+  if (p.emote) { p.emote = null; p.emoteT = 0; }
+  ev(M, "mantle", { pid: p.id, x: lx, y: ledgeY, z: lz });
+  return true;
+}
 function moveGround(M, p, inp, dt) {
   const W = M.W;
-  p.crouch = !!inp.crouch;
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+
+  // Cooldowns & input buffers
+  if (p.staminaCd > 0) p.staminaCd = Math.max(0, p.staminaCd - dt);
+  if (p.slideCd > 0) p.slideCd = Math.max(0, p.slideCd - dt);
+  if (p.onGround) p.coyoteT = COYOTE_TIME;
+  else p.coyoteT = Math.max(0, p.coyoteT - dt);
+  if (inp.jump) p.jumpBufT = JUMP_BUF_TIME;
+  else p.jumpBufT = Math.max(0, p.jumpBufT - dt);
+
+  // Active ledge mantle vault animation
+  if (p.mantleT > 0) {
+    p.mantleT = Math.max(0, p.mantleT - dt);
+    const u = 1 - p.mantleT / Math.max(0.01, p.mantleDur);
+    const e = 1 - Math.pow(1 - u, 3);
+    p.x = lerp(p.mantleX0, p.mantleX1, e);
+    p.z = lerp(p.mantleZ0, p.mantleZ1, e);
+    p.y = lerp(p.mantleY0, p.mantleY1, e) + Math.sin(u * Math.PI) * 0.24;
+    p.vx = 0; p.vy = 0; p.vz = 0; p.speed = 3.2;
+    p.crouch = false; p.sliding = false; p.ads = false; p.tacSprint = false; p.onGround = false;
+    if (p.mantleT <= 0) {
+      p.x = p.mantleX1; p.y = p.mantleY1; p.z = p.mantleZ1;
+      p.onGround = true; p.vy = 0; p.airVy = 0; p.coyoteT = COYOTE_TIME;
+      p.vx = fx * 2.5; p.vz = fz * 2.5;
+    }
+    p.wasCrouch = !!inp.crouch;
+    return;
+  }
+
   p.ads = !!inp.ads && !p.buildMode;
-  p.sprint = !!inp.sprint && !p.crouch && !p.ads && inp.mz > 0.3;
-  let spd = p.sprint ? SPRINT : RUN;
-  if (p.crouch) spd = CROUCH_SPD;
-  if (p.ads) spd = Math.min(spd, ADS_SPD);
-  if (p.act && HEALS[p.act.kind]) spd = Math.min(spd, HEAL_SPD);
+  const healing = !!(p.act && HEALS[p.act.kind]);
+  const crouchEdge = !!inp.crouch && !p.wasCrouch;
+
+  // Trigger Crouch-Slide when pressing crouch at high ground speed
+  if (!p.sliding && p.onGround && p.slideCd <= 0 && !p.ads && !healing &&
+      (crouchEdge || (inp.crouch && p.tacSprint)) && p.speed >= SLIDE_MIN_SPD) {
+    let sdx = p.vx, sdz = p.vz;
+    const sl = Math.hypot(sdx, sdz);
+    if (sl > 0.2) { sdx /= sl; sdz /= sl; } else { sdx = fx; sdz = fz; }
+    const initSpd = Math.max(SLIDE_INIT_SPD, p.speed * 1.24);
+    p.sliding = true;
+    p.slideT = SLIDE_DUR;
+    p.slideVx = sdx * initSpd;
+    p.slideVz = sdz * initSpd;
+    p.vx = p.slideVx; p.vz = p.slideVz;
+    p.crouch = true; p.tacSprint = false; p.sprint = false;
+    if (p.emote) { p.emote = null; p.emoteT = 0; }
+    ev(M, "slide", { pid: p.id, x: p.x, y: p.y, z: p.z });
+  }
+
+  // Tactical Sprint + Stamina pool
+  const wantTac = !!inp.sprint && inp.mz > 0.35 && !inp.crouch && !p.ads && !p.sliding && !healing && p.onGround;
+  if (wantTac && p.stamina > (p.tacSprint ? 0.5 : 12)) {
+    p.tacSprint = true;
+    p.sprint = true;
+    p.stamina = Math.max(0, p.stamina - STAMINA_DRAIN * dt);
+    p.staminaCd = STAMINA_DELAY;
+  } else {
+    p.tacSprint = false;
+    p.sprint = !!inp.sprint && !inp.crouch && !p.ads && !p.sliding && inp.mz > 0.3;
+    if (p.staminaCd <= 0 && p.stamina < STAMINA_MAX) {
+      p.stamina = Math.min(STAMINA_MAX, p.stamina + STAMINA_REGEN * dt);
+    }
+  }
+
   const tH = terrainH(W, p.x, p.z);
-  if (tH < SEA - 0.3 && p.y < SEA) spd *= 0.6; // wading
-  const [wx, wz] = wishVec(p, inp);
-  const tvx = wx * spd, tvz = wz * spd;
-  const acc = p.onGround ? 14 : 3.5;
-  const k = Math.min(1, dt * acc);
-  p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
+  const inWater = tH < SEA - 0.3 && p.y < SEA;
+
+  if (p.sliding) {
+    p.crouch = true;
+    p.sprint = false;
+    p.tacSprint = false;
+    let curSpd = Math.hypot(p.vx, p.vz);
+    let vdx = curSpd > 0.1 ? p.vx / curSpd : fx;
+    let vdz = curSpd > 0.1 ? p.vz / curSpd : fz;
+    // Slight directional steering while sliding
+    if (Math.abs(inp.mx) > 0.05) {
+      vdx += rx * inp.mx * dt * 1.45;
+      vdz += rz * inp.mx * dt * 1.45;
+      const vl = Math.hypot(vdx, vdz) || 1;
+      vdx /= vl; vdz /= vl;
+    }
+    // Downhill slope boosts speed and extends the slide!
+    const gNow = floorAt(W, p.x, p.z, p.y);
+    const gAhead = floorAt(W, p.x + vdx * 1.2, p.z + vdz * 1.2, p.y + 0.9);
+    const slope = (gNow - gAhead) / 1.2;
+    if (slope > 0.07) {
+      curSpd = Math.min(SLIDE_MAX_SPD, curSpd + slope * 14.5 * dt);
+      p.slideT = Math.max(p.slideT, 0.35);
+    } else {
+      const drag = slope < -0.05 ? 11.5 : 5.2;
+      curSpd = Math.max(0, curSpd - drag * dt);
+      p.slideT -= dt;
+    }
+    p.vx = vdx * curSpd;
+    p.vz = vdz * curSpd;
+    if (!inp.crouch || p.slideT <= 0 || curSpd < 3.6 || !p.onGround || p.ads || inWater) {
+      p.sliding = false;
+      p.slideCd = 0.32;
+    }
+  } else {
+    p.crouch = !!inp.crouch;
+    let spd = p.tacSprint ? TAC_SPRINT : p.sprint ? SPRINT : RUN;
+    if (p.crouch) spd = CROUCH_SPD;
+    if (p.ads) spd = Math.min(spd, ADS_SPD);
+    if (healing) spd = Math.min(spd, HEAL_SPD);
+    if (inWater) spd *= 0.82; // faster agile water wading/swimming
+    const [wx, wz] = wishVec(p, inp);
+    const tvx = wx * spd, tvz = wz * spd;
+    // Preserve high horizontal air momentum (e.g., from slide-jumps) while still allowing crisp air strafing
+    const curAirSpd = Math.hypot(p.vx, p.vz);
+    const acc = p.onGround ? 15 : (curAirSpd > spd + 0.8 ? 1.8 : 4.0);
+    const k = Math.min(1, dt * acc);
+    p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
+  }
+
   if (p.emote && (Math.abs(inp.mx) + Math.abs(inp.mz) > 0.1 || inp.fire || inp.jump)) { p.emote = null; p.emoteT = 0; }
-  if (inp.jump && p.onGround) { p.vy = JUMP_V; p.onGround = false; ev(M, "jump", { pid: p.id }); }
+
+  // Jump with Coyote time, Jump Input Buffer, Slide-Jump momentum carry & Water Dolphin-Hop
+  const canJump = p.onGround || p.coyoteT > 0;
+  if (p.jumpBufT > 0 && canJump) {
+    if (p.sliding) {
+      p.vx *= 1.06; p.vz *= 1.06;
+      p.vy = JUMP_V * 1.03;
+      p.sliding = false; p.slideCd = 0.35;
+    } else if (inWater) {
+      p.vy = JUMP_V * 0.92;
+      p.vx += fx * 1.4; p.vz += fz * 1.4;
+    } else {
+      p.vy = JUMP_V;
+    }
+    p.onGround = false; p.coyoteT = 0; p.jumpBufT = 0;
+    ev(M, "jump", { pid: p.id });
+  } else if (!p.onGround && p.vy > -11 && !p.sliding) {
+    // Mid-air ledge mantle on Jump press or forward-vault right near a ledge
+    const wantMantle = inp.jump || (p.jumpBufT > 0 && inp.mz > 0.25) || (inp.mz > 0.45 && p.vy < 5.5 && p.vy > -8);
+    if (wantMantle && tryStartMantle(M, p, inp)) {
+      p.wasCrouch = !!inp.crouch;
+      return;
+    }
+  }
+
   p.x += p.vx * dt; p.z += p.vz * dt;
   keepOnIsland(p);
-  collideWorld(W, p, RAD, p.crouch ? CROUCH_H : STAND_H);
+  collideWorld(W, p, RAD, (p.crouch || p.sliding) ? CROUCH_H : STAND_H);
   if (!p.onGround) { p.vy -= GRAV * dt; p.airVy = Math.min(p.airVy, p.vy); }
   p.y += p.vy * dt;
   const g = floorAt(W, p.x, p.z, p.y);
@@ -1131,16 +1355,18 @@ function moveGround(M, p, inp, dt) {
       ev(M, "land", { pid: p.id, x: p.x, y: g, z: p.z, hard: impact > 12 });
       if (impact > 19 && M.t - p.padT > 2) damage(M, p, Math.round((impact - 19) * 6), null, "fall", { fall: true });
     }
-    p.y = g; p.vy = 0; p.onGround = true; p.airVy = 0;
-  } else if (p.onGround && p.y - g < 0.75 && p.vy <= 0) {
+    p.y = g; p.vy = 0; p.onGround = true; p.airVy = 0; p.coyoteT = COYOTE_TIME;
+  } else if (p.onGround && p.y - g < 0.78 && p.vy <= 0) {
     p.y = g; // stick to slopes / stairs going down
   } else p.onGround = false;
   p.speed = Math.hypot(p.vx, p.vz);
+  p.wasCrouch = !!inp.crouch;
   if (p.st !== "ground") return;
   // launch pads
   for (const pad of W.launchPads) {
     if (Math.abs(pad.x - p.x) < 1.6 && Math.abs(pad.z - p.z) < 1.6 && Math.abs(pad.y - p.y) < 1.2 && M.t - p.padT > 1.5) {
       p.padT = M.t; p.st = "fall"; p.onGround = false; p.vy = 46; p.fallT = 0;
+      p.sliding = false; p.tacSprint = false; p.mantleT = 0;
       if (p.act) cancelAct(M, p);
       p.buildMode = false; p.emote = null;
       ev(M, "pad", { pid: p.id, x: pad.x, y: pad.y, z: pad.z });
@@ -1150,11 +1376,33 @@ function moveGround(M, p, inp, dt) {
 }
 const _auto = [];
 function autoPickup(M, p) {
-  const near = itemsNear(M, p.x, p.z, 1.4, _auto);
+  const near = itemsNear(M, p.x, p.z, 1.5, _auto);
   for (const it of near) {
-    if (it.gone || (it.type !== "ammo" && it.type !== "mat")) continue;
-    if (Math.abs(it.y - p.y) > 1.8) continue;
-    takeItem(M, p, it, false);
+    if (it.gone || Math.abs(it.y - p.y) > 1.8) continue;
+    if (it.type === "ammo" || it.type === "mat") {
+      takeItem(M, p, it, false);
+    } else if (it.type === "heal") {
+      // Auto top-up matching stackable heals already in the player's hotbar
+      const H = HEALS[it.id];
+      if (!H) continue;
+      let canMerge = false;
+      for (let s = 1; s < 6; s++) {
+        const q = p.slots[s];
+        if (q && q.type === "heal" && q.id === it.id && q.count < H.maxStack) { canMerge = true; break; }
+      }
+      if (canMerge) {
+        for (let s = 1; s < 6 && it.count > 0; s++) {
+          const q = p.slots[s];
+          if (q && q.type === "heal" && q.id === it.id && q.count < H.maxStack) {
+            const n = Math.min(H.maxStack - q.count, it.count);
+            q.count += n; it.count -= n;
+            ev(M, "pickup", { pid: p.id, item: it, n });
+          }
+        }
+        if (it.count <= 0) removeItem(M, it);
+        else ev(M, "itemChanged", { item: it });
+      }
+    }
   }
 }
 
@@ -1162,9 +1410,16 @@ function handleInput(M, p, inp) {
   // slot selection / build toggles
   if (inp.slot != null && inp.slot >= 0 && inp.slot < 6) {
     if (inp.slot !== p.slot || p.buildMode) {
+      const prevIt = curSlotItem(p);
+      const prevCls = prevIt && prevIt.type === "weapon" && WEAPONS[prevIt.id] ? WEAPONS[prevIt.id].cls : p.lastWeaponCls;
       p.slot = inp.slot; p.buildMode = false;
       if (p.act && (p.act.kind === "reload" || HEALS[p.act.kind])) cancelAct(M, p);
-      p.cd = Math.max(p.cd, 0.22); p.burstLeft = 0;
+      const nextIt = curSlotItem(p);
+      const nextCls = nextIt && nextIt.type === "weapon" && WEAPONS[nextIt.id] ? WEAPONS[nextIt.id].cls : null;
+      // Snappy 0.15s swap for combos, with a fair 0.55s delay only for shotgun->shotgun
+      const swapDelay = (prevCls === "Shotgun" && nextCls === "Shotgun" && M.t - p.lastShotT < 1.1) ? 0.55 : 0.15;
+      p.cd = Math.max(p.cd, swapDelay); p.burstLeft = 0;
+      if (nextCls) p.lastWeaponCls = nextCls;
       ev(M, "swap", { pid: p.id, slot: p.slot });
     }
   }
@@ -1197,6 +1452,7 @@ function handleInput(M, p, inp) {
       else if (bi.kind === "llama") startAct(M, p, "llama", 1.2, bi.target);
       else if (bi.kind === "drop") startAct(M, p, "drop", 1.5, bi.target);
       else if (bi.kind === "item") takeItem(M, p, bi.target, true);
+      else if (bi.kind === "repair") repairBuild(M, p, bi.target);
     }
   }
 }
@@ -1217,19 +1473,25 @@ export function step(M, dt = DT) {
     p.yaw = inp.yaw;
     p.pitch = clamp(inp.pitch, -1.45, 1.45);
     if (p.st === "bus") {
-      p.x = B.x; p.y = B.y - 1.5; p.z = B.z; p.vx = B.vx; p.vz = B.vz; p.vy = 0;
+      p.x = B.x; p.y = B.y - 1.5; p.z = B.z; p.vx = B.vx; p.vz = B.vz; p.vy = 0; p.adsT = 0;
       if (inp.thank) thankBusDriver(M, p);
       if (inp.jump) jumpFromBus(M, p);
       clearEdges(inp); continue;
     }
     if (p.st === "fall" || p.st === "glide") {
       moveAir(M, p, inp, dt);
+      p.ads = false;
+      p.adsT = Math.max(0, (p.adsT || 0) - dt * 10);
     } else {
       handleInput(M, p, inp);
       moveGround(M, p, inp, dt);
       if (p.st === "ground") {
+        p.adsT = clamp((p.adsT || 0) + ((p.ads ? 1 : 0) - (p.adsT || 0)) * Math.min(1, dt * 14), 0, 1);
         updateAct(M, p, dt);
         if ((M.tick + p.id) % 4 === 0) autoPickup(M, p);
+      } else {
+        p.ads = false;
+        p.adsT = 0;
       }
     }
     if (p.st !== "dead") updateWeapon(M, p, inp, dt);

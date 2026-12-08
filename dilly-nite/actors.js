@@ -1386,22 +1386,41 @@ export class CharacterRig {
     this._lastEmote = null;
     this._emoteTime = 0;
 
-    // Crouch hip compression + run stride
-    const baseHipY = 0.88 - this._crouch * 0.28;
-    const moving = spd > 0.25 && onGround;
+    // Crouch hip compression + slide / mantle / run stride
+    const sliding = !!p.sliding;
+    const mantling = (p.mantleT || 0) > 0;
+    const tacSprint = !!p.tacSprint && !sliding && !mantling;
+    const baseHipY = sliding ? 0.44 : (0.88 - this._crouch * 0.28);
+    const moving = spd > 0.25 && onGround && !sliding && !mantling;
     if (moving) {
-      this._runPhase += step * clamp(spd * 1.45, 4, 15);
+      this._runPhase += step * clamp(spd * (tacSprint ? 1.62 : 1.45), 4, 17);
     }
 
-    const runAmp = moving ? clamp(spd / 7.5, 0.2, 1.0) : 0;
-    const stride = Math.sin(this._runPhase) * 0.78 * runAmp;
-    const bob = moving ? Math.abs(Math.cos(this._runPhase)) * 0.065 * runAmp : Math.sin(t * 2.5) * 0.015;
+    const runAmp = moving ? clamp(spd / (tacSprint ? 8.2 : 7.5), 0.2, 1.12) : 0;
+    const stride = Math.sin(this._runPhase) * (tacSprint ? 0.92 : 0.78) * runAmp;
+    const bob = sliding ? 0
+      : mantling ? Math.sin((1 - clamp((p.mantleT || 0) / (p.mantleDur || 0.32), 0, 1)) * Math.PI) * 0.14
+      : moving ? Math.abs(Math.cos(this._runPhase)) * (tacSprint ? 0.085 : 0.065) * runAmp
+      : Math.sin(t * 2.5) * 0.015;
 
-    this.bodyPivot.position.set(0, baseHipY + bob, 0);
-    this.bodyPivot.rotation.set(this._crouch * 0.22 + (moving ? 0.08 * runAmp : 0), 0, 0);
+    this.bodyPivot.position.set(0, baseHipY + bob, sliding ? -0.06 : 0);
+    // Rig faces -Z: +rotX leans torso BACK (power-slide) and swings legs FORWARD; -rotX leans torso FORWARD
+    const leanX = sliding ? 0.58
+      : mantling ? -0.32
+      : (moving && tacSprint ? -0.18 : this._crouch * 0.22 + (moving ? -0.08 * runAmp : 0));
+    this.bodyPivot.rotation.set(leanX, sliding ? 0.14 : 0, sliding ? 0.08 : 0);
 
     // Legs animation
-    if (!onGround) {
+    if (sliding) {
+      // Dynamic power-slide: lead left leg extended straight ahead along the ground, trail right leg tucked underneath
+      this.leftLeg.rotation.set(1.22, -0.06, -0.08);
+      this.rightLeg.rotation.set(-0.78, 0.12, 0.18);
+    } else if (mantling) {
+      // Vaulting knee tuck over ledge
+      const mp = 1 - clamp((p.mantleT || 0) / (p.mantleDur || 0.32), 0, 1);
+      this.leftLeg.rotation.set(0.85 - mp * 0.6, 0, -0.08);
+      this.rightLeg.rotation.set(-0.35 + mp * 0.7, 0, 0.08);
+    } else if (!onGround) {
       // Mid-air heroic jump pose
       this.leftLeg.rotation.set(0.45, 0, -0.06);
       this.rightLeg.rotation.set(-0.35, 0, 0.06);
@@ -1415,7 +1434,7 @@ export class CharacterRig {
 
     // Upper body & arm poses by held item
     const pitch = clamp(p.pitch || 0, -1.1, 1.1);
-    this.headGroup.rotation.x = pitch * 0.65;
+    this.headGroup.rotation.x = sliding ? clamp(pitch * 0.5 - 0.36, -0.65, 0.35) : pitch * 0.65;
 
     // Pickaxe swing animation detection
     let swingPhase = 0;
@@ -1427,14 +1446,27 @@ export class CharacterRig {
       swingPhase = (t - p.lastSwingT) / 0.38;
     }
 
-    if (heldKind === "weapon") {
-      // Weapon ready / ADS aim
-      const aimX = Math.PI * 0.48 + pitch * 0.82;
-      const recoil = clamp((p.recoil || 0) * 2.2, 0, 0.45);
-      this.torsoGroup.rotation.y = lerp(0.14, 0.28, this._ads);
-      this.rightArm.rotation.set(aimX + recoil, -0.12 - this._ads * 0.08, 0.06);
-      // Left arm reaches across toward foregrip
-      this.leftArm.rotation.set(aimX - 0.08 + recoil * 0.6, 0.48 + this._ads * 0.14, -0.18);
+    if (mantling) {
+      // Both hands push off the ledge during mantle vault
+      const mp = 1 - clamp((p.mantleT || 0) / (p.mantleDur || 0.32), 0, 1);
+      const push = lerp(1.55, 0.45, mp);
+      this.rightArm.rotation.set(push, -0.18, 0.22);
+      this.leftArm.rotation.set(push, 0.18, -0.22);
+    } else if (heldKind === "weapon") {
+      // Weapon ready / ADS aim / tactical sprint cross-chest carry
+      const recentlyShot = p.lastShotT != null && t - p.lastShotT < 0.32;
+      if (tacSprint && this._ads < 0.2 && !recentlyShot) {
+        this.torsoGroup.rotation.y = 0.22 + Math.sin(this._runPhase) * 0.12;
+        this.rightArm.rotation.set(0.75 + stride * 0.28, -0.45, 0.25);
+        this.leftArm.rotation.set(0.85 - stride * 0.28, 0.58, -0.2);
+      } else {
+        const aimX = Math.PI * 0.48 + pitch * 0.82 - (sliding ? 0.48 : 0);
+        const recoil = clamp((p.recoil || 0) * 2.2, 0, 0.45);
+        this.torsoGroup.rotation.y = lerp(0.14, 0.28, this._ads);
+        this.rightArm.rotation.set(aimX + recoil, -0.12 - this._ads * 0.08, 0.06);
+        // Left arm reaches across toward foregrip
+        this.leftArm.rotation.set(aimX - 0.08 + recoil * 0.6, 0.48 + this._ads * 0.14, -0.18);
+      }
     } else if (heldKind === "blueprint") {
       // Holding glowing cyan blueprint in build mode
       this.rightArm.rotation.set(1.05 + Math.sin(t * 7) * 0.08, -0.25, 0.1);
@@ -2028,14 +2060,15 @@ export function makeSupplyDropMesh() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Player-Built Fortifications: Wall (solid or door-edited), Floor, Ramp, Cone
-export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false) {
+// Player-Built Fortifications: Wall (0=Solid, 1=Door, 2=Window, 3=Arch), Floor, Ramp, Cone
+export function makeBuildMesh(piece = "wall", matType = "wood", editMode = 0) {
   const g = new THREE.Group();
   const mainMat = getBuildMaterial(matType);
   const trimMat = getBuildTrimMaterial(matType);
   const W = GRID;
   const H = GRID_H;
   const T = 0.22;
+  const em = typeof editMode === "boolean" ? (editMode ? 1 : 0) : (((editMode | 0) % 4) + 4) % 4;
 
   const addBox = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -2048,25 +2081,67 @@ export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false
   };
 
   if (piece === "wall") {
-    if (editDoor) {
-      // Clear central doorway opening: 1.3m wide x 2.45m tall
-      const doorW = 1.32;
-      const doorH = 2.45;
+    if (em === 1) {
+      // Mode 1: Clear central doorway opening (1.40m wide x 2.40m tall)
+      const doorW = 1.40;
+      const doorH = 2.40;
       const sideW = (W - doorW) * 0.5;
       const topH = H - doorH;
 
-      // Left & right solid wall sections
       addBox(sideW, H, T, mainMat, -(doorW * 0.5 + sideW * 0.5), H * 0.5, 0);
       addBox(sideW, H, T, mainMat, +(doorW * 0.5 + sideW * 0.5), H * 0.5, 0);
-      // Top header lintel over doorway
       addBox(doorW, topH, T, mainMat, 0, doorH + topH * 0.5, 0);
 
       // Doorway frame posts & lintel trim
       addBox(0.14, doorH, T + 0.08, trimMat, -doorW * 0.5, doorH * 0.5, 0);
       addBox(0.14, doorH, T + 0.08, trimMat, +doorW * 0.5, doorH * 0.5, 0);
       addBox(doorW + 0.14, 0.14, T + 0.08, trimMat, 0, doorH, 0);
+      // Side bottom rails (leaving doorway threshold clean)
+      addBox(sideW, 0.14, T + 0.06, trimMat, -(doorW * 0.5 + sideW * 0.5), 0.07, 0);
+      addBox(sideW, 0.14, T + 0.06, trimMat, +(doorW * 0.5 + sideW * 0.5), 0.07, 0);
+    } else if (em === 2) {
+      // Mode 2: Shoot-through central window (1.36m wide x 1.12m tall, sill at +1.12m)
+      const winW = 1.36;
+      const winBot = 1.12;
+      const winTop = 2.24;
+      const sideW = (W - winW) * 0.5;
+      const topH = H - winTop;
+
+      // Left, right, lower sill & top header panels
+      addBox(sideW, H, T, mainMat, -(winW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(sideW, H, T, mainMat, +(winW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(winW, winBot, T, mainMat, 0, winBot * 0.5, 0);
+      addBox(winW, topH, T, mainMat, 0, winTop + topH * 0.5, 0);
+
+      // Sculpted 4-sided window frame + projecting windowsill ledge
+      const winH = winTop - winBot;
+      addBox(0.13, winH + 0.14, T + 0.09, trimMat, -winW * 0.5, (winBot + winTop) * 0.5, 0);
+      addBox(0.13, winH + 0.14, T + 0.09, trimMat, +winW * 0.5, (winBot + winTop) * 0.5, 0);
+      addBox(winW + 0.22, 0.14, T + 0.16, trimMat, 0, winBot, 0);
+      addBox(winW + 0.16, 0.13, T + 0.09, trimMat, 0, winTop, 0);
+      addBox(W, 0.14, T + 0.06, trimMat, 0, 0.07, 0);
+    } else if (em === 3) {
+      // Mode 3: Wide open archway (2.56m wide x 2.62m tall)
+      const archW = 2.56;
+      const archH = 2.62;
+      const sideW = (W - archW) * 0.5;
+      const topH = H - archH;
+
+      // Outer support columns & upper arch lintel
+      addBox(sideW, H, T, mainMat, -(archW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(sideW, H, T, mainMat, +(archW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(archW, topH, T, mainMat, 0, archH + topH * 0.5, 0);
+
+      // Inner arch jambs, top beam & angled corner arch corbels
+      addBox(0.15, archH, T + 0.08, trimMat, -archW * 0.5, archH * 0.5, 0);
+      addBox(0.15, archH, T + 0.08, trimMat, +archW * 0.5, archH * 0.5, 0);
+      addBox(archW + 0.16, 0.15, T + 0.09, trimMat, 0, archH, 0);
+      addBox(0.68, 0.15, T + 0.07, trimMat, -archW * 0.5 + 0.24, archH - 0.24, 0, 0, 0, Math.PI * 0.25);
+      addBox(0.68, 0.15, T + 0.07, trimMat, +archW * 0.5 - 0.24, archH - 0.24, 0, 0, 0, -Math.PI * 0.25);
+      addBox(sideW, 0.14, T + 0.06, trimMat, -(archW * 0.5 + sideW * 0.5), 0.07, 0);
+      addBox(sideW, 0.14, T + 0.06, trimMat, +(archW * 0.5 + sideW * 0.5), 0.07, 0);
     } else {
-      // Solid full wall panel
+      // Mode 0: Solid full wall panel
       addBox(W, H, T, mainMat, 0, H * 0.5, 0);
       // Stylized cross-brace for wood, horizontal cap trim for brick/metal
       if (matType === "wood") {
@@ -2076,11 +2151,11 @@ export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false
       } else {
         addBox(W, 0.16, T + 0.06, trimMat, 0, H * 0.5, 0);
       }
+      addBox(W, 0.14, T + 0.06, trimMat, 0, 0.07, 0);
     }
-    // Outer frame posts & top/bottom rails
+    // Outer frame posts & top rail
     addBox(0.16, H, T + 0.06, trimMat, -W * 0.5 + 0.08, H * 0.5, 0);
     addBox(0.16, H, T + 0.06, trimMat, +W * 0.5 - 0.08, H * 0.5, 0);
-    addBox(W, 0.14, T + 0.06, trimMat, 0, 0.07, 0);
     addBox(W, 0.14, T + 0.06, trimMat, 0, H - 0.07, 0);
   } else if (piece === "floor") {
     addBox(W, T, W, mainMat, 0, 0, 0);
@@ -2132,7 +2207,8 @@ export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false
 
   g.userData.piece = piece;
   g.userData.matType = matType;
-  g.userData.editDoor = !!editDoor;
+  g.userData.editMode = em;
+  g.userData.editDoor = em === 1;
   return g;
 }
 

@@ -409,6 +409,7 @@ function doBuild(M, p, b, inp, dt) {
   const [piece, off, pitch] = b.buildQ.shift();
   inp.yaw = b.buildYaw + off; inp.pitch = pitch != null ? pitch : 0;
   inp.build = piece; inp.fire = true;
+  if (piece === "ramp") b.peekT = 0.85;
   b.buildT = 0.14;
   if (!b.buildQ.length) b.wantSlot = -1;
 }
@@ -449,7 +450,11 @@ function fight(M, p, b, inp, dt) {
   b.strafeT -= dt;
   if (b.strafeT <= 0) { b.strafeT = 0.5 + b.rng() * 1.2; if (b.rng() < 0.6) b.strafe = -b.strafe; }
   inp.mx = b.strafe * (b.diffName === "easy" ? 0.5 : 1);
-  if (d > hi) { inp.mz = 1; inp.sprint = d > hi + 20; }
+  if (b.peekT > 0) {
+    b.peekT = Math.max(0, b.peekT - dt);
+    inp.mz = 1;
+    inp.mx *= 0.4;
+  } else if (d > hi) { inp.mz = 1; inp.sprint = d > hi + 20; }
   else if (d < lo) inp.mz = -1;
   b.jumpT -= dt;
   if (b.jumpT <= 0) { b.jumpT = 1.5 + b.rng() * 3.5; if (b.diffName !== "easy" && b.rng() < 0.5) inp.jump = true; }
@@ -534,6 +539,17 @@ function moveTo(M, p, b, inp, dt, sprint) {
   if (b.detourT > 0) { b.detourT -= dt; yaw += b.detourA; }
   inp.yaw = yaw; inp.pitch = 0;
   inp.mz = 1; inp.sprint = sprint || d > 25;
+  // Downhill crouch-slide when sprinting across steep terrain (storm rotation & fast traversal)
+  if (b.diffName !== "easy" && inp.sprint && d > 12 && p.onGround && b.detourT <= 0) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const h0 = terrainH(M.W, p.x, p.z);
+    const h1 = terrainH(M.W, p.x + fx * 2.5, p.z + fz * 2.5);
+    if (p.sliding) {
+      if (h0 - h1 > 0.16 && p.speed > 5.0) inp.crouch = true;
+    } else if (p.speed >= 6.0 && p.slideCd <= 0 && h0 - h1 > 0.36) {
+      inp.crouch = true;
+    }
+  }
   // keep a gun out while travelling (pickaxe while harvesting / looting is fine)
   if (p.slot === 0 && b.mode !== "harvest") { const s = bestGunSlot(p, 40); if (s >= 0) inp.slot = s; }
   stuckCheck(M, p, b, inp, dt, false);
@@ -553,6 +569,13 @@ function stuckCheck(M, p, b, inp, dt, fighting) {
   const wants = Math.abs(inp.mx) + Math.abs(inp.mz) > 0.3;
   if (!wants || (moved > (fighting ? 0.45 : 0.6) && progress > 0.5)) { b.stuckN = Math.max(0, b.stuckN - 1); return; }
   b.stuckN++;
+  // If boxed behind our own solid wall, edit a doorway right through it!
+  const fx = -Math.sin(inp.yaw), fz = -Math.cos(inp.yaw);
+  const bh = raycastWorld(M.W, p.x, eyeY(p), p.z, fx, 0, fz, 2.8, { onlyBuilds: true });
+  if (bh && bh.build && bh.build.piece === "wall" && bh.build.ownerId === p.id && !bh.build.editMode) {
+    inp.edit = true;
+    return;
+  }
   inp.jump = true;
   if (b.stuckN >= 2) { b.detourT = 0.9 + b.rng() * 0.8; b.detourA = (b.rng() < 0.5 ? 1 : -1) * (1.1 + b.rng() * 0.6); }
   if (b.stuckN >= 4 && p.mats.wood + p.mats.brick + p.mats.metal >= 10 && b.rng() < 0.4 && !fighting) {

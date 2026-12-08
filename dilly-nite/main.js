@@ -62,7 +62,8 @@ const G = {
   pad: { mx: 0, mz: 0, fire: false, ads: false, sprint: false, crouch: false, lx: 0, ly: 0, prev: [], on: false },
   tch: { mx: 0, mz: 0, fire: false, ads: false, sprint: false, stickId: null, lookId: null, lx: 0, ly: 0, adsToggle: false },
   test: null, acc: 0, snap: false, frameN: 0, last: 0, camPos: new THREE.Vector3(),
-  camDist: 1, camFov: 76, hurt: 0, aimD: 60, endTimer: -1, resultShown: false, won: false,
+  camDist: 1, camFov: 76, hurt: 0, aimD: 60, recoilP: 0, recoilY: 0, slideFxT: 0,
+  endTimer: -1, resultShown: false, won: false,
   specId: 0, fps: 60, fpsAcc: 0, fpsN: 0, miniT: 0, curQuality: S.quality, draft: null, prevInside: false, wasBus: false,
   statTimer: 0
 };
@@ -504,10 +505,10 @@ function refreshBindHints() {
       `<span class="kcol"><kbd>Mouse</kbd></span><span>Look &amp; Aim (click the game to lock the pointer)</span>`,
       row(["fire"], "Fire weapon · Swing Pickaxe · Place Build piece"),
       row(["ads"], "Aim Down Sights (Bolt Sniper Scope) · Switch Material while Building"),
-      row(["jump"], "Jump · Jump from the Blimp · Deploy / Cut Glider"),
+      row(["jump"], "Jump · Ledge Mantle (near ledges) · Jump from the Blimp · Glider"),
       row(["salute"], "Salute the pilot"),
-      row(["sprint", "crouch"], "Sprint / Crouch"),
-      row(["interact"], "Open Chest / Golden Jar / Supply Drop / Pick Up Loot"),
+      row(["sprint", "crouch"], "Tactical Sprint / Crouch · Power-Slide while Sprinting"),
+      row(["interact"], "Open Chest / Golden Jar / Supply Drop / Pick Up / Repair Build"),
       row(["reload", "rotate"], "Reload weapon · Rotate piece while Building"),
       row(SLOT_ACTIONS, "Hotbar: slot 1 Pickaxe · 2–6 Weapons &amp; Heals (or Mouse Wheel)"),
       row(["build"], "Toggle Build Mode on/off"),
@@ -805,11 +806,18 @@ function handleEvents(fx = true) {
         if (e.pid === me.id) {
           G.hurt = Math.min(0.85, G.hurt + Math.min(0.5, (e.dmg || 0) / 55));
           R.shake = Math.max(R.shake, e.storm ? 0.05 : Math.min(0.4, (e.dmg || 0) / 120));
-          if (!e.storm) AUD.sfxHit(e.shieldDmg > 0, false);
+          if (!e.storm) {
+            AUD.sfxHit(e.shieldDmg > 0, false);
+            if (e.ax != null && e.az != null && (e.ax !== me.x || e.az !== me.z)) HUD.pushDamageDir(e.ax, e.az);
+          }
         }
         break;
       }
-      case "shieldBreak": if (e.pid === me.id || e.by === me.id) AUD.sfxShieldBreak(); break;
+      case "shieldBreak": {
+        if (e.pid === me.id || e.by === me.id) AUD.sfxShieldBreak();
+        if (e.by === me.id && e.pid !== me.id) HUD.toast("SHIELD CRACKED!", 1.3);
+        break;
+      }
       case "elim": {
         spawnFX("eliminate", { x: e.x, y: e.y, z: e.z });
         const d = dist(e.x, e.y, e.z);
@@ -818,9 +826,26 @@ function handleEvents(fx = true) {
         if (e.pid === me.id) onMeEliminated();
         break;
       }
+      case "siphon": {
+        if (mine) {
+          AUD.sfxSiphon();
+          spawnFX("heal", { x: me.x, y: me.y, z: me.z, shield: (e.shGain || 0) > 0 });
+          const vit = (e.hpGain || 0) + (e.shGain || 0);
+          const msg = vit > 0 ? `+${vit} SIPHON · +${e.matsGain} MATS` : `SIPHON · +${e.matsGain} MATS`;
+          HUD.toast(msg, 2.0);
+        }
+        break;
+      }
       case "win": onWin(e); break;
       case "shot": case "fire": {
         const p = M.players.find((q) => q.id === e.pid); if (!p) break;
+        if (mine) {
+          const w = WEAPONS[e.wid];
+          const rec = w ? (w.rec || 0.015) : 0.015;
+          const adsScale = p.ads ? 0.65 : 1.0;
+          G.recoilP = Math.min(0.11, G.recoilP + rec * 0.52 * adsScale);
+          G.recoilY = clamp(G.recoilY + (Math.random() - 0.5) * rec * 0.35 * adsScale, -0.04, 0.04);
+        }
         const d = dist(e.ox != null ? e.ox : e.x, e.oy != null ? e.oy : e.y, e.oz != null ? e.oz : e.z);
         let ox = e.ox != null ? e.ox : e.x, oy = e.oy != null ? e.oy : e.y, oz = e.oz != null ? e.oz : e.z;
         const rig = G.rigs.get(p.id);
@@ -872,9 +897,32 @@ function handleEvents(fx = true) {
       case "heal": if (mine) { AUD.sfxDrinkDone(); spawnFX("heal", { x: me.x, y: me.y, z: me.z, shield: (HEALS[e.id] || {}).sh > 0 }); } break;
       case "build": if (dist(e.x, e.y, e.z) < 50) AUD.sfxBuildPlace(e.mat); break;
       case "buildFail": if (mine) HUD.toast(e.why === "mats" ? "Not enough materials — harvest with your pickaxe" : "Build piece needs support", 1.6); break;
-      case "edit": if (mine) AUD.sfxBuildEdit(); break;
+      case "edit": {
+        if (mine) {
+          AUD.sfxBuildEdit();
+          HUD.toast(`Wall → ${e.editName || (e.door ? "Door" : "Solid")}`, 1.1);
+        }
+        break;
+      }
+      case "repair": {
+        if (mine) {
+          AUD.sfxBuildPlace(e.mat);
+          HUD.toast(`Repaired ${(MATS[e.mat] && MATS[e.mat].name) || e.mat} (-${e.cost})`, 1.2);
+        }
+        break;
+      }
       case "buildDestroyed": spawnFX("buildBreak", { x: e.x, y: e.y + 1.5, z: e.z, mat: e.mat }); break;
       case "emote": if (mine) AUD.sfxEmote(e.id); break;
+      case "slide": {
+        if (mine) AUD.sfxSlide();
+        if (dist(e.x, e.y, e.z) < 40) spawnFX("land", { x: e.x, y: e.y, z: e.z, power: 0.75, surf: SURF_OF[surfaceAt(W, e.x, e.z)] || "dirt" });
+        break;
+      }
+      case "mantle": {
+        if (mine) AUD.sfxMantle();
+        if (dist(e.x, e.y, e.z) < 35) spawnFX("land", { x: e.x, y: e.y, z: e.z, power: 0.55, surf: SURF_OF[surfaceAt(W, e.x, e.z)] || "dirt" });
+        break;
+      }
       case "land": {
         if (mine) { spawnFX("land", { x: e.x, y: e.y, z: e.z, power: e.skydive ? 1.6 : e.hard ? 1.4 : 0.6, surf: SURF_OF[surfaceAt(W, e.x, e.z)] || "grass" }); if (e.hard || e.skydive) R.shake = Math.max(R.shake, 0.2); }
         break;
@@ -976,7 +1024,12 @@ function updateCamera(dt, a) {
   let baseFov = S.fov * (aspect < 1 ? 1 + (1 - aspect) * 0.38 : 1);
   baseFov = Math.min(105, baseFov);
   let fovT = baseFov, dist = 3.6, shoulder = 0.85, lift = 0.3, headY = 1.65, scoped = false;
-  let yaw = G.yaw, pitch = G.pitch;
+  // Smooth spring recovery on weapon recoil kick
+  const recDecay = Math.exp(-dt * 12);
+  G.recoilP *= recDecay;
+  G.recoilY *= recDecay;
+  let yaw = G.yaw + G.recoilY;
+  let pitch = clamp(G.pitch + G.recoilP, -1.45, 1.45);
   if (G.me.st === "dead" && me !== G.me) { /* orbit spectate target with mouse */ }
   const wpn = st === "ground" ? Sim.curWeapon(me) : null;
   const ads = clamp(me.adsT || 0, 0, 1);
@@ -991,13 +1044,19 @@ function updateCamera(dt, a) {
     py += 1.1; dist = st === "fall" ? 8 : 10; shoulder = 0.7; lift = 0.5; eyeY = py;
     fovT = baseFov + (st === "fall" ? 8 : 2);
   } else {
-    headY = me.crouch ? 1.2 : 1.65; py += headY; eyeY = _pp.y + (me.crouch ? 1.15 : 1.6);
+    headY = me.sliding ? 0.88 : me.crouch ? 1.2 : 1.65;
+    py += headY;
+    eyeY = _pp.y + (me.sliding ? 0.92 : me.crouch ? 1.15 : 1.6);
     if (wpn && WEAPONS[wpn.id].scope && me.ads) { scoped = true; dist = 0; shoulder = 0; lift = 0; fovT = baseFov / WEAPONS[wpn.id].zoom; }
     else {
       const z = wpn ? WEAPONS[wpn.id].zoom : 1.1;
-      dist = lerp(me.buildMode ? 4.4 : 3.7, 1.9, ads); shoulder = lerp(0.9, 0.5, ads); lift = lerp(0.35, 0.15, ads);
+      dist = lerp(me.buildMode ? 4.4 : me.sliding ? 3.35 : 3.7, 1.9, ads);
+      shoulder = lerp(me.sliding ? 0.72 : 0.9, 0.5, ads);
+      lift = lerp(me.sliding ? 0.14 : 0.35, 0.15, ads);
       fovT = lerp(baseFov, baseFov / (1 + (z - 1) * 0.85), ads);
-      if (me.sprint) fovT += 3;
+      if (me.sliding) fovT += 9;
+      else if (me.tacSprint) fovT += 6.5;
+      else if (me.sprint) fovT += 2.5;
     }
   }
   G.scopedView = scoped && me === G.me;
@@ -1096,6 +1155,14 @@ function render(dt) {
     if (pv) setBuildGhost(me.buildPiece, pv.slot, pv.valid); else setBuildGhost(null, null);
   } else setBuildGhost(null, null);
   syncActors(M, dt, a);
+  // slide dust trail puffs
+  if (me.st === "ground" && me.sliding) {
+    G.slideFxT -= dt;
+    if (G.slideFxT <= 0) {
+      G.slideFxT = 0.085;
+      spawnFX("land", { x: me.x, y: me.y + 0.08, z: me.z, power: 0.45, surf: SURF_OF[surfaceAt(W, me.x, me.z)] || "dirt" });
+    }
+  } else G.slideFxT = 0;
   // glide / skydive wind trail + wind audio
   if (me.st === "fall" || me.st === "glide") {
     const sp = Math.hypot(me.vx, me.vy, me.vz);
@@ -1106,7 +1173,7 @@ function render(dt) {
   const bi = me.st === "ground" && !me.buildMode ? Sim.bestInteract(M, me) : null;
   const scoped = isScoped(me);
   HUD.updateHUD(M, me, R.camera, {
-    dt, yaw: G.yaw, ping: G.ping, hurt: G.hurt, scoped, bloom: Sim.currentSpread(M, me),
+    dt, yaw: G.yaw, ping: G.ping, hurt: G.hurt, scoped, bloom: Sim.currentSpread(M, me), fsa: !!me.fsaReady,
     promptHtml: bi ? `${kbdOf("interact")} ${esc(bi.label)}` : "", weakPoint: me.weakPoint
   });
   const tint = $("stormTint");
@@ -1141,10 +1208,11 @@ function stateOf() {
     Object.assign(o, {
       t: r1(M.t), alive: M.alive, over: M.over, winner: M.winner ? M.winner.name : null, builds: M.W.builds.size,
       me: {
-        st: me.st, x: r1(me.x), y: r1(me.y), z: r1(me.z), hp: r1(me.hp), shield: r1(me.shield), mats: { ...me.mats }, ammo: { ...me.ammo },
+        st: me.st, x: r1(me.x), y: r1(me.y), z: r1(me.z), hp: r1(me.hp), shield: r1(me.shield), stamina: r1(me.stamina), mats: { ...me.mats }, ammo: { ...me.ammo },
         slot: me.slot, buildMode: me.buildMode, piece: me.buildPiece, mat: me.mat, kills: me.kills, harvested: me.harvested, place: me.place, god: me.god,
         slots: me.slots.map((s) => (s ? (s.type === "weapon" ? `${s.id}:${s.rarity}:${s.mag}` : s.type === "heal" ? `${s.id}x${s.count}` : s.type) : null)),
-        inStorm: me.inStorm, onGround: me.onGround, act: me.act ? me.act.kind : null, thanked: me.thanked, emote: me.emote, yaw: r1(me.yaw), pitch: r1(me.pitch)
+        inStorm: me.inStorm, onGround: me.onGround, tacSprint: !!me.tacSprint, sliding: !!me.sliding, mantling: (me.mantleT || 0) > 0, adsT: r1(me.adsT), fsaReady: !!me.fsaReady,
+        act: me.act ? me.act.kind : null, thanked: me.thanked, emote: me.emote, yaw: r1(me.yaw), pitch: r1(me.pitch)
       },
       bus: { x: r1(M.bus.x), z: r1(M.bus.z), y: M.bus.y, canJump: M.bus.canJump, active: M.bus.active },
       storm: { phase: M.storm.phase, state: M.storm.state, r: r1(M.storm.r), cx: r1(M.storm.cx), cz: r1(M.storm.cz), nr: r1(M.storm.nr), t: r1(M.storm.t), dps: M.storm.dps },

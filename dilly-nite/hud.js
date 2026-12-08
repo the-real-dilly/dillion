@@ -18,6 +18,7 @@ const H = {
   mapCanvas: null,
   mapWorld: null,
   dmgNums: [],
+  dmgDirs: [],
   killFeed: [],
   toastT: 0,
   bannerT: 0,
@@ -429,6 +430,7 @@ export function initHUD(actions = {}) {
 
 export function resetHUD() {
   H.dmgNums = [];
+  H.dmgDirs = [];
   H.killFeed = [];
   H.toastT = 0;
   H.bannerT = 0;
@@ -438,6 +440,8 @@ export function resetHUD() {
   H.lastPromptHtml = "";
   const kf = $("killFeed"); if (kf) kf.innerHTML = "";
   const dl = $("dmgLayer"); if (dl) dl.innerHTML = "";
+  const dr = $("dmgDirRing"); if (dr) dr.innerHTML = "";
+  const sb = $("staminaBar"); if (sb) sb.classList.add("full");
   const wr = $("weakReticle"); if (wr) wr.classList.add("hidden");
   const bp = $("busPrompt"); if (bp) bp.classList.add("hidden");
   const pr = $("prompt"); if (pr) pr.classList.add("hidden");
@@ -481,7 +485,24 @@ export function updateWinsBadge(saved = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Floating Damage Numbers, Kill Feed, Hitmarker, Toast & Banner
+// Floating Damage Numbers, Directional Damage Arcs, Kill Feed, Hitmarker, Toast & Banner
+export function pushDamageDir(ax, az) {
+  const ring = $("dmgDirRing");
+  if (!ring || !Number.isFinite(ax) || !Number.isFinite(az)) return;
+  const el = document.createElement("div");
+  el.className = "dmgArc";
+  el.innerHTML = `<svg viewBox="0 0 152 152" width="152" height="152" aria-hidden="true">`
+    + `<path d="M51 14 A66 66 0 0 1 101 14" fill="none" stroke="#ff384c" stroke-width="6.5" stroke-linecap="round"/>`
+    + `<polygon points="76,3 70,13 82,13" fill="#fff"/>`
+    + `</svg>`;
+  ring.appendChild(el);
+  H.dmgDirs.push({ el, ax, az, t: 0, dur: 1.15 });
+  while (H.dmgDirs.length > 4) {
+    const old = H.dmgDirs.shift();
+    if (old && old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
+  }
+}
+
 export function pushDamageNumber(x, y, z, amt, kind = "hp") {
   const dl = $("dmgLayer");
   if (!dl) return;
@@ -704,9 +725,19 @@ export function updateHUD(M, me, cam, opts = {}) {
 
   if (!me) return;
 
-  // Vitals: Shield & HP
+  // Vitals: Tactical Stamina, Shield & HP
   const hp = clamp(me.hp ?? 100, 0, 100);
   const shield = clamp(me.shield ?? me.sh ?? 0, 0, 100);
+  const stamina = clamp(me.stamina ?? 100, 0, 100);
+  const stamBar = $("staminaBar");
+  const stamFill = $("staminaFill");
+  if (stamBar && stamFill) {
+    const showStam = me.st === "ground" && (stamina < 99.5 || !!me.tacSprint);
+    stamBar.classList.toggle("full", !showStam);
+    stamBar.classList.toggle("active", !!me.tacSprint);
+    stamBar.classList.toggle("low", stamina < 25);
+    stamFill.style.width = stamina.toFixed(1) + "%";
+  }
   const shFill = $("shieldFill");
   const shTxt = $("shieldTxt");
   const hpFill = $("hpFill");
@@ -718,6 +749,28 @@ export function updateHUD(M, me, cam, opts = {}) {
     hpFill.classList.toggle("low", hp <= 30);
   }
   if (hpTxt) hpTxt.textContent = `${Math.ceil(hp)} / 100`;
+
+  // Directional Damage Indicator Ring around crosshair
+  if (H.dmgDirs.length) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    for (let i = H.dmgDirs.length - 1; i >= 0; i--) {
+      const d = H.dmgDirs[i];
+      d.t += dt;
+      if (d.t >= d.dur) {
+        if (d.el && d.el.parentNode) d.el.parentNode.removeChild(d.el);
+        H.dmgDirs.splice(i, 1);
+        continue;
+      }
+      const dx = d.ax - me.x, dz = d.az - me.z;
+      const fwd = dx * fx + dz * fz;
+      const rgt = dx * rx + dz * rz;
+      const ang = Math.atan2(rgt, fwd) * (180 / Math.PI);
+      const alpha = clamp(1 - d.t / d.dur, 0, 1);
+      d.el.style.transform = `rotate(${ang.toFixed(1)}deg)`;
+      d.el.style.opacity = Math.pow(alpha, 0.7).toFixed(2);
+    }
+  }
 
   // Storm & hurt vignettes
   const inStorm = !!(me.inStorm && me.st !== "bus" && me.st !== "dead");
@@ -850,7 +903,7 @@ export function updateHUD(M, me, cam, opts = {}) {
     H.lastAmmoHtml = ammoHtml;
   }
 
-  // Bolt Sniper Scope & Dynamic Crosshair
+  // Bolt Sniper Scope & Dynamic Crosshair (with First-Shot Accuracy lock highlight)
   const scoped = !!opts.scoped;
   const scEl = $("scopeOverlay");
   if (scEl) scEl.classList.toggle("hidden", !scoped);
@@ -860,8 +913,10 @@ export function updateHUD(M, me, cam, opts = {}) {
     const showCross = me.st === "ground" && !scoped;
     chEl.style.display = showCross ? "" : "none";
     if (showCross) {
+      const fsa = !inBuild && !!(opts.fsa != null ? opts.fsa : me.fsaReady);
+      chEl.classList.toggle("fsa", fsa);
       const bloom = opts.bloom ?? me.bloom ?? 0.018;
-      const gap = clamp(5 + bloom * 340, 4, 48);
+      const gap = fsa ? 3.5 : clamp(5 + bloom * 340, 4, 48);
       const ct = chEl.querySelector(".ct");
       const cb = chEl.querySelector(".cb");
       const cl = chEl.querySelector(".cl");

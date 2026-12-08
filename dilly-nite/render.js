@@ -1170,11 +1170,12 @@ function crackify(mat) {
   mat.customProgramCacheKey = () => "dn-crack";
   return mat;
 }
-function getBucket(piece, mat, door) {
-  const key = piece + "|" + mat + "|" + (door ? 1 : 0);
+function getBucket(piece, mat, editMode) {
+  const em = typeof editMode === "number" ? (editMode | 0) : (editMode ? 1 : 0);
+  const key = piece + "|" + mat + "|" + em;
   let b = BK.buckets.get(key);
   if (!b) {
-    const g = makeBuildMesh(piece, mat, !!door); g.updateMatrixWorld(true);
+    const g = makeBuildMesh(piece, mat, em); g.updateMatrixWorld(true);
     let mainMat = null; const mainL = [], trimL = [];
     g.traverse((o) => {
       if (!o.isMesh) return; if (!mainMat) mainMat = o.material;
@@ -1205,12 +1206,14 @@ export function syncBuildMeshes(src, dt) {
   for (const b of BK.buckets.values()) b.n = 0;
   const cnt = new Map(), list = [];
   for (const bd of W.builds.values()) {
-    const key = bd.piece + "|" + bd.mat + "|" + (bd.editDoor ? 1 : 0); cnt.set(key, (cnt.get(key) || 0) + 1); list.push(bd);
+    const em = bd.editMode != null ? (bd.editMode | 0) : (bd.editDoor ? 1 : 0);
+    const key = bd.piece + "|" + bd.mat + "|" + em; cnt.set(key, (cnt.get(key) || 0) + 1); list.push(bd);
   }
-  for (const [key, n] of cnt) { const [pc, mt, dr] = key.split("|"); growBucket(getBucket(pc, mt, dr === "1"), n); }
+  for (const [key, n] of cnt) { const [pc, mt, em] = key.split("|"); growBucket(getBucket(pc, mt, +em), n); }
   let puffs = 0;
   for (const bd of list) {
-    const bucket = getBucket(bd.piece, bd.mat, bd.editDoor);
+    const em = bd.editMode != null ? (bd.editMode | 0) : (bd.editDoor ? 1 : 0);
+    const bucket = getBucket(bd.piece, bd.mat, em);
     let rec = BK.recs.get(bd.id);
     if (!rec) { rec = { age: 0, lastHp: bd.hp, damaged: false, flash: 0, grow: clamp(bd.hp / bd.maxHp, 0, 1), seen: 0, piece: bd.piece, mat: bd.mat, x: bd.x, y: bd.y, z: bd.z, ver: bd.version }; BK.recs.set(bd.id, rec); if (puffs++ < 3 && R.camera) spawnFX("buildPuff", { x: bd.x, y: bd.y + 0.2, z: bd.z, mat: bd.mat }); }
     rec.seen = BK.frame; rec.age += dt; rec.x = bd.x; rec.y = bd.y; rec.z = bd.z;
