@@ -131,7 +131,7 @@ export const STORM_PHASES = [
 ];
 
 export const SKINS = [
-  { id: "jonesy",         name: "Dilly Classic",  rarity: 0, primary: 0x2f6f8f, secondary: 0x3f3f46, skin: 0xe0ac69, hair: 0x7c2d12, helmet: null,   bling: 0x1e3a5f },
+  { id: "classic",         name: "Dilly Classic",  rarity: 0, primary: 0x2f6f8f, secondary: 0x3f3f46, skin: 0xe0ac69, hair: 0x7c2d12, helmet: null,   bling: 0x1e3a5f },
   { id: "pickle_trooper", name: "Pickle Trooper", rarity: 3, primary: 0x22c55e, secondary: 0x15803d, skin: 0x4ade80, hair: 0x166534, helmet: "beret", bling: 0x14532d },
   { id: "raptor",         name: "Sky Courier",    rarity: 4, primary: 0x0e7490, secondary: 0xf8fafc, skin: 0xc68642, hair: 0x1c1917, helmet: "mask",  bling: 0x155e75 },
   { id: "drift",          name: "Neon Runner",    rarity: 4, primary: 0x7c3aed, secondary: 0x22d3ee, skin: 0xf1c27d, hair: 0x22d3ee, helmet: "kitsune", bling: 0x5b21b6 },
@@ -172,7 +172,7 @@ export const BOT_NAMES = [
 ];
 
 export const LOADOUT_DEFAULT = {
-  skin: "jonesy",
+  skin: "classic",
   pickaxe: "default",
   glider: "og_glider",
   emote: "default_dance"

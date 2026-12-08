@@ -1190,7 +1190,7 @@ export function renderLockerModal(saved = {}, hasWin = false, onSelect = null) {
     });
   };
 
-  renderGroup("lkSkins", SKINS, "skin", loadout.skin || "jonesy",
+  renderGroup("lkSkins", SKINS, "skin", loadout.skin || "classic",
     (s) => `linear-gradient(135deg, ${hexCss(s.primary)}, ${hexCss(s.secondary)})`,
     (s, r) => `${r.name} Outfit`);
 

@@ -613,7 +613,7 @@ function makeHealProp(healId) {
 // ---------------------------------------------------------------------------------------------
 // Stylized CharacterRig
 export class CharacterRig {
-  constructor(skinId = "jonesy", pickaxeId = "default", gliderId = "og_glider") {
+  constructor(skinId = "classic", pickaxeId = "default", gliderId = "og_glider") {
     this.root = new THREE.Group();
     this.root.rotation.order = "YXZ";
     this.group = this.root; // alias
@@ -704,7 +704,7 @@ export class CharacterRig {
     }
   }
 
-  setCosmetics(skinId = "jonesy", pickaxeId = "default", gliderId = "og_glider") {
+  setCosmetics(skinId = "classic", pickaxeId = "default", gliderId = "og_glider") {
     const skinDef = SKINS.find((s) => s.id === skinId) || SKINS[0];
     const pkDef = PICKAXES.find((p) => p.id === pickaxeId) || PICKAXES[0];
     const glDef = GLIDERS.find((g) => g.id === gliderId) || GLIDERS[0];
