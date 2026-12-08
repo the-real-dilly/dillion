@@ -209,6 +209,21 @@ views.home = () => {
       </article>
 
       <article class="dg-game">
+        <a class="dg-shot" href="dilly-nite.html">
+          <img src="img/dilly-nite.png" width="1280" height="720" loading="lazy" alt="Dilly Nite build-and-fight battle royale">
+          <span class="dg-badge">BUILD &amp; FIGHT</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">3D Battle Royale · Build &amp; Fight · 50 Players</div>
+          <h3>Dilly Nite</h3>
+          <p>Jump from the Brine Blimp, glide onto the island, harvest wood, brick and metal, and build forts mid-fight. Crack Golden Jars, outrun the Brine Storm and be the Last Dill Standing.</p>
+          <div class="dg-actions">
+            <a class="btn" href="dilly-nite.html">▶ Play Now</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game">
         <a class="dg-shot" href="last-zone.html">
           <img src="img/last-zone/01_title.jpg" width="1280" height="720" loading="lazy" alt="DILLION: LAST ZONE Battle Royale">
           <span class="dg-badge">3D BATTLE ROYALE</span>
