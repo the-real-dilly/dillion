@@ -1,9 +1,9 @@
 // DILLION: LAST ZONE - DOM HUD, minimap, tactical map, Buy Station, progression & Warzone widgets.
 import * as THREE from "three";
 import * as DATA from "./data.js";
-import { WEAPONS, RARITY, AMMO, ITEMS, PLATE_HP, GAS_STAGES, GASMASK_DUR, BUY_ITEMS, VEHICLES, CONTRACTS } from "./data.js";
+import { WEAPONS, RARITY, AMMO, ITEMS, PLATE_HP, GAS_STAGES, GASMASK_DUR, BUY_ITEMS, VEHICLES, CONTRACTS, SEATS } from "./data.js";
 import { HALF, POIS, terrainH, surfaceAt, SURF, raycast } from "./world.js";
-import { curWeapon, currentSpread, bestInteract, armor, isAlly } from "./sim.js";
+import { curWeapon, currentSpread, bestInteract, armor, isAlly, isGunner } from "./sim.js";
 import { fmtTime, clamp, wrapA } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
@@ -256,10 +256,11 @@ function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
       if (v.dead) continue;
       const [px, pz] = w2m(v.x, v.z); if (!inBounds(px, pz)) continue;
       x.save(); x.translate(px, pz); x.rotate(-v.yaw);
-      x.fillStyle = v.kind === "dilly" ? "#ef4444" : "#d6d0bd";
+      x.fillStyle = v.kind === "dilly" ? "#ef4444" : v.water ? "#5ec8f0" : "#d6d0bd";
       x.strokeStyle = "#000"; x.lineWidth = 1;
       const w = fullMap ? 7 : 5, h = fullMap ? 11 : 8;
-      x.fillRect(-w / 2, -h / 2, w, h); x.strokeRect(-w / 2, -h / 2, w, h);
+      if (v.water) { x.beginPath(); x.moveTo(0, -h * 0.65); x.lineTo(w / 2, -h * 0.1); x.lineTo(w / 2, h / 2); x.lineTo(-w / 2, h / 2); x.lineTo(-w / 2, -h * 0.1); x.closePath(); x.fill(); x.stroke(); } // pointed bow
+      else { x.fillRect(-w / 2, -h / 2, w, h); x.strokeRect(-w / 2, -h / 2, w, h); }
       x.restore();
     }
   }
@@ -658,7 +659,13 @@ export function updateHUD(dt, M, me, cam, view) {
   if (me.st === "veh" && me.veh) {
     const v = me.veh;
     vh.classList.remove("hidden");
-    $("vName").textContent = VEHICLES[v.kind].name;
+    const seatN = SEATS[v.kind] && SEATS[v.kind][me.seat] ? SEATS[v.kind][me.seat].n : "Driver";
+    const vTxt = VEHICLES[v.kind].name + " · " + seatN;
+    if ($("vName").textContent !== vTxt) $("vName").textContent = vTxt;
+    const hint = me.seat > 0
+      ? `<kbd>E</kbd> Exit · <kbd>F</kbd> Switch seat · <kbd>LMB</kbd> Fire${SEATS[v.kind][me.seat].noAds ? "" : " · <kbd>RMB</kbd> Aim"}`
+      : `<kbd>E</kbd> Exit · <kbd>F</kbd>/<kbd>1-${v.occ ? v.occ.length : 1}</kbd> Seat · <kbd>Shift</kbd> Boost · <kbd>Space</kbd> ${v.water ? "Brake" : "Handbrake/Drift"} · <kbd>H</kbd> Horn`;
+    if (hint !== H._lastVehHint) { const el = document.querySelector("#vehHud .vHint"); if (el) el.innerHTML = hint; H._lastVehHint = hint; }
     $("vSpd").textContent = Math.round(Math.abs(v.speed) * 3.6);
     const hpPct = clamp(v.hp / v.maxHp * 100, 0, 100);
     const bar = $("vHp"); bar.style.width = hpPct + "%";
@@ -756,7 +763,7 @@ export function updateHUD(dt, M, me, cam, view) {
   }
 
   // crosshair spread & scope optics
-  const ground = (me.st === "ground" || me.st === "pit") && me.hp > 0;
+  const ground = (me.st === "ground" || me.st === "pit" || isGunner(me)) && me.hp > 0;
   const showCross = ground && !view.scoped && !(view.fp && me.adsT > 0.6);
   $("cross").style.display = showCross ? "" : "none";
   if (showCross) {
@@ -823,7 +830,8 @@ export function updateHUD(dt, M, me, cam, view) {
       t = `<kbd>E</kbd> Accept <span style="color:#ffd166">${CONTRACTS[ct.kind].name}</span> ($${CONTRACTS[ct.kind].reward})`;
     } else if (b.k === "veh" || b.veh) {
       const v = b.veh || b.v;
-      t = `<kbd>E</kbd> Drive <span style="color:#ff7a45">${VEHICLES[v.kind].name}</span>`;
+      const drv = v.occ ? v.occ[0] == null : !v.driver;
+      t = `<kbd>E</kbd> ${drv ? "Drive" : "Ride in"} <span style="color:#ff7a45">${VEHICLES[v.kind].name}</span>`;
     } else if (b.k === "crate" || b.crate) {
       t = `<kbd>E</kbd> Open supply crate`;
     } else {

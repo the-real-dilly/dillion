@@ -82,7 +82,17 @@ export const BUY_ITEMS = [
 export const VEHICLES = {
   suv: { name: "Tactical 4×4", top: 24, rev: 9, acc: 11, turn: 2.0, hp: 520, w: 2.1, len: 4.5, h: 1.9, col: 0x4b533b, seats: 4 },
   atv: { name: "Sand Quad ATV", top: 27, rev: 8, acc: 15, turn: 2.6, hp: 260, w: 1.35, len: 2.3, h: 1.25, col: 0x8f7a54, seats: 2 },
-  dilly: { name: "Dilly's Convertible", top: 30, rev: 11, acc: 14, turn: 2.35, hp: 380, w: 1.95, len: 4.4, h: 1.35, col: 0xc82828, seats: 2 }
+  dilly: { name: "Dilly's Convertible", top: 30, rev: 11, acc: 14, turn: 2.35, hp: 380, w: 1.95, len: 4.4, h: 1.35, col: 0xc82828, seats: 2, open: true },
+  boat: { name: "Harbor Patrol Skiff", top: 25, rev: 6, acc: 8.5, turn: 1.45, hp: 440, w: 2.3, len: 6.4, h: 1.5, col: 0x30475e, seats: 4, open: true, water: true }
+};
+VEHICLES.atv.open = true;
+// Seat layout per vehicle (seat 0 = driver). Local offsets: x = right, z = toward the rear (vehicles face -z),
+// y = seated hip height above the vehicle origin. Passengers (seat > 0) can aim and fire; noAds = no aiming down sights.
+export const SEATS = {
+  suv: [{ n: "Driver", x: -0.45, y: 0.5, z: 0.05 }, { n: "Front passenger", x: 0.82, y: 0.95, z: 0.05 }, { n: "Rear left", x: -0.82, y: 0.95, z: 1.15 }, { n: "Rear right", x: 0.82, y: 0.95, z: 1.15 }],
+  atv: [{ n: "Driver", x: 0, y: 0.32, z: 0.05 }, { n: "Rear seat", x: 0, y: 0.48, z: 0.62, noAds: true }],
+  dilly: [{ n: "Driver", x: -0.34, y: 0.14, z: 0.25 }, { n: "Passenger", x: 0.34, y: 0.14, z: 0.25 }],
+  boat: [{ n: "Helm", x: 0, y: 0.55, z: 0.2 }, { n: "Bow left", x: -0.55, y: 0.55, z: -1.5 }, { n: "Bow right", x: 0.55, y: 0.55, z: -1.5 }, { n: "Stern", x: 0, y: 0.55, z: 1.9 }]
 };
 
 export const CONTRACTS = {

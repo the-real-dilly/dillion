@@ -284,6 +284,8 @@
   #tPlate { left: 22px; bottom: 160px; width: 48px; height: 48px; border-color: rgba(127,208,255,.55); color: var(--cyan); }
   #tStim { left: 78px; bottom: 160px; width: 48px; height: 48px; border-color: rgba(74,222,128,.55); color: #86efac; }
   #tFrag { left: 134px; bottom: 160px; width: 48px; height: 48px; }
+  #tSeat { right: 162px; bottom: 160px; width: 50px; height: 50px; display: none; border-color: rgba(94,200,240,.7); color: #9be3ff; font-size: 11px; }
+  body.in-veh #tSeat { display: flex; }
   #tPause { left: 14px; top: 52px; width: 52px; height: 44px; border-radius: 6px; }
   #tMap { left: 72px; top: 52px; width: 52px; height: 44px; border-radius: 6px; }
   body.touch-on #leftStack { bottom: 218px; width: min(260px, 60vw); }
@@ -562,6 +564,7 @@
     <button type="button" class="tBtn" id="tSwap">SWAP</button>
     <button type="button" class="tBtn" id="tFrag">FRAG</button>
     <button type="button" class="tBtn" id="tStim">STIM</button>
+    <button type="button" class="tBtn" id="tSeat">SEAT</button>
     <button type="button" class="tBtn" id="tMap">MAP</button>
     <button type="button" class="tBtn" id="tPause">MENU</button>
   </div>
@@ -570,7 +573,7 @@
   <canvas id="mapC" width="900" height="900"></canvas>
   <div class="mapBar">
     <div class="lg">
-      <b style="color:#ff7a45">◯</b> Gas · <b style="color:#fff">◯</b> Safe / Next · <b style="color:#d6d0bd">■</b> Vehicle · <b style="color:#4ade80">$</b> Buy Station · <b style="color:#38bdf8">▲</b> Zipline · <b style="color:#ffd166">◆</b> Contract · <b style="color:#7fd0ff">●</b> Squad · <b style="color:#e5484d">●</b> UAV/Gunfire<br>
+      <b style="color:#ff7a45">◯</b> Gas · <b style="color:#fff">◯</b> Safe / Next · <b style="color:#d6d0bd">■</b> Vehicle · <b style="color:#5ec8f0">▲</b> Boat · <b style="color:#4ade80">$</b> Buy Station · <b style="color:#38bdf8">▲</b> Zipline · <b style="color:#ffd166">◆</b> Contract · <b style="color:#7fd0ff">●</b> Squad · <b style="color:#e5484d">●</b> UAV/Gunfire<br>
       <span>Click map to <b>Ping</b> · Double-click for <b>Danger Ping</b> · <kbd>M</kbd> close</span>
     </div>
     <button id="bClearPings" class="mbtn" type="button">Clear Pings</button>

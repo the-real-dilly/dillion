@@ -123,6 +123,8 @@ export function sfxRadioBlip() { if (!AU.ctx) return; const t = AU.ctx.currentTi
 export function sfxBuy() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 740, 0.09, "triangle", 0.09, AU.sfx); tone(t + 0.07, 1110, 0.16, "triangle", 0.09, AU.sfx); }
 export function sfxSlide() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 0.42, 0.35, "bandpass", 950, AU.sfx, 0.7, 0.02); }
 export function sfxHorn() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 410, 0.28, "sawtooth", 0.09, AU.sfx); tone(t, 515, 0.28, "sawtooth", 0.07, AU.sfx); }
+// boat hull slamming into the shore / a hard wave
+export function sfxBoatBeach(v = 1) { if (!AU.ctx) return; const t = AU.ctx.currentTime, k = Math.min(1, v); nhit(t, 0.35, 0.35 * k + 0.1, "lowpass", 420, AU.sfx, 0.8); tone(t, 95, 0.25, "sine", 0.25 * k + 0.05, AU.sfx, 55); nhit(t + 0.03, 0.5, 0.18 * k, "bandpass", 1800, AU.sfx, 0.6, 0.02); }
 export function sfxUav() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, 1040, 0.12, "sine", 0.08, AU.sfx, 1560); tone(t + 0.14, 1560, 0.2, "sine", 0.07, AU.sfx); }
 export function sfxJetPass() { if (!AU.ctx) return; const t = AU.ctx.currentTime; nhit(t, 1.9, 0.75, "bandpass", 1400, AU.sfx, 0.6, 0.3); tone(t, 280, 1.8, "sawtooth", 0.14, AU.sfx, 90); }
 export function sfxDown() {
@@ -196,6 +198,15 @@ function startLoops() {
   const o2g = c.createGain(); o2g.gain.value = 0.14; o2.connect(o2g); o2g.connect(engF); o2.start();
   L.eng = { g: engG, f: engF, o1, o2 };
   L.skid = loopNoise(AU.noise, "bandpass", 1350, 2.2);
+  // outboard motor: buzzy square + detuned saw through a band-pass, with a tremolo "putt"; plus hull water wash
+  const bG = c.createGain(); bG.gain.value = 0;
+  const bF = c.createBiquadFilter(); bF.type = "bandpass"; bF.frequency.value = 420; bF.Q.value = 0.9; bF.connect(bG); bG.connect(AU.sfx);
+  const trem = c.createGain(); trem.gain.value = 0.7; trem.connect(bF);
+  const b1 = c.createOscillator(); b1.type = "square"; b1.frequency.value = 70; const b1g = c.createGain(); b1g.gain.value = 0.12; b1.connect(b1g); b1g.connect(trem); b1.start();
+  const b2 = c.createOscillator(); b2.type = "sawtooth"; b2.frequency.value = 141; const b2g = c.createGain(); b2g.gain.value = 0.1; b2.connect(b2g); b2g.connect(trem); b2.start();
+  const bl = c.createOscillator(), blg = c.createGain(); bl.frequency.value = 18; blg.gain.value = 0.3; bl.connect(blg); blg.connect(trem.gain); bl.start();
+  L.boat = { g: bG, f: bF, b1, b2, lfo: bl };
+  L.wash = loopNoise(AU.brown, "lowpass", 700, 0.6);
   AU.birdT = 3;
 }
 export function updateLoops(dt, st) {
@@ -221,6 +232,18 @@ export function updateLoops(dt, st) {
     L.eng.o1.frequency.setTargetAtTime(engFreq, t, 0.08);
     L.eng.o2.frequency.setTargetAtTime(engFreq * 2, t, 0.08);
     L.eng.f.frequency.setTargetAtTime(engCut, t, 0.1);
+  }
+  // boat engine: own boat (st.boatSpeed) or the nearest running one (st.boatNear 0..1 proximity)
+  if (L.boat) {
+    const bs = paused || st.menu ? 0 : (st.boatSpeed || 0), near = paused || st.menu ? 0 : (st.boatNear || 0);
+    const on = near > 0.01;
+    set(L.boat.g, on ? Math.min(0.24, (0.07 + bs * 0.006) * near) : 0, 0.1);
+    const bf = 62 + Math.min(1.6, bs / 16) * 60;
+    L.boat.b1.frequency.setTargetAtTime(bf, t, 0.1); L.boat.b2.frequency.setTargetAtTime(bf * 2.02, t, 0.1);
+    L.boat.lfo.frequency.setTargetAtTime(14 + bs * 0.9, t, 0.1);
+    L.boat.f.frequency.setTargetAtTime(320 + bs * 28, t, 0.15);
+    set(L.wash.g, on ? Math.min(0.2, 0.03 + bs * 0.007) * near : 0, 0.2);
+    L.wash.f.frequency.setTargetAtTime(500 + bs * 40, t, 0.2);
   }
   if (L.skid) {
     const skidAmt = vehSpd > 0 && st.vehSkid ? (typeof st.vehSkid === "number" ? Math.max(0, Math.min(1, st.vehSkid)) : 1) : 0;

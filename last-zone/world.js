@@ -775,6 +775,19 @@ function buildWarzoneFeatures(W) {
     const [x, z] = clearSpot(W, rx, rz, 3.0), y = groundAt(W, x, z, 999);
     return { id, kind, x, y, z, yaw };
   });
+  // patrol skiffs moored off the Port Caper quay (and one off the Los Pepinos beach): march out from the shore
+  // until there is real depth, so a fresh boat always floats. Deterministic from the map seed.
+  const br = mulberry32(MAP_SEED ^ 0xb0a7);
+  const rawBoats = [
+    [712, -268 + (br() - 0.5) * 16, 1, 0, Math.PI * (br() < 0.5 ? 0 : 1)],
+    [712, -190 + (br() - 0.5) * 16, 1, 0, Math.PI * (br() < 0.5 ? 0 : 1)],
+    [470 + (br() - 0.5) * 40, 650, 0, 1, Math.PI]
+  ];
+  for (const [sx, sz, dx, dz, yaw] of rawBoats) {
+    let x = sx, z = sz, ok = false;
+    for (let k = 0; k < 120; k++) { if (terrainH(W, x, z) < -2.4) { x += dx * 3; z += dz * 3; ok = terrainH(W, x, z) < -2.4; break; } x += dx; z += dz; }
+    if (ok) W.vehSpawns.push({ id: W.vehSpawns.length, kind: "boat", x, y: SEA, z, yaw });
+  }
 
   // 9 Contract Tablets (Bounty, Scavenger, Recon) distributed around POIs
   const rawContracts = [

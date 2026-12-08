@@ -5,7 +5,7 @@ import { OBJLoader } from "../vendor/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "../vendor/jsm/loaders/MTLLoader.js";
 import { clone as skClone } from "../vendor/jsm/utils/SkeletonUtils.js";
 import { mergeBufferGeometries } from "../vendor/jsm/utils/BufferGeometryUtils.js";
-import { WEAPONS, RARITY, AMMO, ITEMS } from "./data.js";
+import { WEAPONS, RARITY, AMMO, ITEMS, VEHICLES } from "./data.js";
 import { R, TX, colorize } from "./render.js";
 import { clamp, lerp, wrapA } from "./util.js";
 
@@ -293,17 +293,17 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
   update(p, dt, t, near = true) {
     const root = this.root;
     const inVeh = p.st === "veh";
-    const openVeh = inVeh && p.veh && (p.veh.kind === "dilly" || p.veh.kind === "atv");
+    const gunner = inVeh && p.veh && p.seat > 0;
+    // seated: visible in open vehicles (ATV, convertible, boat); SUV passengers lean out of the windows
+    const openVeh = inVeh && p.veh && (!!(VEHICLES[p.veh.kind] && VEHICLES[p.veh.kind].open) || gunner);
     root.visible = p.st !== "plane" && (!inVeh || openVeh);
     const ground = p.st === "ground" || p.st === "pit";
-    this.gunHolder.visible = root.visible && !!this.gun && ground;
+    this.gunHolder.visible = root.visible && !!this.gun && (ground || gunner);
     if (!root.visible) return;
-    const yaw = openVeh && p.veh ? p.veh.yaw : p.yaw;
+    const yaw = openVeh && p.veh && !gunner ? p.veh.yaw : p.yaw;
     if (openVeh && p.veh) {
-      const sy = p.veh.kind === "atv" ? 0.32 : 0.14;
-      const sx = p.veh.kind === "dilly" ? -0.34 : 0;
-      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-      root.position.set(p.veh.x + rx * sx, p.veh.y + sy, p.veh.z + rz * sx);
+      // the sim puts every occupant at their seat (x/z) with y = seat hip height
+      root.position.set(p.x, p.y + (p.veh.bobY || 0), p.z);
     } else {
       root.position.set(p.x, p.y, p.z);
     }
@@ -321,7 +321,7 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
       if (p.st === "fall") { lower = sp > 20 ? "Swim_Fwd_Loop" : "Swim_Idle_Loop"; upper = lower; }
       else if (p.st === "chute") { lower = "Jump_Loop"; upper = "Idle_Loop"; }
       else if (p.st === "zip") { lower = "Jump_Loop"; upper = "Idle_Loop"; }
-      else if (openVeh) { lower = "Crouch_Idle_Loop"; upper = "Crouch_Idle_Loop"; }
+      else if (openVeh) { lower = "Crouch_Idle_Loop"; upper = gunner && w ? null : "Crouch_Idle_Loop"; }
       else if (p.st === "down") { lower = sp > 0.3 ? "Crouch_Fwd_Loop" : "Crouch_Idle_Loop"; upper = lower; }
       else if (p.swim) { lower = sp > 0.5 ? "Swim_Fwd_Loop" : "Swim_Idle_Loop"; upper = lower; }
       else if (!p.onGround) lower = "Jump_Loop";
@@ -334,6 +334,7 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
       if (!upper) {
         const act = p.act ? p.act.k : null;
         if (act === "reload") upper = "Pistol_Reload";
+        else if (gunner) upper = "Pistol_Aim_Neutral";
         else if (act === "plate" || act === "bandage" || act === "medkit") upper = "Interact";
         else if (t - (p.meleeT || -9) < 0.5) upper = "Punch_Jab";
         else if (w && p.sprint) upper = lower;
@@ -1060,6 +1061,31 @@ export function makeVehicleMesh(kind) {
       add(new THREE.BoxGeometry(0.32, 0.14, 0.08), head, sx, 0.68, -2.18);
       add(new THREE.BoxGeometry(0.36, 0.14, 0.08), tail, sx, 0.72, 2.18);
     }
+  } else if (kind === "boat") {
+    // small fictional harbor patrol skiff: V hull with a pointed bow, deck, helm console, windscreen, outboard, rails
+    const hullM = new THREE.MeshStandardMaterial({ color: 0x30475e, roughness: 0.5, metalness: 0.2 });
+    const deckM = new THREE.MeshStandardMaterial({ color: 0x7d786b, roughness: 0.9 });
+    const trimM = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.45, metalness: 0.15 });
+    const hull = new THREE.BoxGeometry(2.3, 1.0, 6.4, 2, 2, 8), hp = hull.attributes.position;
+    for (let i = 0; i < hp.count; i++) {
+      let x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i);
+      const bow = Math.max(0, (-z - 1.0) / 2.2);           // 0 aft .. 1 at the stem
+      x *= 1 - 0.92 * Math.pow(bow, 1.4);                    // taper to a point
+      if (y < 0) x *= 0.32;                                   // V bottom (keel)
+      if (y < 0) y += bow * 0.45;                             // bow rises out of the water
+      if (y > 0) y += bow * 0.22;                             // sheer line
+      hp.setXYZ(i, x, y, z);
+    }
+    hull.computeVertexNormals();
+    add(hull, hullM, 0, 0.35, 0);
+    add(new THREE.BoxGeometry(1.8, 0.06, 4.0), deckM, 0, 0.88, 1.05); // aft deck
+    add(new THREE.BoxGeometry(0.9, 0.8, 0.7), trimM, 0, 1.3, -0.45); // helm console
+    add(new THREE.BoxGeometry(1.1, 0.45, 0.06), glass, 0, 1.88, -0.78, -0.35); // windscreen
+    add(new THREE.BoxGeometry(0.38, 0.8, 0.38), new THREE.MeshStandardMaterial({ color: 0x3c4148, roughness: 0.4, metalness: 0.3 }), 0, 0.75, 3.32); // outboard motor
+    const rail = new THREE.TorusGeometry(0.95, 0.035, 4, 18, Math.PI).rotateX(-Math.PI / 2).scale(1, 1, 1.6);
+    add(rail, rim, 0, 1.25, -1.2); // bow rail
+    const nav = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+    add(new THREE.BoxGeometry(0.12, 0.12, 0.12), nav, 0, 1.68, -0.42); // mast light
   } else {
     // Tactical 4x4 SUV
     const bodyM = new THREE.MeshStandardMaterial({ color: 0x4b533b, roughness: 0.65, metalness: 0.25 });

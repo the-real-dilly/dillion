@@ -190,6 +190,18 @@ export function vehicleDamageSmoke(x, y, z, fire = false) {
     }
   }
 }
+// boat wake: white foam left behind the stern + bow spray thrown out to both sides (spd in m/s)
+export function boatWake(x, y, z, fx, fz, spd, len = 6.4) {
+  const k = Math.min(1, spd / 22), rx = -fz, rz = fx;
+  for (let i = 0; i < 2; i++) {
+    const sd = i ? 1 : -1, sx = x - fx * len * 0.5 + rx * sd * 0.6, sz = z - fz * len * 0.5 + rz * sd * 0.6;
+    FX.smoke.spawn({ x: sx, y: y + 0.12, z: sz, vx: rx * sd * rnd(0.6, 1.6) - fx * 0.5, vy: rnd(0.05, 0.25), vz: rz * sd * rnd(0.6, 1.6) - fz * 0.5, drag: 1.2, life: rnd(2.0, 3.2), s0: 0.9 + k * 0.6, s1: 3.2 + k * 2.4, r: 0.95, gc: 0.97, b: 1.0, a: 0.42 + k * 0.22 });
+  }
+  if (spd > 6) for (let i = 0; i < 2; i++) {
+    const sd = i ? 1 : -1, bx = x + fx * len * 0.3 + rx * sd * 0.7, bz = z + fz * len * 0.3 + rz * sd * 0.7;
+    FX.smoke.spawn({ x: bx, y: y + 0.25, z: bz, vx: rx * sd * rnd(1.5, 3.5) * k, vy: rnd(1.2, 2.8) * k, vz: rz * sd * rnd(1.5, 3.5) * k, g: 9, drag: 0.8, life: rnd(0.5, 0.9), s0: 0.25, s1: 0.9, r: 0.88, gc: 0.93, b: 0.96, a: 0.55 });
+  }
+}
 export function boostExhaust(x, y, z, dx = 0, dz = 1) {
   FX.glow.spawn({
     x: x + rnd(-0.12, 0.12), y: y + rnd(-0.05, 0.1), z: z + rnd(-0.12, 0.12),

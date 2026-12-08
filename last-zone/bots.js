@@ -5,7 +5,7 @@
 import { clamp, wrapA, mulberry32 } from "./util.js";
 import { WEAPONS, AMMO, DIFFICULTY, CALLSIGNS, ITEMS, GAS_STAGES } from "./data.js";
 import { POIS, losClear, terrainH, boxesNear, buildingAt, SEA, groundAt } from "./world.js";
-import { addPlayer, curWeapon, eyeY, itemsNear, armor, smokeBlocks, plateMax, isAlly } from "./sim.js";
+import { addPlayer, curWeapon, eyeY, itemsNear, armor, smokeBlocks, plateMax, isAlly, canBoard } from "./sim.js";
 
 const CLS_VAL = { LMG: 54, "Assault rifle": 50, SMG: 46, DMR: 44, Shotgun: 40, Sniper: 34, Revolver: 24, Sidearm: 14 };
 const IDEAL = { LMG: [14, 65], "Assault rifle": [12, 55], SMG: [4, 20], DMR: [28, 120], Shotgun: [2, 9], Sniper: [35, 160], Revolver: [6, 28], Sidearm: [5, 22] };
@@ -101,7 +101,7 @@ export function updateBots(M, dt) {
       if (b.squadAlly && human && human.st !== "dead" && human.st !== "plane") { b.tx = human.x + (p.id % 2 ? 12 : -12); b.tz = human.z + 10; }
       dropSteer(M, p, b, inp); continue;
     }
-    if (p.st === "veh") { driveAct(M, p, b, inp, dt); continue; }
+    if (p.st === "veh") { if (p.seat > 0) gunnerAct(M, p, b, inp, dt, human); else driveAct(M, p, b, inp, dt); continue; }
     b.think -= dt;
     if (b.think <= 0) { b.think = b.diff.think * (0.8 + b.rng() * 0.4); think(M, p, b, claims, human); }
     act(M, p, b, inp, dt);
@@ -256,6 +256,10 @@ function think(M, p, b, claims, human) {
     const lt = b.lootG, close = b.vis && eArmed && eD < 30;
     if (lt && !(close && Math.hypot(lt.x - b.enemy.x, lt.z - b.enemy.z) < eD)) { b.mode = "loot"; b.goal = lt; return; }
     if (close) { b.mode = "flee"; b.goal = { x: p.x * 2 - b.enemy.x, z: p.z * 2 - b.enemy.z }; return; }
+  }
+  if (M.squads && armed && !recentFight && !p.inGas && M.t > (b.boardT || 0)) {
+    const ride = rideTarget(M, p);
+    if (ride) { b.mode = "board"; b.goal = { x: ride.x, z: ride.z, veh: ride }; return; }
   }
   if (b.mode === "vehicle" && b.vehGoal && !b.vehGoal.dead && !b.vehGoal.driver && M.t < b.vehGiveUp) { const v = b.vehGoal; b.goal = { x: v.x, z: v.z, veh: v }; return; }
   if (p.inGas) { b.mode = "rotate"; setRotGoal(M, p, b, gp, true); return; }
@@ -478,11 +482,11 @@ function route(M, p, b, gx, gz) {
 
 // vehicles: only for long, quiet rotations in solo; drive until close, then get out on foot
 function maybeVehicle(M, p, b, gp, claims) {
-  if (M.squads || !M.vehicles || gp.dSafe < 120 || M.t - b.seenT < 8 || M.t < b.vehT || M.gas.st > 3) return;
+  if ((M.squads && (b.squadAlly || leaderOf(M, p, null))) || !M.vehicles || gp.dSafe < 120 || M.t - b.seenT < 8 || M.t < b.vehT || M.gas.st > 3) return;
   b.vehT = M.t + 4;
   let best = null, bd = 60;
   for (const v of M.vehicles) {
-    if (v.dead || v.driver || v.hp < v.maxHp * 0.4) continue;
+    if (v.dead || v.driver || v.water || v.hp < v.maxHp * 0.4 || !canBoard(M, p, v)) continue;
     const c = claims.get("v" + v.id); if (c && c.id !== p.id && M.t - c.t < 12) continue;
     const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd && Math.abs(v.y - p.y) < 3) { bd = d; best = v; }
   }
@@ -504,6 +508,12 @@ function driveAct(M, p, b, inp, dt) {
     else { inp.interact = true; b.vProgV = null; b.vehT = M.t + 40; b.mode = "rotate"; if (b.vehStuck > 3) M.claims.set("v" + v.id, { id: -1, t: M.t + 90 }); }
     return;
   }
+  if (b.rideV !== v) { b.rideV = v; b.rideT0 = M.t; }
+  if (M.squads && M.t - b.rideT0 < 8 && v.occ && v.occ.includes(null)) {
+    let waiting = false;
+    for (const q of M.players) if (q.bot && q !== p && isAlly(p, q) && q.st === "ground" && q.ai && q.ai.mode === "board" && Math.hypot(q.x - p.x, q.z - p.z) < 50) { waiting = true; break; }
+    if (waiting) { if (Math.abs(v.speed) > 1) inp.jump = true; inp.yaw = v.yaw; inp.pitch = 0; return; }
+  }
   const wp = route(M, p, b, goal.x, goal.z);
   let want = Math.atan2(-(wp.x - p.x), -(wp.z - p.z));
   // steer toward the clear heading nearest the waypoint (probe for walls / water ahead)
@@ -517,6 +527,45 @@ function driveAct(M, p, b, inp, dt) {
   b.stuckT += dt;
   if (b.stuckT > 1.5) { const moved = Math.hypot(p.x - b.lastX, p.z - b.lastZ); b.stuckT = 0; b.lastX = p.x; b.lastZ = p.z; if (moved < 3) { b.vehStuck++; b.revT2 = M.t + 1.1; b.strafe = -b.strafe; } else b.vehStuck = Math.max(0, b.vehStuck - 1); }
   inp.yaw = v.yaw; inp.pitch = 0; b.lookY = v.yaw;
+}
+
+// squads: a teammate is at the wheel nearby with a free seat and not speeding off -> go ride with them
+function rideTarget(M, p) {
+  let best = null, bd = 45;
+  for (const v of M.vehicles) {
+    if (v.dead || v.driver == null || Math.abs(v.speed) > 4 || v.hp < v.maxHp * 0.35) continue;
+    const drv = M.players.find((q) => q.id === v.driver);
+    if (!drv || !isAlly(p, drv) || !canBoard(M, p, v)) continue;
+    const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd && Math.abs(v.y - p.y) < 6) { bd = d; best = v; }
+  }
+  return best;
+}
+// riding as a passenger: scan, then shoot with the normal combat aim; hop out when the ride is parked and empty up front
+function gunnerAct(M, p, b, inp, dt, human) {
+  const v = p.veh;
+  inp.fire = false; inp.ads = false; inp.mx = 0; inp.mz = 0; inp.sprint = false; inp.jump = false; inp.crouch = false; inp.plateHold = false;
+  if (!v) return;
+  b.mode = "ride";
+  b.burstCd -= dt; b.react -= dt; b.swapCd -= dt;
+  b.think -= dt;
+  if (b.think <= 0) { b.think = 0.25; perceive(M, p, b, human); }
+  const parked = v.driver == null && Math.abs(v.speed) < 1.5;
+  b.rideIdle = parked ? (b.rideIdle || 0) + dt : 0;
+  if (b.rideIdle > 1.0 || (v.hp < v.maxHp * 0.25 && Math.abs(v.speed) < 6)) { inp.interact = true; b.rideIdle = 0; b.boardT = M.t + 15; b.mode = "rotate"; b.goal = null; b.think = 0; return; }
+  const q = b.enemy;
+  if (q && q.st !== "dead" && q.st !== "pit") {
+    if (!b.mem) remember(M, b, q);
+    if (!b.tac || b.tac === "cover") b.tac = "strafe";
+    const r = combat(M, p, b, inp, dt);
+    inp.mx = 0; inp.mz = 0; inp.sprint = false; inp.crouch = false; inp.jump = false;
+    if (!r) b.enemy = null;
+    b.lookY = inp.yaw;
+  } else {
+    // watch the flanks while riding
+    const look = wrapA(v.yaw + (p.seat % 2 ? 1 : -1) * 0.9 + Math.sin(M.t * 0.35 + p.id) * 0.9);
+    b.aimY = look; b.aimP = -0.05; b.vY = 0; b.vP = 0; inp.yaw = look; inp.pitch = -0.05; b.lookY = look;
+    const w = curWeapon(p); if (w && w.mag < WEAPONS[w.id].mag * 0.5 && !p.act && p.inv.ammo[WEAPONS[w.id].ammo] > 0) inp.reload = true;
+  }
 }
 
 // --------------------------------------------------------------------------------------------- loot
@@ -604,6 +653,12 @@ function act(M, p, b, inp, dt) {
         if (v.dead || v.driver || M.t > b.vehGiveUp) { b.goal = null; b.mode = "rotate"; b.vehT = M.t + 15; }
         else if (d < 2.8) { inp.interact = true; b.goal = b.rotGoal; b.vehStuck = 0; }
         else b.goal = { x: v.x, z: v.z, veh: v };
+      }
+      if (b.mode === "board" && b.goal && b.goal.veh) {
+        const v = b.goal.veh;
+        if (v.dead || v.driver == null || Math.abs(v.speed) > 6 || !canBoard(M, p, v)) { b.goal = null; b.mode = "wander"; b.boardT = M.t + 8; b.think = 0; }
+        else if (d < (v.water ? 4.6 : 3.2)) { inp.interact = true; inp.target = { veh: v }; b.goal = null; b.boardT = M.t + 4; }
+        else { b.goal = { x: v.x, z: v.z, veh: v }; sprint = true; }
       }
       if (b.mode === "investigate" && b.goal) { sprint = d > 35; if (d < (b.goal.stop || 6)) { wish = null; inp.crouch = b.pers.caut > 0.6; } }
     }

@@ -2,7 +2,7 @@
 // Everything a player (human or bot) does arrives as an input struct in p.inp, so the same code
 // can later run on an authoritative server. Outputs are state + an event queue (M.events).
 import { clamp, lerp, wrapA, mulberry32 } from "./util.js";
-import { WEAPONS, WEAPON_IDS, AMMO, ITEMS, RARITY, LOOT_TIERS, WEAPON_WEIGHTS, GAS_STAGES, GAS_START_R, PLATE_HP, PLATE_TIME, MAX_HP, GASMASK_DUR, CALLSIGNS, BUY_ITEMS, VEHICLES, CONTRACTS, PERKS, LOADOUT_DEFAULTS, DIFFICULTY } from "./data.js";
+import { WEAPONS, WEAPON_IDS, AMMO, ITEMS, RARITY, LOOT_TIERS, WEAPON_WEIGHTS, GAS_STAGES, GAS_START_R, PLATE_HP, PLATE_TIME, MAX_HP, GASMASK_DUR, CALLSIGNS, BUY_ITEMS, VEHICLES, CONTRACTS, PERKS, LOADOUT_DEFAULTS, DIFFICULTY, SEATS } from "./data.js";
 import { terrainH, groundAt, collideCyl, ceilingAt, raycast, losClear, SEA, SURF, surfaceAt, POI, boxesNear } from "./world.js";
 
 export const DT = 1 / 60;
@@ -11,7 +11,7 @@ const GRAV = 22, JUMP_V = 6.2, RAD = 0.36;
 export const STAND_H = 1.8, CROUCH_H = 1.25;
 
 export function emptyInput() {
-  return { mx: 0, mz: 0, yaw: 0, pitch: 0, fire: false, ads: false, sprint: false, crouch: false, slide: false, jump: false, reload: false, interact: false, holdE: false, melee: false, slot: -1, heal: null, use: null, throw: null, plateHold: false, handbrake: false, steady: false };
+  return { mx: 0, mz: 0, yaw: 0, pitch: 0, fire: false, ads: false, sprint: false, crouch: false, slide: false, jump: false, reload: false, interact: false, holdE: false, melee: false, slot: -1, heal: null, use: null, throw: null, plateHold: false, handbrake: false, steady: false, seatNext: null };
 }
 
 export function createMatch(W, opts = {}) {
@@ -27,7 +27,7 @@ export function createMatch(W, opts = {}) {
   for (const c of W.crates) M.crates.push({ id: M.crates.length, x: c.x, y: c.y, z: c.z, tier: c.tier, open: false });
   if (W.vehSpawns) for (const vs of W.vehSpawns) {
     const S = VEHICLES[vs.kind];
-    M.vehicles.push({ id: vs.id, kind: vs.kind, x: vs.x, y: vs.y, z: vs.z, yaw: vs.yaw, speed: 0, latV: 0, steer: 0, hp: S.hp, maxHp: S.hp, driver: null, dead: false, wheelRot: 0 });
+    M.vehicles.push({ id: vs.id, kind: vs.kind, x: vs.x, y: vs.y, z: vs.z, yaw: vs.yaw, speed: 0, latV: 0, steer: 0, hp: S.hp, maxHp: S.hp, driver: null, occ: new Array(S.seats || 1).fill(null), water: !!S.water, dead: false, wheelRot: 0 });
   }
   if (W.contractSpawns && M.mode === "br") for (const cs of W.contractSpawns) {
     M.contracts.push({ id: cs.id, kind: cs.kind, x: cs.x, y: cs.y, z: cs.z, taken: false });
@@ -55,7 +55,7 @@ export function addPlayer(M, name, o = {}) {
     slideT: 0, slideDx: 0, slideDz: 0, slideCd: 0, airT: 0, mantleT: 0, mantleX: 0, mantleY: 0, mantleZ: 0,
     hp: MAX_HP, downHp: 100, revT: 0, revBy: 0, pl: [0, 0, 0],
     lastDmgT: -99, regT: 0, streakN: 0, streakT: -99, lastAlertT: -99, zip: null, steady: false, chuteCd: 0,
-    cash: o.cash != null ? o.cash : (M.mode === "br" ? 400 : 5000), mask: 0, selfRev: false, uavT: 0, airstrikes: 0, reconStage: -1, contract: null, veh: null, pitUsed: false,
+    cash: o.cash != null ? o.cash : (M.mode === "br" ? 400 : 5000), mask: 0, selfRev: false, uavT: 0, airstrikes: 0, reconStage: -1, contract: null, veh: null, seat: 0, pitUsed: false,
     inv: { w: [null, null], slot: 0, ammo: { light: 0, heavy: 0, shell: 0, sniper: 0 }, plate: 0, bandage: 0, medkit: 0, stim: o.stim ?? 0, frag: 0, smoke: 0, pickle: 0 },
     cd: 0, bloom: 0, recP: 0, recY: 0, shotN: 0, trig: false, act: null, meleeCd: 0, throwCd: 0, swapT: 0,
     kills: 0, dmg: 0, place: 0, deathT: 0, spawnT: M.t, lastAtk: null, lastAtkT: -99, fallT: 0, chuteT: 0, opened: false, landT: -9, lastShotT: -99, lastHitT: -99, autoT: 0, gasT: 0,
@@ -69,6 +69,7 @@ export const isAlive = (p) => p.st !== "dead";
 export function eyeY(p) {
   if (p.st === "down") return p.y + 0.72;
   if (p.st === "ground" || p.st === "pit") return p.y + (p.slideT > 0 ? 0.96 : p.crouch ? 1.15 : 1.62);
+  if (p.st === "veh") return p.y + 1.15; // seated
   return p.y + 1.5;
 }
 export function curWeapon(p) { const s = p.inv.slot; return s < 2 ? p.inv.w[s] : null; }
@@ -174,7 +175,9 @@ export function bestInteract(M, p) {
     if (!ct.taken && Math.hypot(ct.x - p.x, ct.z - p.z) < 2.6 && Math.abs(ct.y - p.y) < 2.2) return { contract: ct };
   }
   for (const v of M.vehicles) {
-    if (!v.dead && !v.driver && Math.hypot(v.x - p.x, v.z - p.z) < 3.8 && Math.abs(v.y - p.y) < 2.5) return { veh: v };
+    if (v.dead || !canBoard(M, p, v)) continue;
+    const wet = v.water;
+    if (Math.hypot(v.x - p.x, v.z - p.z) < (wet ? 5.2 : 3.8) && Math.abs(v.y - p.y) < (wet ? 4.2 : 2.5)) return { veh: v };
   }
   for (const z of (M.W.ziplines || [])) {
     const h0 = Math.hypot(z.x0 - p.x, z.z0 - p.z), v0 = Math.abs(z.y0 - p.y);
@@ -372,7 +375,7 @@ export function plateMax(p) { return p.pl.every((v) => v >= PLATE_HP); }
 // capsule hit zones (server-style hitscan)
 const ZONES = [["head", 0.15], ["body", 0.27], ["legs", 0.2]];
 function rayPlayer(ox, oy, oz, dx, dy, dz, p, maxT) {
-  const h = p.st === "down" ? 0.78 : (p.st === "ground" || p.st === "pit") && p.crouch ? CROUCH_H : STAND_H;
+  const h = p.st === "down" ? 0.78 : ((p.st === "ground" || p.st === "pit") && p.crouch) || p.st === "veh" ? CROUCH_H : STAND_H;
   const cx = p.x, cz = p.z, by = p.y;
   // broad phase: distance from ray to the body's vertical axis
   const tx = cx - ox, tz = cz - oz, ty = by + h * 0.5 - oy;
@@ -408,9 +411,10 @@ export function traceShot(M, shooter, ox, oy, oz, dx, dy, dz, range) {
   }
   if (M.vehicles) for (const v of M.vehicles) {
     if (v.dead || (shooter && shooter.veh === v)) continue;
-    if (hitP && hitP.veh === v && (v.kind === "atv" || v.kind === "dilly")) continue;
     const S = VEHICLES[v.kind];
-    const rad = Math.max(S.w, S.len) * (v.kind === "suv" ? 0.38 : 0.45);
+    // open vehicles (ATV, convertible, boat) leave everyone exposed; SUV passengers lean out of the windows
+    if (hitP && hitP.veh === v && (S.open || (hitP.seat > 0 && zone !== "legs"))) continue;
+    const rad = Math.max(S.w, S.len) * (v.kind === "suv" ? 0.38 : v.water ? 0.36 : 0.45);
     const t = raySphere(ox, oy, oz, dx, dy, dz, v.x, v.y + S.h * 0.55, v.z, rad);
     if (t != null && t < maxT) { maxT = t; hitV = v; hitP = null; zone = null; }
   }
@@ -425,6 +429,7 @@ function spreadDeg(p, W) {
   if (p.moveSpd > 1) s += p.adsT > 0.5 ? 0.5 : W.hip * 0.45;
   if (!p.onGround) s += 2.5;
   if (p.crouch) s *= 0.8;
+  if (p.st === "veh" && p.veh) s += Math.min(3.5, Math.hypot(p.veh.speed, p.veh.latV || 0) * 0.09) * (1 - 0.5 * p.adsT) + (p.veh.water ? 0.4 : 0);
   let sp = s * R.ctl + p.bloom * (1 - 0.55 * p.adsT);
   if (p.inp && p.inp.steady && W.scope && p.adsT > 0.65) sp *= 0.5;
   return sp;
@@ -473,10 +478,12 @@ function updateWeapon(M, p, inp, dt) {
   const rk = Math.exp(-dt * (firingRecently ? 3.2 : 6.5)); p.recP *= rk; p.recY *= rk;
   const inv = p.inv;
   if (inp.slot >= 0 && inp.slot <= 2 && inp.slot !== inv.slot) { inv.slot = inp.slot; if (p.act && p.act.k === "reload") p.act = null; p.swapT = 0.45; p.cd = Math.max(p.cd, 0.35); p.shotN = 0; ev(M, "swap", { pid: p.id, slot: inv.slot }); }
-  const w = curWeapon(p), canUse = (p.st === "ground" || p.st === "pit") && !p.swim;
+  const gunner = isGunner(p);
+  const w = curWeapon(p), canUse = ((p.st === "ground" || p.st === "pit") && !p.swim) || gunner;
+  const noAds = gunner && SEATS[p.veh.kind][p.seat] && SEATS[p.veh.kind][p.seat].noAds;
   const Wd = w ? WEAPONS[w.id] : null;
   const adsIn = (Wd && Wd.adsIn) || 0.2, adsOut = (Wd && Wd.adsOut) || 0.15;
-  p.ads = !!(inp.ads && canUse && w && inv.slot !== 2 && !p.act);
+  p.ads = !!(inp.ads && canUse && w && inv.slot !== 2 && !p.act && !noAds);
   p.adsT = clamp(p.adsT + (p.ads ? dt / adsIn : -dt / adsOut), 0, 1);
   p.steady = !!(inp.steady && Wd && Wd.scope && p.adsT > 0.65);
   // actions in progress
@@ -530,7 +537,7 @@ function updateWeapon(M, p, inp, dt) {
     }
   }
   // melee: F, or fire with the knife slot
-  if ((inp.melee || (inv.slot === 2 && inp.fire && !p.trig)) && p.meleeCd <= 0) {
+  if (!gunner && (inp.melee || (inv.slot === 2 && inp.fire && !p.trig)) && p.meleeCd <= 0) {
     if (p.act) p.act = null;
     melee(M, p);
   }
@@ -903,7 +910,7 @@ export function redeployPlayer(M, p, nearX, nearZ) {
 export function enterPit(M, p) {
   const pit = M.W.pit; if (!pit || M.pit) return false;
   p.pitUsed = true;
-  p.veh = null; p.zip = null; p.act = null; p.ads = false; p.adsT = 0; p.crouch = false; p.slideT = 0; p.inGas = false;
+  if (p.veh) exitVehicle(M, p); p.veh = null; p.seat = 0; p.zip = null; p.act = null; p.ads = false; p.adsT = 0; p.crouch = false; p.slideT = 0; p.inGas = false;
   // save nothing from ground gear (dropped on down), give symmetrical Pit duel kit
   const pool = ["warden", "viper", "marshal", "hornet", "sawed"];
   const wid = pool[Math.floor(M.rng() * pool.length)];
@@ -1121,21 +1128,69 @@ function updateStrikes(M, dt) {
   }
 }
 
-export function enterVehicle(M, p, v) {
-  if (!v || v.dead || v.driver || p.st !== "ground") return false;
-  v.driver = p.id; p.veh = v; p.st = "veh"; p.act = null; p.ads = false; p.adsT = 0; p.crouch = false; p.slideT = 0;
-  p.x = v.x; p.y = v.y + 0.5; p.z = v.z; p.yaw = v.yaw;
-  ev(M, "vehEnter", { pid: p.id, vid: v.id, kind: v.kind });
+// --- seats: seat 0 drives, seats 1+ are passengers who can aim and fire their own weapon
+export const isGunner = (p) => p.st === "veh" && !!p.veh && p.seat > 0;
+const _sw = { x: 0, y: 0, z: 0 };
+export function seatWorld(v, k, out = _sw) {
+  const L = SEATS[v.kind] || SEATS.suv, s = L[Math.min(k, L.length - 1)], c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
+  // right = (cos, -sin), rear = (sin, cos)
+  out.x = v.x + c * s.x + sn * s.z; out.y = v.y + s.y; out.z = v.z - sn * s.x + c * s.z;
+  return out;
+}
+function occupant(M, v, k) { const id = v.occ ? v.occ[k] : (k === 0 ? v.driver : null); return id != null ? M.players.find((q) => q.id === id) : null; }
+// a vehicle can be boarded when a seat is free and everyone already aboard is on your team
+export function canBoard(M, p, v) {
+  if (!v || v.dead) return false;
+  if (!v.occ) v.occ = new Array(VEHICLES[v.kind].seats || 1).fill(null);
+  let free = false;
+  for (let k = 0; k < v.occ.length; k++) {
+    if (v.occ[k] == null) { free = true; continue; }
+    const q = occupant(M, v, k);
+    if (q && q !== p && !isAlly(p, q)) return false;
+  }
+  return free;
+}
+export function enterVehicle(M, p, v, seat = -1) {
+  if (!v || v.dead || p.st !== "ground" || !canBoard(M, p, v)) return false;
+  let k = seat;
+  if (k < 0 || k >= v.occ.length || v.occ[k] != null) k = v.occ.indexOf(null);
+  if (k < 0) return false;
+  v.occ[k] = p.id; if (k === 0) v.driver = p.id;
+  p.veh = v; p.seat = k; p.st = "veh"; p.swim = false; p.act = null; p.ads = false; p.adsT = 0; p.crouch = false; p.slideT = 0; p.sprint = false; p.tacSprint = false;
+  const s = seatWorld(v, k); p.x = s.x; p.y = s.y; p.z = s.z; p.onGround = true;
+  if (k === 0) p.yaw = v.yaw;
+  ev(M, "vehEnter", { pid: p.id, vid: v.id, kind: v.kind, seat: k });
+  return true;
+}
+// move to another free seat (seat < 0: the next free one, cycling)
+export function switchSeat(M, p, seat = -1) {
+  const v = p.veh; if (!v || !v.occ || p.st !== "veh") return false;
+  const n = v.occ.length; let k = -1;
+  if (seat >= 0) { if (seat < n && v.occ[seat] == null) k = seat; }
+  else for (let i = 1; i < n; i++) { const c = (p.seat + i) % n; if (v.occ[c] == null) { k = c; break; } }
+  if (k < 0 || k === p.seat) return false;
+  v.occ[p.seat] = null; if (p.seat === 0) v.driver = null;
+  v.occ[k] = p.id; if (k === 0) { v.driver = p.id; p.yaw = v.yaw; }
+  const from = p.seat; p.seat = k; p.act = null; p.ads = false; p.adsT = 0;
+  const s = seatWorld(v, k); p.x = s.x; p.y = s.y; p.z = s.z;
+  ev(M, "seat", { pid: p.id, vid: v.id, from, seat: k });
   return true;
 }
 
 export function exitVehicle(M, p) {
   const v = p.veh; if (!v) return false;
-  v.driver = null; p.veh = null; p.st = "ground"; p.onGround = true;
-  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
-  p.x = clamp(v.x + rx * 2.1, -985, 985);
-  p.z = clamp(v.z + rz * 2.1, -985, 985);
-  p.y = groundAt(M.W, p.x, p.z, v.y + 1.5);
+  const k = p.seat | 0;
+  if (v.occ && v.occ[k] === p.id) v.occ[k] = null;
+  if (v.driver === p.id) v.driver = null;
+  const S = VEHICLES[v.kind], st = (SEATS[v.kind] || SEATS.suv)[Math.min(k, (SEATS[v.kind] || SEATS.suv).length - 1)];
+  const side = st.x < -0.01 ? -1 : 1, base = seatWorld(v, k, {});
+  p.veh = null; p.seat = 0; p.st = "ground"; p.onGround = true; p.ads = false; p.adsT = 0;
+  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), off = S.w * 0.5 + 0.95;
+  p.x = clamp(base.x + rx * side * off, -985, 985);
+  p.z = clamp(base.z + rz * side * off, -985, 985);
+  const th = terrainH(M.W, p.x, p.z);
+  if (th < -1.1 && groundAt(M.W, p.x, p.z, v.y + 1.5) === th) { p.y = SEA - 1.25; p.swim = true; }
+  else { p.y = groundAt(M.W, p.x, p.z, v.y + 1.5); p.swim = false; }
   p.vx = 0; p.vy = 0; p.vz = 0;
   ev(M, "vehExit", { pid: p.id, vid: v.id });
   return true;
@@ -1146,75 +1201,120 @@ function damageVehicle(M, v, amt, atk) {
   v.hp -= amt;
   if (v.hp <= 0) {
     v.hp = 0; v.dead = true; v.speed = 0; v.latV = 0;
-    const drv = v.driver ? M.players.find((q) => q.id === v.driver) : null;
-    if (drv) exitVehicle(M, drv);
+    // everyone aboard is thrown out, then caught in the blast
+    const ids = v.occ ? v.occ.slice() : [v.driver];
+    for (const id of ids) { if (id == null) continue; const q = M.players.find((o) => o.id === id); if (q && q.veh === v) exitVehicle(M, q); }
     explode(M, { x: v.x, y: v.y + 1.0, z: v.z, owner: atk ? atk.id : 0, rad: 10, dmg: 145, wid: "vehicle" });
     ev(M, "vehBoom", { vid: v.id, x: v.x, y: v.y, z: v.z });
   }
 }
 
+// a hull needs this much water under it
+const BOAT_DRAFT = -0.75;
+const wetAt = (W, x, z) => Math.abs(x) < 966 && Math.abs(z) < 966 && terrainH(W, x, z) < BOAT_DRAFT; // the map edge counts as a shore
 function updateVehicles(M, dt) {
   const W = M.W;
   for (const v of M.vehicles) {
     if (v.dead) continue;
     const S = VEHICLES[v.kind];
     v.latV = v.latV || 0;
-    const drv = v.driver ? M.players.find((q) => q.id === v.driver && q.st === "veh") : null;
+    if (!v.occ) v.occ = new Array(S.seats || 1).fill(null);
+    // drop stale seat claims (died, ejected, moved elsewhere)
+    for (let k = 0; k < v.occ.length; k++) {
+      if (v.occ[k] == null) continue;
+      const q = M.players.find((o) => o.id === v.occ[k]);
+      if (!q || q.st !== "veh" || q.veh !== v || q.seat !== k) v.occ[k] = null;
+    }
+    v.driver = v.occ[0];
+    const drv = v.driver != null ? M.players.find((q) => q.id === v.driver) : null;
     if (!drv) {
       v.driver = null;
-      v.speed *= Math.exp(-dt * 2.8);
-      v.latV *= Math.exp(-dt * 6.0);
+      v.speed *= Math.exp(-dt * (v.water ? 0.9 : 2.8));
+      v.latV *= Math.exp(-dt * (v.water ? 1.6 : 6.0));
       v.steer *= Math.exp(-dt * 6);
     } else {
       const inp = drv.inp;
       const hb = !!(inp.handbrake || inp.jump);
-      const boost = inp.sprint ? 1.22 : 1.0;
+      const boost = inp.sprint ? (v.water ? 1.15 : 1.22) : 1.0;
       const targetSpd = inp.mz > 0 ? S.top * boost : inp.mz < 0 ? -S.rev : 0;
-      const rate = inp.mz !== 0 ? S.acc : 5.5;
-      v.steer = lerp(v.steer, -inp.mx, Math.min(1, dt * 8));
-      const drifting = hb && Math.abs(v.speed) > 8 && Math.abs(v.steer) > 0.1;
-      if (hb) v.speed *= Math.exp(-dt * (drifting ? 3.5 : 8.5)); // handbrake / drift
-      else v.speed += clamp(targetSpd - v.speed, -rate * dt, rate * dt);
-      if (drifting) v.latV = lerp(v.latV, v.steer * Math.abs(v.speed) * 0.55, Math.min(1, dt * 5));
-      else v.latV *= Math.exp(-dt * 6.5);
-      const turnDir = v.speed >= -0.3 ? 1 : -1;
-      const turnK = clamp(Math.abs(v.speed) / 6, 0, 1) * (1.15 - Math.abs(v.speed) / (S.top * 2.2)) * (drifting ? 1.35 : 1);
-      v.yaw = wrapA(v.yaw + v.steer * S.turn * turnK * turnDir * dt);
-      if (inp.interact) { inp.interact = false; exitVehicle(M, drv); continue; }
+      const rate = inp.mz !== 0 ? S.acc : (v.water ? 2.2 : 5.5);
+      v.steer = lerp(v.steer, -inp.mx, Math.min(1, dt * (v.water ? 4 : 8)));
+      if (v.water) {
+        // planing hull: throttle, coast, hard reverse-thrust on Space; slides wide in fast turns
+        if (hb) v.speed *= Math.exp(-dt * 2.2);
+        else v.speed += clamp(targetSpd - v.speed, -rate * dt, rate * dt);
+        v.latV = lerp(v.latV, v.steer * Math.abs(v.speed) * 0.22, Math.min(1, dt * 1.8));
+        const turnK = clamp(Math.abs(v.speed) / 4, 0.3, 1) * (1.1 - Math.abs(v.speed) / (S.top * 2.6));
+        v.yaw = wrapA(v.yaw + v.steer * S.turn * turnK * (v.speed >= -0.3 ? 1 : -1) * dt);
+      } else {
+        const drifting = hb && Math.abs(v.speed) > 8 && Math.abs(v.steer) > 0.1;
+        if (hb) v.speed *= Math.exp(-dt * (drifting ? 3.5 : 8.5)); // handbrake / drift
+        else v.speed += clamp(targetSpd - v.speed, -rate * dt, rate * dt);
+        if (drifting) v.latV = lerp(v.latV, v.steer * Math.abs(v.speed) * 0.55, Math.min(1, dt * 5));
+        else v.latV *= Math.exp(-dt * 6.5);
+        const turnDir = v.speed >= -0.3 ? 1 : -1;
+        const turnK = clamp(Math.abs(v.speed) / 6, 0, 1) * (1.15 - Math.abs(v.speed) / (S.top * 2.2)) * (drifting ? 1.35 : 1);
+        v.yaw = wrapA(v.yaw + v.steer * S.turn * turnK * turnDir * dt);
+      }
+      if (inp.interact) { inp.interact = false; exitVehicle(M, drv); }
     }
+    const pilot = v.driver != null ? drv : null;
     if (Math.abs(v.speed) > 0.05 || Math.abs(v.latV) > 0.05) {
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
       const vx = fx * v.speed + rx * v.latV, vz = fz * v.speed + rz * v.latV;
       const nx = clamp(v.x + vx * dt, -970, 970);
       const nz = clamp(v.z + vz * dt, -970, 970);
-      const th = terrainH(W, nx, nz);
-      // check building / solid collisions
-      const tmp = { x: nx, y: v.y + 0.3, z: nz };
-      collideCyl(W, tmp, S.w * 0.58, S.h);
-      const blocked = Math.hypot(tmp.x - nx, tmp.z - nz) > 0.08 || th < -0.5;
-      if (blocked) {
-        v.x = tmp.x; v.z = tmp.z;
-        v.speed *= -0.25; v.latV *= -0.25;
+      if (v.water) {
+        // stays on water: probe the hull centre and the bow (or stern when reversing); land = beached, full stop
+        const dir = v.speed >= 0 ? 1 : -1, reach = S.len * 0.46;
+        const bx = nx + fx * reach * dir, bz = nz + fz * reach * dir;
+        const tmp = { x: nx, y: SEA - 0.4, z: nz };
+        collideCyl(W, tmp, S.w * 0.5, S.h);
+        const hitBox = Math.hypot(tmp.x - nx, tmp.z - nz) > 0.08;
+        if (!wetAt(W, nx, nz) || !wetAt(W, bx, bz) || hitBox) {
+          const hard = Math.hypot(v.speed, v.latV);
+          if (hard > 3) ev(M, "boatBeach", { vid: v.id, x: bx, y: SEA, z: bz, hard });
+          if (hard > 14) damageVehicle(M, v, Math.round((hard - 14) * 6), null);
+          v.speed = -0.12 * v.speed; v.latV = 0;
+          v.beachT = M.t;
+        } else { v.x = nx; v.z = nz; }
+        v.y = SEA;
       } else {
-        v.x = nx; v.z = nz;
+        const th = terrainH(W, nx, nz);
+        // check building / solid collisions
+        const tmp = { x: nx, y: v.y + 0.3, z: nz };
+        collideCyl(W, tmp, S.w * 0.58, S.h);
+        const blocked = Math.hypot(tmp.x - nx, tmp.z - nz) > 0.08 || th < -0.5;
+        if (blocked) {
+          v.x = tmp.x; v.z = tmp.z;
+          v.speed *= -0.25; v.latV *= -0.25;
+        } else {
+          v.x = nx; v.z = nz;
+        }
+        v.y = Math.max(SEA - 0.2, groundAt(W, v.x, v.z, v.y + 1.4, 1.2, 0.25));
       }
-      v.y = Math.max(SEA - 0.2, groundAt(W, v.x, v.z, v.y + 1.4, 1.2, 0.25));
       v.wheelRot += v.speed * dt * 2.2;
       // roadkill check against enemy players
       const totSpd = Math.hypot(v.speed, v.latV);
-      if (drv && totSpd > 8.5) {
+      if (pilot && totSpd > 8.5) {
         for (const q of M.players) {
-          if (q === drv || isAlly(drv, q) || q.st !== "ground") continue;
+          if (q === pilot || isAlly(pilot, q) || q.st !== "ground") continue;
           if (Math.hypot(q.x - v.x, q.z - v.z) < S.w * 0.72 + 0.45 && Math.abs(q.y - v.y) < 1.8) {
-            damage(M, q, Math.round(totSpd * 4.5), drv, "vehicle", "body", q.x, q.y + 1, q.z);
+            damage(M, q, Math.round(totSpd * 4.5), pilot, "vehicle", "body", q.x, q.y + 1, q.z);
           }
         }
       }
     }
-    if (drv && drv.st === "veh") {
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
-      drv.x = v.x; drv.y = v.y + 0.6; drv.z = v.z;
-      drv.vx = fx * v.speed + rx * v.latV; drv.vz = fz * v.speed + rz * v.latV; drv.vy = 0;
+    if (v.dead) continue;
+    // carry everyone aboard to their seat
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    const pvx = fx * v.speed + rx * v.latV, pvz = fz * v.speed + rz * v.latV, spd = Math.hypot(pvx, pvz);
+    for (let k = 0; k < v.occ.length; k++) {
+      if (v.occ[k] == null) continue;
+      const q = M.players.find((o) => o.id === v.occ[k]);
+      if (!q || q.st !== "veh" || q.veh !== v) continue;
+      const s = seatWorld(v, k); q.x = s.x; q.y = s.y; q.z = s.z;
+      q.vx = pvx; q.vz = pvz; q.vy = 0; q.moveSpd = spd; q.onGround = true; q.swim = false;
     }
   }
 }
@@ -1295,7 +1395,15 @@ export function step(M, dt = DT) {
     if (p.st !== "down" && p.st !== "plane" && !p.target && !p.inGas && p.hp > 0 && p.hp < MAX_HP) {
       if (M.t - p.lastDmgT >= 6.5 || p.regT > 0) p.hp = Math.min(MAX_HP, p.hp + 14 * dt);
     }
-    if (p.st === "veh") { p.yaw = inp.yaw; p.pitch = clamp(inp.pitch, -1.2, 1.2); clearEdges(inp); continue; }
+    if (p.st === "veh") {
+      p.yaw = inp.yaw; p.pitch = clamp(inp.pitch, p.seat > 0 ? -1.45 : -1.2, p.seat > 0 ? 1.45 : 1.2);
+      if (inp.seatNext != null && inp.seatNext !== false) switchSeat(M, p, typeof inp.seatNext === "number" ? inp.seatNext : -1);
+      if (p.st === "veh" && p.seat > 0) {
+        if (inp.interact) exitVehicle(M, p);
+        else updateWeapon(M, p, inp, dt);
+      }
+      clearEdges(inp); continue;
+    }
     p.yaw = inp.yaw; p.pitch = clamp(inp.pitch, -1.45, 1.45);
     if (p.st === "plane") {
       if (P) { p.x = P.x; p.z = P.z; p.y = P.y - 3; p.vx = P.dx * P.speed; p.vz = P.dz * P.speed; p.vy = 0; }
@@ -1319,6 +1427,7 @@ export function step(M, dt = DT) {
         if (inp.target) {
           const tg = inp.target;
           if (tg.crate) { if (!tg.crate.open && Math.hypot(tg.crate.x - p.x, tg.crate.z - p.z) < 2.8) b = tg; }
+          else if (tg.veh) { if (!tg.veh.dead && Math.hypot(tg.veh.x - p.x, tg.veh.z - p.z) < (tg.veh.water ? 5.6 : 4.2)) b = tg; }
           else if (tg.item && !tg.item.gone && Math.hypot(tg.item.x - p.x, tg.item.z - p.z) < 2.8) b = tg;
         } else b = bestInteract(M, p);
         if (b) {
@@ -1326,7 +1435,7 @@ export function step(M, dt = DT) {
           else if (b.drop) claimLoadoutDrop(M, p, b.drop);
           else if (b.buy) ev(M, "openBuy", { pid: p.id, buy: b.buy });
           else if (b.contract) startContract(M, p, b.contract);
-          else if (b.veh) enterVehicle(M, p, b.veh);
+          else if (b.veh) enterVehicle(M, p, b.veh, b.seat != null ? b.seat : -1);
           else if (b.k === "zipline") startZipline(M, p, b.z, b.dir);
           else if (b.crate) openCrate(M, b.crate, p);
           else if (b.item) takeItem(M, p, b.item);
@@ -1405,7 +1514,7 @@ function updateDowned(M, p, inp, dt) {
     killPlayer(M, p, atk, p.downWid || "bleed", false, true);
   }
 }
-function clearEdges(inp) { inp.target = null; inp.jump = false; inp.reload = false; inp.interact = false; inp.melee = false; inp.slot = -1; inp.heal = null; inp.use = null; inp.throw = null; inp.slide = false; }
+function clearEdges(inp) { inp.seatNext = null; inp.target = null; inp.jump = false; inp.reload = false; inp.interact = false; inp.melee = false; inp.slot = -1; inp.heal = null; inp.use = null; inp.throw = null; inp.slide = false; }
 
 // ---------------------------------------------------------------------------------------------
 // practice range setup

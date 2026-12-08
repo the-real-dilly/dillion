@@ -5,10 +5,10 @@ import * as Sim from "./sim.js";
 import { initBots, updateBots } from "./bots.js";
 import { R, createRenderer, buildIsland, applyPreset, updateSun, updateWorld, renderFrame, setQuality } from "./render.js";
 import { A, loadAssets, Avatar, STYLES, rivalStyle, makePlaneMesh, updatePlaneMesh, planeCamera, makeItemMesh, makeCrateMesh, makeGun, makeGrenadeMesh, makeVMArms, poseVMArm, FORE, makeVehicleMesh, makeBuyStationMesh, makeContractMesh, makeLoadoutDropMesh, makeStrikeJetMesh } from "./actors.js";
-import { FX, initFX, updateFX, impact, bodyHit, armorBreak, tracer, muzzle, shell, explosion, smokeCloud, landingDust, splash, redSmoke, slideDust, vehicleDamageSmoke, boostExhaust } from "./fx.js";
+import { FX, initFX, updateFX, impact, bodyHit, armorBreak, tracer, muzzle, shell, explosion, smokeCloud, landingDust, splash, redSmoke, slideDust, vehicleDamageSmoke, boostExhaust, boatWake } from "./fx.js";
 import * as AUD from "./audio.js";
 import * as HUD from "./hud.js";
-import { WEAPONS, RARITY, RADIO, CALLSIGNS, AMMO, ITEMS, PERKS, LOADOUT_DEFAULTS, BUY_ITEMS, VEHICLES, CONTRACTS, DIFFICULTY } from "./data.js";
+import { WEAPONS, RARITY, RADIO, CALLSIGNS, AMMO, ITEMS, PERKS, LOADOUT_DEFAULTS, BUY_ITEMS, VEHICLES, CONTRACTS, DIFFICULTY, SEATS } from "./data.js";
 import { clamp, lerp, wrapA, fmtTime, mulberry32 } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
@@ -585,6 +585,7 @@ function bindTouch() {
   holdBtn("tPlate", () => { EDGE.KeyX = true; G.touchHold.plate = true; }, () => { G.touchHold.plate = false; });
   holdBtn("tSwap", () => { if (G.me) G.wheelSlot = (G.me.inv.slot + 1) % 3; });
   holdBtn("tFrag", () => { EDGE.KeyG = true; });
+  holdBtn("tSeat", () => { EDGE.KeyF = true; });
   holdBtn("tStim", () => { EDGE.Digit7 = true; });
   holdBtn("tMap", () => { if (inGame() && !G.paused) toggleMap(!G.mapOpen); });
   holdBtn("tPause", () => { if (inGame() && !G.resultsShown) setPause(!G.paused); });
@@ -638,7 +639,9 @@ function humanInput(dt) {
   if (!blocked && edge("Space")) inp.jump = true;
   if (!blocked && edge("KeyR")) inp.reload = true;
   if (!blocked && edge("KeyE")) inp.interact = true;
-  if (!blocked && edge("KeyF")) inp.melee = true;
+  const inVeh = me.st === "veh" && !!me.veh, driving = inVeh && !(me.seat > 0);
+  if (!blocked && edge("KeyF")) { if (inVeh) inp.seatNext = -1; else inp.melee = true; } // in a vehicle F cycles seats
+  if (driving) { for (let k = 0; k < 4; k++) if (!blocked && edge("Digit" + (k + 1))) inp.seatNext = k; } // the driver can't shoot: 1-4 pick a seat
   if (!blocked && edge("Digit1")) inp.slot = 0; if (!blocked && edge("Digit2")) inp.slot = 1; if (!blocked && edge("Digit3")) inp.slot = 2;
   if (G.wheelSlot != null) { inp.slot = blocked ? null : G.wheelSlot; G.wheelSlot = null; }
   if (!blocked && (edge("KeyX") || edge("Digit4"))) inp.heal = "plate";
@@ -649,7 +652,7 @@ function humanInput(dt) {
   if (inp.crouch && inp.sprint && inp.mz > 0) { G.crouch = false; inp.crouch = false; }
   // aim: from the eye toward what the crosshair is over (third-person parallax correction)
   let ay = G.yaw, ap = G.pitch;
-  if ((me.st === "ground" || me.st === "pit") && G.aimHit && G.camMode === "tp") {
+  if ((me.st === "ground" || me.st === "pit" || Sim.isGunner(me)) && G.aimHit && G.camMode === "tp") {
     const ex = me.x, ey = Sim.eyeY(me), ez = me.z, dx = G.aimHit.x - ex, dy = G.aimHit.y - ey, dz = G.aimHit.z - ez, d = Math.hypot(dx, dz);
     if (Math.hypot(dx, dy, dz) > 2.5) { ay = Math.atan2(-dx, -dz); ap = Math.atan2(dy, d); }
   }
@@ -765,7 +768,13 @@ function handleEvents(fast) {
       case "downed": if (!fast && e.pid === me.id) { closeBuyMenu(); AUD.sfxDown(); HUD.banner("DOWNED", me.selfRev ? "Hold E to Self-Revive!" : "Crawl to cover or teammate!", 3); } break;
       case "revived": if (!fast && (e.pid === me.id || e.by === me.id)) { AUD.sfxHeal(); HUD.banner("REVIVED", e.self ? "Self-Revive complete" : "Back in the fight!", 2.5); } break;
       case "redeploy": if (!fast) { HUD.banner("SQUAD REDEPLOY", "Teammate parachuting back into Zone Nine!", 3); } break;
-      case "vehEnter": if (e.pid === me.id && !fast) { closeBuyMenu(); G.yaw = me.veh ? me.veh.yaw : G.yaw; HUD.toast("Driving " + VEHICLES[e.kind].name); } break;
+      case "vehEnter": if (e.pid === me.id && !fast) {
+        closeBuyMenu();
+        if (!e.seat) { G.yaw = me.veh ? me.veh.yaw : G.yaw; HUD.toast("Driving " + VEHICLES[e.kind].name + (VEHICLES[e.kind].seats > 1 ? " · F switch seat" : "")); }
+        else HUD.toast(VEHICLES[e.kind].name + " · " + SEATS[e.kind][e.seat].n + " — fire at will · F switch seat");
+      } break;
+      case "seat": if (e.pid === me.id && !fast && me.veh) { if (!e.seat) G.yaw = me.veh.yaw; HUD.toast(SEATS[me.veh.kind][e.seat].n + " seat"); AUD.sfxUI("ping"); } break;
+      case "boatBeach": if (!fast && listenerDist(e.x, e.y, e.z) < 60 && (!G.lastBeachT || performance.now() - G.lastBeachT > 400)) { G.lastBeachT = performance.now(); AUD.sfxBoatBeach(clamp(e.hard / 15, 0.2, 1)); splash(e.x, e.y + 0.2, e.z); } break;
       case "vehExit": if (e.pid === me.id && !fast) HUD.toast("Exited vehicle"); break;
       case "vehBoom": {
         const vm = G.vehs.get(e.vid);
@@ -999,7 +1008,7 @@ function updateCamera(dt) {
     cam.position.set(target.x - fx * back, target.y + up - fy * back + 1, target.z - fz * back);
     cam.lookAt(target.x + fx * 4, target.y + 1 + fy * 4 + (target.st === "chute" ? 1 : 0), target.z + fz * 4);
     fov = fov + (target.st === "fall" ? clamp(-target.vy - 40, 0, 30) * 0.4 : 0);
-  } else if (target.st === "veh" && target.veh) {
+  } else if (target.st === "veh" && target.veh && !(target.seat > 0)) {
     const v = target.veh;
     if (target === me && Math.abs(v.speed) > 1.5 && !(G.mouse.l || G.mouse.r)) G.yaw = lerpAngle(G.yaw, v.yaw, Math.min(1, dt * 3.5));
     const vy = target === me ? G.yaw : v.yaw;
@@ -1023,7 +1032,8 @@ function updateCamera(dt) {
     if (G.camMode === "fp" && target === me && target.st !== "down" && target.st !== "zip") {
       cam.position.set(me.x + fx * 0.15, ey, me.z + fz * 0.15);
     } else {
-      const back = target.st === "down" ? 3.2 : target.st === "zip" ? 3.4 : lerp(2.7, 0.95, ads), right = target.st === "down" ? 0.4 : lerp(0.8, 0.72, ads), up = lerp(0.25, 0.12, ads);
+      const gun = target.st === "veh";
+      const back = target.st === "down" ? 3.2 : target.st === "zip" ? 3.4 : gun ? lerp(3.6, 1.2, ads) : lerp(2.7, 0.95, ads), right = target.st === "down" ? 0.4 : lerp(0.8, 0.72, ads), up = gun ? lerp(0.75, 0.25, ads) : lerp(0.25, 0.12, ads);
       const px = target.x, py = ey, pz = target.z;
       const test = (sr) => { const tx = px - fx * back + rx * right * sr, ty = py + up - fy * back * 0.9, tz = pz - fz * back + rz * right * sr; const dx = tx - px, dy = ty - py, dz = tz - pz, d = Math.hypot(dx, dy, dz); const h = raycast(W, px, py, pz, dx / d, dy / d, dz / d, d + 0.25); return { dx, dy, dz, k: h ? Math.max(0.12, (h.t - 0.3) / d) : 1 }; };
       let c = test(G.shoulder || 1);
@@ -1040,7 +1050,7 @@ function updateCamera(dt) {
   }
   G.baseFov = (G.baseFov ?? cam.fov) + (fov - (G.baseFov ?? cam.fov)) * Math.min(1, dt * 14); cam.fov = G.baseFov;
   // crosshair aim point
-  if (target === me && (me.st === "ground" || me.st === "pit")) {
+  if (target === me && (me.st === "ground" || me.st === "pit" || Sim.isGunner(me))) {
     cam.getWorldDirection(_ray);
     const h = raycast(W, cam.position.x, cam.position.y, cam.position.z, _ray.x, _ray.y, _ray.z, 800);
     let best = h ? h.t : 800;
@@ -1078,7 +1088,7 @@ function lerpAngle(a, b, k) { return a + wrapA(b - a) * k; }
 
 // first-person viewmodel
 function updateViewmodel(dt) {
-  const me = G.me, fp = G.camMode === "fp" && me && (me.st === "ground" || me.st === "pit") && me.hp > 0 && inGame();
+  const me = G.me, fp = G.camMode === "fp" && me && (me.st === "ground" || me.st === "pit" || Sim.isGunner(me)) && me.hp > 0 && inGame();
   const w = me ? Sim.curWeapon(me) : null;
   R.vmPass.enabled = fp && !!w;
   if (!fp || !w) return;
@@ -1138,11 +1148,25 @@ function syncView(dt) {
   // Drivable vehicles + steered front wheels + body drift tilt + damage smoke + boost exhaust
   G.vehSmokeAcc += dt;
   const emitVehFx = G.vehSmokeAcc >= 0.14;
+  G.wakeAcc = (G.wakeAcc || 0) + dt; G.wakeEmit = G.wakeAcc >= 0.05; if (G.wakeEmit) G.wakeAcc = 0;
   if (emitVehFx) G.vehSmokeAcc = 0;
   for (const v of M.vehicles) {
     const m = G.vehs.get(v.id); if (!m) continue;
     m.position.set(v.x, v.y, v.z);
     m.rotation.y = v.yaw;
+    if (v.water) {
+      // wave bob + roll, bow lifts when planing; occupants ride the same bob (v.bobY is display-only)
+      const spd = Math.hypot(v.speed, v.latV || 0), ph = t * 1.7 + v.id * 1.3;
+      const bob = v.dead ? -0.6 : Math.sin(ph) * 0.09 + Math.sin(ph * 1.9 + 0.7) * 0.04;
+      v.bobY = bob; m.position.y = v.y + bob;
+      if (m.userData.body) {
+        m.userData.body.rotation.x = clamp(v.speed * 0.006, -0.05, 0.13) + Math.sin(ph * 0.8 + 1.1) * 0.025;
+        m.userData.body.rotation.z = Math.sin(ph * 0.9) * 0.035 + clamp((v.latV || 0) * -0.03, -0.12, 0.12) + clamp(v.steer * spd * -0.004, -0.1, 0.1);
+      }
+      if (G.wakeEmit && !v.dead && spd > 1.2 && listenerDist(v.x, v.y, v.z) < 220) boatWake(v.x, v.y, v.z, -Math.sin(v.yaw), -Math.cos(v.yaw), spd, VEHICLES.boat.len);
+      if (emitVehFx && !v.dead && v.hp < VEHICLES.boat.hp * 0.5) vehicleDamageSmoke(v.x, v.y + 1.0, v.z, v.hp < VEHICLES.boat.hp * 0.25);
+      continue;
+    }
     if (m.userData.wheels) for (const wg of m.userData.wheels) wg.rotation.x = -v.wheelRot;
     if (m.userData.frontWheels) for (const fw of m.userData.frontWheels) fw.rotation.y = v.steer * 0.42;
     if (m.userData.body) {
@@ -1296,12 +1320,16 @@ function loop(now) {
     const rangeDist = sc && G.aimHit ? Math.round(R.camera.position.distanceTo(_v.set(G.aimHit.x, G.aimHit.y, G.aimHit.z))) : null;
     HUD.updateHUD(rdt, G.M, hudPlayer, R.camera, { yaw: G.camYaw || G.yaw, scoped: sc, fp: G.camMode === "fp", rangeDist, steady: !!ap.steady });
     HUD.drawMinimap(G.M, hudPlayer, G.yaw);
+    document.body.classList.toggle("in-veh", me.st === "veh");
     if (G.mapOpen) HUD.drawMap(G.M, hudPlayer || me, G.yaw);
     // audio state + live vehicle telemetry
     const intensity = g ? clamp(g.st / 5 + (G.M.t - (me.lastHitT || -99) < 8 || G.M.t - me.lastAtkT < 8 ? 0.3 : 0), 0, 1) : 0.2;
     AUD.musicUpdate(intensity);
     const pd = G.M.plane && !G.M.plane.gone ? R.camera.position.distanceTo(_v.set(G.M.plane.x, G.M.plane.y, G.M.plane.z)) : 1e9;
-    const v = me.st === "veh" && me.veh ? me.veh : null;
+    const v0 = me.st === "veh" && me.veh ? me.veh : null, v = v0 && !v0.water ? v0 : null;
+    let boatSpeed = 0, boatNear = 0;
+    if (v0 && v0.water) { boatSpeed = Math.hypot(v0.speed, v0.latV || 0); boatNear = 1; }
+    else for (const b of G.M.vehicles) { if (!b.water || b.dead || b.driver == null) continue; const d = listenerDist(b.x, b.y, b.z); const k = clamp(1 - d / 90, 0, 1); if (k > boatNear) { boatNear = k; boatSpeed = Math.hypot(b.speed, b.latV || 0); } }
     const vehSpeed = v ? Math.hypot(v.speed, v.latV || 0) : 0;
     const vehBoost = !!(v && me.inp && me.inp.sprint && v.speed > 5);
     const vehSkid = v && (Math.abs(v.latV || 0) > 2.5 || (me.inp && me.inp.handbrake && Math.abs(v.speed) > 6));
@@ -1312,7 +1340,7 @@ function loop(now) {
       gas: inGas ? 1 : camInGas ? 0.6 : (g ? clamp(1 - Math.abs(Math.hypot(me.x - g.cx, me.z - g.cz) - g.r) / 30, 0, 0.5) : 0),
       plane: me.st === "plane" ? 1 : clamp(1 - pd / 700, 0, 1),
       calm: me.st === "ground" && G.M.t - (me.lastHitT || -99) > 15, menu: false,
-      low, vehSpeed, vehBoost, vehSkid
+      low, vehSpeed, vehBoost, vehSkid, boatSpeed, boatNear
     });
     updateFX(dt, R.camera, G.M);
     updateSun(R.camera.position.x, R.camera.position.z);
@@ -1340,7 +1368,7 @@ window.LZ = {
   state() {
     const M = G.M, me = G.me;
     return { mode: G.mode, quality: R.quality, squads: !!(M && M.squads), weaponsLoaded: Object.keys(A.guns).length, t: M ? +M.t.toFixed(2) : 0, alive: M ? M.alive : 0, over: M ? M.over : false, winner: M && M.winner ? M.winner.name : null, results: !!G.resultsShown,
-      me: me ? { st: me.st, x: +me.x.toFixed(1), y: +me.y.toFixed(1), z: +me.z.toFixed(1), hp: +me.hp.toFixed(1), armor: Sim.armor(me), cash: me.cash, mask: +me.mask.toFixed(1), selfRev: !!me.selfRev, perk: me.perk || null, tacT: +(me.tacT || 0).toFixed(2), stimT: +(me.stimT || 0).toFixed(2), stim: me.inv.stim || 0, uavT: +me.uavT.toFixed(1), airstrikes: me.airstrikes, slideT: +me.slideT.toFixed(2), veh: me.veh ? { id: me.veh.id, kind: me.veh.kind, spd: +me.veh.speed.toFixed(1), hp: me.veh.hp } : null, contract: me.contract ? { kind: me.contract.kind, t: +me.contract.t.toFixed(1) } : null, kills: me.kills, dmg: Math.round(me.dmg), place: me.place, slot: me.inv.slot, w: me.inv.w.map((w) => w && { id: w.id, r: w.r, mag: w.mag }), ammo: { ...me.inv.ammo }, act: me.act && me.act.k, adsT: me.adsT, inGas: !!me.inGas, plates: me.inv.plate } : null,
+      me: me ? { st: me.st, x: +me.x.toFixed(1), y: +me.y.toFixed(1), z: +me.z.toFixed(1), hp: +me.hp.toFixed(1), armor: Sim.armor(me), cash: me.cash, mask: +me.mask.toFixed(1), selfRev: !!me.selfRev, perk: me.perk || null, tacT: +(me.tacT || 0).toFixed(2), stimT: +(me.stimT || 0).toFixed(2), stim: me.inv.stim || 0, uavT: +me.uavT.toFixed(1), airstrikes: me.airstrikes, slideT: +me.slideT.toFixed(2), veh: me.veh ? { id: me.veh.id, kind: me.veh.kind, seat: me.seat, spd: +me.veh.speed.toFixed(1), hp: me.veh.hp, x: +me.veh.x.toFixed(1), z: +me.veh.z.toFixed(1) } : null, contract: me.contract ? { kind: me.contract.kind, t: +me.contract.t.toFixed(1) } : null, kills: me.kills, dmg: Math.round(me.dmg), place: me.place, slot: me.inv.slot, w: me.inv.w.map((w) => w && { id: w.id, r: w.r, mag: w.mag }), ammo: { ...me.inv.ammo }, act: me.act && me.act.k, adsT: me.adsT, inGas: !!me.inGas, plates: me.inv.plate } : null,
       pit: M && M.pit ? { active: M.pit.active, countdown: +M.pit.countdown.toFixed(2), t: +M.pit.t.toFixed(1), ot: M.pit.ot, wid: M.pit.wid } : null,
       vehicles: M ? M.vehicles.length : 0, buyStations: W && W.buyStations ? W.buyStations.length : 0, ziplines: W && W.ziplines ? W.ziplines.length : 0, contracts: M ? M.contracts.length : 0, drops: M ? M.drops.length : 0, strikes: M ? M.strikes.length : 0,
       gas: M && M.gas ? { st: M.gas.st, ph: M.gas.ph, r: Math.round(M.gas.r), t: +M.gas.t.toFixed(1) } : null, bots: M ? M.players.filter((p) => p.bot).map((p) => ({ n: p.name, st: p.st, m: p.ai && p.ai.mode, k: p.kills, hp: Math.round(p.hp), ally: me ? Sim.isAlly(me, p) : false })) : [] };
@@ -1362,6 +1390,19 @@ window.LZ = {
   buy(id) { if (!G.M || !G.me) return null; const r = Sim.buyItem(G.M, G.me, id); handleEvents(false); return r; },
   openBuy(on = true) { if (on) openBuyMenu(); else closeBuyMenu(); },
   driveNearest() { if (!G.M || !G.me) return false; let best = null, bd = 1e9; for (const v of G.M.vehicles) { if (v.dead) continue; const d = Math.hypot(v.x - G.me.x, v.z - G.me.z); if (d < bd) { bd = d; best = v; } } if (!best) return false; G.me.x = best.x; G.me.z = best.z; G.me.y = best.y; G.me.st = "ground"; const ok = Sim.enterVehicle(G.M, G.me, best); handleEvents(false); return ok; },
+  // vehicles: list them; board one (id or kind, nearest of that kind) in a given seat (-1 = first free); switch seat
+  vehicles() { return G.M ? G.M.vehicles.map((v) => ({ id: v.id, kind: v.kind, x: +v.x.toFixed(1), y: +v.y.toFixed(2), z: +v.z.toFixed(1), yaw: +v.yaw.toFixed(2), spd: +v.speed.toFixed(1), hp: v.hp, dead: v.dead, occ: v.occ ? v.occ.slice() : [v.driver] })) : []; },
+  enterVehicle(which, seat = -1) {
+    const M = G.M, me = G.me; if (!M || !me) return false;
+    let v = typeof which === "number" ? M.vehicles.find((q) => q.id === which) : null;
+    if (!v) { let bd = 1e9; for (const q of M.vehicles) { if (q.dead || (which && q.kind !== which)) continue; const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < bd) { bd = d; v = q; } } }
+    if (!v) return false;
+    if (me.st === "veh") Sim.exitVehicle(M, me);
+    me.x = v.x; me.z = v.z; me.y = v.y; me.st = "ground"; me.swim = false;
+    const ok = Sim.enterVehicle(M, me, v, seat); handleEvents(false); return ok ? { id: v.id, kind: v.kind, seat: me.seat } : false;
+  },
+  seat(n = -1) { const M = G.M, me = G.me; if (!M || !me || me.st !== "veh") return false; const ok = Sim.switchSeat(M, me, n); handleEvents(false); return ok ? me.seat : false; },
+  exitVehicle() { const ok = G.me && Sim.exitVehicle(G.M, G.me); handleEvents(false); return !!ok; },
   startPit() { if (!G.M || !G.me) return false; const ok = Sim.enterPit(G.M, G.me); handleEvents(false); return ok; },
   strike(x, z) { if (!G.M || !G.me) return false; G.me.airstrikes = Math.max(1, G.me.airstrikes); const tx = x != null ? x : (G.aimHit ? G.aimHit.x : G.me.x); const tz = z != null ? z : (G.aimHit ? G.aimHit.z : G.me.z - 25); const ok = Sim.triggerAirstrike(G.M, G.me, tx, groundAt(W, tx, tz, 999), tz); handleEvents(false); return ok; },
   god(on = true) { if (G.me) G.me.god = on; },
