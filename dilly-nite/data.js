@@ -1,4 +1,4 @@
-// DILLY NITE — OG Chapter 1 constants, weapons, heals, building mats, POIs, storm phases & locker cosmetics.
+// DILLY NITE — constants, weapons, heals, building mats, POIs, storm phases & locker cosmetics.
 
 export const GRID = 4.0;
 export const GRID_H = 3.6;
@@ -76,12 +76,12 @@ export const WEAPONS = {
 export const WEAPON_LIST = Object.keys(WEAPONS);
 
 export const HEALS = {
-  mini:    { id: "mini",    name: "Mini Shield Potion", short: "Mini",    rarity: 1, maxStack: 6,  time: 2.0, hp: 0,   hpCap: 100, sh: 25,  shCap: 50,  slurp: false, color: "#38bdf8" },
-  bigpot:  { id: "bigpot",  name: "Shield Potion",      short: "Big Pot", rarity: 2, maxStack: 3,  time: 5.0, hp: 0,   hpCap: 100, sh: 50,  shCap: 100, slurp: false, color: "#0ea5e9" },
+  mini:    { id: "mini",    name: "Shield Sip", short: "Sip",    rarity: 1, maxStack: 6,  time: 2.0, hp: 0,   hpCap: 100, sh: 25,  shCap: 50,  slurp: false, color: "#38bdf8" },
+  bigpot:  { id: "bigpot",  name: "Shield Flask",       short: "Flask", rarity: 2, maxStack: 3,  time: 5.0, hp: 0,   hpCap: 100, sh: 50,  shCap: 100, slurp: false, color: "#0ea5e9" },
   bandage: { id: "bandage", name: "Bandages",           short: "Bandage", rarity: 0, maxStack: 15, time: 3.5, hp: 15,  hpCap: 75,  sh: 0,   shCap: 100, slurp: false, color: "#f8fafc" },
   medkit:  { id: "medkit",  name: "Med Kit",            short: "Med Kit", rarity: 1, maxStack: 3,  time: 7.0, hp: 100, hpCap: 100, sh: 0,   shCap: 100, slurp: false, color: "#22c55e" },
-  slurp:   { id: "slurp",   name: "Slurp Juice",        short: "Slurp",   rarity: 3, maxStack: 2,  time: 2.0, hp: 0,   hpCap: 100, sh: 0,   shCap: 100, slurp: 75,    color: "#34d399" },
-  chug:    { id: "chug",    name: "Chug Jug",           short: "Chug",    rarity: 4, maxStack: 1,  time: 8.0, hp: 100, hpCap: 100, sh: 100, shCap: 100, slurp: false, color: "#eab308" }
+  slurp:   { id: "slurp",   name: "Brine Juice",        short: "Brine",   rarity: 3, maxStack: 2,  time: 2.0, hp: 0,   hpCap: 100, sh: 0,   shCap: 100, slurp: 75,    color: "#34d399" },
+  chug:    { id: "chug",    name: "Big Dill Keg",       short: "Keg",    rarity: 4, maxStack: 1,  time: 8.0, hp: 100, hpCap: 100, sh: 100, shCap: 100, slurp: false, color: "#eab308" }
 };
 
 export const HEAL_LIST = Object.keys(HEALS);
@@ -110,15 +110,15 @@ export const BUILD_PIECES = [
 ];
 
 export const POIS = [
-  { id: "tilted",   name: "Tilted Towers",  x: -220, z: -40,  r: 95,  baseH: 22, theme: "city" },
-  { id: "pleasant", name: "Pleasant Park",  x: -340, z: -340, r: 90,  baseH: 18, theme: "suburb" },
-  { id: "lootlake", name: "Loot Lake",      x: -20,  z: -210, r: 105, baseH: 3,  theme: "lake" },
-  { id: "dusty",    name: "Dusty Depot",    x: 40,   z: 20,   r: 65,  baseH: 18, theme: "depot" },
-  { id: "retail",   name: "Retail Row",     x: 360,  z: 40,   r: 90,  baseH: 20, theme: "retail" },
-  { id: "salty",    name: "Salty Springs",  x: 10,   z: 220,  r: 75,  baseH: 19, theme: "suburb" },
-  { id: "fatal",    name: "Fatal Fields",   x: 120,  z: 420,  r: 95,  baseH: 15, theme: "farm" },
-  { id: "tomato",   name: "Tomato Town",    x: 260,  z: -290, r: 70,  baseH: 16, theme: "tomato" },
-  { id: "greasy",   name: "Greasy Grove",   x: -360, z: 260,  r: 85,  baseH: 17, theme: "greasy" }
+  { id: "tilted",   name: "Highbrine Plaza", x: 250,  z: 120,  r: 95,  baseH: 22, theme: "city" },
+  { id: "pleasant", name: "Maple Hollow",    x: 330,  z: 380,  r: 90,  baseH: 18, theme: "suburb" },
+  { id: "lootlake", name: "Glassmere Lake",  x: -300, z: 60,   r: 105, baseH: 3,  theme: "lake" },
+  { id: "dusty",    name: "Rustbelt Yard",   x: -60,  z: -380, r: 65,  baseH: 18, theme: "depot" },
+  { id: "retail",   name: "Market Mile",     x: -380, z: -260, r: 90,  baseH: 20, theme: "retail" },
+  { id: "salty",    name: "Cedar Bend",      x: -40,  z: 330,  r: 75,  baseH: 19, theme: "suburb" },
+  { id: "fatal",    name: "Harvest Flats",   x: -360, z: 390,  r: 95,  baseH: 15, theme: "farm" },
+  { id: "tomato",   name: "Pepper Ridge",    x: 40,   z: -120, r: 70,  baseH: 16, theme: "tomato" },
+  { id: "greasy",   name: "Fryer Junction",  x: 380,  z: -320, r: 85,  baseH: 17, theme: "greasy" }
 ];
 
 export const STORM_PHASES = [
@@ -131,44 +131,44 @@ export const STORM_PHASES = [
 ];
 
 export const SKINS = [
-  { id: "jonesy",         name: "Jonesy OG",      rarity: 0, primary: 0x3f6212, secondary: 0x713f12, skin: 0xf1c27d, hair: 0xfacc15, helmet: null,   bling: 0x4d5d2b },
+  { id: "jonesy",         name: "Dilly Classic",  rarity: 0, primary: 0x2f6f8f, secondary: 0x3f3f46, skin: 0xe0ac69, hair: 0x7c2d12, helmet: null,   bling: 0x1e3a5f },
   { id: "pickle_trooper", name: "Pickle Trooper", rarity: 3, primary: 0x22c55e, secondary: 0x15803d, skin: 0x4ade80, hair: 0x166534, helmet: "beret", bling: 0x14532d },
-  { id: "raptor",         name: "Raptor",         rarity: 4, primary: 0x92400e, secondary: 0xeab308, skin: 0xd4a373, hair: 0x451a03, helmet: "mask",  bling: 0x78350f },
-  { id: "drift",          name: "Drift",          rarity: 4, primary: 0xe11d48, secondary: 0xfef08a, skin: 0xf1c27d, hair: 0xfde047, helmet: "kitsune", bling: 0xbe123c },
-  { id: "black_knight",   name: "Black Knight",   rarity: 4, primary: 0x18181b, secondary: 0xdc2626, skin: 0x27272a, hair: 0x09090b, helmet: "knight", bling: 0x991b1b },
-  { id: "omega",          name: "Omega",          rarity: 4, primary: 0x0f172a, secondary: 0xf97316, skin: 0x1e293b, hair: 0x09090b, helmet: "visor",  bling: 0xea580c }
+  { id: "raptor",         name: "Sky Courier",    rarity: 4, primary: 0x0e7490, secondary: 0xf8fafc, skin: 0xc68642, hair: 0x1c1917, helmet: "mask",  bling: 0x155e75 },
+  { id: "drift",          name: "Neon Runner",    rarity: 4, primary: 0x7c3aed, secondary: 0x22d3ee, skin: 0xf1c27d, hair: 0x22d3ee, helmet: "kitsune", bling: 0x5b21b6 },
+  { id: "black_knight",   name: "Brine Knight",   rarity: 4, primary: 0x94a3b8, secondary: 0x16a34a, skin: 0x8d5524, hair: 0x09090b, helmet: "knight", bling: 0x166534 },
+  { id: "omega",          name: "Voltline",       rarity: 4, primary: 0xfacc15, secondary: 0x1f2937, skin: 0x8d5524, hair: 0x09090b, helmet: "visor",  bling: 0x0ea5e9 }
 ];
 
 export const PICKAXES = [
   { id: "default",    name: "Standard Issue",   rarity: 0, head: 0x94a3b8, shaft: 0x475569, accent: 0x38bdf8 },
   { id: "pickle_axe", name: "Brine Smasher",    rarity: 2, head: 0x4ade80, shaft: 0x15803d, accent: 0xfacc15 },
-  { id: "rainbow",    name: "Rainbow Smash",    rarity: 3, head: 0xf472b6, shaft: 0x38bdf8, accent: 0xfde047 },
-  { id: "reaper",     name: "Reaper Scythe",    rarity: 3, head: 0xe2e8f0, shaft: 0x1e293b, accent: 0x94a3b8 }
+  { id: "rainbow",    name: "Prism Mallet",     rarity: 3, head: 0xf472b6, shaft: 0x38bdf8, accent: 0xfde047 },
+  { id: "reaper",     name: "Harvest Hook",     rarity: 3, head: 0xe2e8f0, shaft: 0x78350f, accent: 0xf59e0b }
 ];
 
 export const GLIDERS = [
-  { id: "og_glider",  name: "Chapter 1 Glider", rarity: 0, canopy: 0x3b82f6, trim: 0xfacc15, frame: 0x334155, style: "wing" },
-  { id: "umbrella",   name: "Victory Umbrella", rarity: 4, canopy: 0xe2e8f0, trim: 0x38bdf8, frame: 0x94a3b8, style: "umbrella", requiresWin: true },
-  { id: "bus_glider", name: "Paper Bus",        rarity: 3, canopy: 0x2563eb, trim: 0xf59e0b, frame: 0x1e293b, style: "wing" }
+  { id: "og_glider",  name: "Classic Wing",      rarity: 0, canopy: 0x3b82f6, trim: 0xfacc15, frame: 0x334155, style: "wing" },
+  { id: "umbrella",   name: "Champion Parasol",  rarity: 4, canopy: 0xfef3c7, trim: 0x16a34a, frame: 0x94a3b8, style: "umbrella", requiresWin: true },
+  { id: "bus_glider", name: "Paper Blimp",       rarity: 3, canopy: 0x16a34a, trim: 0xf59e0b, frame: 0x1e293b, style: "wing" }
 ];
 
 export const EMOTES = [
-  { id: "default_dance", name: "Default Dance", dur: 5.5 },
-  { id: "floss",         name: "Floss",         dur: 5.0 },
-  { id: "take_l",        name: "Take The L",    dur: 5.0 },
+  { id: "default_dance", name: "Dilly Shuffle", dur: 5.5 },
+  { id: "floss",         name: "Pickle Wiggle", dur: 5.0 },
+  { id: "take_l",        name: "Victory Lap",   dur: 5.0 },
   { id: "wave",          name: "GG Wave",       dur: 3.0 }
 ];
 
 export const BOT_NAMES = [
-  "NoSkinJonesy99", "TiltedSweat", "LootLlamaFan", "PumpGodTTV", "TomatoKing",
-  "DoublePumpOG", "BushCamper42", "ChugJugChamp", "PickaxePro", "ZeroPingZack",
-  "BuildBattleBen", "StormWalker", "SaltySammy", "GreasyGreg", "FatalFarmer",
-  "RetailRita", "DustyDan", "PleasantPete", "Omega99", "BlackKnightOG",
-  "MiniShieldMax", "BigPotBob", "SlurpSally", "SkybaseSteve", "EditCourseEd",
-  "Crank90sCarl", "HeadshotHannah", "RpgRyan", "SniperSofia", "GliderGrace",
-  "LaunchPadLeo", "WeakPointWill", "WoodMatMatt", "BrickBuilder", "MetalMason",
-  "PickleBandit", "BrineLord", "ZoneNineNomad", "StormSurge", "VictoryVic",
-  "DefaultDancer", "FlossMaster", "BusDriverPal", "RiftRider", "KitsuneDrift"
+  "PicklePete0", "BrineTime", "JarHead77", "DillWithIt", "CrunchCaptain",
+  "GherkinGhost", "BushNinja42", "KegChamp", "MalletMaster", "ZeroLagZed",
+  "RampRunner", "FogWalker", "CedarSam", "FryerFrank", "HarvestHal",
+  "MarketMia", "RustyRay", "MapleMolly", "Voltline99", "KnightOfBrine",
+  "SipSipHooray", "FlaskFinn", "BrineSally", "SkyFortSteve", "EditEddie",
+  "NinetiesNina", "HeadshotHal", "RocketRosa", "ScopeSofia", "GliderGwen",
+  "PadHopper", "CritChris", "WoodWendy", "BrickByBrick", "MetalMo",
+  "PickleBandit", "BrineLord", "BlimpJumper", "FogSurge", "ChampChamp",
+  "ShuffleKing", "WiggleQueen", "PilotPal", "JarCracker", "NeonNell"
 ];
 
 export const LOADOUT_DEFAULT = {
