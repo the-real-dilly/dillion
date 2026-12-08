@@ -122,6 +122,24 @@ views.home = () => {
     </div>
   </section>
 
+  <section id="dg-coming-soon" class="dg-section dg-soon" aria-label="Coming soon: Dilly Nite">
+    <img class="dg-soon-art" src="img/dilly-nite-coming-soon.jpg" width="1280" height="714" loading="lazy" alt="Dilly Nite key art: the Battle Bus flies over the island as players skydive in, while a pickle hero stands on freshly built wooden ramps ahead of the purple storm">
+    <div class="dg-soon-copy">
+      <span class="dg-soon-pill"><i></i>COMING SOON</span>
+      <p class="dg-kicker">NEXT FROM DILLY GAMING · 3D BUILD-BATTLE ROYALE</p>
+      <h2>DILLY NITE</h2>
+      <p class="dg-soon-tag">Thank the bus driver. Drop in. Build fast. Be the last pickle standing.</p>
+      <ul class="dg-soon-feats">
+        <li>🚌 Battle Bus drop</li>
+        <li>🪂 Skydive &amp; gliders</li>
+        <li>🧱 Build &amp; edit</li>
+        <li>⛏️ Harvest mats</li>
+        <li>🌀 Closing storm</li>
+        <li>☂️ Victory Royale</li>
+      </ul>
+    </div>
+  </section>
+
   <section id="dg-catalog" class="dg-section">
     <div class="dg-sec-head">
       <div>
