@@ -3,6 +3,9 @@
 
 import { GRID, GRID_H, HALF, SEA, POIS, MATS, WEAPONS, HEALS, RARITIES, AMMO_CAPS } from "./data.js";
 import { clamp, lerp, mulberry32, rayBox, raySphere, dist2D } from "./util.js";
+import {
+  featureAdd, padsApply, riverCarve, riverRd, buildRiverField, occInit, occRect, occCircle, occTest, OCC, roadKindAt, genRoads, genBridges, rasterRoads, genMapDetail
+} from "./mapgen.js";
 
 const CELL = 16;
 const NOISE_N = 128;
@@ -121,6 +124,9 @@ export function terrainH(W, x, z) {
   const ridge = Math.max(0, 1 - Math.abs(n1) * 1.5);
   h += ridge * 4.0;
 
+  // Named mountains, ridges and rolling hills (mapgen.js)
+  h += featureAdd(x, z);
+
   // Flatten pads gently around each non-lake POI
   for (let i = 0; i < POIS.length; i++) {
     const poi = POIS[i];
@@ -133,6 +139,8 @@ export function terrainH(W, x, z) {
       h = lerp(poi.baseH, h, t);
     }
   }
+  // Landmark pads + the stepped quarry pit
+  h = padsApply(W, x, z, h);
 
   // Carved turquoise lake basin at the lake POI with a raised central islet (y ~ 4.5)
   const ld = dist2D(x, z, LAKE.x, LAKE.z);
@@ -153,17 +161,23 @@ export function terrainH(W, x, z) {
     }
   }
 
-  // Island coastline taper: smoothly descends below SEA (0) past ~r = 630
+  // Two rivers leave the crater lake for the sea: carved valley, flood plain, banks
+  h = riverCarve(W, x, z, h);
+
+  // Island coastline: wide sandy beaches on some sectors, sheer cliffs on others
   const r = Math.hypot(x, z);
   const coastWob = sampleNoise(tbl, x - 37, z + 91, 140) * 22;
   const rEff = r + coastWob;
-  if (rEff > 560) {
-    const beachT = smoothstep(560, 630, rEff);
-    h = lerp(h, SEA - 0.15, beachT);
-    if (rEff > 630) {
-      const seaT = smoothstep(630, 710, rEff);
-      h = lerp(h, SEA - 11.5, seaT);
-    }
+  if (rEff > 520) {
+    const cl = smoothstep(0.05, 0.4, sampleNoise(tbl, (x / r) * 150 + 211, (z / r) * 150 - 77, 95));
+    // beach profile: drop to a sandy shelf, then ease into the water
+    let hb = lerp(h, 2.6, smoothstep(555, 590, rEff));
+    hb = lerp(hb, SEA - 0.15, smoothstep(590, 628, rEff));
+    if (cl > 0.01) {
+      const hc = lerp(h, SEA - 6, smoothstep(597, 607, rEff));
+      h = lerp(hb, hc, cl);
+    } else h = hb;
+    if (rEff > 628) h = lerp(h, SEA - 11.5, smoothstep(628, 710, rEff));
   }
 
   return h;
@@ -185,6 +199,9 @@ export function poiAt(x, z) {
 
 export function surfaceAt(W, x, z) {
   const h = terrainH(W, x, z);
+  const rk = roadKindAt(W, x, z);
+  if (rk === 1) return "asphalt";
+  if (rk === 2 && h > SEA + 0.05) return "dirt";
   if (h < SEA + 0.05) return "water";
   const poi = poiAt(x, z);
   if (poi) {
@@ -877,7 +894,7 @@ function addBuilding(W, spec) {
   const id = W.buildings.length + 1;
   const bld = {
     id, poiId, kind, x, y: baseY, z, w, d, h: totalH, floors,
-    color, roofColor, accentColor, yaw
+    color, roofColor, accentColor, yaw, chests: spec.chests, lm: !!spec.lm, hangar: !!openHangar
   };
   W.buildings.push(bld);
 
@@ -1065,10 +1082,17 @@ export function buildWorld(seed = 101) {
     builds: new Map(),
     version: 1,
     _bid: 1,
+    _pads: [],
+    _quarry: null,
+    roads: [], bridges: [], signs: [], rivers: [], deco: [], wires: [], paint: [], fields: [], landmarks: [],
     _boxGrid: new Map(),
     _propGrid: new Map(),
     _buildGrid: new Map()
   };
+
+  buildRiverField(W);
+  occInit(W);
+  const rng2 = mulberry32((s ^ 0x5bd1e995) >>> 0);
 
   // -------------------------------------------------------------------------
   // 1. Build enterable buildings across ALL 9 POIs
@@ -1228,49 +1252,90 @@ export function buildWorld(seed = 101) {
   }
 
   // -------------------------------------------------------------------------
-  // 2. Golden Treasure Chests (>= 85) & Building Floor Loot Spots
+  // 1b. Map detail: extra town buildings, landmarks, road network + bridges + signs, forests, props
+  // -------------------------------------------------------------------------
+  for (const b of W.buildings) occRect(W, b.x - b.w / 2 - 2.5, b.z - b.d / 2 - 2.5, b.x + b.w / 2 + 2.5, b.z + b.d / 2 + 2.5, OCC.BLD);
+  const propTooClose = (x, z, minD) => {
+    const nearby = queryGrid(W._propGrid, x - minD, z - minD, x + minD, z + minD, _qArr, _qSeen);
+    for (let i = 0; i < nearby.length; i++) {
+      if (dist2D(x, z, nearby[i].x, nearby[i].z) < minD) return true;
+    }
+    return false;
+  };
+  const ctx = {
+    rng: rng2,
+    H: (x, z) => terrainH(W, x, z),
+    addBuilding: (spec) => { const b = addBuilding(W, spec); occRect(W, b.x - b.w / 2 - 2.5, b.z - b.d / 2 - 2.5, b.x + b.w / 2 + 2.5, b.z + b.d / 2 + 2.5, OCC.BLD); return b; },
+    addBox: (minX, minY, minZ, maxX, maxY, maxZ, surf, bldId, extra) => addBox(W, minX, minY, minZ, maxX, maxY, maxZ, surf, bldId, extra),
+    addProp: (kind, mat, x, z, hp, yieldAmt, r, h, scale, yaw) => {
+      const pr = addProp(W, rng2, kind, mat, x, z, hp, yieldAmt, r, h, scale);
+      if (pr && yaw != null) pr.yaw = yaw;
+      return pr;
+    },
+    tooClose: propTooClose,
+    addChest: (poiId, x, y, z, yaw) => addChest(W, poiId, x, y, z, yaw),
+    addLoot: (x, y, z, tier) => addLootSpot(W, x, y, z, tier),
+    poiById
+  };
+  const padRel = [
+    ["tilted", -62, 16],   // Highbrine Plaza west steps
+    ["pleasant", -58, -6], // Maple Hollow west lane
+    ["lootlake", 0, 16],   // Glassmere islet yard
+    ["dusty", 6, 14],      // Rustbelt Yard track apron
+    ["retail", 0, -6],     // Market Mile street
+    ["salty", -4, 0],      // Cedar Bend road bend
+    ["fatal", 0, 8],       // Harvest Flats farmyard
+    ["greasy", 0, 2]       // Fryer Junction crossroads
+  ];
+  for (const [id, dx, dz] of padRel) occCircle(W, poiById[id].x + dx, poiById[id].z + dz, 5, OCC.DECO);
+  genMapDetail(W, ctx);
+
+  // -------------------------------------------------------------------------
+  // 2. Golden Treasure Chests & Building Floor Loot Spots
   // -------------------------------------------------------------------------
   for (let i = 0; i < W.buildings.length; i++) {
     const b = W.buildings[i];
     const flH = b.h / b.floors;
     const innerX = Math.max(1.2, b.w * 0.5 - 2.6);
     const innerZ = Math.max(1.2, b.d * 0.5 - 2.2);
+    const mode = b.chests === 0 ? 0 : b.chests === 1 ? 1 : 2;
 
     // 1 chest on ground floor (tucked cleanly inside left/back corner away from stairs)
-    addChest(W, b.poiId, b.x - innerX * 0.65, b.y + 0.25, b.z - innerZ * 0.55, b.yaw);
+    if (mode >= 1) addChest(W, b.poiId, b.x - innerX * 0.65, b.y + 0.25, b.z - innerZ * 0.55, b.yaw);
 
     // Upper floor chests inside multi-story buildings
     for (let fl = 1; fl < b.floors; fl++) {
       const fy = b.y + fl * flH + 0.25;
-      addChest(W, b.poiId, b.x - innerX * 0.6, fy, b.z + (fl % 2 === 0 ? -1 : 1) * innerZ * 0.45, b.yaw + Math.PI * 0.5);
+      if (mode === 2) addChest(W, b.poiId, b.x - innerX * 0.6, fy, b.z + (fl % 2 === 0 ? -1 : 1) * innerZ * 0.45, b.yaw + Math.PI * 0.5);
       addLootSpot(W, b.x - innerX * 0.15, fy, b.z, 1);
       addLootSpot(W, b.x - innerX * 0.55, fy, b.z - innerZ * 0.3, 1);
     }
 
     // Rooftop chest on select taller / landmark buildings
-    if (b.floors >= 2 || b.kind.startsWith("depot")) {
+    if (mode === 2 && (b.floors >= 2 || b.kind.startsWith("depot"))) {
       addChest(W, b.poiId, b.x - innerX * 0.35, b.y + b.h + 0.34, b.z, rng() * Math.PI * 2);
     }
 
     // Ground floor loot spots (3-4 per building)
     addLootSpot(W, b.x, b.y + 0.25, b.z, 1);
     addLootSpot(W, b.x - innerX * 0.45, b.y + 0.25, b.z + innerZ * 0.55, 1);
-    addLootSpot(W, b.x + innerX * 0.2, b.y + 0.25, b.z - innerZ * 0.5, 1);
-    if (b.floors >= 2) {
+    if (mode >= 1) addLootSpot(W, b.x + innerX * 0.2, b.y + 0.25, b.z - innerZ * 0.5, 1);
+    if (b.floors >= 2 && mode >= 1) {
       addLootSpot(W, b.x + innerX * 0.25, b.y + b.h + 0.34, b.z + innerZ * 0.25, 2);
     }
   }
 
-  // Outdoor landmark chests near POIs & scenic hillsides so total >= 95
+  // Outdoor landmark chests near POIs & scenic hillsides
+  const clearSpot = (x, z, pad) => !insideAnyBuilding(W, x, z, pad) && !occTest(W, x, z, 2.2, OCC.ALL) && riverRd(W, x, z) > 6;
   for (let i = 0; i < POIS.length; i++) {
     const poi = POIS[i];
     let placed = 0;
-    for (let tries = 0; tries < 40 && placed < 2; tries++) {
+    for (let tries = 0; tries < 60 && placed < 2; tries++) {
       const a = rng() * Math.PI * 2;
       const dist = poi.id === "lootlake" ? (10 + rng() * 6) : (poi.r * (0.45 + rng() * 0.45));
       const cx = poi.x + Math.cos(a) * dist;
       const cz = poi.z + Math.sin(a) * dist;
-      if (insideAnyBuilding(W, cx, cz, 2.2)) continue;
+      if (!clearSpot(cx, cz, 2.2)) continue;
       const cy = terrainH(W, cx, cz);
       if (cy < SEA + 0.5) continue;
       addChest(W, poi.id, cx, cy, cz, rng() * Math.PI * 2);
@@ -1278,8 +1343,8 @@ export function buildWorld(seed = 101) {
     }
   }
 
-  // Additional outdoor floor loot spots across POIs & hills so total >= 280
-  for (let tries = 0; tries < 900 && W.lootSpots.length < 300; tries++) {
+  // Additional outdoor floor loot spots across POIs & hills
+  for (let tries = 0; tries < 1500 && W.lootSpots.length < 380; tries++) {
     let lx, lz, tier = 0;
     if (tries % 3 !== 0) {
       const poi = POIS[tries % POIS.length];
@@ -1295,69 +1360,10 @@ export function buildWorld(seed = 101) {
       lz = Math.sin(a) * dist;
       tier = 0;
     }
-    if (insideAnyBuilding(W, lx, lz, 2.0)) continue;
+    if (!clearSpot(lx, lz, 2.0)) continue;
     const ly = terrainH(W, lx, lz);
     if (ly < SEA + 0.6) continue;
     addLootSpot(W, lx, ly, lz, tier);
-  }
-
-  // -------------------------------------------------------------------------
-  // 3. Harvestable Props (>= 260: pine & oak trees, boulders, cars/crates/fences)
-  // -------------------------------------------------------------------------
-  const propTooClose = (x, z, minD) => {
-    const nearby = queryGrid(W._propGrid, x - minD, z - minD, x + minD, z + minD, _qArr, _qSeen);
-    for (let i = 0; i < nearby.length; i++) {
-      if (dist2D(x, z, nearby[i].x, nearby[i].z) < minD) return true;
-    }
-    return false;
-  };
-
-  // 160 Trees (pine & oak — wood, hp 300, yield 38)
-  let trees = 0;
-  for (let tries = 0; tries < 1800 && trees < 165; tries++) {
-    const a = rng() * Math.PI * 2;
-    const r = Math.sqrt(rng()) * 575;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    if (insideAnyBuilding(W, x, z, 4.5)) continue;
-    // Keep dense urban centers clearer while allowing park/yard trees
-    const poi = poiAt(x, z);
-    if (poi && (poi.id === "tilted" || poi.id === "dusty") && dist2D(x, z, poi.x, poi.z) < 42) continue;
-    if (propTooClose(x, z, 6.5)) continue;
-    const kind = rng() < 0.55 ? "pine" : "oak";
-    const scale = 0.85 + rng() * 0.55;
-    if (addProp(W, rng, kind, "wood", x, z, 300, 38, 0.72, 8.2, scale)) trees++;
-  }
-
-  // 80 Boulders (brick, hp 300, yield 32)
-  let boulders = 0;
-  for (let tries = 0; tries < 1200 && boulders < 82; tries++) {
-    const a = rng() * Math.PI * 2;
-    const r = Math.sqrt(rng()) * 565;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    if (insideAnyBuilding(W, x, z, 4.2)) continue;
-    if (propTooClose(x, z, 6.0)) continue;
-    const scale = 0.85 + rng() * 0.55;
-    if (addProp(W, rng, "boulder", "brick", x, z, 300, 32, 1.35, 2.2, scale)) boulders++;
-  }
-
-  // 85 Cars / Crates / Fences (metal, hp 250, yield 28) near POIs & roads
-  let metals = 0;
-  const metalKinds = ["car", "crate", "fence"];
-  for (let tries = 0; tries < 1200 && metals < 88; tries++) {
-    const poi = POIS[tries % POIS.length];
-    const a = rng() * Math.PI * 2;
-    const dist = poi.id === "lootlake" ? (100 + rng() * 25) : (16 + rng() * (poi.r * 0.95));
-    const x = poi.x + Math.cos(a) * dist;
-    const z = poi.z + Math.sin(a) * dist;
-    if (insideAnyBuilding(W, x, z, 3.8)) continue;
-    if (propTooClose(x, z, 4.5)) continue;
-    const kind = metalKinds[metals % 3];
-    const scale = 0.9 + rng() * 0.3;
-    const rad = kind === "car" ? 1.45 : kind === "crate" ? 1.05 : 1.1;
-    const ht = kind === "car" ? 1.55 : kind === "crate" ? 1.4 : 1.6;
-    if (addProp(W, rng, kind, "metal", x, z, 250, 28, rad, ht, scale)) metals++;
   }
 
   // -------------------------------------------------------------------------
@@ -1368,7 +1374,7 @@ export function buildWorld(seed = 101) {
     const r = 110 + rng() * 410;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideAnyBuilding(W, x, z, 5.0)) continue;
+    if (insideAnyBuilding(W, x, z, 5.0) || occTest(W, x, z, 3, OCC.ALL) || riverRd(W, x, z) < 8) continue;
     const y = terrainH(W, x, z);
     if (y < SEA + 2.0) continue;
     if (W.llamas.some((l) => dist2D(x, z, l.x, l.z) < 180)) continue;
@@ -1383,16 +1389,6 @@ export function buildWorld(seed = 101) {
   // -------------------------------------------------------------------------
   // 5. Launch Pads (8)
   // -------------------------------------------------------------------------
-  const padRel = [
-    ["tilted", -62, 16],   // Highbrine Plaza west steps
-    ["pleasant", -58, -6], // Maple Hollow west lane
-    ["lootlake", 0, 16],   // Glassmere islet yard
-    ["dusty", 6, 14],      // Rustbelt Yard track apron
-    ["retail", 0, -6],     // Market Mile street
-    ["salty", -4, 0],      // Cedar Bend road bend
-    ["fatal", 0, 8],       // Harvest Flats farmyard
-    ["greasy", 0, 2]       // Fryer Junction crossroads
-  ];
   const padSpots = padRel.map(([id, dx, dz]) => [poiById[id].x + dx, poiById[id].z + dz]);
   for (let i = 0; i < padSpots.length; i++) {
     let [px, pz] = padSpots[i];

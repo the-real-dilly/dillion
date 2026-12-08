@@ -7,6 +7,8 @@ import { HALF, SEA, GRID, GRID_H, POIS, RARITIES, HEALS, MATS } from "./data.js"
 import { terrainH, surfaceAt, poiAt } from "./world.js";
 import { makeBuildMesh, makeBuildGhost, makeChestMesh, makeLlamaMesh, makeSupplyDropMesh, makeLootMesh } from "./actors.js";
 import { clamp, lerp, mulberry32 } from "./util.js";
+import { biomeAt, riverRd } from "./mapgen.js";
+import { paintGround, buildDetail, updateDetail } from "./detail.js";
 
 if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
 
@@ -228,6 +230,7 @@ export function buildIslandScene(W) {
   buildDecor(W);
   buildInteractables(W);
   buildLaunchPads(W);
+  buildMapDetail(W);
   initBuilds();
   initCover();
   initStorm();
@@ -236,8 +239,13 @@ export function buildIslandScene(W) {
   return R;
 }
 
+let DETAIL = null, detailTex = null;
+function buildMapDetail(W) {
+  DETAIL = buildDetail(W, worldGroup, { hiShadow: R.q.shadow > 0, stdMat, H: (x, z) => terrainH(W, x, z) });
+}
 // ---- terrain ----------------------------------------------------------------------------------
 const PAL = {
+  forest: C(0x2f7a3a), needle: C(0x4b6a34), autumn1: C(0xd1822c), autumn2: C(0xb9532a), scrub: C(0xbfae62), farm: C(0x9bc84e), snow: C(0xcfd8e0), pave: C(0xa4a8b0), gravel: C(0x8f8878),
   g1: C(0x4fae3e), g2: C(0x6cc44a), g3: C(0x3a9440), dry: C(0xb2bf56), sand: C(0xf3e3a8), sandWet: C(0xd8c58a), under: C(0xe2d19a),
   rock1: C(0xaaa497), rock2: C(0x7f7a70), dirt: C(0xc3a06c), asphalt: C(0x6e747e), crop1: C(0xe3c45a), crop2: C(0xb9bf55), path: C(0xcfb482)
 };
@@ -257,46 +265,50 @@ function buildTerrainAndSea(W) {
   const q = R.q, cell = q.cell, N = Math.round(EXT * 2 / cell) + 1, CH = (N - 1) / 6;
   const Hs = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) Hs[j * N + i] = terrainH(W, i * cell - EXT, j * cell - EXT);
-  const paths = poiPaths(), tmp = new THREE.Color();
+  const tmp = new THREE.Color(), bw = {};
   const cols = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3);
-  const poiBy = Object.fromEntries(POIS.map((p) => [p.id, p]));
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, x = i * cell - EXT, z = j * cell - EXT, h = Hs[k];
     const hl = Hs[j * N + Math.max(0, i - 1)], hr = Hs[j * N + Math.min(N - 1, i + 1)], hd = Hs[Math.max(0, j - 1) * N + i], hu = Hs[Math.min(N - 1, j + 1) * N + i];
     let nx = (hl - hr) / (2 * cell), nz = (hd - hu) / (2 * cell); const nl = Math.hypot(nx, 1, nz); nor[k * 3] = nx / nl; nor[k * 3 + 1] = 1 / nl; nor[k * 3 + 2] = nz / nl;
     const slope = 1 - nor[k * 3 + 1];
     const v = fbm2(x * 0.012, z * 0.012), v2 = vnoise(x * 0.05, z * 0.05);
-    // grass
+    // grass + biomes (forest floor, autumn maple country, dry scrub, farm meadow)
     tmp.copy(PAL.g1).lerp(PAL.g2, smooth(0.35, 0.7, v)).lerp(PAL.g3, smooth(0.55, 0.85, 1 - v2) * 0.55);
     tmp.lerp(PAL.dry, smooth(24, 42, h) * 0.55);
-    // POI ground: asphalt plazas, farmland, lawns
+    biomeAt(x, z, bw);
+    if (bw.scrub > 0) tmp.lerp(PAL.scrub, bw.scrub * 0.78);
+    if (bw.farm > 0) tmp.lerp(PAL.farm, bw.farm * 0.55);
+    if (bw.autumn > 0) tmp.lerp(v2 > 0.5 ? PAL.autumn1 : PAL.autumn2, bw.autumn * (0.28 + 0.34 * vnoise(x * 0.03, z * 0.03)));
+    if (bw.forest > 0) tmp.lerp(v2 > 0.55 ? PAL.needle : PAL.forest, bw.forest * 0.7);
+    // paved / gravel ground of the towns
     for (const p of POIS) {
-      const d = Math.hypot(x - p.x, z - p.z);
-      if (p.id === "tilted" || p.id === "retail" || p.id === "dusty") tmp.lerp(PAL.asphalt, smooth(p.r * 0.78, p.r * 0.6, d) * 0.96);
-      else if (p.id === "fatal") { const crop = Math.sin(x * 0.35 + z * 0.1) > 0 ? PAL.crop1 : PAL.crop2; tmp.lerp(crop, smooth(p.r * 0.85, p.r * 0.62, d) * 0.92); }
-      else if (p.id === "tomato" || p.id === "greasy") tmp.lerp(PAL.path, smooth(p.r * 0.5, p.r * 0.3, d) * 0.5);
+      if (p.id === "tilted" || p.id === "retail") tmp.lerp(PAL.pave, smooth(p.r * 0.78, p.r * 0.6, Math.hypot(x - p.x, z - p.z)) * 0.7);
+      else if (p.id === "dusty") tmp.lerp(PAL.gravel, smooth(p.r * 0.85, p.r * 0.6, Math.hypot(x - p.x, z - p.z)) * 0.9);
+      else if (p.id === "tomato" || p.id === "greasy") tmp.lerp(PAL.path, smooth(p.r * 0.5, p.r * 0.3, Math.hypot(x - p.x, z - p.z)) * 0.45);
     }
-    // dirt tracks
-    let pd = 1e9; for (const [a, b] of paths) pd = Math.min(pd, segDist(x, z, a, b));
-    pd += (vnoise(x * 0.08, z * 0.08) - 0.5) * 3;
-    const lakeD = Math.hypot(x - poiBy.lootlake.x, z - poiBy.lootlake.z);
-    if (lakeD > 125) tmp.lerp(PAL.path, smooth(5.2, 2.2, pd) * 0.8 * smooth(1.5, 3, h));
-    // rock on steep ground / high peaks
+    // rock on steep ground / high peaks, snow caps
     tmp.lerp(PAL.rock1, smooth(0.07, 0.17, slope + (v2 - 0.5) * 0.05) * 0.95);
     tmp.lerp(PAL.rock2, smooth(0.16, 0.3, slope) * 0.8);
-    // sand beach + seabed
-    const sandT = smooth(3.4, 1.6, h + (v2 - 0.5) * 0.9);
+    if (h > 56) tmp.lerp(PAL.snow, smooth(56, 66, h + (v2 - 0.5) * 5) * (1 - smooth(0.2, 0.45, slope) * 0.8));
+    // sand beach + seabed (valley floors beside the rivers read as sandy banks)
+    let sandT = smooth(3.4, 1.6, h + (v2 - 0.5) * 0.9);
+    if (sandT > 0 && h > -0.2) { const rdv = riverRd(W, x, z); if (rdv < 60) sandT *= smooth(7, 2.5, rdv) * 0.9 + (h < 1.9 ? 0.1 : 0); }
     if (sandT > 0) tmp.lerp(h < 0.35 ? PAL.sandWet : PAL.sand, sandT);
     if (h < -0.3) tmp.lerp(PAL.under, smooth(-0.3, -2, h) * 0.9);
     const jit = 0.95 + hash2(i, j) * 0.1;
     cols[k * 3] = tmp.r * jit; cols[k * 3 + 1] = tmp.g * jit; cols[k * 3 + 2] = tmp.b * jit;
   }
+  detailTex = paintGround(W, EXT, R.quality === "high" ? 2048 : 1024);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.detailMap = { value: detailTex }; sh.uniforms.dExt = { value: EXT };
     sh.vertexShader = "varying vec3 vWP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWP = transformed;");
-    sh.fragmentShader = "varying vec3 vWP;\n" + GLSL_COMMON + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+    sh.fragmentShader = "varying vec3 vWP;\nuniform sampler2D detailMap; uniform float dExt;\n" + GLSL_COMMON + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      vec4 dt = texture2D(detailMap, (vWP.xz + dExt) / (2.0 * dExt));
+      diffuseColor.rgb = diffuseColor.rgb * (1.0 - dt.a) + dt.rgb;
       float tn = fbm(vWP.xz * 0.06) * 0.6 + vn(vWP.xz * 0.9) * 0.3 + vn(vWP.xz * 3.1) * 0.1;
-      diffuseColor.rgb *= 0.82 + 0.36 * tn;`);
+      diffuseColor.rgb *= 0.82 + 0.36 * tn * (1.0 - 0.6 * dt.a);`);
   };
   mat.customProgramCacheKey = () => "dn-terrain";
   const n1 = CH + 1, idx = new Uint16Array(CH * CH * 6);
@@ -406,6 +418,7 @@ function buildBuildings(W) {
   const tc = new THREE.Color(), tmpC = new THREE.Color();
   const UVS = 0.42;
   for (const bx of W.boxes) {
+    if (bx.part === "collider") continue;
     let key = bx.part === "roof" ? "roof" : bx.part === "floor" ? "floor" : bx.part === "stair" ? "wood" : bx.surf;
     if (!cat[key]) key = "concrete";
     tc.set(bx.color || "#cbd5e1");
@@ -419,7 +432,7 @@ function buildBuildings(W) {
   const rng = mulberry32(W.seed ^ 0x51ed);
   for (const b of W.buildings) {
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, floorH = b.h / b.floors, roofY = b.y + b.h;
-    const hangar = /depot|boathouse|noms|red_barn|stable/.test(b.kind), doorAlongZ = Math.abs(Math.cos(b.yaw)) >= 0.5;
+    const hangar = !!b.hangar || /depot|boathouse|noms|red_barn|stable/.test(b.kind), doorAlongZ = Math.abs(Math.cos(b.yaw)) >= 0.5;
     // foundation hides terrain slope under the slab
     trim.box(x0 - 0.15, b.y - 3.2, z0 - 0.15, x1 + 0.15, b.y + 0.28, z1 + 0.15, C(0x9aa0a8), 0.3, false, 1, true);
     // plinth band + belt courses + corner pilasters
@@ -513,15 +526,48 @@ function buildBuildings(W) {
 
 // ---- props (trees, rocks, cars, crates, fences) as instanced meshes --------------------------------
 const PROP = {}; // kind -> { mesh, stump, list[] }
+function mapleGeo() {
+  const hi = R.quality === "high", d = hi ? 1 : 0, a = new Acc();
+  a.add(new THREE.CylinderGeometry(0.28, 0.42, 3.2, 7).translate(0, 1.6, 0), 0x7a4e2b);
+  a.add(new THREE.CylinderGeometry(0.12, 0.18, 1.6, 5).translate(-0.5, 3.3, 0.1).rotateZ(0.7), 0x7a4e2b);
+  for (const [x, y, z, r, c] of [[0, 4.8, 0, 2.5, 0xe0782a], [1.4, 4.2, 0.6, 1.8, 0xd9482b], [-1.4, 4.1, -0.5, 1.8, 0xf0a83a], [0.2, 6.3, 0.1, 1.6, 0xe58f33], [-0.4, 4.4, 1.5, 1.4, 0xc7571f]]) a.add(lumpy(new THREE.IcosahedronGeometry(r, r > 2 ? d : 0).translate(x, y, z), 0.12, 0.85, 4), c, null, [0.78, 1.08]);
+  return a.geo();
+}
+function hayGeo() {
+  const a = new Acc();
+  a.add(new THREE.CylinderGeometry(0.78, 0.78, 1.7, 12).rotateZ(Math.PI / 2).translate(0, 0.78, 0), 0xe2bb4a, null, [0.85, 1.08]);
+  for (const x of [-0.45, 0.45]) a.add(new THREE.CylinderGeometry(0.8, 0.8, 0.07, 12).rotateZ(Math.PI / 2).translate(x, 0.78, 0), 0xb4852e);
+  a.add(new THREE.CylinderGeometry(0.5, 0.5, 1.72, 10).rotateZ(Math.PI / 2).translate(0, 0.78, 0), 0xcfa43a);
+  return a.geo();
+}
+function barrelGeo() {
+  const a = new Acc();
+  a.add(new THREE.CylinderGeometry(0.46, 0.5, 1.05, 10).translate(0, 0.53, 0), 0xffffff, null, [0.75, 1], true);
+  for (const y of [0.18, 0.88]) a.add(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 10).translate(0, y, 0), 0x3b4450);
+  a.add(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 10).translate(0, 1.06, 0), 0x2a3038);
+  return a.geo();
+}
+function benchGeo() {
+  const a = new Acc();
+  a.add(new THREE.BoxGeometry(1.8, 0.1, 0.5).translate(0, 0.5, 0), 0xa9743a); a.add(new THREE.BoxGeometry(1.8, 0.45, 0.08).translate(0, 0.85, -0.22), 0x9a6732);
+  for (const x of [-0.8, 0.8]) { a.add(new THREE.BoxGeometry(0.1, 0.5, 0.5).translate(x, 0.25, 0), 0x3b4450); a.add(new THREE.BoxGeometry(0.1, 0.5, 0.08).translate(x, 0.8, -0.22), 0x3b4450); }
+  return a.geo();
+}
+function lampGeo() {
+  const a = new Acc();
+  a.add(new THREE.CylinderGeometry(0.07, 0.12, 4.4, 6).translate(0, 2.2, 0), 0x3a4350); a.add(new THREE.BoxGeometry(0.1, 0.1, 0.9).translate(0, 4.4, 0.35), 0x3a4350);
+  a.add(new THREE.BoxGeometry(0.34, 0.14, 0.5).translate(0, 4.32, 0.75), 0xfff3b0); a.add(new THREE.CylinderGeometry(0.17, 0.2, 0.3, 6).translate(0, 0.15, 0), 0x2a3038);
+  return a.geo();
+}
 function treeGeos() {
   const pine = new Acc();
   pine.add(new THREE.CylinderGeometry(0.2, 0.32, 1.9, 7).translate(0, 0.95, 0), 0x7a4b26);
   const tiers = [0x2c8a4c, 0x34a055, 0x3eb55f, 0x4bc86d];
-  for (let i = 0; i < 4; i++) pine.add(lumpy(new THREE.ConeGeometry(2.1 - i * 0.43, 2.7, 8, 1).translate(0, 1.2 + i * 1.5 + 1.35, 0), 0.07, 1, i + 1), tiers[i], null, [0.72, 1.0]);
+  for (let i = 0; i < 4; i++) pine.add(lumpy(new THREE.ConeGeometry(2.1 - i * 0.43, 2.7, R.quality === "high" ? 8 : 6, 1).translate(0, 1.2 + i * 1.5 + 1.35, 0), 0.07, 1, i + 1), tiers[i], null, [0.72, 1.0]);
   const oak = new Acc();
   oak.add(new THREE.CylinderGeometry(0.3, 0.46, 3.4, 7).translate(0, 1.7, 0), 0x8a5a2e);
   oak.add(new THREE.CylinderGeometry(0.14, 0.2, 1.8, 5).translate(0.55, 3.4, 0.1).rotateZ(-0.7), 0x8a5a2e);
-  for (const [x, y, z, r, c] of [[0, 4.9, 0, 2.5, 0x62c248], [1.5, 4.3, 0.7, 1.8, 0x74d04f], [-1.4, 4.1, -0.6, 1.8, 0x58b544], [0.2, 6.5, 0.1, 1.7, 0x82da57], [-0.5, 4.4, 1.5, 1.5, 0x6bc94c]]) oak.add(lumpy(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), 0.13, 0.86, x + z), c, null, [0.7, 1.05]);
+  for (const [x, y, z, r, c] of [[0, 4.9, 0, 2.5, 0x62c248], [1.5, 4.3, 0.7, 1.8, 0x74d04f], [-1.4, 4.1, -0.6, 1.8, 0x58b544], [0.2, 6.5, 0.1, 1.7, 0x82da57], [-0.5, 4.4, 1.5, 1.5, 0x6bc94c]]) oak.add(lumpy(new THREE.IcosahedronGeometry(r, r > 2 && R.quality === "high" ? 1 : 0).translate(x, y, z), 0.13, 0.86, x + z), c, null, [0.7, 1.05]);
   const stump = new Acc();
   stump.add(new THREE.CylinderGeometry(0.34, 0.46, 0.55, 8).translate(0, 0.27, 0), 0x7d4f28);
   stump.add(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 8).translate(0, 0.56, 0), 0xe0b97c);
@@ -563,7 +609,7 @@ function fenceGeo() {
 function buildProps(W) {
   const hiS = R.q.shadow > 0;
   const geos = treeGeos();
-  const defs = { pine: [geos.pine, stdMat({ roughness: 0.9 })], oak: [geos.oak, stdMat({ roughness: 0.9 })], boulder: [rockGeo(), stdMat({ roughness: 1 })], car: [carGeo(), tintMat({ roughness: 0.5, metalness: 0.25 })], crate: [crateGeo(), stdMat({ roughness: 0.6, metalness: 0.2 })], fence: [fenceGeo(), stdMat({ roughness: 0.8 })] };
+  const defs = { pine: [geos.pine, stdMat({ roughness: 0.9 })], oak: [geos.oak, stdMat({ roughness: 0.9 })], maple: [mapleGeo(), stdMat({ roughness: 0.9 })], haybale: [hayGeo(), stdMat({ roughness: 0.95 })], barrel: [barrelGeo(), tintMat({ roughness: 0.5, metalness: 0.3 })], bench: [benchGeo(), stdMat({ roughness: 0.85 })], lamp: [lampGeo(), stdMat({ roughness: 0.6, metalness: 0.2 })], boulder: [rockGeo(), stdMat({ roughness: 1 })], car: [carGeo(), tintMat({ roughness: 0.5, metalness: 0.25 })], crate: [crateGeo(), stdMat({ roughness: 0.6, metalness: 0.2 })], fence: [fenceGeo(), stdMat({ roughness: 0.8 })] };
   const counts = {}; for (const p of W.props) counts[p.kind] = (counts[p.kind] || 0) + 1;
   for (const kind of Object.keys(defs)) {
     const n = counts[kind] || 0; if (!n) continue;
@@ -572,16 +618,16 @@ function buildProps(W) {
     m.setColorAt(0, new THREE.Color(1, 1, 1)); worldGroup.add(m);
     PROP[kind] = { mesh: m, list: [] };
   }
-  const nTrees = (counts.pine || 0) + (counts.oak || 0);
+  const nTrees = (counts.pine || 0) + (counts.oak || 0) + (counts.maple || 0);
   const stump = new THREE.InstancedMesh(geos.stump, stdMat({ roughness: 0.9 }), Math.max(1, nTrees)); stump.frustumCulled = false; stump.count = 0; stump.receiveShadow = true; worldGroup.add(stump);
   PROP.stump = { mesh: stump }; PROP.recs = new Map();
   const col = new THREE.Color();
   for (const p of W.props) {
     const e = PROP[p.kind]; if (!e) continue;
     const idx = e.list.length; e.list.push(p);
-    const rec = { idx, hp: p.hp, wob: 0, fall: -1, hidden: !!p.destroyed, yaw: hash2(p.id, 7) * Math.PI * 2, dir: hash2(p.id, 13) * Math.PI * 2, stumpIdx: -1 };
+    const rec = { idx, hp: p.hp, wob: 0, fall: -1, hidden: !!p.destroyed, yaw: p.yaw != null ? p.yaw : hash2(p.id, 7) * Math.PI * 2, dir: hash2(p.id, 13) * Math.PI * 2, stumpIdx: -1 };
     PROP.recs.set(p, rec);
-    if (p.kind === "car") col.setHSL(hash2(p.id, 3), 0.62, 0.5); else if (p.kind === "boulder") { const v = 0.88 + hash2(p.id, 5) * 0.2; col.setRGB(v, v * 0.99, v * 0.96); } else col.setRGB(0.92 + hash2(p.id, 5) * 0.14, 0.95 + hash2(p.id, 6) * 0.1, 0.9 + hash2(p.id, 9) * 0.1);
+    if (p.kind === "car" || p.kind === "barrel") col.setHSL(hash2(p.id, 3), p.kind === "barrel" ? 0.5 : 0.62, 0.5); else if (p.kind === "boulder") { const v = 0.88 + hash2(p.id, 5) * 0.2; col.setRGB(v, v * 0.99, v * 0.96); } else col.setRGB(0.92 + hash2(p.id, 5) * 0.14, 0.95 + hash2(p.id, 6) * 0.1, 0.9 + hash2(p.id, 9) * 0.1);
     e.mesh.setColorAt(idx, col);
     setPropMatrix(p, rec, 0);
   }
@@ -619,7 +665,7 @@ function syncProps(dt) {
     rec.hp = p.hp;
     if (p.destroyed && !rec.hidden && rec.fall < 0) {
       rec.fall = 0;
-      const wood = p.mat === "wood";
+      const wood = p.kind === "pine" || p.kind === "oak" || p.kind === "maple";
       if (Math.hypot(p.x - camP.x, p.z - camP.z) < 160) spawnFX("harvest", { x: p.x, y: p.y + (p.h || 2) * 0.55, z: p.z, mat: p.mat, big: true });
       if (wood) { const st = PROP.stump.mesh; const si = st.count; _m.compose(_p.set(p.x, p.y - 0.05, p.z), _q.setFromAxisAngle(Y_AXIS, rec.yaw), _s.set(p.scale, p.scale, p.scale)); st.setMatrixAt(si, _m); st.count = si + 1; rec.stumpIdx = si; stumpDirty = true; }
     }
@@ -634,7 +680,7 @@ function syncProps(dt) {
       if (rec.wob === 0) setPropMatrix(p, rec, 0);
     }
   }
-  if (dirty) for (const k of ["pine", "oak", "boulder", "car", "crate", "fence"]) if (PROP[k]) PROP[k].mesh.instanceMatrix.needsUpdate = true;
+  if (dirty) for (const k of ["pine", "oak", "maple", "boulder", "car", "crate", "fence", "haybale", "barrel", "bench", "lamp"]) if (PROP[k]) PROP[k].mesh.instanceMatrix.needsUpdate = true;
   if (stumpDirty) PROP.stump.mesh.instanceMatrix.needsUpdate = true;
 }
 
@@ -1126,6 +1172,7 @@ export function syncWorldProps(M, dt) {
   dt = dt == null ? R.dt : dt;
   if (!W_) return;
   syncProps(dt);
+  updateDetail(DETAIL, R.time);
   updateCover();
   syncInteractables(M, dt);
   flushBeams();
@@ -1363,7 +1410,7 @@ export function renderFrame() {
 
 export function disposeWorldScene() {
   const kill = (grp) => { if (!grp) return; grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { for (const m of Array.isArray(o.material) ? o.material : [o.material]) { for (const k of ["map"]) if (m[k]) m[k].dispose(); m.dispose(); } } if (o.dispose && o.isInstancedMesh) o.dispose(); }); while (grp.children.length) grp.remove(grp.children[0]); };
-  kill(worldGroup); kill(dynGroup);
+  kill(worldGroup); kill(dynGroup); DETAIL = null; if (detailTex) { detailTex.dispose(); detailTex = null; }
   for (const k in PROP) delete PROP[k];
   COVER.mesh = null; if (R.stormMesh) fxGroup.remove(R.stormMesh); if (R.nextRing) fxGroup.remove(R.nextRing);
   BK.buckets.clear(); BK.recs.clear(); INTER.chests = INTER.jars = null; beamMesh = null; padTex = null; R.padGlow = null; W_ = null; terrainMeshes = [];
