@@ -2,7 +2,7 @@
 // Everything a player (human or bot) does arrives as an input struct in p.inp, so the same code
 // can later run on an authoritative server. Outputs are state + an event queue (M.events).
 import { clamp, lerp, wrapA, mulberry32 } from "./util.js";
-import { WEAPONS, WEAPON_IDS, AMMO, ITEMS, RARITY, LOOT_TIERS, WEAPON_WEIGHTS, GAS_STAGES, GAS_START_R, PLATE_HP, PLATE_TIME, MAX_HP, GASMASK_DUR, CALLSIGNS, BUY_ITEMS, VEHICLES, CONTRACTS, PERKS, LOADOUT_DEFAULTS, DIFFICULTY, SEATS } from "./data.js";
+import { WEAPONS, WEAPON_IDS, AMMO, ITEMS, RARITY, LOOT_TIERS, WEAPON_WEIGHTS, GAS_STAGES, GAS_START_R, RESURGENCE_GAS, RESURGENCE_START_R, PLATE_HP, PLATE_TIME, MAX_HP, GASMASK_DUR, CALLSIGNS, BUY_ITEMS, VEHICLES, CONTRACTS, PERKS, LOADOUT_DEFAULTS, DIFFICULTY, SEATS } from "./data.js";
 import { terrainH, groundAt, collideCyl, ceilingAt, raycast, losClear, SEA, SURF, surfaceAt, POI, boxesNear } from "./world.js";
 
 export const DT = 1 / 60;
@@ -16,12 +16,17 @@ export function emptyInput() {
 
 export function createMatch(W, opts = {}) {
   const seed = (opts.seed != null ? opts.seed : (Math.random() * 2 ** 31) | 0) >>> 0;
+  const mode = opts.mode || "br";
+  const resurgence = mode === "br" && !!opts.resurgence;
   const M = {
-    W, seed, rng: mulberry32(seed), lrng: mulberry32(seed ^ 0x51ed), t: 0, mode: opts.mode || "br", phase: "plane", squads: !!opts.squads,
+    W, seed, rng: mulberry32(seed), lrng: mulberry32(seed ^ 0x51ed), t: 0, mode, phase: "plane", squads: mode === "br" && !!(opts.squads || resurgence),
+    resurgence, resurgeActive: resurgence,
     players: [], items: [], igrid: new Map(), crates: [], proj: [], smokes: [], sounds: [], events: [], nextId: 1, alive: 0, over: false, winner: null,
     vehicles: [], contracts: [], drops: [], strikes: [], pit: null,
+    vaults: (W.vaults || []).map((v, i) => ({ id: v.id != null ? v.id : i, name: v.name || ("Vault " + (i + 1)), x: v.x, y: v.y, z: v.z, yaw: v.yaw || 0, open: false, openT: 0, openedBy: 0 })),
+    fireSaleT: 0, chopper: null, worldEvent: null, eventsDone: { firesale: false, chopper: false, jailbreak: false },
     squadPing: null, freeDropDone: false, highAlertT: 0,
-    infAmmo: !!opts.infAmmo, gasOn: opts.mode !== "range", diff: opts.difficulty || "normal", stats: { shots: 0 }
+    infAmmo: !!opts.infAmmo, gasOn: mode !== "range", diff: opts.difficulty || "normal", stats: { shots: 0 }
   };
   // crates + vehicles + contracts + floor loot from the world's spawn points (deterministic from seed)
   for (const c of W.crates) M.crates.push({ id: M.crates.length, x: c.x, y: c.y, z: c.z, tier: c.tier, open: false });
@@ -33,8 +38,19 @@ export function createMatch(W, opts = {}) {
     M.contracts.push({ id: cs.id, kind: cs.kind, x: cs.x, y: cs.y, z: cs.z, taken: false });
   }
   if (M.mode === "br") {
-    const pc = M.lrng.int(0, M.crates.length - 1); M.crates[pc].pickle = true;
-    for (const s of W.loot) { if (M.lrng() < 0.78) spawnLootAt(M, s.x, s.y, s.z, s.tier, true); }
+    if (M.crates.length) {
+      const pc = M.lrng.int(0, M.crates.length - 1); M.crates[pc].pickle = true;
+      const kcPool = M.crates.filter((c) => c.tier >= 2 && !c.pickle);
+      for (let k = 0; k < 3 && kcPool.length; k++) {
+        const idx = M.lrng.int(0, kcPool.length - 1);
+        kcPool.splice(idx, 1)[0].keycard = true;
+      }
+    }
+    for (const s of W.loot) {
+      if (s.forceWeapon) spawnLootAt(M, s.x, s.y, s.z, s.tier, true, "weapon");
+      else if (s.keycard) spawnLootAt(M, s.x, s.y, s.z, s.tier, false, "keycard");
+      else if (M.lrng() < 0.90) spawnLootAt(M, s.x, s.y, s.z, s.tier, true);
+    }
     makePlane(M);
     initGas(M);
   }
@@ -56,7 +72,8 @@ export function addPlayer(M, name, o = {}) {
     hp: MAX_HP, downHp: 100, revT: 0, revBy: 0, pl: [0, 0, 0],
     lastDmgT: -99, regT: 0, streakN: 0, streakT: -99, lastAlertT: -99, zip: null, steady: false, chuteCd: 0,
     cash: o.cash != null ? o.cash : (M.mode === "br" ? 400 : 5000), mask: 0, selfRev: false, uavT: 0, airstrikes: 0, reconStage: -1, contract: null, veh: null, seat: 0, pitUsed: false,
-    inv: { w: [null, null], slot: 0, ammo: { light: 0, heavy: 0, shell: 0, sniper: 0 }, plate: 0, bandage: 0, medkit: 0, stim: o.stim ?? 0, frag: 0, smoke: 0, pickle: 0 },
+    resurgeT: 0,
+    inv: { w: [null, null], slot: 0, ammo: { light: 0, heavy: 0, shell: 0, sniper: 0 }, plate: 0, bandage: 0, medkit: 0, stim: o.stim ?? 0, frag: 0, smoke: 0, pickle: 0, keycard: o.keycard ?? 0 },
     cd: 0, bloom: 0, recP: 0, recY: 0, shotN: 0, trig: false, act: null, meleeCd: 0, throwCd: 0, swapT: 0,
     kills: 0, dmg: 0, place: 0, deathT: 0, spawnT: M.t, lastAtk: null, lastAtkT: -99, fallT: 0, chuteT: 0, opened: false, landT: -9, lastShotT: -99, lastHitT: -99, autoT: 0, gasT: 0,
     god: false, inp: emptyInput(), home: o.home || null, strafe: o.strafe || 0, ai: null, col: o.col || 0, hurtT: -9, fireT: -9
@@ -119,19 +136,25 @@ export function makeLoot(rng, tier, kindForce) {
   if (k === "plate") return { k, n: rng() < 0.4 ? 2 : 1 };
   return { k, n: 1 };
 }
-function spawnLootAt(M, x, y, z, tier, withAmmo) {
-  const it = makeLoot(M.lrng, tier); Object.assign(it, { x, y, z }); addItem(M, it);
+function spawnLootAt(M, x, y, z, tier, withAmmo, kindForce = null) {
+  const it = makeLoot(M.lrng, tier, kindForce); Object.assign(it, { x, y, z }); addItem(M, it);
   if (it.k === "weapon" && withAmmo) addItem(M, { k: "ammo", a: WEAPONS[it.w].ammo, n: AMMO[WEAPONS[it.w].ammo].pickup, x: x + 0.7, y, z: z + 0.4 });
 }
 function openCrate(M, c, p) {
   c.open = true; c.openedBy = p ? p.id : 0; const r = M.lrng; const n = 3 + (c.tier >= 3 ? 1 : 0);
-  const ring = (k) => { const a = k / (n + 2) * Math.PI * 2 + 0.4; return [c.x + Math.cos(a) * 1.3, c.z + Math.sin(a) * 1.3]; };
   const tier = Math.min(4, c.tier + 1);
   const list = [makeLoot(r, tier, "weapon"), makeLoot(r, tier, "plate"), makeLoot(r, tier, "cash"), makeLoot(r, tier)];
-  if (n > 3) list.push(makeLoot(r, tier, r() < 0.5 ? "medkit" : "frag"));
+  if (n > 3) list.push(makeLoot(r, tier, r() < 0.55 ? "weapon" : (r() < 0.5 ? "medkit" : "frag")));
+  if (c.tier >= 3) {
+    const w2 = list.find((it, idx) => idx > 0 && it.k === "weapon");
+    if (w2) list.push({ k: "ammo", a: WEAPONS[w2.w].ammo, n: AMMO[WEAPONS[w2.w].ammo].pickup });
+  }
   list.splice(1, 0, { k: "ammo", a: WEAPONS[list[0].w].ammo, n: AMMO[WEAPONS[list[0].w].ammo].pickup * 2 });
   if (c.pickle) list.push({ k: "pickle", n: 1 });
+  if (c.keycard) list.push({ k: "keycard", n: 1 });
+  const ring = (k) => { const a = k / list.length * Math.PI * 2 + 0.4; return [c.x + Math.cos(a) * 1.3, c.z + Math.sin(a) * 1.3]; };
   list.forEach((it, k) => { const [x, z] = ring(k); Object.assign(it, { x, y: groundAt(M.W, x, z, c.y + 1), z }); addItem(M, it); });
+  if (M.resurgeActive && p) reduceTeamResurge(M, p, 2);
   ev(M, "crate", { crate: c, pid: p ? p.id : 0 });
 }
 function giveWeapon(M, p, it) {
@@ -161,7 +184,7 @@ function takeItem(M, p, it) {
 }
 const _items = [];
 export function bestInteract(M, p) {
-  // Priority: downed ally -> loadout drop -> Buy Station -> contract -> vehicle -> zipline -> crate -> floor loot
+  // Priority: downed ally -> loadout drop -> Buy Station -> Vault -> contract -> vehicle -> zipline -> crate -> floor loot
   for (const ally of M.players) {
     if (isAlly(p, ally) && ally.st === "down" && Math.hypot(ally.x - p.x, ally.z - p.z) < 2.6) return { revive: ally };
   }
@@ -171,6 +194,9 @@ export function bestInteract(M, p) {
   }
   const bs = nearBuyStation(M, p);
   if (bs) return { buy: bs };
+  if (M.vaults) for (const v of M.vaults) {
+    if (!v.open && Math.hypot(v.x - p.x, v.z - p.z) < 3.2 && Math.abs(v.y - p.y) < 2.5) return { vault: v };
+  }
   if (!p.contract) for (const ct of M.contracts) {
     if (!ct.taken && Math.hypot(ct.x - p.x, ct.z - p.z) < 2.6 && Math.abs(ct.y - p.y) < 2.2) return { contract: ct };
   }
@@ -199,40 +225,58 @@ function dropAll(M, p) {
   const inv = p.inv, list = [];
   for (const w of inv.w) if (w) list.push({ k: "weapon", w: w.id, r: w.r, mag: w.mag });
   for (const a in inv.ammo) if (inv.ammo[a] > 0) list.push({ k: "ammo", a, n: inv.ammo[a] });
-  for (const k of ["plate", "bandage", "medkit", "stim", "frag", "smoke"]) if (inv[k] > 0) list.push({ k, n: inv[k] });
+  for (const k of ["plate", "bandage", "medkit", "stim", "frag", "smoke", "keycard"]) if ((inv[k] || 0) > 0) list.push({ k, n: inv[k] });
   if (p.cash >= 200) list.push({ k: "cash", n: Math.min(2000, Math.round(p.cash * 0.5)) });
   if (p.bot && list.length < 3) list.push({ k: "plate", n: 1 });
   list.forEach((it, k) => { const a = k / list.length * Math.PI * 2, rr = 1.0 + (k % 2) * 0.6; const x = p.x + Math.cos(a) * rr, z = p.z + Math.sin(a) * rr; Object.assign(it, { x, y: groundAt(M.W, x, z, p.y + 1.5), z }); addItem(M, it); });
-  inv.w = [null, null]; for (const a in inv.ammo) inv.ammo[a] = 0; for (const k of ["plate", "bandage", "medkit", "stim", "frag", "smoke"]) inv[k] = 0;
+  inv.w = [null, null]; for (const a in inv.ammo) inv.ammo[a] = 0; for (const k of ["plate", "bandage", "medkit", "stim", "frag", "smoke", "keycard"]) inv[k] = 0;
   p.mask = 0; p.airstrikes = 0; p.contract = null; p.perk = null; p.tacMax = 3.6; p.tacT = Math.min(p.tacT, 3.6);
 }
 
 // ---------------------------------------------------------------------------------------------
 // gas
+const gasStages = (M) => (M && M.resurgence ? RESURGENCE_GAS : GAS_STAGES);
 function initGas(M) {
-  M.gas = { st: 0, ph: "wait", t: GAS_STAGES[0].wait, dur: GAS_STAGES[0].wait, cx: 0, cz: 0, r: GAS_START_R, ox: 0, oz: 0, or: GAS_START_R, nx: 0, nz: 0, nr: 0, dps: 1 };
+  const stages = gasStages(M);
+  let cx = 0, cz = 0, r = GAS_START_R;
+  if (M.resurgence) {
+    const hot = M.rng() < 0.5 ? [430, 420] : [0, 0];
+    cx = hot[0]; cz = hot[1]; r = RESURGENCE_START_R;
+  }
+  M.gas = { st: 0, ph: "wait", t: stages[0].wait, dur: stages[0].wait, cx, cz, r, ox: cx, oz: cz, or: r, nx: cx, nz: cz, nr: 0, dps: stages[0].dps || 1 };
   chooseNext(M);
 }
 function chooseNext(M) {
-  const g = M.gas, S = GAS_STAGES[g.st], r = M.rng; let best = null;
-  for (let k = 0; k < 40; k++) {
+  const stages = gasStages(M);
+  const g = M.gas, S = stages[g.st], r = M.rng;
+  let best = [g.cx, g.cz], bestH = terrainH(M.W, g.cx, g.cz);
+  const maxDist = M.resurgence ? 620 : 700;
+  for (let k = 0; k < 50; k++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * Math.max(0, g.r - S.r) * (g.st === 0 ? 0.55 : 0.92);
     const x = g.cx + Math.cos(a) * d, z = g.cz + Math.sin(a) * d;
-    best = [x, z]; if (terrainH(M.W, x, z) > 1.5 && Math.hypot(x, z) < 700) break;
+    const h = terrainH(M.W, x, z);
+    if (h > bestH && Math.hypot(x, z) < 750) { best = [x, z]; bestH = h; }
+    if (h > 1.5 && Math.hypot(x, z) < maxDist) { best = [x, z]; break; }
   }
   g.nx = best[0]; g.nz = best[1]; g.nr = S.r;
 }
 function updateGas(M, dt) {
   const g = M.gas; if (!g || !M.gasOn || M.over) return;
+  const stages = gasStages(M);
   g.t -= dt;
-  if (g.ph === "wait" && g.t <= 0) { const S = GAS_STAGES[g.st]; g.ph = "shrink"; g.t = g.dur = S.shrink; g.ox = g.cx; g.oz = g.cz; g.or = g.r; g.dps = S.dps; ev(M, "gasShrink", { st: g.st }); }
+  if (g.ph === "wait" && g.t <= 0) { const S = stages[g.st]; g.ph = "shrink"; g.t = g.dur = S.shrink; g.ox = g.cx; g.oz = g.cz; g.or = g.r; g.dps = S.dps; ev(M, "gasShrink", { st: g.st }); }
   if (g.ph === "shrink") {
     const k = clamp(1 - g.t / g.dur, 0, 1);
     g.cx = lerp(g.ox, g.nx, k); g.cz = lerp(g.oz, g.nz, k); g.r = lerp(g.or, g.nr, k);
     if (g.t <= 0) {
       g.st++;
-      if (g.st < GAS_STAGES.length) { const S = GAS_STAGES[g.st]; g.ph = "wait"; g.t = g.dur = S.wait; chooseNext(M); ev(M, "gasStage", { st: g.st }); }
-      else { g.ph = "done"; g.t = 0; g.dps = GAS_STAGES[GAS_STAGES.length - 1].dps * 1.5; }
+      if (M.resurgeActive && g.st >= 3) {
+        M.resurgeActive = false;
+        for (const q of M.players) q.resurgeT = 0;
+        ev(M, "resurgeEnd", {});
+      }
+      if (g.st < stages.length) { const S = stages[g.st]; g.ph = "wait"; g.t = g.dur = S.wait; chooseNext(M); ev(M, "gasStage", { st: g.st }); }
+      else { g.ph = "done"; g.t = 0; g.dps = stages[stages.length - 1].dps * 1.5; }
     }
   }
   if (g.st >= 1 && !M.freeDropDone) {
@@ -310,6 +354,7 @@ function checkWin(M, fallback) {
   const teams = new Set(live.map((q) => q.team));
   if (teams.size <= 1) {
     M.over = true;
+    for (const q of M.players) q.resurgeT = 0;
     const winTeam = live.length ? live[0].team : (fallback ? fallback.team : 0);
     M.winner = live.find((q) => q.human) || live[0] || fallback;
     for (const q of M.players) if (q.team === winTeam && !q.target && !q.pitBot) q.place = 1;
@@ -339,17 +384,24 @@ function killPlayer(M, p, atk, wid, head, fromDown = false, fromWipe = false) {
       else atk.streakN = 1;
       atk.streakT = M.t;
       if (atk.streakN >= 2) ev(M, "multiKill", { pid: atk.id, count: atk.streakN });
+      if (M.resurgeActive) reduceTeamResurge(M, atk, 4);
     }
   }
-  // Second chance: send human player to THE PIT on first elimination (stages 1-4, > 4 alive)!
-  const pitEligible = M.mode === "br" && p.human && !p.pitUsed && !M.over && M.alive > 4 && M.gas && M.gas.st <= 3 && !M.pit;
+  const inResurgence = !!(M.resurgeActive && !p.target && !p.pitBot && M.gas && M.gas.st <= 2);
+  // Second chance: send human player to THE PIT on first elimination (stages 1-4, > 4 alive)! Skipped while Resurgence is active.
+  const pitEligible = M.mode === "br" && !inResurgence && p.human && !p.pitUsed && !M.over && M.alive > 4 && M.gas && M.gas.st <= 3 && !M.pit;
   if (pitEligible) {
     dropAll(M, p);
     p.cash = Math.round(p.cash * 0.5);
     enterPit(M, p);
     return;
   }
-  p.hp = 0; p.st = "dead"; p.deathT = M.t; p.act = null; p.ads = false; p.slideT = 0;
+  if (p.veh) {
+    if (p.veh.occ && p.veh.occ[p.seat | 0] === p.id) p.veh.occ[p.seat | 0] = null;
+    if (p.veh.driver === p.id) p.veh.driver = null;
+    p.veh = null; p.seat = 0;
+  }
+  p.hp = 0; p.st = "dead"; p.deathT = M.t; p.act = null; p.ads = false; p.slideT = 0; p.resurgeT = 0;
   if (!p.target && !p.pitBot) {
     p.place = M.alive; M.alive--; dropAll(M, p);
     // In Trios, if everyone on this team is downed (none standing), finish them unless someone has Self-Revive
@@ -359,7 +411,12 @@ function killPlayer(M, p, atk, wid, head, fromDown = false, fromWipe = false) {
         for (const m of mates) if (m.st === "down") { m.downHp = 0; killPlayer(M, m, atk, wid, false, true, true); }
       }
       if (!fromWipe && p.team != null && M.players.every((q) => q.team !== p.team || q.target || q.pitBot || q.st === "dead")) {
+        for (const m of mates) m.resurgeT = 0;
+        p.resurgeT = 0;
         ev(M, "teamWipe", { by: atk ? atk.id : 0, team: p.team });
+      } else if (inResurgence && mates.some((q) => q.st !== "dead" && !q.target && !q.pitBot)) {
+        p.resurgeT = 18;
+        ev(M, "resurgeStart", { pid: p.id, dur: 18 });
       }
     }
   } else if (p.target) setTimeout0(M, 2.5, () => respawnTarget(M, p));
@@ -403,7 +460,7 @@ function rayCapsule(ox, oy, oz, dx, dy, dz, cx, y0, cz, y1, r) {
 }
 export function traceShot(M, shooter, ox, oy, oz, dx, dy, dz, range) {
   const w = raycast(M.W, ox, oy, oz, dx, dy, dz, range);
-  let maxT = w ? w.t : range, hitP = null, zone = null, hitV = null;
+  let maxT = w ? w.t : range, hitP = null, zone = null, hitV = null, hitCh = null;
   for (const q of M.players) {
     if (q === shooter || isAlly(shooter, q) || q.st === "dead" || q.st === "plane") continue;
     const h = rayPlayer(ox, oy, oz, dx, dy, dz, q, maxT);
@@ -418,7 +475,12 @@ export function traceShot(M, shooter, ox, oy, oz, dx, dy, dz, range) {
     const t = raySphere(ox, oy, oz, dx, dy, dz, v.x, v.y + S.h * 0.55, v.z, rad);
     if (t != null && t < maxT) { maxT = t; hitV = v; hitP = null; zone = null; }
   }
-  return { t: maxT, p: hitP, v: hitV, zone, w: (hitP || hitV) ? null : w, x: ox + dx * maxT, y: oy + dy * maxT, z: oz + dz * maxT };
+  if (M.chopper && !M.chopper.dead) {
+    const ch = M.chopper;
+    const t = raySphere(ox, oy, oz, dx, dy, dz, ch.x, ch.y + 1.0, ch.z, 4.2);
+    if (t != null && t < maxT) { maxT = t; hitCh = ch; hitV = null; hitP = null; zone = null; }
+  }
+  return { t: maxT, p: hitP, v: hitV, ch: hitCh, zone, w: (hitP || hitV || hitCh) ? null : w, x: ox + dx * maxT, y: oy + dy * maxT, z: oz + dz * maxT };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -454,8 +516,12 @@ function fire(M, p, w) {
       damage(M, h.p, dmg, p, w.id, h.zone, h.x, h.y, h.z); hitInfo = h.p.id;
     } else if (h.v) {
       damageVehicle(M, h.v, Math.round(W.dmg * R.dmg * 1.1), p);
+    } else if (h.ch) {
+      const fall = h.t <= W.r0 ? 1 : h.t >= W.r1 ? W.minMul : lerp(1, W.minMul, (h.t - W.r0) / (W.r1 - W.r0));
+      const dmg = Math.round(W.dmg * R.dmg * fall * 1.1 * 10) / 10;
+      damageChopper(M, h.ch, dmg, p, h.x, h.y, h.z);
     }
-    ev(M, "shot", { pid: p.id, wid: w.id, k, ox: ex, oy: ey, oz: ez, x: h.x, y: h.y, z: h.z, hp: hitInfo, s: h.v ? SURF.METAL : (h.w ? h.w.s : -1), nx: h.w ? h.w.nx : 0, ny: h.w ? h.w.ny : 1, nz: h.w ? h.w.nz : 0, miss: !h.w && !h.p && !h.v });
+    ev(M, "shot", { pid: p.id, wid: w.id, k, ox: ex, oy: ey, oz: ez, x: h.x, y: h.y, z: h.z, hp: hitInfo, s: (h.v || h.ch) ? SURF.METAL : (h.w ? h.w.s : -1), nx: h.w ? h.w.nx : 0, ny: h.w ? h.w.ny : 1, nz: h.w ? h.w.nz : 0, miss: !h.w && !h.p && !h.v && !h.ch });
   }
   ev(M, "fire", { pid: p.id, wid: w.id, x: ex, y: ey, z: ez });
   M.sounds.push({ x: ex, z: ez, t: M.t, pid: p.id, loud: W.snd === "suppressed" ? 0.45 : (W.cls === "Sniper" || W.cls === "Shotgun" ? 1.4 : 1) });
@@ -841,11 +907,22 @@ export function nearBuyStation(M, p) {
   return best;
 }
 
+export function effectiveBuyCost(M, bi) {
+  if (!bi) return 0;
+  if (M && M.fireSaleT > 0) {
+    if (bi.id === "buyback") return 0;
+    if (bi.id === "loadout") return Math.round(bi.cost * 0.5);
+    return Math.round(bi.cost * 0.3);
+  }
+  return bi.cost;
+}
+
 export function buyItem(M, p, itemId) {
   if (!p || p.st !== "ground") return { ok: false, msg: "Must be on foot" };
   const bi = BUY_ITEMS.find((b) => b.id === itemId);
   if (!bi) return { ok: false, msg: "Unknown item" };
-  if (p.cash < bi.cost) return { ok: false, msg: "Not enough cash ($" + bi.cost + ")" };
+  const cost = effectiveBuyCost(M, bi);
+  if (p.cash < cost) return { ok: false, msg: "Not enough cash ($" + cost + ")" };
   const inv = p.inv;
   if (itemId === "plates") {
     if (inv.plate >= ITEMS.plate.max) return { ok: false, msg: "Armour plates full" };
@@ -877,8 +954,8 @@ export function buyItem(M, p, itemId) {
     redeployPlayer(M, deadAlly, p.x, p.z);
     ev(M, "redeploy", { pid: deadAlly.id, by: p.id });
   }
-  p.cash -= bi.cost;
-  ev(M, "buy", { pid: p.id, item: itemId, cost: bi.cost });
+  p.cash -= cost;
+  ev(M, "buy", { pid: p.id, item: itemId, cost });
   return { ok: true, msg: bi.name + " purchased!" };
 }
 
@@ -895,16 +972,182 @@ export function triggerAirstrike(M, p, tx, ty, tz) {
 
 export function redeployPlayer(M, p, nearX, nearZ) {
   const g = M.gas;
+  const wasDead = p.st === "dead";
   const cx = nearX != null ? nearX : (g ? g.cx : 0), cz = nearZ != null ? nearZ : (g ? g.cz : 0);
-  p.st = "chute"; p.hp = MAX_HP; p.pl = [50, 50, 0]; p.onGround = false; p.swim = false; p.inGas = false;
+  p.st = "chute"; p.hp = MAX_HP; p.downHp = 100; p.revT = 0; p.revBy = 0; p.lastDmgT = M.t;
+  p.veh = null; p.seat = 0;
+  p.pl = [50, 50, 0]; p.onGround = false; p.swim = false; p.inGas = false;
   p.x = clamp(cx + (M.rng() - 0.5) * 40, -900, 900);
   p.z = clamp(cz + (M.rng() - 0.5) * 40, -900, 900);
   p.y = Math.max(terrainH(M.W, p.x, p.z), 4) + 190;
-  p.vx = 0; p.vy = -6; p.vz = 0; p.opened = true; p.chuteT = 0; p.chuteCd = 0.6; p.act = null; p.place = 0;
+  p.vx = 0; p.vy = -6; p.vz = 0; p.opened = true; p.chuteT = 0; p.chuteCd = 0.6; p.act = null; p.place = 0; p.resurgeT = 0;
   p.inv.w = [{ id: "warden", r: 1, mag: WEAPONS.warden.mag }, null]; p.inv.slot = 0;
   p.inv.ammo.light = Math.max(p.inv.ammo.light, 48);
   p.inv.plate = Math.max(p.inv.plate, 2);
-  if (p.deathT > 0) { M.alive++; p.deathT = 0; }
+  if (wasDead || p.deathT > 0) { M.alive++; p.deathT = 0; }
+}
+
+function triggerResurgeRedeploy(M, p) {
+  if (!M.resurgeActive || M.over) { p.resurgeT = 0; return false; }
+  const mate = M.players.find((q) => q !== p && isAlly(p, q) && q.st !== "dead" && !q.target && !q.pitBot);
+  if (!mate) { p.resurgeT = 0; return false; }
+  redeployPlayer(M, p, mate.x, mate.z);
+  p.inv.w = [{ id: "hornet", r: 2, mag: WEAPONS.hornet.mag }, null];
+  p.inv.slot = 0;
+  p.inv.ammo.light = Math.max(p.inv.ammo.light, 60);
+  p.inv.ammo.heavy = Math.max(p.inv.ammo.heavy, 60);
+  p.inv.plate = Math.max(p.inv.plate, 2);
+  p.resurgeT = 0;
+  ev(M, "resurgeDone", { pid: p.id });
+  return true;
+}
+
+function reduceTeamResurge(M, actor, sec) {
+  if (!M.resurgeActive || !actor) return;
+  for (const q of M.players) {
+    if (q !== actor && isAlly(actor, q) && q.st === "dead" && q.resurgeT > 0) {
+      q.resurgeT = Math.max(0, q.resurgeT - sec);
+      if (q.resurgeT <= 0) triggerResurgeRedeploy(M, q);
+    }
+  }
+}
+
+export function openVault(M, p, v) {
+  if (!v || v.open) return false;
+  if (!p || (p.inv.keycard || 0) <= 0) {
+    ev(M, "vaultLocked", { pid: p ? p.id : 0, vault: v });
+    return false;
+  }
+  p.inv.keycard--;
+  v.open = true;
+  v.openedBy = p.id;
+  v.openT = M.t;
+  const yaw = v.yaw || 0;
+  const cx = v.x - Math.sin(yaw) * 0.25, cz = v.z - Math.cos(yaw) * 0.25;
+  const r = M.lrng;
+  const w1 = makeLoot(r, 4, "weapon"); w1.r = Math.max(3, w1.r);
+  const w2 = makeLoot(r, 4, "weapon"); w2.r = Math.max(3, w2.r);
+  const loot = [
+    w1,
+    { k: "ammo", a: WEAPONS[w1.w].ammo, n: AMMO[WEAPONS[w1.w].ammo].pickup * 2 },
+    w2,
+    { k: "ammo", a: WEAPONS[w2.w].ammo, n: AMMO[WEAPONS[w2.w].ammo].pickup * 2 },
+    { k: "plate", n: 3 },
+    { k: "cash", n: 2500 },
+    { k: "selfrev", n: 1 },
+    { k: "gasmask", n: 1 },
+    { k: "stim", n: 2 }
+  ];
+  loot.forEach((it, k) => {
+    const a = k / loot.length * Math.PI * 2 + 0.3;
+    const rad = 0.85;
+    const ix = clamp(cx + Math.cos(a) * rad, -985, 985);
+    const iz = clamp(cz + Math.sin(a) * rad, -985, 985);
+    Object.assign(it, { x: ix, y: groundAt(M.W, ix, iz, v.y + 1.0), z: iz });
+    addItem(M, it);
+  });
+  ev(M, "vaultOpen", { pid: p.id, vault: v });
+  return true;
+}
+
+export function triggerWorldEvent(M, kind) {
+  if (!M) return false;
+  if (!M.eventsDone) M.eventsDone = { firesale: false, chopper: false, jailbreak: false };
+  if (kind === "firesale") {
+    M.eventsDone.firesale = true;
+    M.fireSaleT = 55;
+    M.worldEvent = { kind: "firesale", t: M.t, dur: 55 };
+    ev(M, "worldEvent", { kind: "firesale", dur: 55 });
+    return true;
+  }
+  if (kind === "chopper") {
+    M.eventsDone.chopper = true;
+    const g = M.gas || { cx: 0, cz: 0, r: 400 };
+    const rad = clamp(g.r * 0.55, 65, 220);
+    const x = g.cx + rad, z = g.cz;
+    const y = Math.max(terrainH(M.W, x, z), 0) + 42;
+    const vx = 0, vz = rad * 0.24;
+    const yaw = Math.atan2(-vx, -vz);
+    M.chopper = { id: M.nextId++, cx: g.cx, cz: g.cz, rad, ang: 0, x, y, z, vx, vz, yaw, hp: 750, maxHp: 750, t: 0, life: 80, dead: false, lastHitBy: 0 };
+    M.worldEvent = { kind: "chopper", t: M.t };
+    ev(M, "worldEvent", { kind: "chopper", chopper: M.chopper });
+    return true;
+  }
+  if (kind === "jailbreak") {
+    M.eventsDone.jailbreak = true;
+    const dead = M.players.filter((q) => q.st === "dead" && !q.target && !q.pitBot);
+    const deadHumans = dead.filter((q) => q.human);
+    const deadBots = dead.filter((q) => !q.human);
+    const freed = M.over ? [] : [...deadHumans, ...deadBots.slice(0, 8)];
+    for (const q of freed) {
+      redeployPlayer(M, q);
+      q.resurgeT = 0;
+    }
+    M.worldEvent = { kind: "jailbreak", t: M.t, count: freed.length };
+    ev(M, "worldEvent", { kind: "jailbreak", count: freed.length });
+    return true;
+  }
+  return false;
+}
+
+function updateChopper(M, dt) {
+  const ch = M.chopper;
+  if (!ch || ch.dead) return;
+  ch.t += dt;
+  if (ch.t >= ch.life) {
+    if (M.worldEvent && M.worldEvent.kind === "chopper") M.worldEvent = null;
+    M.chopper = null;
+    ev(M, "worldEventEnd", { kind: "chopper" });
+    return;
+  }
+  const prevX = ch.x, prevZ = ch.z;
+  ch.ang += dt * 0.24;
+  ch.x = ch.cx + Math.cos(ch.ang) * ch.rad;
+  ch.z = ch.cz + Math.sin(ch.ang) * ch.rad;
+  const targetY = Math.max(terrainH(M.W, ch.x, ch.z), 0) + 42;
+  ch.y = ch.y ? lerp(ch.y, targetY, Math.min(1, dt * 3)) : targetY;
+  if (dt > 1e-5) {
+    ch.vx = (ch.x - prevX) / dt;
+    ch.vz = (ch.z - prevZ) / dt;
+    ch.yaw = Math.atan2(-ch.vx, -ch.vz);
+  }
+}
+
+function damageChopper(M, ch, dmg, p, hx, hy, hz) {
+  if (!ch || ch.dead || dmg <= 0) return;
+  ch.hp = Math.max(0, ch.hp - dmg);
+  ch.lastHitBy = p ? p.id : 0;
+  if (p) p.lastHitT = M.t;
+  ev(M, "chopperHit", { pid: p ? p.id : 0, dmg, hp: ch.hp, maxHp: ch.maxHp, x: hx ?? ch.x, y: hy ?? (ch.y + 1), z: hz ?? ch.z });
+  if (ch.hp <= 0 && !ch.dead) {
+    ch.dead = true;
+    if (p) p.cash += 750;
+    ev(M, "chopperDown", { pid: p ? p.id : 0, x: ch.x, y: ch.y, z: ch.z });
+    ev(M, "explode", { x: ch.x, y: ch.y, z: ch.z, big: true, rad: 16 });
+    const gy = groundAt(M.W, ch.x, ch.z, 999);
+    const r = M.lrng;
+    const w1 = makeLoot(r, 4, "weapon"); w1.r = 4;
+    const w2 = makeLoot(r, 4, "weapon"); w2.r = 4;
+    const cache = [
+      w1,
+      { k: "ammo", a: WEAPONS[w1.w].ammo, n: AMMO[WEAPONS[w1.w].ammo].pickup * 2 },
+      w2,
+      { k: "ammo", a: WEAPONS[w2.w].ammo, n: AMMO[WEAPONS[w2.w].ammo].pickup * 2 },
+      { k: "cash", n: 3000 },
+      { k: "keycard", n: 1 },
+      { k: "selfrev", n: 1 },
+      { k: "plate", n: 3 }
+    ];
+    cache.forEach((it, k) => {
+      const a = k / cache.length * Math.PI * 2 + 0.2;
+      const ix = clamp(ch.x + Math.cos(a) * 1.6, -980, 980);
+      const iz = clamp(ch.z + Math.sin(a) * 1.6, -980, 980);
+      Object.assign(it, { x: ix, y: groundAt(M.W, ix, iz, gy + 2), z: iz });
+      addItem(M, it);
+    });
+    if (M.worldEvent && M.worldEvent.kind === "chopper") M.worldEvent = null;
+    M.chopper = null;
+  }
 }
 
 export function enterPit(M, p) {
@@ -1061,6 +1304,7 @@ function updateContracts(M, dt) {
         const hunter = tgt && (tgt.lastAtk === p.id || isAlly(p, M.players.find((q) => q.id === tgt.lastAtk)));
         const bonus = hunter ? c.reward : Math.round(c.reward * 0.4);
         p.cash += bonus; p.contract = null;
+        if (M.resurgeActive) reduceTeamResurge(M, p, 5);
         ev(M, "contractDone", { pid: p.id, kind: "bounty", reward: bonus, poached: !hunter });
       }
     } else if (c.kind === "scavenger") {
@@ -1082,6 +1326,7 @@ function updateContracts(M, dt) {
             p.cash += 600;
             const totalReward = 400 * c.crates.length + 600;
             p.contract = null;
+            if (M.resurgeActive) reduceTeamResurge(M, p, 5);
             ev(M, "contractDone", { pid: p.id, kind: "scavenger", reward: totalReward });
           } else ev(M, "contractStep", { pid: p.id, stage: c.stage, total: c.crates.length });
         }
@@ -1093,6 +1338,7 @@ function updateContracts(M, dt) {
           p.cash += c.reward;
           p.reconStage = (M.gas ? M.gas.st : 0) + 2;
           p.contract = null;
+          if (M.resurgeActive) reduceTeamResurge(M, p, 5);
           ev(M, "contractDone", { pid: p.id, kind: "recon", reward: c.reward });
         }
       }
@@ -1358,12 +1604,37 @@ function updateHighAlert(M) {
 export function step(M, dt = DT) {
   M.t += dt;
   if (M.timers) for (let i = M.timers.length - 1; i >= 0; i--) if (M.t >= M.timers[i].t) { const f = M.timers[i].fn; M.timers.splice(i, 1); f(); }
+  if (M.fireSaleT > 0) {
+    M.fireSaleT = Math.max(0, M.fireSaleT - dt);
+    if (M.fireSaleT <= 0) {
+      if (M.worldEvent && M.worldEvent.kind === "firesale") M.worldEvent = null;
+      ev(M, "worldEventEnd", { kind: "firesale" });
+    }
+  }
+  if (M.resurgeActive && M.gas && M.gas.st >= 3) {
+    M.resurgeActive = false;
+    for (const q of M.players) q.resurgeT = 0;
+    ev(M, "resurgeEnd", {});
+  }
+  if (M.mode === "br" && !M.over && M.gas) {
+    const g = M.gas;
+    if (!M.eventsDone.firesale && g.st === 1 && (g.ph === "shrink" || (g.dur - g.t) >= 15)) {
+      triggerWorldEvent(M, "firesale");
+    }
+    if (!M.eventsDone.chopper && g.st === 2) {
+      triggerWorldEvent(M, "chopper");
+    }
+    if (!M.eventsDone.jailbreak && ((g.st === 2 && g.t < 20) || g.st >= 3) && M.players.some((q) => q.st === "dead" && !q.target && !q.pitBot)) {
+      triggerWorldEvent(M, "jailbreak");
+    }
+  }
   const P = M.plane;
   if (P && !P.gone) {
     P.s += P.speed * dt; planePos(M);
     if (P.s > P.len) P.gone = true;
   }
   updateVehicles(M, dt);
+  updateChopper(M, dt);
   updatePit(M, dt);
   // Single-tick ally revive pass before player updates (prevents double-tick & exposes revBy cleanly)
   if (M.squads) {
@@ -1391,7 +1662,13 @@ export function step(M, dt = DT) {
       else p.tacT = Math.min(p.tacT, wantTacMax);
       p.tacMax = wantTacMax;
     }
-    if (p.st === "dead") { clearEdges(inp); continue; }
+    if (p.st === "dead") {
+      if (M.resurgeActive && p.resurgeT > 0) {
+        p.resurgeT = Math.max(0, p.resurgeT - dt);
+        if (p.resurgeT <= 0) triggerResurgeRedeploy(M, p);
+      }
+      clearEdges(inp); continue;
+    }
     if (p.st !== "down" && p.st !== "plane" && !p.target && !p.inGas && p.hp > 0 && p.hp < MAX_HP) {
       if (M.t - p.lastDmgT >= 6.5 || p.regT > 0) p.hp = Math.min(MAX_HP, p.hp + 14 * dt);
     }
@@ -1428,12 +1705,14 @@ export function step(M, dt = DT) {
           const tg = inp.target;
           if (tg.crate) { if (!tg.crate.open && Math.hypot(tg.crate.x - p.x, tg.crate.z - p.z) < 2.8) b = tg; }
           else if (tg.veh) { if (!tg.veh.dead && Math.hypot(tg.veh.x - p.x, tg.veh.z - p.z) < (tg.veh.water ? 5.6 : 4.2)) b = tg; }
+          else if (tg.vault) { if (!tg.vault.open && Math.hypot(tg.vault.x - p.x, tg.vault.z - p.z) < 3.5) b = tg; }
           else if (tg.item && !tg.item.gone && Math.hypot(tg.item.x - p.x, tg.item.z - p.z) < 2.8) b = tg;
         } else b = bestInteract(M, p);
         if (b) {
           if (b.revive) { /* handled by continuous hold */ }
           else if (b.drop) claimLoadoutDrop(M, p, b.drop);
           else if (b.buy) ev(M, "openBuy", { pid: p.id, buy: b.buy });
+          else if (b.vault) openVault(M, p, b.vault);
           else if (b.contract) startContract(M, p, b.contract);
           else if (b.veh) enterVehicle(M, p, b.veh, b.seat != null ? b.seat : -1);
           else if (b.k === "zipline") startZipline(M, p, b.z, b.dir);

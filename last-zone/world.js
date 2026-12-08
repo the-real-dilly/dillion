@@ -35,7 +35,7 @@ const BLOBS = [[0, 0, 640], [-480, 160, 380], [-330, -440, 360], [120, -520, 330
 export function buildWorld() {
   const W = {
     H: new Float32Array(N * N), S: new Uint8Array(N * N), boxes: [], grid: new Map(), buildings: [], roads: [], trees: [], palms: [], rocks: [],
-    loot: [], crates: [], props: [], fields: [], lights: [], fences: [], ziplines: [], special: {}, stamp: 1, boxStamp: null
+    loot: [], crates: [], vaults: [], props: [], fields: [], lights: [], fences: [], ziplines: [], special: {}, stamp: 1, boxStamp: null
   };
   const nz = makeNoise(MAP_SEED), r = mulberry32(MAP_SEED ^ 0x9e3779b9);
   // ---- 1. raw height ----
@@ -378,11 +378,18 @@ class Builder {
       else { const pz = cz + (r() - 0.5) * d * 0.2; this.wall(bi, x0, pz, x1, pz, y, h, 0.15, s, [{ u: w * (0.3 + r() * 0.4), w: 1.1, y0: 0, y1: 2.2 }], bld.style); bld.part = { z: pz }; }
     }
     // furniture + loot
-    const nl = o.loot != null ? o.loot : 2 + Math.floor(r() * 2);
+    const nl = o.loot != null ? o.loot : 3 + Math.floor(r() * 3);
     for (let q = 0; q < nl; q++) {
-      const lx = lerp(x0 + 0.9, x1 - 0.9, r()), lz = lerp(z0 + 0.9, z1 - 0.9, r());
-      if (bld.part && ((bld.part.x != null && Math.abs(lx - bld.part.x) < 0.6) || (bld.part.z != null && Math.abs(lz - bld.part.z) < 0.6))) continue;
-      W.loot.push({ x: lx, y, z: lz, tier: bld.tier, b: bi });
+      let lx = lerp(x0 + 0.9, x1 - 0.9, r()), lz = lerp(z0 + 0.9, z1 - 0.9, r());
+      const hitPart = bld.part && ((bld.part.x != null && Math.abs(lx - bld.part.x) < 0.6) || (bld.part.z != null && Math.abs(lz - bld.part.z) < 0.6));
+      const fw = q === 0 || (nl >= 4 && q === 2);
+      if (hitPart) {
+        if (fw) {
+          if (bld.part.x != null && Math.abs(lx - bld.part.x) < 0.6) lx = clamp(lx + (lx >= bld.part.x ? 0.75 : -0.75), x0 + 0.9, x1 - 0.9);
+          if (bld.part.z != null && Math.abs(lz - bld.part.z) < 0.6) lz = clamp(lz + (lz >= bld.part.z ? 0.75 : -0.75), z0 + 0.9, z1 - 0.9);
+        } else continue;
+      }
+      W.loot.push({ x: lx, y, z: lz, tier: bld.tier, b: bi, forceWeapon: fw });
     }
     if (o.furnish !== false) {
       // furniture along the walls (decoration RNG so the loot layout stays stable)
@@ -472,6 +479,7 @@ function buildLosPepinos(B, W, r) {
   addBox(W, px + 8 - 2, px + 8 + 2, py, py + 20, 710, 714, SURF.METAL, -1, { prop: true });
   B.house(px - 13, 700, 8, 8, { y: py + 0.12, h: 3.2, s: SURF.WOOD, style: "wood", roof: "flat", tier: 3, poi: "lp", type: "kiosk", doors: [{ side: "e", u: 0.5, w: 1.6 }], col: 0xc8a477 });
   B.crate(px - 15, 726, 3, py); B.crate(px + 18, 690, 3, py);
+  B.crate(px - 4, 610, 3, py); B.crate(px + 4, 650, 3, py);
   // hillside sign: letters on the slope north of town, facing south
   const letters = "LOS PEPINOS"; const sx0 = 340, step = 16;
   W.special.sign = [];
@@ -481,7 +489,12 @@ function buildLosPepinos(B, W, r) {
   }
   // crates and street loot
   for (let k = 0; k < 7; k++) { const a = r.pick(AX), z = r.range(310, 540); B.crate(a + r.pick([-3.5, 3.5]), z, 3); }
-  for (let k = 0; k < 20; k++) { const x = r.range(300, 580), z = r.range(300, 545); if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue; W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 3, b: -1 }); }
+  for (let k = 0, added = 0; k < 100 && added < 38; k++) {
+    const x = r.range(300, 580), z = r.range(300, 545);
+    if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+    W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 3, b: -1, forceWeapon: added % 2 === 0 });
+    added++;
+  }
   // street lights
   for (const x of AX) for (let z = 305; z < 560; z += 30) W.lights.push([x + 5.5, z]);
   // parked cars
@@ -509,6 +522,12 @@ function buildAirfield(B, W, r) {
   { const sp = W.special.parkedPlane, ax = Math.sin(sp.rot), az = Math.cos(sp.rot), gy = terrainH(W, sp.x, sp.z);
     for (let t = -12.5; t <= 12.5; t += 5) { const cx = sp.x + ax * t, cz = sp.z + az * t, hx = 2.5 * (Math.abs(az) + Math.abs(ax)) * 0.92, hz = hx; addBox(W, cx - hx, cx + hx, gy + 1.0, gy + 5.4, cz - hz, cz + hz, SURF.METAL, -1, { prop: true, plane: true }); } }
   for (let k = 0; k < 3; k++) B.crate(-455 + k * 3, 50 + k * 40, 2);
+  B.crate(-468, 22, 2); B.crate(-468, 110, 2); B.crate(-468, 165, 2);
+  // 10 outdoor apron / hangar-front loot spots
+  const afSpots = [[-465, -75], [-465, -35], [-465, 5], [-462, 55], [-462, 95], [-462, 140], [-462, 185], [-476, 40], [-476, 120], [-450, 195]];
+  afSpots.forEach(([lx, lz], i) => {
+    W.loot.push({ x: lx, y: groundAt(W, lx, lz, 999), z: lz, tier: 2, b: -1, forceWeapon: i % 2 === 0 });
+  });
   // practice range: targets down the north end of the runway
   W.special.range = { x: -520, z: 440 };
   addBox(W, -545, -495, 6, 7.1, 437.4, 438, SURF.CONCRETE, -1); // firing line barrier
@@ -527,7 +546,7 @@ function buildPort(B, W, r) {
       const w = rot ? 2.5 : 12.2, d = rot ? 12.2 : 2.5;
       W.special.containers.push({ x, y, z, w, d, col: r.pick(cols) });
       addBox(W, x - w / 2, x + w / 2, y, y + 2.6, z - d / 2, z + d / 2, SURF.METAL, -1, { prop: true });
-      if (k === 0 && r() < 0.35) W.loot.push({ x: x + (rot ? 2.2 : 0), y: 3, z: z + (rot ? 0 : 2.2), tier: 2, b: -1 });
+      if (k === 0 && r() < 0.70) W.loot.push({ x: x + (rot ? 2.2 : 0), y: 3, z: z + (rot ? 0 : 2.2), tier: 2, b: -1, forceWeapon: (i + j) % 2 === 0 });
     }
   }
   // warehouses
@@ -543,7 +562,12 @@ function buildPort(B, W, r) {
     addBox(W, c.x + 4.5, c.x + 6, 3, 34, c.z + 4.5, c.z + 6, SURF.METAL, -1, { prop: true });
     addBox(W, c.x - 7, c.x + 7, 33, 35, c.z - 6, c.z + 6, SURF.METAL, -1, { prop: true });
   }
+  const [cr0, cr1] = W.special.cranes;
+  for (const [lx, lz] of [[cr0.x, cr0.z + 3.5], [cr0.x + 4.2, cr0.z - 3.2], [cr0.x + 4.2, cr0.z + 3.2], [cr1.x, cr1.z + 3.5], [cr1.x + 4.2, cr1.z - 3.2]]) {
+    W.loot.push({ x: lx, y: 35, z: lz, tier: 3, b: -1, forceWeapon: true });
+  }
   for (let k = 0; k < 3; k++) B.crate(r.range(520, 680), r.range(-350, -240), 2);
+  B.crate(585, -202, 2); B.crate(674, -265, 2); B.crate(674, -200, 2);
 }
 
 function buildFarm(B, W, r) {
@@ -561,7 +585,13 @@ function buildFarm(B, W, r) {
   for (let k = 0; k < 2; k++) { const x = P.x - 2 + k * 7, z = P.z - 30; const y = terrainH(W, x, z); W.props.push({ kind: "silo", x, y, z, rot: 0 }); addBox(W, x - 2.6, x + 2.6, y, y + 14, z - 2.6, z + 2.6, SURF.METAL, -1, { prop: true }); }
   for (let k = 0; k < 14; k++) { const x = P.x + r.range(-70, 70), z = P.z + r.range(-60, 60); if (W.buildings.some((b) => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const y = terrainH(W, x, z); W.props.push({ kind: "hay", x, y, z, rot: r() * 3 }); addBox(W, x - 0.8, x + 0.8, y, y + 1.4, z - 0.8, z + 0.8, SURF.WOOD, -1, { prop: true }); }
   B.crate(P.x - 20, P.z + 4, 1); B.crate(P.x + 40, P.z - 10, 1);
-  for (let k = 0; k < 8; k++) { const x = P.x + r.range(-90, 90), z = P.z + r.range(-90, 90); W.loot.push({ x, y: terrainH(W, x, z), z, tier: 1, b: -1 }); }
+  B.crate(P.x + 4, P.z + 8, 1); B.crate(P.x - 36, P.z - 28, 1);
+  for (let k = 0, added = 0; k < 40 && added < 16; k++) {
+    const x = P.x + r.range(-90, 90), z = P.z + r.range(-90, 90);
+    if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+    W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 1, b: -1, forceWeapon: added % 2 === 0 });
+    added++;
+  }
 }
 
 function buildQuarry(B, W, r) {
@@ -570,8 +600,14 @@ function buildQuarry(B, W, r) {
   B.house(Q.x + 26, Q.z - 18, 10, 8, { h: 3.4, s: SURF.METAL, style: "metal", doors: [{ side: "w", u: 0.5, w: 1.4 }], tier: 2, poi: "quarry", type: "shed", col: 0x7c8a8c });
   B.solid(Q.x + 8, Q.z + 30, 10, 16, 9, { tier: 2, poi: "quarry", style: "metal", type: "crusher", col: 0x9a8a4a, s: SURF.METAL });
   for (let k = 0; k < 4; k++) { const x = Q.x + r.range(-40, 40), z = Q.z + r.range(-40, 40); const y = terrainH(W, x, z); W.props.push({ kind: "truck", x, y, z, rot: r() * 6 }); addBox(W, x - 2, x + 2, y, y + 3, z - 2, z + 2, SURF.METAL, -1, { prop: true }); }
-  for (let k = 0; k < 6; k++) { const x = Q.x + r.range(-45, 45), z = Q.z + r.range(-45, 45); W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 2, b: -1 }); }
+  for (let k = 0, added = 0; k < 40 && added < 14; k++) {
+    const x = Q.x + r.range(-52, 52), z = Q.z + r.range(-52, 52);
+    if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+    W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 2, b: -1, forceWeapon: added % 2 === 0 });
+    added++;
+  }
   B.crate(Q.x, Q.z, 2); B.crate(Q.x - 18, Q.z - 22, 2);
+  B.crate(Q.x + 24, Q.z + 12, 2); B.crate(Q.x - 16, Q.z + 36, 2); B.crate(Q.x + 4, Q.z - 34, 2);
 }
 
 function buildCompound(B, W, r) {
@@ -593,7 +629,15 @@ function buildCompound(B, W, r) {
   W.special.watch = [];
   for (const [dx, dz] of [[-R + 4, -R + 4], [R - 4, R - 4]]) { const x = P.x + dx, z = P.z + dz, ty = terrainH(W, x, z); W.special.watch.push({ x, z, y: ty }); addBox(W, x - 2, x + 2, ty + 7, ty + 7.3, z - 2, z + 2, SURF.WOOD, -1); for (const [a, b] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) addBox(W, x + a - 0.15, x + a + 0.15, ty, ty + 7, z + b - 0.15, z + b + 0.15, SURF.WOOD, -1, { prop: true }); }
   for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28, x = P.x + Math.cos(a) * 46, z = P.z + Math.sin(a) * 46; B.crate(x, z, 4); }
-  for (let k = 0; k < 10; k++) { const x = P.x + r.range(-55, 55), z = P.z + r.range(-55, 55); if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue; W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 4, b: -1 }); }
+  B.crate(P.x - 20, P.z + 4, 4); B.crate(P.x + 14, P.z + 18, 4); B.crate(P.x - 42, P.z - 36, 4);
+  for (const w of W.special.watch) { W.loot.push({ x: w.x, y: w.y + 7.3, z: w.z, tier: 4, b: -1, forceWeapon: true }); }
+  for (let k = 0, added = 0; k < 60 && added < 20; k++) {
+    const x = P.x + r.range(-55, 55), z = P.z + r.range(-55, 55);
+    if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+    if (Math.hypot(x - (-14), z - 16) < 4.5) continue;
+    W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 4, b: -1, forceWeapon: added < 9 });
+    added++;
+  }
   // sandbag cover
   for (let k = 0; k < 8; k++) { const x = P.x + r.range(-50, 50), z = P.z + r.range(-50, 50); if (W.buildings.some((b) => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const yy = terrainH(W, x, z), rot = r() < 0.5; W.props.push({ kind: "sandbags", x, y: yy, z, rot: rot ? Math.PI / 2 : 0 }); addBox(W, x - (rot ? 0.5 : 2), x + (rot ? 0.5 : 2), yy, yy + 1.1, z - (rot ? 2 : 0.5), z + (rot ? 2 : 0.5), SURF.DIRT, -1, { prop: true }); }
 }
@@ -606,7 +650,12 @@ function buildHamlet(B, W, r, P, n) {
     B.house(x, z, rot ? dd : w, rot ? w : dd, { h: 3.1, roof: "pitch", doors: [{ side: d1, u: 0.5, w: 1.3 }, { side: r.pick(sides.filter((s) => s !== d1)), u: 0.4, w: 1.2 }], tier: 1, poi: P.id, type: "house", style: r.pick(["plaster", "plaster", "wood", "brick"]), col: r.pick([0xd8cdb4, 0xc9b79a, 0xb7a58a, 0xd2c3a7, 0xa98f72, 0x9fa596]) });
   }
   B.crate(P.x, P.z, 1);
-  for (let k = 0; k < 4; k++) { const x = P.x + r.range(-40, 40), z = P.z + r.range(-40, 40); if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue; W.loot.push({ x, y: terrainH(W, x, z), z, tier: 1, b: -1 }); }
+  for (let k = 0, added = 0; k < 35 && added < 10; k++) {
+    const x = P.x + r.range(-45, 45), z = P.z + r.range(-45, 45);
+    if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+    W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 1, b: -1, forceWeapon: added % 2 === 0 });
+    added++;
+  }
 }
 
 function buildRelay(B, W, r, P) {
@@ -615,6 +664,13 @@ function buildRelay(B, W, r, P) {
   addBox(W, P.x - 2.5, P.x + 2.5, y, y + 48, P.z - 2.5, P.z + 2.5, SURF.METAL, -1, { mast: true, noray: true });
   B.house(P.x + 9, P.z, 6, 5, { h: 2.8, s: SURF.CONCRETE, doors: [{ side: "w", u: 0.5, w: 1.2 }], part: false, tier: 2, poi: P.id, type: "hut", style: "concrete", col: 0xa7a89a, loot: 2 });
   B.crate(P.x - 6, P.z + 5, 2);
+  for (let k = 0, added = 0; k < 40 && added < 10; k++) {
+    const x = P.x + r.range(-22, 22), z = P.z + r.range(-22, 22);
+    if (Math.hypot(x - P.x, z - P.z) < 3.6) continue;
+    if (W.buildings.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+    W.loot.push({ x, y: groundAt(W, x, z, 999), z, tier: 2, b: -1, forceWeapon: added % 2 === 0 });
+    added++;
+  }
 }
 
 function scatterNature(W, r, nz) {
@@ -705,6 +761,7 @@ export function clearSpot(W, x, z, rad = 2.6) {
       boxesNear(W, tx, tz, rad, near);
       if (near.some((b) => !b.noray && !b.ground && !b.floor && !b.deck && tx > b.x0 - rad && tx < b.x1 + rad && tz > b.z0 - rad && tz < b.z1 + rad)) continue;
       if (W.ziplines && W.ziplines.some((zp) => Math.hypot(tx - zp.x0, tz - zp.z0) < rad + 1.5)) continue;
+      if (W.vaults && W.vaults.some((v) => Math.hypot(tx - v.x, tz - v.z) < rad + 4.0)) continue;
       return [tx, tz];
     }
   }
@@ -730,6 +787,11 @@ function buildWarzoneFeatures(W) {
     const z0 = south ? b.z1 + 2.8 : b.z0 - 2.8;
     const z1 = south ? b.z1 - 2.4 : b.z0 + 2.4;
     addZipline(W, zx, z0, b.y + b.h, lpLabels[i], zx, z1);
+    if (i < 2) {
+      const cx = south ? b.x1 - 3.2 : b.x0 + 3.2;
+      const cz = south ? b.z1 - 3.2 : b.z0 + 3.2;
+      W.crates.push({ x: cx, y: b.y + b.h, z: cz, tier: 4 });
+    }
   }
   if (W.special.watch) {
     const wLabels = ["Compound Watchtower NW", "Compound Watchtower SE"];
@@ -814,6 +876,45 @@ function buildWarzoneFeatures(W) {
     return { id, kind, x, y, z };
   });
 
+  // 2 Locked Keycard Vaults (static concrete side/back/roof colliders; front doorway left open for walkable interior once breached)
+  W.vaults = [];
+  const rawVaults = [
+    { id: "lp_vault", name: "Los Pepinos Bank Vault", rx: 408, rz: 430, yaw: 0 },
+    { id: "comp_vault", name: "Compound Armory Vault", rx: -14, rz: 16, yaw: Math.PI / 2 }
+  ];
+  for (const vd of rawVaults) {
+    const [x, z] = clearSpot(W, vd.rx, vd.rz, 4.0);
+    const y = groundAt(W, x, z, 999);
+    let yaw = vd.yaw;
+    const frontClear = (ang) => {
+      const fx = x + Math.sin(ang) * 3.6, fz = z + Math.cos(ang) * 3.6;
+      if (W.buildings.some((b) => fx > b.x0 - 1.4 && fx < b.x1 + 1.4 && fz > b.z0 - 1.4 && fz < b.z1 + 1.4)) return false;
+      const near = boxesNear(W, fx, fz, 1.4, []);
+      return !near.some((b) => !b.noray && !b.ground && !b.floor && !b.deck && fx > b.x0 - 1.2 && fx < b.x1 + 1.2 && fz > b.z0 - 1.2 && fz < b.z1 + 1.2);
+    };
+    if (!frontClear(yaw)) {
+      for (const cand of [Math.PI / 2, 0, Math.PI, -Math.PI / 2]) {
+        if (frontClear(cand)) { yaw = cand; break; }
+      }
+    }
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const rotBox = (lx0, lx1, y0, y1, lz0, lz1) => {
+      const xA = x + lx0 * c + lz0 * s, zA = z - lx0 * s + lz0 * c;
+      const xB = x + lx1 * c + lz1 * s, zB = z - lx1 * s + lz1 * c;
+      addBox(W, Math.min(xA, xB), Math.max(xA, xB), y + y0, y + y1, Math.min(zA, zB), Math.max(zA, zB), SURF.CONCRETE, -1, { prop: true, vault: vd.id });
+    };
+    // 4.4m x 3.8m x 3.2m reinforced bunker: floor pad, back wall, side walls, front jambs + lintel, roof slab
+    rotBox(-2.2, 2.2, -0.8, 0.02, -1.9, 1.9);
+    rotBox(-2.2, 2.2, -0.8, 3.0, -1.9, -1.5);
+    rotBox(-2.2, -1.8, -0.8, 3.0, -1.9, 1.9);
+    rotBox(1.8, 2.2, -0.8, 3.0, -1.9, 1.9);
+    rotBox(-2.2, -1.3, -0.8, 3.0, 1.5, 1.9);
+    rotBox(1.3, 2.2, -0.8, 3.0, 1.5, 1.9);
+    rotBox(-1.3, 1.3, 2.5, 3.0, 1.5, 1.9);
+    rotBox(-2.35, 2.35, 2.95, 3.25, -2.05, 2.05);
+    W.vaults.push({ id: vd.id, name: vd.name, x, y, z, yaw });
+  }
+
   // THE PIT — 1v1 Second-Chance Gulag Arena (isolated fortified concrete courtyard)
   const px = -860, pz = -840, py = 24, hw = 17, hd = 12;
   W.pit = {
@@ -853,6 +954,7 @@ function dressWorld(W) {
   const pts = [];
   for (const l of W.loot) pts.push([l.x, l.z, 1.6]);
   for (const c of W.crates) pts.push([c.x, c.z, 2.2]);
+  for (const v of W.vaults || []) { pts.push([v.x, v.z, 4.8]); pts.push([v.x + Math.sin(v.yaw) * 3.2, v.z + Math.cos(v.yaw) * 3.2, 3.2]); }
   for (const s of W.buyStations || []) pts.push([s.x, s.z, 4]);
   for (const s of W.vehSpawns || []) pts.push([s.x, s.z, 7]);
   for (const s of W.contractSpawns || []) pts.push([s.x, s.z, 3]);

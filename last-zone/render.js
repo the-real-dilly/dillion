@@ -12,7 +12,7 @@ import { clamp, lerp, smooth, mulberry32, makeNoise, segDist } from "./util.js";
 
 if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
 const lin = (hex) => new THREE.Color(hex); // Color() converts sRGB hex to linear when legacyMode is off
-export const R = { quality: "high" };
+export const R = { quality: "high", vaultDoors: new Map() };
 
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: "high-performance" });
@@ -872,6 +872,91 @@ function buildSpecials(W) {
       R.zipPulleys.push({ baseWheel, topWheel, baseRing, topRing, phase: z.id * 1.1 });
     }
     for (const [mat, list] of zipBuckets) { const m = new THREE.Mesh(mergeBufferGeometries(list), mat); m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); }
+  }
+  // Keycard Vaults (armored concrete bunker + animated steel door + locking wheel + keypad + status light)
+  R.vaultDoors = new Map();
+  if (W.vaults && W.vaults.length) {
+    const wallMat = std({ map: TX.concrete, color: 0x6f736e, roughness: 0.9 });
+    const floorMat = std({ map: TX.concrete, color: 0x4b4f4d, roughness: 0.85 });
+    const trimMat = std({ map: TX.metal, color: 0x262b30, metalness: 0.65, roughness: 0.4 });
+    const steelMat = std({ map: TX.metal, color: 0x4b535c, metalness: 0.78, roughness: 0.32 });
+    const wheelMat = std({ color: 0x9aa4ad, metalness: 0.85, roughness: 0.25 });
+    const brassMat = std({ color: 0xd99b26, metalness: 0.75, roughness: 0.3 });
+    const keypadMat = std({ color: 0x16191d, metalness: 0.4, roughness: 0.5 });
+    const screenMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+    const addBoxMesh = (w, h, d, x, y, z, mat, parent, cast = true) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    };
+    for (const v of W.vaults) {
+      const group = new THREE.Group();
+      group.position.set(v.x, v.y, v.z);
+      group.rotation.y = v.yaw || 0;
+      // bunker structure matching static colliders (4.4m x 3.8m x 3.2m)
+      addBoxMesh(4.4, 0.82, 3.8, 0, -0.39, 0, floorMat, group, false);
+      addBoxMesh(4.4, 3.8, 0.4, 0, 1.1, -1.7, wallMat, group);
+      addBoxMesh(0.4, 3.8, 3.8, -2.0, 1.1, 0, wallMat, group);
+      addBoxMesh(0.4, 3.8, 3.8, 2.0, 1.1, 0, wallMat, group);
+      addBoxMesh(0.9, 3.8, 0.4, -1.75, 1.1, 1.7, wallMat, group);
+      addBoxMesh(0.9, 3.8, 0.4, 1.75, 1.1, 1.7, wallMat, group);
+      addBoxMesh(2.6, 0.5, 0.4, 0, 2.75, 1.7, wallMat, group);
+      addBoxMesh(4.7, 0.3, 4.1, 0, 3.1, 0, wallMat, group);
+      // metallic trim & doorway frame
+      addBoxMesh(4.78, 0.14, 4.18, 0, 3.18, 0, trimMat, group);
+      addBoxMesh(0.14, 2.55, 0.46, -1.32, 1.25, 1.7, trimMat, group);
+      addBoxMesh(0.14, 2.55, 0.46, 1.32, 1.25, 1.7, trimMat, group);
+      addBoxMesh(2.8, 0.16, 0.46, 0, 2.54, 1.7, trimMat, group);
+      addBoxMesh(1.9, 0.12, 0.08, 0, 2.78, 1.92, brassMat, group);
+      addBoxMesh(1.6, 0.06, 0.2, 0, 2.92, 0, lampMat, group, false);
+      // animated steel vault door hinged at left jamb (-1.3, 1.25, 1.72)
+      const doorGeo = new THREE.BoxGeometry(2.6, 2.5, 0.24);
+      doorGeo.translate(1.3, 0, 0);
+      const door = new THREE.Mesh(doorGeo, steelMat);
+      door.position.set(-1.3, 1.25, 1.72);
+      door.castShadow = door.receiveShadow = true;
+      addBoxMesh(2.44, 0.12, 0.06, 1.3, 0.88, 0.13, trimMat, door);
+      addBoxMesh(2.44, 0.12, 0.06, 1.3, -0.88, 0.13, trimMat, door);
+      for (const hy of [-0.75, 0.75]) {
+        const hMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.32, 10), trimMat);
+        hMesh.position.set(0, hy, 0.12);
+        door.add(hMesh);
+      }
+      for (const by of [-0.6, 0, 0.6]) {
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.18, 10).rotateZ(Math.PI / 2), wheelMat);
+        bolt.position.set(2.58, by, 0);
+        door.add(bolt);
+      }
+      // circular locking wheel + spokes
+      const wheel = new THREE.Group();
+      wheel.position.set(1.3, 0, 0.2);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 24), wheelMat);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 12).rotateX(Math.PI / 2), brassMat);
+      wheel.add(rim, hub);
+      for (let k = 0; k < 4; k++) {
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.82, 0.04), wheelMat);
+        spoke.rotation.z = k * Math.PI / 4;
+        wheel.add(spoke);
+      }
+      door.add(wheel);
+      group.add(door);
+      // keypad terminal on right jamb + glowing status light (red #ff3b30 -> emerald #4ade80 when open)
+      const statusMat = new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 2.2, roughness: 0.25 });
+      addBoxMesh(0.28, 0.42, 0.12, 1.72, 1.35, 1.94, keypadMat, group);
+      addBoxMesh(0.18, 0.2, 0.02, 1.72, 1.31, 2.0, screenMat, group, false);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), statusMat);
+      led.position.set(1.72, 1.68, 1.96);
+      group.add(led);
+      const headerLed = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.1), statusMat);
+      headerLed.position.set(0, 2.56, 1.95);
+      group.add(headerLed);
+      scene.add(group);
+      R.vaultDoors.set(v.id, { group, door, statusMat, yaw: v.yaw || 0 });
+    }
   }
   // range targets backdrop (berm)
   if (S.range) { const b = new THREE.Mesh(new THREE.BoxGeometry(60, 6, 4), std({ color: 0x6a5f4a })); b.position.set(S.range.x, terrainH(W, S.range.x, S.range.z - 235) + 3, S.range.z - 235); scene.add(b); }

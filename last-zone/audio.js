@@ -167,6 +167,37 @@ export function sfxGrenadeBounce(dist = 0, pan = 0) {
   tone(t, 2100 + Math.random() * 450, 0.055, "triangle", 0.16, out, 1400);
   nhit(t, 0.025, 0.18, "highpass", 3000, out, 1.5);
 }
+export function sfxVaultOpen() {
+  if (!AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  tone(t, 880, 0.09, "square", 0.07, AU.sfx);
+  tone(t + 0.1, 1320, 0.14, "triangle", 0.09, AU.sfx);
+  nhit(t + 0.22, 0.55, 0.34, "bandpass", 2200, AU.sfx, 0.7, 0.03);
+  nhit(t + 0.28, 0.18, 0.55, "lowpass", 420, AU.sfx, 0.9);
+  tone(t + 0.28, 95, 0.24, "sine", 0.45, AU.sfx, 42);
+  tone(t + 0.3, 210, 0.12, "triangle", 0.16, AU.sfx, 110);
+}
+export function sfxEventHorn() {
+  if (!AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  tone(t, 110, 0.95, "sawtooth", 0.16, AU.sfx, 108, 0.08);
+  tone(t, 165, 0.9, "sawtooth", 0.11, AU.sfx, 162, 0.1);
+  tone(t + 0.04, 55, 1.0, "sine", 0.32, AU.sfx, 52, 0.06);
+  tone(t + 0.32, 220, 0.65, "triangle", 0.09, AU.sfx, 216, 0.06);
+  nhit(t, 0.5, 0.14, "lowpass", 520, AU.sfx, 0.7, 0.08);
+}
+export function sfxChopperDown(dist = 0, pan = 0) {
+  if (!AU.ctx) return;
+  const t = AU.ctx.currentTime + (dist > 0 ? Math.min(1.5, dist / 343) : 0);
+  const out = dist > 5 ? chain(dist, pan, 1.3) : AU.sfx;
+  tone(t, 640, 0.85, "sawtooth", 0.14, out, 140, 0.02);
+  tone(t, 320, 0.9, "triangle", 0.14, out, 75, 0.02);
+  nhit(t + 0.35, 0.65, 0.75, "lowpass", 760, out, 0.5);
+  tone(t + 0.35, 98, 0.6, "sine", 0.75, out, 32);
+  nhit(t + 0.62, 0.9, 0.95, "lowpass", 540, out, 0.5);
+  tone(t + 0.62, 76, 0.8, "sine", 0.9, out, 26);
+  nhit(t + 0.65, 0.2, 0.45, "highpass", 1800, out);
+}
 
 // ---------------------------------------------------------------------------------------------
 // continuous loops: plane drone, freefall wind, chute flap, gas hiss, vehicle engine/skid, ambient wind, birds

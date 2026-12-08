@@ -225,6 +225,64 @@ export function boostExhaust(x, y, z, dx = 0, dz = 1) {
   }
 }
 
+export function vaultSparks(x, y, z) {
+  FX.glow.spawn({ x, y: y + 0.2, z, vx: 0, vy: 0, vz: 0, life: 0.2, s0: 2.2, s1: 0.4, r: 2.2, gc: 1.7, b: 0.7 });
+  for (let i = 0; i < 24; i++) {
+    const a = Math.random() * Math.PI * 2, sp = rnd(3.2, 8.5), gold = i % 2 === 0;
+    FX.glow.spawn({
+      x: x + rnd(-0.35, 0.35), y: y + rnd(-0.15, 0.4), z: z + rnd(-0.35, 0.35),
+      vx: Math.cos(a) * sp, vy: rnd(2.2, 8.2), vz: Math.sin(a) * sp,
+      g: 13, drag: 1.1, life: rnd(0.28, 0.65), s0: rnd(0.08, 0.15), s1: 0.02,
+      r: gold ? 2.4 : 0.4, gc: gold ? 1.65 : 1.85, b: gold ? 0.35 : 2.4
+    });
+  }
+  for (let i = 0; i < 10; i++) {
+    FX.smoke.spawn({
+      x: x + rnd(-0.5, 0.5), y: y + rnd(0, 0.5), z: z + rnd(-0.5, 0.5),
+      vx: rnd(-1.4, 1.4), vy: rnd(0.6, 2.2), vz: rnd(-1.4, 1.4),
+      drag: 2.0, life: rnd(0.8, 1.5), s0: 0.35, s1: 1.8,
+      r: 0.62, gc: 0.64, b: 0.68, a: 0.58, fadeIn: true
+    });
+  }
+  if (FX.light) { FX.light.position.set(x, y + 0.4, z); FX.light.intensity = 14; FX.lightT = 0.1; }
+}
+
+export function chopperTrail(x, y, z, damaged = false) {
+  if (!damaged) {
+    if (Math.random() < 0.65) {
+      FX.smoke.spawn({
+        x: x + rnd(-0.7, 0.7), y: y + rnd(-0.2, 0.4), z: z + rnd(-0.7, 0.7),
+        vx: rnd(-1.2, 1.2), vy: rnd(-1.8, -0.4), vz: rnd(-1.2, 1.2),
+        drag: 1.4, life: rnd(0.9, 1.6), s0: 0.75, s1: 3.2,
+        r: 0.68, gc: 0.7, b: 0.72, a: 0.24, fadeIn: true
+      });
+    }
+    return;
+  }
+  for (let i = 0; i < 2; i++) {
+    FX.smoke.spawn({
+      x: x + rnd(-0.7, 0.7), y: y + rnd(-0.2, 0.5), z: z + rnd(-0.7, 0.7),
+      vx: rnd(-1.5, 1.5), vy: rnd(0.4, 2.2), vz: rnd(-1.5, 1.5),
+      drag: 0.9, life: rnd(1.8, 3.0), s0: 1.1, s1: 5.2,
+      r: 0.16, gc: 0.15, b: 0.14, a: 0.78, fadeIn: true
+    });
+  }
+  FX.glow.spawn({
+    x: x + rnd(-0.4, 0.4), y: y + rnd(0, 0.4), z: z + rnd(-0.4, 0.4),
+    vx: rnd(-1.0, 1.0), vy: rnd(1.5, 3.8), vz: rnd(-1.0, 1.0),
+    drag: 1.6, life: rnd(0.25, 0.5), s0: rnd(0.7, 1.2), s1: 0.15,
+    r: 2.5, gc: rnd(0.7, 1.2), b: 0.2
+  });
+  if (Math.random() < 0.75) {
+    FX.glow.spawn({
+      x: x + rnd(-0.3, 0.3), y: y + 0.2, z: z + rnd(-0.3, 0.3),
+      vx: rnd(-4, 4), vy: rnd(-2, 4), vz: rnd(-4, 4),
+      g: 12, drag: 0.8, life: rnd(0.3, 0.65), s0: 0.12, s1: 0.03,
+      r: 2.6, gc: 1.3, b: 0.35
+    });
+  }
+}
+
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 export function updateFX(dt, cam, M) {
   uScale.value = R.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));

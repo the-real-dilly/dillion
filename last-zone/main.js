@@ -4,11 +4,11 @@ import { buildWorld, terrainH, groundAt, raycast, POIS, SURF, surfaceAt, HALF, p
 import * as Sim from "./sim.js";
 import { initBots, updateBots } from "./bots.js";
 import { R, createRenderer, buildIsland, applyPreset, updateSun, updateWorld, renderFrame, setQuality } from "./render.js";
-import { A, loadAssets, Avatar, STYLES, rivalStyle, makePlaneMesh, updatePlaneMesh, planeCamera, makeItemMesh, makeCrateMesh, makeGun, makeGrenadeMesh, makeVMArms, poseVMArm, FORE, makeVehicleMesh, makeBuyStationMesh, makeContractMesh, makeLoadoutDropMesh, makeStrikeJetMesh } from "./actors.js";
-import { FX, initFX, updateFX, impact, bodyHit, armorBreak, tracer, muzzle, shell, explosion, smokeCloud, landingDust, splash, redSmoke, slideDust, vehicleDamageSmoke, boostExhaust, boatWake } from "./fx.js";
+import { A, loadAssets, Avatar, STYLES, rivalStyle, getOperatorStyle, makePlaneMesh, updatePlaneMesh, planeCamera, makeItemMesh, makeCrateMesh, makeGun, makeGrenadeMesh, makeVMArms, poseVMArm, FORE, makeVehicleMesh, makeBuyStationMesh, makeContractMesh, makeLoadoutDropMesh, makeStrikeJetMesh, makeChopperMesh, updateChopperMesh } from "./actors.js";
+import { FX, initFX, updateFX, impact, bodyHit, armorBreak, tracer, muzzle, shell, explosion, smokeCloud, landingDust, splash, redSmoke, slideDust, vehicleDamageSmoke, boostExhaust, boatWake, vaultSparks, chopperTrail } from "./fx.js";
 import * as AUD from "./audio.js";
 import * as HUD from "./hud.js";
-import { WEAPONS, RARITY, RADIO, CALLSIGNS, AMMO, ITEMS, PERKS, LOADOUT_DEFAULTS, BUY_ITEMS, VEHICLES, CONTRACTS, DIFFICULTY, SEATS } from "./data.js";
+import { WEAPONS, RARITY, RADIO, CALLSIGNS, AMMO, ITEMS, PERKS, LOADOUT_DEFAULTS, BUY_ITEMS, VEHICLES, CONTRACTS, DIFFICULTY, SEATS, OPERATOR_SKINS, WEAPON_CAMOS, CHALLENGES } from "./data.js";
 import { clamp, lerp, wrapA, fmtTime, mulberry32 } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +24,7 @@ const S = {
   sens: 1, adsSens: 0.75, fov: 72, invert: 0, master: 0.8, sfx: 0.9, music: 0.5,
   diff: "normal", quality: "high", time: "random", blood: 0, subs: 1,
   pickles: 0, wins: 0, best: 0, xp: 0, kills: 0, matches: 0,
+  headshots: 0, contracts: 0, vaults: 0, choppers: 0, challenges: [],
   loadout: { ...LOADOUT_DEFAULTS }
 };
 try {
@@ -31,11 +32,14 @@ try {
   if (s && typeof s === "object") {
     const ld = s.loadout;
     Object.assign(S, s);
+    if (!Array.isArray(S.challenges)) S.challenges = [];
     S.loadout = {
       primary: ld && WEAPONS[ld.primary] ? ld.primary : LOADOUT_DEFAULTS.primary,
       secondary: ld && WEAPONS[ld.secondary] ? ld.secondary : LOADOUT_DEFAULTS.secondary,
       perk: ld && PERKS[ld.perk] ? ld.perk : LOADOUT_DEFAULTS.perk,
-      tactical: ld && (ld.tactical === "smoke" || ld.tactical === "stim") ? ld.tactical : LOADOUT_DEFAULTS.tactical
+      tactical: ld && (ld.tactical === "smoke" || ld.tactical === "stim") ? ld.tactical : LOADOUT_DEFAULTS.tactical,
+      skin: ld && OPERATOR_SKINS[ld.skin] ? ld.skin : LOADOUT_DEFAULTS.skin,
+      camo: ld && WEAPON_CAMOS[ld.camo] ? ld.camo : LOADOUT_DEFAULTS.camo
     };
   }
 } catch (e) { /* storage blocked */ }
@@ -45,15 +49,16 @@ if (params.get("q") === "low" || params.get("q") === "high") S.quality = params.
 // ---------------------------------------------------------------------------------------------
 const G = {
   mode: "boot", M: null, me: null, av: new Map(), items: new Map(), crates: [], gren: new Map(), vehs: new Map(), buys: [], contracts: new Map(), drops: new Map(), strikeJets: new Map(), plane: null, demoPlane: null,
-  squads: params.get("trios") != null, buyOpen: false,
+  squads: params.get("trios") != null || params.get("resurgence") != null, resurgence: params.get("resurgence") != null, buyOpen: false,
   yaw: 0, pitch: -0.1, camMode: "tp", keys: {}, mouse: { l: false, r: false }, crouch: false, paused: false, mapOpen: false, invOpen: false,
   acc: 0, timeScale: 1, spec: { idx: 0, free: false, x: 0, y: 60, z: 0, yaw: 0, pitch: -0.3 }, deadT: -1,
   resultsShown: false, resultsPending: false, resultsTimer: null, lobbyT: 0,
   testInput: null, hurt: 0, shake: 0, camRoll: 0, slideSide: 1, stepAcc: new Map(),
   lastFrame: performance.now(), fps: { acc: 0, n: 0, low: 0, locked: !!params.get("q") },
-  camPos: new THREE.Vector3(), aimPt: new THREE.Vector3(), radioT: 0, vm: null, vmId: null, kick: 0,
+  camPos: new THREE.Vector3(), aimPt: new THREE.Vector3(), radioT: 0, vm: null, vmId: null, vmCamo: null, vmSkin: null, kick: 0,
   pingCd: 0, lastBTap: 0, lastMapTap: 0, frame: 0, smokeAcc: 0, vehSmokeAcc: 0,
-  contractsDone: 0, pitWins: 0, lastAliveCall: null, baseFov: null,
+  contractsDone: 0, pitWins: 0, trackedKills: 0, lastAliveCall: null, baseFov: null,
+  chopperMesh: null, chopperTrailAcc: 0, padPrev: {}, padMenuPrev: {}, padActive: false,
   feel: { pp: 0, py: 0, fov: 0, land: 0, landV: 0, roll: 0, swX: 0, swY: 0, lastYaw: 0, lastPitch: 0, followY: null, air: false, airVy: 0, vmRoll: 0, lowT: 0 },
   touchMode: false, wasLocked: false, wantPauseOnUnlock: false,
   touchMove: { mx: 0, mz: 0, sprint: false }, touchHold: { fire: false, ads: false, use: false, plate: false, jump: false },
@@ -85,7 +90,8 @@ async function boot() {
   $("boot").classList.add("hidden"); lg("ready");
   toTitle();
   requestAnimationFrame(loop);
-  if (params.get("play") != null || params.get("trios") != null) startLobby();
+  if (params.get("resurgence") != null) { G.squads = true; G.resurgence = true; startLobby(); }
+  else if (params.get("play") != null || params.get("trios") != null) startLobby();
   if (params.get("range") != null) startRange();
 }
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -95,19 +101,36 @@ function pickPreset() { if (S.time !== "random") return S.time; const r = Math.r
 // ---------------------------------------------------------------------------------------------
 // operator preview on the title screen (scissor render after the post stack)
 const PV = {}; window.LZ_PV = PV;
+function rebuildPreview() {
+  if (!PV.scene) return;
+  if (PV.av) PV.av.dispose();
+  const skinId = OPERATOR_SKINS[S.loadout.skin] ? S.loadout.skin : LOADOUT_DEFAULTS.skin;
+  const camoId = WEAPON_CAMOS[S.loadout.camo] ? S.loadout.camo : LOADOUT_DEFAULTS.camo;
+  const primId = WEAPONS[S.loadout.primary] ? S.loadout.primary : LOADOUT_DEFAULTS.primary;
+  PV.av = new Avatar(getOperatorStyle(skinId), { scene: PV.scene });
+  if (!PV.p) PV.p = fakePlayer();
+  PV.p.loadout = { ...S.loadout, skin: skinId, camo: camoId };
+  PV.p.inv.w[0] = { id: primId, r: 4, mag: WEAPONS[primId].mag, camo: camoId };
+  const cardDesc = document.querySelector("#operator .card .d");
+  if (cardDesc) {
+    const skName = OPERATOR_SKINS[skinId] ? OPERATOR_SKINS[skinId].name : "Dilly Contractor";
+    const cmName = WEAPON_CAMOS[camoId] ? WEAPON_CAMOS[camoId].name : "Factory Standard";
+    cardDesc.textContent = `${skName} · ${cmName}`;
+  }
+}
 function makePreview() {
   PV.scene = new THREE.Scene();
   PV.cam = new THREE.PerspectiveCamera(30, 0.6, 0.1, 50);
   PV.scene.add(new THREE.HemisphereLight(0xd8dce0, 0x3a3428, 0.6));
   const key = new THREE.DirectionalLight(0xffe2c0, 1.5); key.position.set(2, 3, 3); PV.scene.add(key);
   const rim = new THREE.DirectionalLight(0xff9a60, 1.4); rim.position.set(-3, 2, -2); PV.scene.add(rim);
-  PV.av = new Avatar(STYLES.dilly, { scene: PV.scene });
-  PV.p = fakePlayer(); PV.p.inv.w[0] = { id: S.loadout.primary || "falcon", r: 4, mag: 30 };
+  PV.p = fakePlayer();
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })); PV.scene.add(floor);
+  rebuildPreview();
 }
 function fakePlayer() { return { st: "ground", x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, onGround: true, crouch: false, sprint: false, adsT: 0, lastShotT: -99, act: null, inv: { w: [null, null], slot: 0 }, moveSpd: 0, inp: { mz: 0 }, recP: 0, recY: 0 }; }
 function renderPreview(dt, t) {
-  if (!PV.av || G.mode !== "title" || !$("settings").classList.contains("hidden") || !$("help").classList.contains("hidden") || ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden"))) return;
+  if (!PV.av || G.mode !== "title" || !$("settings").classList.contains("hidden") || !$("help").classList.contains("hidden") || ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden")) || ($("challengesModal") && !$("challengesModal").classList.contains("hidden"))) return;
   const w = window.innerWidth, h = window.innerHeight; if (w < 760) return;
   const pw = Math.min(380, w * 0.3), ph = Math.min(h * 0.7, pw * 1.7), px = w - pw - w * 0.04, py = h * 0.06 + 120;
   PV.p.yaw = Math.PI + 0.5 + Math.sin(t * 0.4) * 0.35; PV.p.adsT = (Math.sin(t * 0.5) > 0.6) ? 1 : 0; PV.p.pitch = 0.05;
@@ -127,7 +150,7 @@ function toTitle() {
   clearMatch(); G.mode = "title"; applyPreset(S.time === "overcast" ? "overcast" : "golden");
   show("title", true); show("hud", false); show("results", false); show("lobby", false); show("pause", false);
   HUD.updateOperatorStats(S);
-  if (PV.p) PV.p.inv.w[0] = { id: S.loadout.primary || "falcon", r: 4, mag: 30 };
+  rebuildPreview();
   AUD.radioStop(); AUD.musicStop(); document.exitPointerLock && document.exitPointerLock();
 }
 function clearMatch() {
@@ -140,14 +163,25 @@ function clearMatch() {
   for (const m of G.contracts.values()) R.scene.remove(m); G.contracts.clear();
   for (const m of G.drops.values()) R.scene.remove(m); G.drops.clear();
   for (const arr of G.strikeJets.values()) for (const m of arr) R.scene.remove(m); G.strikeJets.clear();
-  if (G.vm) { R.vmScene.remove(G.vm); G.vm = null; G.vmId = null; } R.vmPass.enabled = false;
+  if (G.chopperMesh) { R.scene.remove(G.chopperMesh); G.chopperMesh = null; }
+  G.chopperTrailAcc = 0; G.trackedKills = 0;
+  if (G.vm) { R.vmScene.remove(G.vm); G.vm = null; G.vmId = null; } G.vmCamo = null;
+  if (G.vmArms) { R.vmScene.remove(G.vmArms); G.vmArms = null; G.vmSkin = null; }
+  R.vmPass.enabled = false;
+  if (R.vaultDoors) {
+    for (const vd of R.vaultDoors.values()) {
+      if (vd.door) vd.door.rotation.y = 0;
+      if (vd.statusMat) { vd.statusMat.color.setHex(0xff3b30); vd.statusMat.emissive.setHex(0xff3b30); }
+    }
+  }
   G.M = null; G.me = null; G.winnerName = null; G.lastAliveCall = null; G.plane.visible = false;
   G.resultsShown = false; G.resultsPending = false; G.deadT = -1;
   G.contractsDone = 0; G.pitWins = 0; G.wasLocked = false; G.baseFov = null;
   Object.assign(G.feel, { pp: 0, py: 0, fov: 0, land: 0, landV: 0, roll: 0, swX: 0, swY: 0, followY: null, air: false, airVy: 0, vmRoll: 0, lowT: 0 });
   HUD.clearPings(); G.spec.free = false; G.buyOpen = false; G.mapOpen = false; G.invOpen = false;
   G.keys = {}; G.mouse.l = G.mouse.r = false; G.crouch = false; flushEdges();
-  show("buymenu", false); show("mapov", false); show("inventory", false); show("loadoutModal", false);
+  show("buymenu", false); show("mapov", false); show("inventory", false); show("loadoutModal", false); show("challengesModal", false);
+  document.body.classList.remove("in-veh");
   R.grade.uniforms.gas.value = 0; R.grade.uniforms.hurt.value = 0; $("gastint").style.opacity = 0; $("feed").innerHTML = "";
   $("toast").style.opacity = 0; HUD.H.toastT = 0;
 }
@@ -155,9 +189,10 @@ function newMatch(o = {}) {
   clearMatch();
   applyPreset(o.preset || pickPreset());
   S.pickleThis = 0; G.watch = null;
-  const squads = o.squads != null ? !!o.squads : !!G.squads;
   const mode = o.mode || "br";
-  const M = G.M = Sim.createMatch(W, { seed: o.seed != null ? o.seed : (params.get("seed") ? +params.get("seed") : undefined), difficulty: o.difficulty || S.diff, mode, squads: mode === "br" && squads });
+  const resurgence = o.resurgence != null ? !!o.resurgence : !!G.resurgence;
+  const squads = resurgence || (o.squads != null ? !!o.squads : !!G.squads);
+  const M = G.M = Sim.createMatch(W, { seed: o.seed != null ? o.seed : (params.get("seed") ? +params.get("seed") : undefined), difficulty: o.difficulty || S.diff, mode, squads: mode === "br" && squads, resurgence: mode === "br" && resurgence });
   const me = G.me = Sim.addPlayer(M, "Dilly", { human: true, team: 1, loadout: { ...S.loadout } });
   if (M.mode === "br") initBots(M, o.bots != null ? o.bots : (params.get("bots") ? +params.get("bots") : BOTS_DEFAULT), o.difficulty || S.diff);
   else Sim.setupRange(M, me);
@@ -166,7 +201,7 @@ function newMatch(o = {}) {
   // avatars
   let ri = 0;
   for (const p of M.players) {
-    const style = p.human ? STYLES.dilly : p.target ? STYLES.target : Sim.isAlly(me, p) ? STYLES.ally : rivalStyle(M.seed + 31 * ri++);
+    const style = p.human ? getOperatorStyle(S.loadout.skin) : p.target ? STYLES.target : Sim.isAlly(me, p) ? STYLES.ally : rivalStyle(M.seed + 31 * ri++);
     G.av.set(p.id, new Avatar(style));
   }
   for (const c of M.crates) { const m = makeCrateMesh(c); R.scene.add(m); G.crates.push(m); }
@@ -188,17 +223,22 @@ function startLobby() {
 function deploy() {
   if (!G.M) newMatch();
   if (G.me) G.me.loadout = { ...S.loadout };
-  show("lobby", false); show("title", false); show("loadoutModal", false); show("hud", true);
+  show("lobby", false); show("title", false); show("loadoutModal", false); show("challengesModal", false); show("hud", true);
   G.mode = "match"; AUD.radioStop(); AUD.musicStart();
   HUD.H.noSubs = !S.subs;
   radio(RADIO.plane[0]); setTimeout(() => G.mode === "match" && radio(RADIO.plane[1]), 4500);
-  HUD.banner(G.M.squads ? "ZONE NINE · TRIOS" : "ZONE NINE", (G.M.squads ? "Squad: Dilly, Brine-2, Gherkin-3 · " : "Jump when ready · ") + G.M.players.length + " contractors", 4);
+  if (G.M.resurgence) {
+    HUD.banner("ZONE NINE · RESURGENCE", "Squad: Dilly, Brine-2, Gherkin-3 · Auto-redeploy active", 4);
+    setTimeout(() => G.mode === "match" && radio(RADIO.resurgenceOn), 7500);
+  } else {
+    HUD.banner(G.M.squads ? "ZONE NINE · TRIOS" : "ZONE NINE", (G.M.squads ? "Squad: Dilly, Brine-2, Gherkin-3 · " : "Jump when ready · ") + G.M.players.length + " contractors", 4);
+  }
   if (!G.touchMode) lockPointer();
 }
 function startRange() {
   initAudioSafe();
-  newMatch({ mode: "range", preset: "golden", squads: false });
-  G.mode = "range"; show("title", false); show("hud", true); show("lobby", false); show("loadoutModal", false);
+  newMatch({ mode: "range", preset: "golden", squads: false, resurgence: false });
+  G.mode = "range"; show("title", false); show("hud", true); show("lobby", false); show("loadoutModal", false); show("challengesModal", false);
   HUD.banner("PRACTICE RANGE", "All 12 guns & gear on the racks · targets 10 to 220 m", 4);
   if (!G.touchMode) lockPointer();
 }
@@ -208,7 +248,13 @@ function openLoadoutModal() {
   if (ps) { ps.value = G.ldDraft.primary; HUD.renderWeaponStats($("ldPrimStats"), ps.value); }
   if (ss) { ss.value = G.ldDraft.secondary; HUD.renderWeaponStats($("ldSecStats"), ss.value); }
   syncLoadoutButtons();
+  HUD.renderArmoryCosmetics(S, G.ldDraft);
   show("loadoutModal", true);
+  document.exitPointerLock && document.exitPointerLock();
+}
+function openChallengesModal() {
+  HUD.renderChallenges(S);
+  show("challengesModal", true);
   document.exitPointerLock && document.exitPointerLock();
 }
 function syncLoadoutButtons() {
@@ -276,9 +322,10 @@ function showResults(win) {
   const totalXp = xpRows.reduce((acc, [, v]) => acc + v, 0);
 
   S.xp = (S.xp || 0) + totalXp;
-  S.kills = (S.kills || 0) + (me.kills || 0);
+  const remKills = Math.max(0, (me.kills || 0) - (G.trackedKills || 0));
+  if (remKills > 0) trackStat("kills", remKills);
   S.matches = (S.matches || 0) + 1;
-  if (win) S.wins = (S.wins || 0) + 1;
+  if (win) trackStat("wins", 1);
   S.best = S.best ? Math.min(S.best, place) : place;
   persist();
   HUD.updateOperatorStats(S);
@@ -300,19 +347,30 @@ function showResults(win) {
 // ---------------------------------------------------------------------------------------------
 // UI bindings
 function bindUI() {
-  $("bPlay").onclick = () => { G.squads = false; AUD.sfxUI(); startLobby(); };
-  $("bTrios").onclick = () => { G.squads = true; AUD.sfxUI(); startLobby(); };
-  $("bRange").onclick = () => { AUD.sfxUI(); startRange(); };
+  $("bPlay").onclick = () => { G.squads = false; G.resurgence = false; AUD.sfxUI(); startLobby(); };
+  $("bTrios").onclick = () => { G.squads = true; G.resurgence = false; AUD.sfxUI(); startLobby(); };
+  if ($("bResurgence")) $("bResurgence").onclick = () => { G.squads = true; G.resurgence = true; AUD.sfxUI(); startLobby(); };
+  $("bRange").onclick = () => { G.resurgence = false; AUD.sfxUI(); startRange(); };
   if ($("bLoadout")) $("bLoadout").onclick = () => { AUD.sfxUI(); openLoadoutModal(); };
   if ($("bLobbyLoadout")) $("bLobbyLoadout").onclick = () => { AUD.sfxUI(); openLoadoutModal(); };
+  if ($("bChallenges")) $("bChallenges").onclick = () => { AUD.sfxUI(); openChallengesModal(); };
+  if ($("bChalClose")) $("bChalClose").onclick = () => show("challengesModal", false);
   if ($("bLoadoutSave")) $("bLoadoutSave").onclick = () => {
     const ps = $("ldPrimary"), ss = $("ldSecondary");
     const d = G.ldDraft || { ...S.loadout };
     if (ps && WEAPONS[ps.value]) d.primary = ps.value;
     if (ss && WEAPONS[ss.value]) d.secondary = ss.value;
+    if (!OPERATOR_SKINS[d.skin] || !HUD.isSkinUnlocked(OPERATOR_SKINS[d.skin], S)) d.skin = "contractor";
+    if (!WEAPON_CAMOS[d.camo] || !HUD.isCamoUnlocked(WEAPON_CAMOS[d.camo], S)) d.camo = "standard";
     S.loadout = { ...d };
-    if (G.me) G.me.loadout = { ...S.loadout };
-    if (PV.p) PV.p.inv.w[0] = { id: S.loadout.primary, r: 4, mag: WEAPONS[S.loadout.primary].mag };
+    if (G.me) {
+      G.me.loadout = { ...S.loadout };
+      if (G.av.has(G.me.id)) {
+        G.av.get(G.me.id).dispose();
+        G.av.set(G.me.id, new Avatar(getOperatorStyle(S.loadout.skin)));
+      }
+    }
+    rebuildPreview();
     persist();
     show("loadoutModal", false);
     HUD.toast(`Loadout Saved · ${WEAPONS[S.loadout.primary].name} + ${PERKS[S.loadout.perk].name}`);
@@ -335,6 +393,26 @@ function bindUI() {
       AUD.sfxUI();
     });
   }
+  if ($("ldSkins")) $("ldSkins").addEventListener("click", (e) => {
+    const btn = e.target.closest("button.ldChoice");
+    if (!btn || btn.disabled || btn.dataset.locked === "1") return;
+    const id = btn.dataset.skin;
+    if (!id || !OPERATOR_SKINS[id] || !HUD.isSkinUnlocked(OPERATOR_SKINS[id], S)) return;
+    if (!G.ldDraft) G.ldDraft = { ...S.loadout };
+    G.ldDraft.skin = id;
+    HUD.renderArmoryCosmetics(S, G.ldDraft);
+    AUD.sfxUI();
+  });
+  if ($("ldCamos")) $("ldCamos").addEventListener("click", (e) => {
+    const btn = e.target.closest("button.ldChoice");
+    if (!btn || btn.disabled || btn.dataset.locked === "1") return;
+    const id = btn.dataset.camo;
+    if (!id || !WEAPON_CAMOS[id] || !HUD.isCamoUnlocked(WEAPON_CAMOS[id], S)) return;
+    if (!G.ldDraft) G.ldDraft = { ...S.loadout };
+    G.ldDraft.camo = id;
+    HUD.renderArmoryCosmetics(S, G.ldDraft);
+    AUD.sfxUI();
+  });
   $("bSettings").onclick = () => openSettings();
   $("bHelp").onclick = () => show("help", true);
   $("bHelpClose").onclick = () => show("help", false);
@@ -403,6 +481,10 @@ function bindInput() {
       if (k === "Escape") show("loadoutModal", false);
       return;
     }
+    if ($("challengesModal") && !$("challengesModal").classList.contains("hidden")) {
+      if (k === "Escape") show("challengesModal", false);
+      return;
+    }
     if (G.buyOpen) {
       if (k === "Escape" || k === "KeyE") { closeBuyMenu(); return; }
       const d = k.startsWith("Digit") ? +k.slice(5) - 1 : -1;
@@ -452,6 +534,7 @@ function bindInput() {
   window.addEventListener("mousemove", (e) => {
     if (!inGame() || G.paused || G.buyOpen || G.mapOpen) return;
     if ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden")) return;
+    if ($("challengesModal") && !$("challengesModal").classList.contains("hidden")) return;
     const locked = !!document.pointerLockElement;
     if (!locked && !(e.buttons & 3)) return;
     const me = G.me, ads = me && me.adsT > 0.5, w = me && Sim.curWeapon(me);
@@ -478,6 +561,10 @@ function bindInput() {
       G.wasLocked = false;
       if (inGame() && !G.paused && !G.resultsShown && !G.mapOpen && !G.buyOpen && G.wantPauseOnUnlock) setPause(true);
     }
+  });
+  window.addEventListener("gamepadconnected", (e) => {
+    G.padActive = true;
+    HUD.toast("Controller connected: " + (e.gamepad && e.gamepad.id ? e.gamepad.id.slice(0, 28) : "Gamepad"), 2.5);
   });
 }
 
@@ -613,9 +700,126 @@ function addPing(x, z, y, kind = "gold") {
   if (kind === "danger") HUD.toast("DANGER PING — Squad alerted!", 1.8);
 }
 
+function activePad() {
+  if (!navigator.getGamepads) return null;
+  const pads = navigator.getGamepads();
+  for (let i = 0; i < pads.length; i++) {
+    const gp = pads[i];
+    if (gp && gp.connected && gp.axes && gp.axes.length >= 4 && gp.buttons && gp.buttons.length >= 12) return gp;
+  }
+  return null;
+}
+
+function pollGamepadMenu() {
+  const pad = activePad();
+  if (!pad) return;
+  G.padActive = true;
+  const prev = G.padMenuPrev || (G.padMenuPrev = {});
+  const p8 = !!(pad.buttons[8] && (pad.buttons[8].pressed || pad.buttons[8].value > 0.5));
+  const p9 = !!(pad.buttons[9] && (pad.buttons[9].pressed || pad.buttons[9].value > 0.5));
+  if (p9 && !prev[9]) {
+    if ($("challengesModal") && !$("challengesModal").classList.contains("hidden")) show("challengesModal", false);
+    else if ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden")) show("loadoutModal", false);
+    else if ($("settings") && !$("settings").classList.contains("hidden")) { show("settings", false); persist(); }
+    else if ($("help") && !$("help").classList.contains("hidden")) show("help", false);
+    else if (G.buyOpen) closeBuyMenu();
+    else if (G.mapOpen) toggleMap(false);
+    else if (!G.resultsShown) setPause(!G.paused);
+  }
+  if (p8 && !prev[8] && !G.paused && !G.buyOpen && !G.resultsShown) {
+    toggleMap(!G.mapOpen);
+  }
+  prev[8] = p8;
+  prev[9] = p9;
+}
+
+function pollGamepad(dt, me, inp, blocked) {
+  const pad = activePad();
+  if (!pad) return null;
+  G.padActive = true;
+  const prev = G.padPrev || (G.padPrev = {});
+  const btn = (i) => !!(pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value > 0.5));
+  const trig = (i) => pad.buttons[i] ? (pad.buttons[i].value ?? (pad.buttons[i].pressed ? 1 : 0)) : 0;
+  const edgeIdx = [];
+  for (let i = 0; i < 16; i++) {
+    const cur = btn(i);
+    edgeIdx[i] = cur && !prev[i];
+    prev[i] = cur;
+  }
+  if (blocked) return { mx: 0, mz: 0 };
+
+  const dz = (v) => Math.abs(v) < 0.15 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.15) / 0.85);
+  const mx = dz(pad.axes[0] || 0), mz = dz(-(pad.axes[1] || 0));
+  const rxRaw = dz(pad.axes[2] || 0), ryRaw = dz(pad.axes[3] || 0);
+  const rMag = Math.hypot(rxRaw, ryRaw);
+  if (rMag > 0 && me.st !== "dead") {
+    const rx = Math.sign(rxRaw) * rxRaw * rxRaw;
+    const ry = Math.sign(ryRaw) * ryRaw * ryRaw;
+    const ads = me.adsT > 0.5, w = Sim.curWeapon(me), zoom = ads && w ? WEAPONS[w.id].zoom : 1;
+    let sensMul = 2.6 * S.sens * (ads ? S.adsSens / zoom : 1);
+    if (me.st === "ground" || me.st === "pit" || Sim.isGunner(me)) {
+      R.camera.getWorldDirection(_ray);
+      const cx = R.camera.position.x, cy = R.camera.position.y, cz = R.camera.position.z;
+      let bestQ = null, bestPerp = 1.4, bestDist = 85;
+      for (const q of G.M.players) {
+        if (q === me || Sim.isAlly(me, q) || q.st === "dead" || q.st === "plane") continue;
+        const qx = q.x - cx, qy = q.y + 1.15 - cy, qz = q.z - cz;
+        const fwd = qx * _ray.x + qy * _ray.y + qz * _ray.z;
+        if (fwd < 1.5 || fwd > bestDist) continue;
+        const px = cx + _ray.x * fwd - q.x, py = cy + _ray.y * fwd - (q.y + 1.15), pz = cz + _ray.z * fwd - q.z;
+        const perp = Math.hypot(px, py, pz);
+        if (perp < bestPerp) { bestPerp = perp; bestDist = fwd; bestQ = q; }
+      }
+      if (bestQ) {
+        sensMul *= 0.68;
+        const ex = me.x, ey = Sim.eyeY(me), ez = me.z;
+        const dx = bestQ.x - ex, dy = (bestQ.y + 1.15) - ey, dzp = bestQ.z - ez;
+        const ty = Math.atan2(-dx, -dzp), tp = Math.atan2(dy, Math.max(0.5, Math.hypot(dx, dzp)));
+        G.yaw = wrapA(G.yaw + clamp(wrapA(ty - G.yaw), -0.18 * dt, 0.18 * dt));
+        G.pitch = clamp(G.pitch + clamp(tp - G.pitch, -0.18 * dt, 0.18 * dt), -1.45, 1.45);
+      }
+    }
+    G.yaw -= rx * sensMul * dt;
+    G.pitch = clamp(G.pitch - ry * sensMul * 0.72 * (S.invert ? -1 : 1) * dt, -1.45, 1.45);
+  }
+
+  const inVeh = me.st === "veh" && !!me.veh;
+  if (trig(7) > 0.25) inp.fire = true;
+  if (trig(6) > 0.25) inp.ads = true;
+  if (btn(10)) { inp.sprint = true; if (me.adsT > 0.65) inp.steady = true; }
+  if (edgeIdx[0]) inp.jump = true;
+  if (btn(0)) inp.handbrake = true;
+  if (edgeIdx[1]) {
+    if ((me.st === "ground" || me.st === "pit") && inp.sprint && me.onGround && me.moveSpd > 5.0) {
+      inp.slide = true; G.crouch = false;
+    } else G.crouch = !G.crouch;
+  }
+  if (edgeIdx[2]) {
+    if (inVeh || Sim.bestInteract(G.M, me)) inp.interact = true;
+    else inp.reload = true;
+  }
+  if (btn(2)) inp.holdE = true;
+  if (edgeIdx[3] && !inVeh) inp.slot = (me.inv.slot + 1) % 3;
+  if (edgeIdx[11]) {
+    if (inVeh) inp.seatNext = -1;
+    else inp.melee = true;
+  }
+  if (edgeIdx[4]) inp.heal = "plate";
+  if (btn(4)) inp.plateHold = true;
+  if (edgeIdx[5]) inp.throw = "frag";
+  if (edgeIdx[12]) ping();
+  if (edgeIdx[13] && me.st !== "veh") inp.throw = "smoke";
+  if (edgeIdx[14]) inp.heal = "bandage";
+  if (edgeIdx[15]) {
+    if ((me.inv.stim || 0) > 0) inp.use = "stim";
+    else inp.heal = "medkit";
+  }
+  return { mx, mz };
+}
+
 function humanInput(dt) {
   const me = G.me, inp = me.inp, K = G.keys;
-  const blocked = G.paused || G.mapOpen || G.buyOpen || ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden"));
+  const blocked = G.paused || G.mapOpen || G.buyOpen || ($("loadoutModal") && !$("loadoutModal").classList.contains("hidden")) || ($("challengesModal") && !$("challengesModal").classList.contains("hidden"));
   if (blocked) flushEdges();
   // keyboard look fallback (guards blocked + respects invert & ADS zoom)
   if (!blocked) {
@@ -626,11 +830,8 @@ function humanInput(dt) {
     if (K.ArrowDown) G.pitch = clamp(G.pitch - lk * 0.7 * (S.invert ? -1 : 1), -1.45, 1.45);
   }
   const kmx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), kmz = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0);
-  inp.mx = blocked ? 0 : clamp(kmx + G.touchMove.mx, -1, 1);
-  inp.mz = blocked ? 0 : clamp(kmz + G.touchMove.mz, -1, 1);
   inp.sprint = !blocked && (!!(K.ShiftLeft || K.ShiftRight) || G.touchMove.sprint);
   inp.steady = !blocked && !!(K.ShiftLeft || K.ShiftRight) && me.adsT > 0.65;
-  inp.crouch = G.crouch;
   inp.slide = !blocked && edge("Slide");
   inp.holdE = !blocked && (!!K.KeyE || G.touchHold.use);
   inp.handbrake = !blocked && (!!K.Space || G.touchHold.jump);
@@ -649,6 +850,10 @@ function humanInput(dt) {
   if (!blocked && edge("Digit5")) inp.heal = "bandage"; if (!blocked && edge("Digit6")) inp.heal = "medkit";
   if (!blocked && edge("Digit7")) inp.use = "stim";
   if (!blocked && edge("KeyG")) inp.throw = "frag"; if (!blocked && me.st !== "veh" && edge("KeyH")) inp.throw = "smoke";
+  const padMove = pollGamepad(dt, me, inp, blocked);
+  inp.mx = blocked ? 0 : clamp(kmx + G.touchMove.mx + (padMove ? padMove.mx : 0), -1, 1);
+  inp.mz = blocked ? 0 : clamp(kmz + G.touchMove.mz + (padMove ? padMove.mz : 0), -1, 1);
+  inp.crouch = G.crouch;
   if (inp.crouch && inp.sprint && inp.mz > 0) { G.crouch = false; inp.crouch = false; }
   // aim: from the eye toward what the crosshair is over (third-person parallax correction)
   let ay = G.yaw, ap = G.pitch;
@@ -690,6 +895,22 @@ function playerById(id) { return G.M.players.find((p) => p.id === id); }
 function listenerDist(x, y, z) { return R.camera.position.distanceTo(_v.set(x, y, z)); }
 function panOf(x, z) { const cam = R.camera; const a = Math.atan2(x - cam.position.x, z - cam.position.z); const cy = Math.atan2(-Math.sin(G.camYaw || 0), -Math.cos(G.camYaw || 0)); return clamp(Math.sin(a - cy) * -1, -1, 1) * 0.8; }
 function radio(text) { if (!S.subs) return; HUD.subtitle(`<b>RADIO</b> ${text}`, 4.5); AUD.sfxRadioBlip(); }
+function trackStat(stat, n = 1) {
+  if (!stat || !n) return;
+  S[stat] = (S[stat] || 0) + n;
+  if (!Array.isArray(S.challenges)) S.challenges = [];
+  for (const ch of CHALLENGES) {
+    if (ch.stat === stat && !S.challenges.includes(ch.id) && S[stat] >= ch.goal) {
+      S.challenges.push(ch.id);
+      S.xp = (S.xp || 0) + (ch.xp || 0);
+      AUD.sfxUI("kill");
+      HUD.toast(`CHALLENGE COMPLETE · ${ch.name} (+${ch.xp} XP)`, 3.2);
+    }
+  }
+  persist();
+  HUD.updateOperatorStats(S);
+  if ($("challengesModal") && !$("challengesModal").classList.contains("hidden")) HUD.renderChallenges(S);
+}
 function handleEvents(fast) {
   const M = G.M; if (!M) return; const me = G.me;
   for (const e of M.events) {
@@ -709,8 +930,9 @@ function handleEvents(fast) {
         else if (e.item.k === "gasmask") HUD.toast("Gas Mask equipped (18s)");
         else if (e.item.k === "selfrev") HUD.toast("Self-Revive Kit equipped");
         else if (e.item.k === "stim") HUD.toast(`Stim Shot (${e.item.n || 1}) · Press 7`);
+        else if (e.item.k === "keycard") HUD.toast("Vault Keycard acquired! Breach a Dillion Vault", 2.6);
       } break;
-      case "pickle": if (e.pid === me.id) { S.pickles++; S.pickleThis = (S.pickleThis || 0) + 1; persist(); radio(RADIO.pickle); HUD.banner("GOLDEN PICKLE", "Collected · " + S.pickles + " all-time", 3); } break;
+      case "pickle": if (e.pid === me.id) { S.pickles++; S.pickleThis = (S.pickleThis || 0) + 1; persist(); HUD.updateOperatorStats(S); radio(RADIO.pickle); HUD.banner("GOLDEN PICKLE", "Collected · " + S.pickles + " all-time", 3); } break;
       case "openBuy": if (e.pid === me.id && !fast) openBuyMenu(); break;
       case "buy": if (e.pid === me.id && !fast) AUD.sfxBuy(); break;
       case "uav": if ((e.pid === me.id || Sim.isAlly(me, playerById(e.pid))) && !fast) { AUD.sfxUav(); HUD.banner("UAV ONLINE", "Enemy contractors revealed on radar (25s)", 3); radio(RADIO.uav); } break;
@@ -795,6 +1017,7 @@ function handleEvents(fast) {
       case "contractStep": if (e.pid === me.id && !fast) { AUD.sfxBuy(); HUD.toast(`Scavenger crate ${e.stage}/${e.total} (+$400)`); } break;
       case "contractDone":
         if (e.pid === me.id || Sim.isAlly(me, playerById(e.pid))) G.contractsDone++;
+        if (e.pid === me.id) trackStat("contracts", 1);
         if (e.pid === me.id && !fast) { AUD.sfxBuy(); HUD.banner("CONTRACT COMPLETE", `+$${e.reward}${e.kind === "recon" ? " · Next safe zone revealed!" : ""}`, 3.5); radio(RADIO.contractDone); }
         break;
       case "contractFail": if (e.pid === me.id && !fast) HUD.toast("Contract expired"); break;
@@ -848,6 +1071,52 @@ function handleEvents(fast) {
       case "smoke": if (!fast) AUD.sfxSmokePop(listenerDist(e.x, e.y, e.z), panOf(e.x, e.z)); break;
       case "gasShrink": if (G.mode === "match") { HUD.banner("THE ZONE IS COLLAPSING", `Stage ${e.st + 1} · gas advancing`, 3.5); radio(RADIO.stage[Math.min(e.st, 2)]); AUD.sfxUI("alert"); } break;
       case "gasStage": if (G.mode === "match") { HUD.banner("NEXT ZONE MARKED", "Check your map (M)", 3); AUD.sfxUI("alert"); } break;
+      case "worldEvent": {
+        if (e.kind === "firesale") {
+          if (G.buyOpen) HUD.fillBuyMenu(M, me, doBuy);
+          if (!fast) { AUD.sfxEventHorn(); HUD.banner("FIRE SALE ACTIVE", "Buy Station prices slashed + FREE redeploy (55s)!", 4); radio(RADIO.fireSale); }
+        } else if (e.kind === "chopper") {
+          if (!fast) { AUD.sfxEventHorn(); HUD.banner("SUPPLY CHOPPER INBOUND", "Shoot it down for legendary vault gear!", 4); radio(RADIO.chopperIn); }
+        } else if (e.kind === "jailbreak") {
+          if (me && (me.st === "chute" || me.st === "ground") && (G.deadT > 0 || G.resultsShown || G.resultsPending || G.watch || G.spec.free)) {
+            G.deadT = -1; G.resultsShown = false; G.resultsPending = false;
+            if (G.resultsTimer) { clearTimeout(G.resultsTimer); G.resultsTimer = null; }
+            show("results", false); show("spec", false); G.watch = null; G.spec.free = false;
+            if (!G.touchMode && inGame() && !G.paused && !G.mapOpen && !G.buyOpen) lockPointer();
+          }
+          if (!fast) {
+            AUD.sfxEventHorn();
+            HUD.banner("JAILBREAK!", (e.count || 0) > 0 ? `${e.count} eliminated contractor${e.count === 1 ? "" : "s"} redeploying!` : "Eliminated contractors cleared for sky-drop!", 4);
+            radio(RADIO.jailbreak);
+          }
+        }
+        break;
+      }
+      case "worldEventEnd":
+        if (e.kind === "firesale") { if (G.buyOpen) HUD.fillBuyMenu(M, me, doBuy); if (!fast) HUD.toast("Fire Sale ended", 2.2); }
+        else if (e.kind === "chopper" && !fast) HUD.toast("Supply Chopper departed Zone Nine", 2.4);
+        break;
+      case "chopperHit": if (e.pid === me.id && !fast) { HUD.hitmarker("armor"); AUD.sfxHit(false, false, true); } break;
+      case "chopperDown":
+        if (!fast) { AUD.sfxChopperDown(listenerDist(e.x, e.y, e.z), panOf(e.x, e.z)); HUD.banner("CHOPPER DOWN!", "Supply cache dropped at the crash site (+$750)", 3.5); radio(RADIO.chopperDown); }
+        if (e.pid === me.id) trackStat("choppers", 1);
+        break;
+      case "vaultOpen":
+        if (!fast) { vaultSparks(e.vault.x, e.vault.y + 1.4, e.vault.z); AUD.sfxVaultOpen(); }
+        if (e.pid === me.id) { trackStat("vaults", 1); if (!fast) { HUD.banner("VAULT BREACHED", `${e.vault.name} unlocked · High-tier loot inside!`, 3.5); radio(RADIO.vaultOpen); } }
+        break;
+      case "vaultLocked": if (e.pid === me.id && !fast) { AUD.sfxDry(); HUD.toast(`${e.vault.name} Locked · Find a Vault Keycard!`, 2.2); } break;
+      case "resurgeStart": if (e.pid === me.id && !fast) { G.deadT = performance.now(); HUD.banner("ELIMINATED", `Resurgence countdown (${e.dur || 18}s) while squadmate survives!`, 3.2); } break;
+      case "resurgeDone":
+        if (e.pid === me.id) {
+          G.deadT = -1; G.resultsShown = false; G.resultsPending = false;
+          if (G.resultsTimer) { clearTimeout(G.resultsTimer); G.resultsTimer = null; }
+          show("results", false); show("spec", false); G.watch = null; G.spec.free = false;
+          if (!G.touchMode && inGame() && !G.paused && !G.mapOpen && !G.buyOpen) lockPointer();
+          if (!fast) { AUD.sfxUav(); HUD.banner("RESURGENCE REDEPLOY", "Dropping back in with Hornet SMG", 3.2); }
+        }
+        break;
+      case "resurgeEnd": if (!fast) { AUD.sfxEventHorn(); HUD.banner("RESURGENCE DISABLED", "No more automatic redeploys!", 3.5); radio(RADIO.resurgenceOff); } break;
       case "win": if (me.st === "dead" && G.M.mode === "br") {
         const w = playerById(e.pid);
         G.winnerName = w ? w.name : null;
@@ -939,8 +1208,20 @@ function onKill(e, fast) {
   const nm = (p) => p ? (p.id === me.id ? `<span class="me">Dilly</span>` : p.name) : "";
   if (!fast || e.by === me.id || e.pid === me.id) HUD.feed(k && k !== v ? `${nm(k)}<span class="w">[${wn}]</span>${nm(v)}${e.head ? ' <span class="hs">HEADSHOT</span>' : ""}` : `${nm(v)}<span class="w">[${wn}]</span>`);
   if (e.by === me.id && e.pid !== me.id && !fast) { G.feel.fov -= 2.5; G.shake = Math.max(G.shake, 0.15); }
-  if (e.by === me.id && e.pid !== me.id) { HUD.banner("ELIMINATED", `${v ? v.name : "Contractor"} · +$500`, 2); AUD.sfxUI("kill"); if (Math.random() < 0.4) radio(RADIO.kill[Math.floor(Math.random() * 2)]); }
-  if (e.pid === me.id) { me.killedBy = e.by; me.killWid = e.wid; G.deadT = performance.now(); G.spec.idx = k ? Math.max(0, aliveList().indexOf(k)) : 0; HUD.banner("YOU WERE ELIMINATED", k ? "by " + k.name : e.wid === "gas" ? "the gas got you" : "", 3); }
+  if (e.by === me.id && e.pid !== me.id) {
+    G.trackedKills++;
+    trackStat("kills", 1);
+    if (e.head) trackStat("headshots", 1);
+    HUD.banner("ELIMINATED", `${v ? v.name : "Contractor"} · +$500`, 2);
+    AUD.sfxUI("kill");
+    if (Math.random() < 0.4) radio(RADIO.kill[Math.floor(Math.random() * 2)]);
+  }
+  if (e.pid === me.id) {
+    me.killedBy = e.by; me.killWid = e.wid; G.deadT = performance.now(); G.spec.idx = k ? Math.max(0, aliveList().indexOf(k)) : 0;
+    if (!(M.resurgeActive && (me.resurgeT || 0) > 0)) {
+      HUD.banner("YOU WERE ELIMINATED", k ? "by " + k.name : e.wid === "gas" ? "the gas got you" : "", 3);
+    }
+  }
 }
 // radio callouts as the lobby thins out (50-bot matches): 40, 25, 10, 5, 3, then the final two
 const ALIVE_CALLS = [40, 25, 10, 5, 3, 2];
@@ -1055,6 +1336,12 @@ function updateCamera(dt) {
     const h = raycast(W, cam.position.x, cam.position.y, cam.position.z, _ray.x, _ray.y, _ray.z, 800);
     let best = h ? h.t : 800;
     for (const q of M.players) { if (q === me || q.st === "dead" || q.st === "plane") continue; const cx = q.x - cam.position.x, cyy = q.y + 1.1 - cam.position.y, cz = q.z - cam.position.z; const t = cx * _ray.x + cyy * _ray.y + cz * _ray.z; if (t < 0 || t > best) continue; const px = cam.position.x + _ray.x * t - q.x, py = cam.position.y + _ray.y * t - q.y - 1.0, pz = cam.position.z + _ray.z * t - q.z; if (px * px + pz * pz < 0.2 && Math.abs(py) < 0.95) best = t; }
+    if (M.chopper && !M.chopper.dead) {
+      const ch = M.chopper;
+      const lx = cam.position.x - ch.x, ly = cam.position.y - (ch.y + 1.0), lz = cam.position.z - ch.z;
+      const b = lx * _ray.x + ly * _ray.y + lz * _ray.z, c = lx * lx + ly * ly + lz * lz - 4.2 * 4.2, disc = b * b - c;
+      if (disc >= 0) { const t = -b - Math.sqrt(disc); if (t > 0 && t < best) best = t; }
+    }
     G.aimHit = { x: cam.position.x + _ray.x * best, y: cam.position.y + _ray.y * best, z: cam.position.z + _ray.z * best };
   } else if (target === me) {
     cam.getWorldDirection(_ray); const h = raycast(W, cam.position.x, cam.position.y, cam.position.z, _ray.x, _ray.y, _ray.z, 2500); G.aimHit = h ? { x: h.x, y: h.y, z: h.z } : null;
@@ -1092,7 +1379,15 @@ function updateViewmodel(dt) {
   const w = me ? Sim.curWeapon(me) : null;
   R.vmPass.enabled = fp && !!w;
   if (!fp || !w) return;
-  if (G.vmId !== w.id) { if (G.vm) R.vmScene.remove(G.vm); G.vm = makeGun(w.id); R.vmScene.add(G.vm); G.vmId = w.id; G.vm.traverse((o) => { if (o.isMesh) o.castShadow = false; }); }
+  const camo = (w && w.camo) || (me.loadout && me.loadout.camo) || S.loadout.camo || "standard";
+  if (G.vmId !== w.id || G.vmCamo !== camo) {
+    if (G.vm) R.vmScene.remove(G.vm);
+    G.vm = makeGun(w.id, 1, camo);
+    R.vmScene.add(G.vm);
+    G.vmId = w.id;
+    G.vmCamo = camo;
+    G.vm.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  }
   const ads = me.adsT, t = performance.now() / 1000, mv = Math.min(1, me.moveSpd / 5), F = G.feel;
   G.kick = Math.max(0, G.kick - dt * 8);
   // weapon sway: the gun lags behind mouse movement a little and settles back (less when aiming)
@@ -1108,7 +1403,13 @@ function updateViewmodel(dt) {
   R.vmCam.fov = 62 / lerp(1, Math.min(1.4, WEAPONS[w.id].zoom), ads); R.vmCam.updateProjectionMatrix();
   G.vm.visible = !(WEAPONS[w.id].scope && ads > 0.6);
   // arms
-  if (!G.vmArms) { G.vmArms = makeVMArms(STYLES.dilly); R.vmScene.add(G.vmArms); }
+  const skin = (me.loadout && me.loadout.skin) || S.loadout.skin || "contractor";
+  if (!G.vmArms || G.vmSkin !== skin) {
+    if (G.vmArms) R.vmScene.remove(G.vmArms);
+    G.vmArms = makeVMArms(getOperatorStyle(skin));
+    G.vmSkin = skin;
+    R.vmScene.add(G.vmArms);
+  }
   G.vmArms.visible = G.vm.visible;
   if (!G.vm.visible) return;
   G.vm.updateMatrixWorld(true);
@@ -1250,6 +1551,33 @@ function syncView(dt) {
       c.userData.glow.visible = true;
     }
   }
+  // Keycard Vault doors & status LEDs
+  if (M.vaults && R.vaultDoors) {
+    for (const v of M.vaults) {
+      const vd = R.vaultDoors.get(v.id);
+      if (!vd) continue;
+      const targetRot = v.open ? -Math.PI * 0.54 : 0;
+      vd.door.rotation.y += (targetRot - vd.door.rotation.y) * Math.min(1, dt * 7);
+      const hex = v.open ? 0x4ade80 : 0xff3b30;
+      if (vd.statusMat && vd.statusMat.color.getHex() !== hex) {
+        vd.statusMat.color.setHex(hex);
+        vd.statusMat.emissive.setHex(hex);
+      }
+    }
+  }
+  // Armored Supply Chopper 3D mesh & trail
+  if (M.chopper && !M.chopper.dead) {
+    if (!G.chopperMesh) { G.chopperMesh = makeChopperMesh(); R.scene.add(G.chopperMesh); }
+    updateChopperMesh(G.chopperMesh, M.chopper, dt);
+    G.chopperTrailAcc += dt;
+    if (G.chopperTrailAcc >= 0.12) {
+      G.chopperTrailAcc = 0;
+      chopperTrail(M.chopper.x, M.chopper.y - 1.2, M.chopper.z, M.chopper.hp < M.chopper.maxHp * 0.5);
+    }
+  } else if (G.chopperMesh) {
+    R.scene.remove(G.chopperMesh);
+    G.chopperMesh = null;
+  }
   // grenades
   const seen = new Set();
   for (const g of M.proj) { seen.add(g.id); let m = G.gren.get(g.id); if (!m) { m = makeGrenadeMesh(g.k); R.scene.add(m); G.gren.set(g.id, m); } m.position.set(g.x, g.y - 0.08, g.z); m.rotation.x += dt * 8; }
@@ -1273,6 +1601,7 @@ function loop(now) {
     AUD.radioUpdate();
     if (G.lobbyT <= 0) deploy();
   }
+  if (inGame()) pollGamepadMenu();
   if (inGame() && !G.paused) {
     G.acc += dt * G.timeScale;
     let steps = 0;
@@ -1295,8 +1624,11 @@ function loop(now) {
         }
       }
       if (me.st === "dead" && !G.resultsPending && G.deadT > 0 && performance.now() - G.deadT > 2200 && !G.resultsShown) {
-        const won = !!(M.over && M.winner && Sim.isAlly(M.winner, me));
-        showResults(won);
+        const waitingResurge = M.resurgence && M.resurgeActive && (me.resurgeT || 0) > 0;
+        if (!waitingResurge) {
+          const won = !!(M.over && M.winner && Sim.isAlly(M.winner, me));
+          showResults(won);
+        }
       }
     }
   }
@@ -1316,7 +1648,7 @@ function loop(now) {
     $("gastint").style.opacity = inGas ? 1 : 0;
     G.hurt = Math.max(0, G.hurt - dt * 0.9); R.grade.uniforms.hurt.value = G.hurt * 0.8 + (me.st !== "dead" && (me.hp < 30 || me.st === "down") ? 0.25 + Math.sin(t * 5) * 0.08 : 0);
     const ap = hudPlayer || me;
-    const sc = (ap.adsT > 0.7 && Sim.curWeapon(ap) && WEAPONS[Sim.curWeapon(ap).id].scope && (ap.st === "ground" || ap.st === "pit"));
+    const sc = (ap.adsT > 0.7 && Sim.curWeapon(ap) && WEAPONS[Sim.curWeapon(ap).id].scope && (ap.st === "ground" || ap.st === "pit" || Sim.isGunner(ap)));
     const rangeDist = sc && G.aimHit ? Math.round(R.camera.position.distanceTo(_v.set(G.aimHit.x, G.aimHit.y, G.aimHit.z))) : null;
     HUD.updateHUD(rdt, G.M, hudPlayer, R.camera, { yaw: G.camYaw || G.yaw, scoped: sc, fp: G.camMode === "fp", rangeDist, steady: !!ap.steady });
     HUD.drawMinimap(G.M, hudPlayer, G.yaw);
@@ -1367,15 +1699,20 @@ window.LZ_R = R;
 window.LZ = {
   state() {
     const M = G.M, me = G.me;
-    return { mode: G.mode, quality: R.quality, squads: !!(M && M.squads), weaponsLoaded: Object.keys(A.guns).length, t: M ? +M.t.toFixed(2) : 0, alive: M ? M.alive : 0, over: M ? M.over : false, winner: M && M.winner ? M.winner.name : null, results: !!G.resultsShown,
-      me: me ? { st: me.st, x: +me.x.toFixed(1), y: +me.y.toFixed(1), z: +me.z.toFixed(1), hp: +me.hp.toFixed(1), armor: Sim.armor(me), cash: me.cash, mask: +me.mask.toFixed(1), selfRev: !!me.selfRev, perk: me.perk || null, tacT: +(me.tacT || 0).toFixed(2), stimT: +(me.stimT || 0).toFixed(2), stim: me.inv.stim || 0, uavT: +me.uavT.toFixed(1), airstrikes: me.airstrikes, slideT: +me.slideT.toFixed(2), veh: me.veh ? { id: me.veh.id, kind: me.veh.kind, seat: me.seat, spd: +me.veh.speed.toFixed(1), hp: me.veh.hp, x: +me.veh.x.toFixed(1), z: +me.veh.z.toFixed(1) } : null, contract: me.contract ? { kind: me.contract.kind, t: +me.contract.t.toFixed(1) } : null, kills: me.kills, dmg: Math.round(me.dmg), place: me.place, slot: me.inv.slot, w: me.inv.w.map((w) => w && { id: w.id, r: w.r, mag: w.mag }), ammo: { ...me.inv.ammo }, act: me.act && me.act.k, adsT: me.adsT, inGas: !!me.inGas, plates: me.inv.plate } : null,
+    return { mode: G.mode, quality: R.quality, squads: !!(M && M.squads), resurgence: !!(M && M.resurgence), resurgeActive: !!(M && M.resurgeActive), fireSaleT: M ? +(M.fireSaleT || 0).toFixed(1) : 0, weaponsLoaded: Object.keys(A.guns).length, t: M ? +M.t.toFixed(2) : 0, alive: M ? M.alive : 0, over: M ? M.over : false, winner: M && M.winner ? M.winner.name : null, results: !!G.resultsShown,
+      me: me ? { st: me.st, x: +me.x.toFixed(1), y: +me.y.toFixed(1), z: +me.z.toFixed(1), hp: +me.hp.toFixed(1), armor: Sim.armor(me), cash: me.cash, mask: +me.mask.toFixed(1), selfRev: !!me.selfRev, perk: me.perk || null, tacT: +(me.tacT || 0).toFixed(2), stimT: +(me.stimT || 0).toFixed(2), stim: me.inv.stim || 0, keycard: me.inv.keycard || 0, resurgeT: +(me.resurgeT || 0).toFixed(1), uavT: +me.uavT.toFixed(1), airstrikes: me.airstrikes, slideT: +me.slideT.toFixed(2), veh: me.veh ? { id: me.veh.id, kind: me.veh.kind, seat: me.seat, spd: +me.veh.speed.toFixed(1), hp: me.veh.hp, x: +me.veh.x.toFixed(1), z: +me.veh.z.toFixed(1) } : null, contract: me.contract ? { kind: me.contract.kind, t: +me.contract.t.toFixed(1) } : null, kills: me.kills, dmg: Math.round(me.dmg), place: me.place, slot: me.inv.slot, w: me.inv.w.map((w) => w && { id: w.id, r: w.r, mag: w.mag }), ammo: { ...me.inv.ammo }, act: me.act && me.act.k, adsT: me.adsT, inGas: !!me.inGas, plates: me.inv.plate } : null,
       pit: M && M.pit ? { active: M.pit.active, countdown: +M.pit.countdown.toFixed(2), t: +M.pit.t.toFixed(1), ot: M.pit.ot, wid: M.pit.wid } : null,
+      chopper: M && M.chopper && !M.chopper.dead ? { hp: Math.round(M.chopper.hp), maxHp: M.chopper.maxHp, x: +M.chopper.x.toFixed(1), y: +M.chopper.y.toFixed(1), z: +M.chopper.z.toFixed(1) } : null,
+      vaults: M && M.vaults ? M.vaults.map((v) => ({ id: v.id, name: v.name, open: !!v.open })) : [],
+      floorWeapons: M ? M.items.filter((it) => it.k === "weapon").length : 0,
       vehicles: M ? M.vehicles.length : 0, buyStations: W && W.buyStations ? W.buyStations.length : 0, ziplines: W && W.ziplines ? W.ziplines.length : 0, contracts: M ? M.contracts.length : 0, drops: M ? M.drops.length : 0, strikes: M ? M.strikes.length : 0,
       gas: M && M.gas ? { st: M.gas.st, ph: M.gas.ph, r: Math.round(M.gas.r), t: +M.gas.t.toFixed(1) } : null, bots: M ? M.players.filter((p) => p.bot).map((p) => ({ n: p.name, st: p.st, m: p.ai && p.ai.mode, k: p.kills, hp: Math.round(p.hp), ally: me ? Sim.isAlly(me, p) : false })) : [] };
   },
   play(o = {}) { initAudioSafe(); newMatch(o); deploy(); return this.state(); },
-  trios(o = {}) { G.squads = true; return this.play(Object.assign({ squads: true }, o)); },
-  range() { startRange(); return this.state(); },
+  trios(o = {}) { G.squads = true; G.resurgence = false; return this.play(Object.assign({ squads: true, resurgence: false }, o)); },
+  resurgence(o = {}) { G.squads = true; G.resurgence = true; return this.play(Object.assign({ squads: true, resurgence: true }, o)); },
+  event(kind) { if (!G.M) return false; const ok = Sim.triggerWorldEvent(G.M, kind); handleEvents(false); return ok; },
+  range() { G.resurgence = false; startRange(); return this.state(); },
   lobby() { startLobby(); },
   title() { toTitle(); },
   advance(sec, fast = true) { if (!G.M) return; simSteps(sec, fast); return this.state(); },

@@ -5,7 +5,7 @@ import { OBJLoader } from "../vendor/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "../vendor/jsm/loaders/MTLLoader.js";
 import { clone as skClone } from "../vendor/jsm/utils/SkeletonUtils.js";
 import { mergeBufferGeometries } from "../vendor/jsm/utils/BufferGeometryUtils.js";
-import { WEAPONS, RARITY, AMMO, ITEMS, VEHICLES } from "./data.js";
+import { WEAPONS, RARITY, AMMO, ITEMS, VEHICLES, OPERATOR_SKINS, WEAPON_CAMOS } from "./data.js";
 import { R, TX, colorize } from "./render.js";
 import { clamp, lerp, wrapA } from "./util.js";
 
@@ -35,8 +35,60 @@ export async function loadAssets(onProgress) {
   }));
   A.ready = true;
 }
+export function getOperatorStyle(skinId) {
+  const sk = OPERATOR_SKINS && OPERATOR_SKINS[skinId];
+  return sk && sk.style ? { ...STYLES.dilly, ...sk.style } : STYLES.dilly;
+}
+function isOpticMat(m) {
+  if (!m) return true;
+  if (m.transparent === true || (m.opacity != null && m.opacity < 1)) return true;
+  const nm = (m.name || "").toLowerCase();
+  if (nm.includes("glass") || nm.includes("lens") || nm.includes("optic") || nm.includes("scope")) return true;
+  if (m.color && m.color.b > m.color.r * 1.8 && m.color.b > m.color.g * 1.3 && m.color.r < 0.05) return true;
+  return false;
+}
+export function applyWeaponCamo(gun, camoId) {
+  if (!gun) return gun;
+  const camo = camoId && camoId !== "standard" && WEAPON_CAMOS ? WEAPON_CAMOS[camoId] : null;
+  const cloned = new Map();
+  gun.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    if (!o.userData._origMat) o.userData._origMat = o.material;
+    if (!camo) {
+      o.material = o.userData._origMat;
+      return;
+    }
+    const base = o.userData._origMat;
+    const arr = Array.isArray(base);
+    const ms = arr ? base : [base];
+    const next = ms.map((m) => {
+      if (isOpticMat(m)) return m;
+      if (cloned.has(m)) return cloned.get(m);
+      const cm = m.clone();
+      const nm = (cm.name || "").toLowerCase();
+      if (camo.tint != null) {
+        const tc = new THREE.Color(camo.tint);
+        const lum = nm.includes("black2") || nm.includes("maindark") ? 0.38
+          : (nm.includes("black") || (nm.includes("main") && !nm.includes("light"))) ? 0.65
+          : nm.includes("light") ? 0.96
+          : 0.78;
+        cm.color.copy(tc).multiplyScalar(lum);
+      }
+      if (camo.metalness != null) cm.metalness = camo.metalness;
+      if (camo.roughness != null) cm.roughness = camo.roughness;
+      if (camo.emissive != null) {
+        cm.emissive = new THREE.Color(camo.emissive);
+        cm.emissiveIntensity = camo.emissiveIntensity != null ? camo.emissiveIntensity : 0.45;
+      }
+      cloned.set(m, cm);
+      return cm;
+    });
+    o.material = arr ? next : next[0];
+  });
+  return gun;
+}
 // gun holder: +Z forward, grip at origin
-export function makeGun(wid, scale = 1) {
+export function makeGun(wid, scale = 1, camoId = "standard") {
   const G = A.guns[wid], W = WEAPONS[wid];
   const holder = new THREE.Group(), inner = G.obj.clone();
   inner.rotation.y = Math.PI / 2; // the pack's barrels point down -X
@@ -46,6 +98,7 @@ export function makeGun(wid, scale = 1) {
   inner.position.set(0, -0.05 * scale, gripX * s);
   holder.add(inner);
   holder.userData.muzzle = (gripX - G.box.min.x) * s; holder.userData.wid = wid;
+  if (camoId && camoId !== "standard") applyWeaponCamo(holder, camoId);
   return holder;
 }
 
@@ -283,10 +336,11 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
       }
     }
   }
-  setGun(wid) {
-    if (wid === this.gunId) return;
+  setGun(wid, camoId = "standard") {
+    if (wid === this.gunId && camoId === this.camoId) return;
     if (this.gun) this.gunHolder.remove(this.gun);
-    this.gunId = wid; this.gun = wid ? makeGun(wid) : null;
+    this.gunId = wid; this.camoId = camoId;
+    this.gun = wid ? makeGun(wid, 1, camoId) : null;
     if (this.gun) this.gunHolder.add(this.gun);
   }
   // p: sim player; view: { dt, t, aimYaw, aimPitch, local:boolean }
@@ -313,7 +367,7 @@ varying vec3 vBP; uniform vec3 cTop, cLegs, cBoots, cSkin, cGlove, cA, cB, cC; u
     let lower = "Idle_Loop", upper = null, timeScale = 1;
     const sp = p.moveSpd || Math.hypot(p.vx, p.vz);
     const w = p.inv && p.inv.slot < 2 ? p.inv.w[p.inv.slot] : null;
-    this.setGun(w ? w.id : null);
+    this.setGun(w ? w.id : null, (w && w.camo) || (p.loadout && p.loadout.camo) || "standard");
     if (p.st === "dead") {
       if (!this.dead) { this.dead = true; this.setLayer("lower", "Death01", 0.15, true); this.setLayer("upper", "Death01", 0.15, true); }
     } else {
@@ -978,7 +1032,29 @@ function small(kind) {
   else if (kind === "gasmask") { g = new THREE.SphereGeometry(0.12, 10, 8).scale(1, 0.9, 1.15).translate(0, 0.12, 0); m = new THREE.MeshStandardMaterial({ color: 0x22333b, roughness: 0.4, metalness: 0.4, emissive: 0x0a2536 }); }
   else if (kind === "selfrev") { g = new THREE.CylinderGeometry(0.05, 0.05, 0.28, 10).rotateZ(Math.PI / 2).translate(0, 0.06, 0); m = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.4, emissive: 0x3b2c00 }); }
   else if (kind === "pickle") { g = new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.07, 0.22, 4, 10).rotateZ(1.3).translate(0, 0.1, 0) : new THREE.SphereGeometry(0.1, 10, 8); m = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.25, emissive: 0x6a4a00 }); }
-  else { g = new THREE.BoxGeometry(0.26, 0.16, 0.16).translate(0, 0.08, 0); m = {}; }
+  else if (kind === "stim") {
+    const barrel = new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12).rotateZ(Math.PI / 2).translate(0, 0.055, 0);
+    const grip = new THREE.CylinderGeometry(0.036, 0.036, 0.11, 12).rotateZ(Math.PI / 2).translate(-0.04, 0.055, 0);
+    const tip = new THREE.CylinderGeometry(0.011, 0.025, 0.06, 10).rotateZ(-Math.PI / 2).translate(0.145, 0.055, 0);
+    g = mergeBufferGeometries([barrel, grip, tip], true);
+    m = [
+      new THREE.MeshStandardMaterial({ color: 0xd8dee6, metalness: 0.72, roughness: 0.28 }),
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42, metalness: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4ade80, emissiveIntensity: 1.4, roughness: 0.25 })
+    ];
+  }
+  else if (kind === "keycard") {
+    const card = new THREE.BoxGeometry(0.28, 0.024, 0.18).translate(0, 0.032, 0);
+    const stripe = new THREE.BoxGeometry(0.282, 0.008, 0.038).translate(0, 0.043, -0.045);
+    const chip = new THREE.BoxGeometry(0.055, 0.008, 0.045).translate(-0.075, 0.043, 0.025);
+    g = mergeBufferGeometries([card, stripe, chip], true);
+    m = [
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.65, emissive: 0x78350f, emissiveIntensity: 0.45 }),
+      new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.35, metalness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.2, metalness: 0.85, emissive: 0x854d0e, emissiveIntensity: 0.6 })
+    ];
+  }
+  else { g = new THREE.BoxGeometry(0.26, 0.16, 0.16).translate(0, 0.08, 0); m = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.6 }); }
   smallGeo[kind] = g; smallMat[kind] = m; return [g, m];
 }
 function medTex() { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.fillStyle = "#c33a2e"; x.fillRect(0, 0, 64, 64); x.fillStyle = "#f2efe6"; x.fillRect(26, 12, 12, 40); x.fillRect(12, 26, 40, 12); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
@@ -986,11 +1062,11 @@ const ammoMats = {};
 let ringGeo = null; const ringMats = {};
 export function makeItemMesh(it) {
   const g = new THREE.Group();
-  if (it.k === "weapon") { const gun = makeGun(it.w, 1.0); gun.rotation.set(0, 0, Math.PI / 2); gun.position.y = 0.06; const holder = new THREE.Group(); holder.add(gun); holder.rotation.y = (it.id * 1.7) % 6.28; g.add(holder); }
+  if (it.k === "weapon") { const gun = makeGun(it.w, 1.0, it.camo || "standard"); gun.rotation.set(0, 0, Math.PI / 2); gun.position.y = 0.06; const holder = new THREE.Group(); holder.add(gun); holder.rotation.y = (it.id * 1.7) % 6.28; g.add(holder); }
   else if (it.k === "ammo") { const [geo] = small("ammo"); const m = ammoMats[it.a] || (ammoMats[it.a] = new THREE.MeshStandardMaterial({ color: new THREE.Color(AMMO[it.a].col).multiplyScalar(0.7), roughness: 0.6 })); const a = new THREE.Mesh(geo, m); const b = new THREE.Mesh(geo, m); b.position.set(0.05, 0.16, 0.02); b.rotation.y = 0.4; g.add(a, b); }
   else { const [geo, m] = small(it.k); const mesh = new THREE.Mesh(geo, m); g.add(mesh); }
   // rarity / type glow ring
-  const col = it.k === "weapon" ? RARITY[it.r || 0].col : it.k === "ammo" ? AMMO[it.a].col : ITEMS[it.k] ? ITEMS[it.k].col : "#ffffff";
+  const col = it.k === "weapon" ? RARITY[it.r || 0].col : it.k === "ammo" ? AMMO[it.a].col : ITEMS[it.k] ? ITEMS[it.k].col : (it.k === "keycard" ? "#fbbf24" : "#ffffff");
   if (!ringGeo) ringGeo = new THREE.RingGeometry(0.35, 0.5, 24).rotateX(-Math.PI / 2);
   const rm = ringMats[col] || (ringMats[col] = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
   const ring = new THREE.Mesh(ringGeo, rm); ring.position.y = 0.03; g.add(ring);
@@ -1160,4 +1236,129 @@ export function makeStrikeJetMesh() {
   add(new THREE.BoxGeometry(0.18, 2.1, 1.6), mat, 0.7, 0.9, -3.5);
   add(new THREE.SphereGeometry(0.48, 8, 6), glow, 0, 0, -4.8);
   return g;
+}
+
+export function makeChopperMesh() {
+  const g = new THREE.Group();
+  g.rotation.order = "YXZ";
+  const olive = new THREE.MeshStandardMaterial({ color: 0x4b533b, roughness: 0.72, metalness: 0.18 });
+  const charcoal = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.62, metalness: 0.42 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.45, metalness: 0.7 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x2a3b47, roughness: 0.12, metalness: 0.65, transparent: true, opacity: 0.72 });
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x5c6644, roughness: 0.65, metalness: 0.2 });
+  const amber = new THREE.MeshStandardMaterial({ color: 0xffb52e, roughness: 0.4, metalness: 0.2 });
+  const tipMat = new THREE.MeshBasicMaterial({ color: 0xff7a45 });
+  const beaconMat = new THREE.MeshStandardMaterial({ color: 0xffb52e, emissive: 0xffa000, emissiveIntensity: 2.4, roughness: 0.2 });
+  const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent = g) => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(x, y, z);
+    if (rx || ry || rz) o.rotation.set(rx, ry, rz);
+    o.castShadow = o.receiveShadow = true;
+    parent.add(o);
+    return o;
+  };
+  // armored fuselage + dorsal spine + nose cone
+  add(new THREE.BoxGeometry(2.1, 1.85, 5.2), olive, 0, 0.25, 0);
+  add(new THREE.BoxGeometry(1.45, 0.65, 4.1), charcoal, 0, 1.35, -0.35);
+  add(new THREE.BoxGeometry(2.2, 0.35, 4.8), charcoal, 0, -0.58, 0);
+  add(new THREE.CylinderGeometry(0.5, 1.05, 1.75, 8).rotateX(Math.PI / 2), olive, 0, -0.08, 3.25);
+  // tapered cockpit windshield
+  add(new THREE.BoxGeometry(1.75, 0.92, 1.75), glass, 0, 0.65, 2.35, 0.42, 0, 0);
+  add(new THREE.BoxGeometry(1.88, 0.18, 1.85), charcoal, 0, 0.25, 2.55, 0.18, 0, 0);
+  // twin turbine engine pods
+  for (const sx of [-1, 1]) {
+    add(new THREE.CylinderGeometry(0.4, 0.45, 2.7, 10).rotateX(Math.PI / 2), charcoal, sx * 1.12, 1.32, -0.45);
+    add(new THREE.CylinderGeometry(0.32, 0.36, 0.22, 10).rotateX(Math.PI / 2), darkMetal, sx * 1.12, 1.32, 0.92);
+    add(new THREE.CylinderGeometry(0.28, 0.34, 0.45, 10).rotateX(Math.PI / 2), darkMetal, sx * 1.12, 1.32, -1.9);
+  }
+  // stub pylons + landing skids
+  add(new THREE.BoxGeometry(4.4, 0.16, 0.9), olive, 0, 0.25, 0.3);
+  for (const sx of [-1, 1]) {
+    add(new THREE.CylinderGeometry(0.06, 0.06, 4.7, 8).rotateX(Math.PI / 2), darkMetal, sx * 1.15, -1.35, 0.1);
+    for (const sz of [-1.2, 1.2]) {
+      add(new THREE.CylinderGeometry(0.045, 0.045, 0.85, 6), darkMetal, sx * 0.98, -0.98, sz, 0, 0, sx * 0.35);
+    }
+  }
+  // tail boom + stabilizer fins + vertical fin
+  add(new THREE.CylinderGeometry(0.24, 0.48, 5.4, 8).rotateX(Math.PI / 2), olive, 0, 0.55, -5.0);
+  add(new THREE.BoxGeometry(2.6, 0.1, 0.68), charcoal, 0, 0.62, -6.5);
+  add(new THREE.BoxGeometry(0.16, 1.85, 1.1), olive, 0, 1.35, -7.35, -0.26, 0, 0);
+  // 4-blade main rotor
+  const mainRotor = new THREE.Group();
+  mainRotor.position.set(0, 1.98, 0);
+  add(new THREE.CylinderGeometry(0.14, 0.18, 0.55, 10), darkMetal, 0, -0.2, 0, 0, 0, 0, mainRotor);
+  add(new THREE.CylinderGeometry(0.34, 0.34, 0.2, 12), charcoal, 0, 0.05, 0, 0, 0, 0, mainRotor);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group();
+    arm.rotation.y = i * Math.PI / 2;
+    add(new THREE.BoxGeometry(0.26, 0.045, 4.4), darkMetal, 0, 0.08, 2.35, 0, 0, 0.06, arm);
+    add(new THREE.BoxGeometry(0.27, 0.05, 0.45), tipMat, 0, 0.08, 4.35, 0, 0, 0.06, arm);
+    mainRotor.add(arm);
+  }
+  g.add(mainRotor);
+  // spinning tail rotor
+  const tailRotor = new THREE.Group();
+  tailRotor.position.set(-0.28, 1.75, -7.55);
+  add(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 8).rotateZ(Math.PI / 2), darkMetal, 0.05, 0, 0, 0, 0, 0, tailRotor);
+  add(new THREE.BoxGeometry(0.04, 1.65, 0.15), darkMetal, 0, 0, 0, 0, 0, 0, tailRotor);
+  add(new THREE.BoxGeometry(0.04, 0.15, 1.65), darkMetal, 0, 0, 0, 0, 0, 0, tailRotor);
+  g.add(tailRotor);
+  // underside cargo crate sling + blinking amber transponder beacon
+  const sling = new THREE.Group();
+  for (const [cx, cz] of [[-0.65, -0.65], [0.65, -0.65], [-0.65, 0.65], [0.65, 0.65]]) {
+    const pA = new THREE.Vector3(cx * 0.75, -0.62, cz * 0.75);
+    const pB = new THREE.Vector3(cx, -2.55, cz);
+    const vec = pB.clone().sub(pA);
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, vec.length(), 5), darkMetal);
+    cable.position.copy(pA).addScaledVector(vec, 0.5);
+    cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vec.normalize());
+    sling.add(cable);
+  }
+  add(new THREE.BoxGeometry(1.65, 1.15, 1.65), crateMat, 0, -3.12, 0, 0, 0, 0, sling);
+  add(new THREE.BoxGeometry(1.7, 0.18, 1.7), amber, 0, -3.12, 0, 0, 0, 0, sling);
+  add(new THREE.SphereGeometry(0.2, 10, 8), beaconMat, 0, -3.76, 0, 0, 0, 0, sling);
+  add(new THREE.SphereGeometry(0.16, 10, 8), beaconMat, 0, 2.28, -7.55, 0, 0, 0, g);
+  g.add(sling);
+  Object.assign(g.userData, { mainRotor, tailRotor, beaconMat, time: 0 });
+  return g;
+}
+
+export function updateChopperMesh(mesh, ch, dt) {
+  if (!mesh) return;
+  const ud = mesh.userData;
+  const step = Math.min(Math.max(dt || 0, 0), 0.1);
+  ud.time = (ud.time || 0) + step;
+  const t = ud.time;
+  const dead = !!(ch && (ch.dead || (ch.hp != null && ch.hp <= 0)));
+  const damaged = !!(ch && ch.maxHp && ch.hp / ch.maxHp < 0.5);
+  if (ch && typeof ch.x === "number" && typeof ch.y === "number" && typeof ch.z === "number") {
+    const bob = dead ? 0 : Math.sin(t * 2.1) * 0.22;
+    mesh.position.set(ch.x, ch.y + bob, ch.z);
+  }
+  if (dead) {
+    mesh.rotation.y += step * 4.5;
+    mesh.rotation.x = 0.25 + Math.sin(t * 5) * 0.15;
+    mesh.rotation.z = 0.35 * Math.cos(t * 4);
+  } else {
+    if (ch) {
+      if (ch.vx != null && ch.vz != null && Math.hypot(ch.vx, ch.vz) > 0.2) mesh.rotation.y = Math.atan2(ch.vx, ch.vz);
+      else if (ch.dx != null && ch.dz != null) mesh.rotation.y = Math.atan2(ch.dx, ch.dz);
+      else if (typeof ch.yaw === "number") mesh.rotation.y = ch.yaw;
+    }
+    const moving = ch && ch.vx != null && ch.vz != null && Math.hypot(ch.vx, ch.vz) > 1.0;
+    mesh.rotation.x = (moving ? 0.12 : 0.03) + Math.sin(t * 1.7) * 0.025;
+    mesh.rotation.z = (ch && ch.bank ? ch.bank : 0) + Math.sin(t * 1.1) * 0.035;
+  }
+  if (ud.mainRotor) ud.mainRotor.rotation.y += step * (dead ? 9 : 26);
+  if (ud.tailRotor) ud.tailRotor.rotation.x += step * (dead ? 14 : 38);
+  if (ud.beaconMat) {
+    const rate = damaged ? 4.8 : 2.2;
+    const on = (t * rate) % 1 < 0.32;
+    const hex = damaged ? (on ? 0xff3b30 : 0x55120e) : (on ? 0xffc83d : 0x5c3a0a);
+    ud.beaconMat.color.setHex(hex);
+    if (ud.beaconMat.emissive) {
+      ud.beaconMat.emissive.setHex(damaged ? 0xff3b30 : 0xffa000);
+      ud.beaconMat.emissiveIntensity = on ? 2.8 : 0.25;
+    }
+  }
 }

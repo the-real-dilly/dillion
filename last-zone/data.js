@@ -55,7 +55,8 @@ export const ITEMS = {
   cash: { name: "Cash stack", max: 999999, col: "#4ade80" },
   gasmask: { name: "Gas mask", max: 1, dur: 18, col: "#38bdf8" },
   selfrev: { name: "Self-revive kit", max: 1, col: "#facc15" },
-  pickle: { name: "Golden pickle", max: 99, col: "#ffd166" }
+  pickle: { name: "Golden pickle", max: 99, col: "#ffd166" },
+  keycard: { name: "Vault Keycard", max: 2, col: "#f59e0b" }
 };
 export const PLATE_HP = 50, PLATE_TIME = 1.4, MAX_HP = 100, GASMASK_DUR = 18;
 
@@ -65,7 +66,58 @@ export const PERKS = {
   ghost: { id: "ghost", name: "Ghost", short: "GH", desc: "Undetectable by enemy UAV sweeps while moving", col: "#a78bfa" },
   highalert: { id: "highalert", name: "High Alert", short: "HA", desc: "Pulses screen edge when enemies aim at you from outside your FOV", col: "#facc15" }
 };
-export const LOADOUT_DEFAULTS = { primary: "falcon", secondary: "vandal", perk: "quickfix", tactical: "smoke" };
+export const LOADOUT_DEFAULTS = { primary: "falcon", secondary: "vandal", perk: "quickfix", tactical: "smoke", skin: "contractor", camo: "standard" };
+
+export const OPERATOR_SKINS = {
+  contractor: {
+    id: "contractor", name: "Dilly Contractor", desc: "Standard Zone Nine tactical rig", unlockLabel: "LVL 1",
+    minLevel: 1, minWins: null, swatch: "#9a8866",
+    style: { top: 0x9a8866, legs: 0x46494b, boots: 0x3a3026, skin: 0x9a7055, glove: 0x34312c, helmet: 0x7c7a5c, vest: 0x7d6e4f, pack: 0x5f5643, joint: 0x3a3833, headset: true, hat: "helmet", face: "bare", packType: "hydro", patch: 0xff7a45, belt: 0x4a4436, knee: 0x2a2a26 }
+  },
+  desert: {
+    id: "desert", name: "Sand Viper", desc: "Arid tan desert recon fatigues", unlockLabel: "LVL 2",
+    minLevel: 2, minWins: null, swatch: "#c7a97b",
+    style: { top: 0xc7a97b, legs: 0x9b835e, boots: 0x5d4b34, skin: 0x9a7055, glove: 0x4a3f30, helmet: 0xb59b70, vest: 0xa68c64, pack: 0x85704f, joint: 0x473f33, headset: true, hat: "helmet", face: "goggles", packType: "hydro", patch: 0xf59e0b, belt: 0x6b5a42, knee: 0x4a4033, camo: 1, camoA: 0x9f855e, camoB: 0xd9c29c, camoC: 0x735e40, seed: 2.1 }
+  },
+  nightops: {
+    id: "nightops", name: "Shadow Recon", desc: "Matte obsidian kit with cyan optics", unlockLabel: "LVL 4",
+    minLevel: 4, minWins: null, swatch: "#2c343d",
+    style: { top: 0x2c343d, legs: 0x1e2329, boots: 0x15181c, skin: 0x1d2024, glove: 0x1b1e23, helmet: 0x222830, vest: 0x272e36, pack: 0x1d2228, joint: 0x1c2026, headset: true, hat: "helmet", face: "goggles", packType: "assault", patch: 0x38bdf8, belt: 0x1f242b, knee: 0x16191d }
+  },
+  arctic: {
+    id: "arctic", name: "Frost Spec-Ops", desc: "Winter white & slate alpine kit", unlockLabel: "LVL 6",
+    minLevel: 6, minWins: null, swatch: "#cdd6df",
+    style: { top: 0xcdd6df, legs: 0x8996a3, boots: 0x39414a, skin: 0x9a7055, glove: 0x444e58, helmet: 0xdce3ea, vest: 0x7c8a98, pack: 0x606c78, joint: 0x4e5863, headset: true, hat: "helmet", face: "goggles", packType: "assault", patch: 0x60a5fa, belt: 0x4a5562, knee: 0x3a434d, camo: 2, camoA: 0xaab6c2, camoB: 0xe6ecf2, camoC: 0x6a7682, seed: 4.7 }
+  },
+  crimson: {
+    id: "crimson", name: "Bloodline Merc", desc: "Crimson & gunmetal strike armor", unlockLabel: "LVL 8",
+    minLevel: 8, minWins: null, swatch: "#9e332b",
+    style: { top: 0x9e332b, legs: 0x36393f, boots: 0x1f2124, skin: 0x232020, glove: 0x262426, helmet: 0x3b3e45, vest: 0x7a2620, pack: 0x4a2523, joint: 0x27282c, headset: true, hat: "helmet", face: "shades", packType: "assault", patch: 0xef4444, belt: 0x2c2e33, knee: 0x242629 }
+  },
+  gold: {
+    id: "gold", name: "Dillion Executive", desc: "Championship obsidian & gold armor trim", unlockLabel: "1 WIN or LVL 10",
+    minLevel: 10, minWins: 1, swatch: "#ffd166",
+    style: { top: 0x222428, legs: 0x1a1c20, boots: 0x1a1815, skin: 0x9a7055, glove: 0x22201c, helmet: 0x282a2e, vest: 0xd4a438, pack: 0xb88c28, joint: 0x2c2a24, headset: true, hat: "helmet", face: "shades", packType: "assault", patch: 0xffd166, belt: 0xd4a438, knee: 0xb88c28 }
+  }
+};
+
+export const WEAPON_CAMOS = {
+  standard: { id: "standard", name: "Factory Standard", desc: "Default factory hardware finish", unlockLabel: "LVL 1", minLevel: 1, minKills: null, minWins: null, minPickles: null, swatch: "#6b7280", tint: null, metalness: null, roughness: null, emissive: null },
+  woodland: { id: "woodland", name: "Woodland Olive", desc: "Matte forest drab tactical coat", unlockLabel: "LVL 2 or 3 KILLS", minLevel: 2, minKills: 3, minWins: null, minPickles: null, swatch: "#4d6b3c", tint: 0x4d6b3c, metalness: 0.25, roughness: 0.65, emissive: null },
+  desert_tan: { id: "desert_tan", name: "Desert Tan", desc: "Flat dark earth ceramic coat", unlockLabel: "LVL 3 or 5 KILLS", minLevel: 3, minKills: 5, minWins: null, minPickles: null, swatch: "#c2a676", tint: 0xc2a676, metalness: 0.22, roughness: 0.6, emissive: null },
+  cobalt: { id: "cobalt", name: "Cobalt Alloy", desc: "Anodized tactical cobalt alloy", unlockLabel: "LVL 5 or 10 KILLS", minLevel: 5, minKills: 10, minWins: null, minPickles: null, swatch: "#3b82f6", tint: 0x3b82f6, metalness: 0.62, roughness: 0.34, emissive: 0x0a1c3a },
+  crimson_carbon: { id: "crimson_carbon", name: "Crimson Carbon", desc: "High-sheen crimson carbon lacquer", unlockLabel: "LVL 7 or 20 KILLS", minLevel: 7, minKills: 20, minWins: null, minPickles: null, swatch: "#b91c1c", tint: 0xb91c1c, metalness: 0.58, roughness: 0.3, emissive: 0x2a0808 },
+  gold_pickle: { id: "gold_pickle", name: "Golden Pickle", desc: "Prestige 24k Dillion Group finish", unlockLabel: "1 WIN or 1 PICKLE", minLevel: null, minKills: null, minWins: 1, minPickles: 1, swatch: "#ffd166", tint: 0xffd166, metalness: 0.85, roughness: 0.2, emissive: 0x3a2804 }
+};
+
+export const CHALLENGES = [
+  { id: "first_blood", name: "First Blood", desc: "Eliminate 3 rival contractors", stat: "kills", goal: 3, xp: 250 },
+  { id: "deadeye", name: "Deadeye", desc: "Score 2 headshot eliminations", stat: "headshots", goal: 2, xp: 350 },
+  { id: "contract_hunter", name: "Contract Hunter", desc: "Complete 2 field contracts", stat: "contracts", goal: 2, xp: 300 },
+  { id: "vault_breaker", name: "Vault Breaker", desc: "Breach a locked Dillion Vault with a Keycard", stat: "vaults", goal: 1, xp: 400 },
+  { id: "sky_hunter", name: "Sky Hunter", desc: "Shoot down an Attack Chopper", stat: "choppers", goal: 1, xp: 350 },
+  { id: "zone_champion", name: "Zone Nine Champion", desc: "Win a match in Zone Nine", stat: "wins", goal: 1, xp: 600 }
+];
 
 // Buy Station catalog (spend match cash at green Buy Stations around POIs)
 export const BUY_ITEMS = [
@@ -103,10 +155,10 @@ export const CONTRACTS = {
 
 // loot tier weights per POI tier (1 = outskirts .. 4 = compound)
 export const LOOT_TIERS = {
-  1: { rarity: [[0, 52], [1, 30], [2, 13], [3, 4], [4, 1]], kind: [["weapon", 25], ["ammo", 26], ["cash", 15], ["plate", 14], ["bandage", 10], ["medkit", 3], ["frag", 4], ["smoke", 3]] },
-  2: { rarity: [[0, 32], [1, 35], [2, 22], [3, 9], [4, 2]], kind: [["weapon", 26], ["ammo", 23], ["cash", 15], ["plate", 16], ["bandage", 8], ["medkit", 4], ["frag", 4], ["smoke", 2], ["stim", 2]] },
-  3: { rarity: [[0, 18], [1, 30], [2, 28], [3, 16], [4, 8]], kind: [["weapon", 26], ["ammo", 21], ["cash", 17], ["plate", 16], ["bandage", 5], ["medkit", 5], ["frag", 4], ["gasmask", 2], ["smoke", 1], ["stim", 3]] },
-  4: { rarity: [[0, 0], [1, 12], [2, 34], [3, 34], [4, 20]], kind: [["weapon", 27], ["ammo", 18], ["cash", 17], ["plate", 15], ["medkit", 6], ["frag", 5], ["gasmask", 5], ["selfrev", 4], ["stim", 3]] }
+  1: { rarity: [[0, 52], [1, 30], [2, 13], [3, 4], [4, 1]], kind: [["weapon", 40], ["ammo", 11], ["cash", 15], ["plate", 14], ["bandage", 10], ["medkit", 3], ["frag", 4], ["smoke", 3]] },
+  2: { rarity: [[0, 32], [1, 35], [2, 22], [3, 9], [4, 2]], kind: [["weapon", 42], ["ammo", 9], ["cash", 15], ["plate", 15], ["bandage", 7], ["medkit", 4], ["frag", 4], ["smoke", 2], ["stim", 2]] },
+  3: { rarity: [[0, 18], [1, 30], [2, 28], [3, 16], [4, 8]], kind: [["weapon", 43], ["ammo", 7], ["cash", 15], ["plate", 15], ["bandage", 5], ["medkit", 5], ["frag", 4], ["gasmask", 2], ["smoke", 1], ["stim", 3]] },
+  4: { rarity: [[0, 0], [1, 12], [2, 34], [3, 34], [4, 20]], kind: [["weapon", 44], ["ammo", 6], ["cash", 14], ["plate", 13], ["medkit", 6], ["frag", 5], ["gasmask", 5], ["selfrev", 4], ["stim", 3]] }
 };
 export const WEAPON_WEIGHTS = [["warden", 10], ["viper", 9], ["marshal", 7], ["hornet", 11], ["vandal", 10], ["falcon", 12], ["kestrel", 9], ["ridge", 7], ["breaker", 8], ["sawed", 6], ["lynx", 6], ["vigil", 5]];
 
@@ -120,6 +172,15 @@ export const GAS_STAGES = [
   { wait: 25, shrink: 30, r: 0, dps: 18 }
 ];
 export const GAS_START_R = 1150;
+
+export const RESURGENCE_GAS = [
+  { wait: 48, shrink: 32, r: 420, dps: 2 },
+  { wait: 38, shrink: 28, r: 250, dps: 3 },
+  { wait: 32, shrink: 24, r: 140, dps: 5 },
+  { wait: 26, shrink: 22, r: 60, dps: 9 },
+  { wait: 20, shrink: 22, r: 0, dps: 16 }
+];
+export const RESURGENCE_START_R = 680;
 
 export const CALLSIGNS = ["Viper", "Kestrel", "Nomad", "Rook", "Banshee", "Sable", "Tusk", "Wraith", "Juno", "Havoc", "Ember", "Mako", "Onyx", "Drift", "Cinder", "Quill",
   "Bishop", "Torque", "Rivet", "Gannet", "Lynx", "Pike", "Mosaic", "Sparrow", "Brick", "Halcyon", "Talon", "Saber", "Ghostline", "Flint", "Moth", "Ratchet",
@@ -150,5 +211,12 @@ export const RADIO = {
   pitWin: "Warden: Pit winner cleared for redeployment. Back in the fight, contractor!",
   contractStart: { bounty: "Control: Bounty contract active. Hunt the marked target.", scavenger: "Control: Scavenger contract online. Hit all three supply crates.", recon: "Control: Recon uplink live. Hold the flare to decrypt the next safe zone." },
   contractDone: "Control: Contract complete. Payout transferred to your account.",
-  pickle: "Control: ...is that a golden pickle? Someone at head office has a sense of humour."
+  pickle: "Control: ...is that a golden pickle? Someone at head office has a sense of humour.",
+  resurgenceOn: "Control: Resurgence active — stay alive to redeploy fallen squadmates.",
+  resurgenceOff: "Control: Resurgence disabled. All future eliminations are permanent.",
+  fireSale: "Control: Fire Sale active! Buy Station prices slashed for 55 seconds.",
+  jailbreak: "Control: Jailbreak! All eliminated contractors cleared for sky-drop.",
+  chopperIn: "Control: Hostile Attack Chopper entering Zone Nine. Shoot it down for high-tier loot.",
+  chopperDown: "Control: Attack Chopper down! Secure the supply cache at the crash site.",
+  vaultOpen: "Control: Vault breached! High-value Dillion gear unlocked inside."
 };

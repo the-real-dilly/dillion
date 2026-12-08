@@ -1,12 +1,14 @@
 // DILLION: LAST ZONE - DOM HUD, minimap, tactical map, Buy Station, progression & Warzone widgets.
 import * as THREE from "three";
 import * as DATA from "./data.js";
-import { WEAPONS, RARITY, AMMO, ITEMS, PLATE_HP, GAS_STAGES, GASMASK_DUR, BUY_ITEMS, VEHICLES, CONTRACTS, SEATS } from "./data.js";
+import { WEAPONS, RARITY, AMMO, ITEMS, PLATE_HP, GAS_STAGES, GASMASK_DUR, BUY_ITEMS, VEHICLES, CONTRACTS, SEATS, OPERATOR_SKINS, WEAPON_CAMOS, CHALLENGES } from "./data.js";
 import { HALF, POIS, terrainH, surfaceAt, SURF, raycast } from "./world.js";
+import * as Sim from "./sim.js";
 import { curWeapon, currentSpread, bestInteract, armor, isAlly, isGunner } from "./sim.js";
 import { fmtTime, clamp, wrapA } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const DEFAULT_PERKS = {
   quickfix: { id: "quickfix", name: "Quick Fix", short: "QUICK FIX", col: "#4ade80", desc: "Faster HP regen & +25 HP on elimination" },
@@ -15,6 +17,9 @@ const DEFAULT_PERKS = {
   highalert: { id: "highalert", name: "High Alert", short: "HIGH ALERT", col: "#fbbf24", desc: "Peripheral edge flash when aimed at by rivals" }
 };
 const getPerks = () => DATA.PERKS || DEFAULT_PERKS;
+const getSkins = () => DATA.OPERATOR_SKINS || OPERATOR_SKINS || {};
+const getCamos = () => DATA.WEAPON_CAMOS || WEAPON_CAMOS || {};
+const getChallenges = () => DATA.CHALLENGES || CHALLENGES || [];
 
 const RANKS = [
   [1, "Recruit"],
@@ -47,9 +52,16 @@ export const H = {
   _lastDownHtml: "",
   _lastAirHtml: "",
   _lastInvHtml: "",
+  _lastVehHint: "",
   _lastPingHtml: "",
   _lastPingCount: -1,
   _lastInvT: 0,
+  _lastWorldEventMode: "none",
+  _lastWorldEventTxt: "",
+  _lastChopperPct: "",
+  _lastResurgeShow: false,
+  _lastResurgeActive: null,
+  _lastResurgeTimer: "",
   _lastYaw: 0,
   _lastM: null,
   _lastMe: null
@@ -118,6 +130,100 @@ export function renderWeaponStats(el, wid) {
   ).join("") + `<div class="wstat-meta">${w.cls} · Mag ${w.mag} · ${AMMO[w.ammo]?.name || w.ammo}</div>`;
 }
 
+export function isSkinUnlocked(skin, S = {}) {
+  if (!skin) return false;
+  const s = S || {};
+  const lvl = getRankInfo(s.xp || 0).level;
+  if (skin.minLevel != null && skin.minLevel > 0 && lvl >= skin.minLevel) return true;
+  if (skin.minWins && (s.wins || 0) >= skin.minWins) return true;
+  if ((skin.minLevel == null || skin.minLevel <= 0) && !skin.minWins) return lvl >= 1;
+  return false;
+}
+
+export function isCamoUnlocked(camo, S = {}) {
+  if (!camo) return false;
+  const s = S || {};
+  const lvl = getRankInfo(s.xp || 0).level;
+  const hasAlt = !!(camo.minKills || camo.minWins || camo.minPickles);
+  if (camo.minLevel != null && camo.minLevel > 0 && lvl >= camo.minLevel) return true;
+  if (camo.minKills && (s.kills || 0) >= camo.minKills) return true;
+  if (camo.minWins && (s.wins || 0) >= camo.minWins) return true;
+  if (camo.minPickles && (s.pickles || 0) >= camo.minPickles) return true;
+  if ((camo.minLevel == null || camo.minLevel <= 0) && !hasAlt) return lvl >= 1;
+  return false;
+}
+
+export function renderArmoryCosmetics(S = {}, draft = null) {
+  const s = S || {};
+  const d = draft || s.loadout || {};
+  const skinsRaw = getSkins();
+  const camosRaw = getCamos();
+  const skinEntries = Array.isArray(skinsRaw) ? skinsRaw.map((v, i) => [v.id || String(i), v]) : Object.entries(skinsRaw);
+  const camoEntries = Array.isArray(camosRaw) ? camosRaw.map((v, i) => [v.id || String(i), v]) : Object.entries(camosRaw);
+
+  const skinsEl = $("ldSkins");
+  if (skinsEl) {
+    const firstUnlockedSkin = skinEntries.find(([, v]) => isSkinUnlocked(v, s))?.[0] || skinEntries[0]?.[0] || "";
+    const curSkin = d.skin && skinEntries.some(([k]) => k === d.skin) ? d.skin : firstUnlockedSkin;
+    skinsEl.innerHTML = skinEntries.map(([key, skin]) => {
+      const id = skin.id || key;
+      const unlocked = isSkinUnlocked(skin, s);
+      const on = unlocked && id === curSkin;
+      const lockBadge = unlocked ? "" : `<span class="ldLock">🔒 ${esc(skin.unlockLabel || "Locked")}</span>`;
+      return `<button type="button" class="ldChoice${on ? " on" : ""}${unlocked ? "" : " locked"}" data-skin="${esc(id)}"${unlocked ? "" : ' disabled data-locked="1"'} aria-pressed="${on ? "true" : "false"}">`
+        + `<span class="ldHead"><span class="swatch" style="background:${esc(skin.swatch || "#888")}"></span><b>${esc(skin.name || id)}</b>${lockBadge}</span>`
+        + `<small>${esc(skin.desc || "")}</small></button>`;
+    }).join("");
+  }
+
+  const camosEl = $("ldCamos");
+  if (camosEl) {
+    const firstUnlockedCamo = camoEntries.find(([, v]) => isCamoUnlocked(v, s))?.[0] || camoEntries[0]?.[0] || "";
+    const curCamo = d.camo && camoEntries.some(([k]) => k === d.camo) ? d.camo : firstUnlockedCamo;
+    camosEl.innerHTML = camoEntries.map(([key, camo]) => {
+      const id = camo.id || key;
+      const unlocked = isCamoUnlocked(camo, s);
+      const on = unlocked && id === curCamo;
+      const lockBadge = unlocked ? "" : `<span class="ldLock">🔒 ${esc(camo.unlockLabel || "Locked")}</span>`;
+      return `<button type="button" class="ldChoice${on ? " on" : ""}${unlocked ? "" : " locked"}" data-camo="${esc(id)}"${unlocked ? "" : ' disabled data-locked="1"'} aria-pressed="${on ? "true" : "false"}">`
+        + `<span class="ldHead"><span class="swatch" style="background:${esc(camo.swatch || "#888")}"></span><b>${esc(camo.name || id)}</b>${lockBadge}</span>`
+        + `<small>${esc(camo.desc || "")}</small></button>`;
+    }).join("");
+  }
+}
+
+export function renderChallenges(S = {}) {
+  const listEl = $("chalList");
+  const doneEl = $("chalDone");
+  const list = Array.isArray(getChallenges()) ? getChallenges() : [];
+  const s = S || {};
+  const completed = Array.isArray(s.challenges)
+    ? new Set(s.challenges)
+    : s.challenges && typeof s.challenges === "object"
+      ? new Set(Object.keys(s.challenges).filter((k) => s.challenges[k]))
+      : new Set();
+
+  let doneCount = 0;
+  const html = list.map((ch) => {
+    const goal = Math.max(1, Number(ch.goal) || 1);
+    const raw = Math.max(0, Number(s[ch.stat]) || 0);
+    const done = completed.has(ch.id) || raw >= goal;
+    if (done) doneCount++;
+    const cur = done ? goal : Math.min(raw, goal);
+    const pct = clamp((cur / goal) * 100, 0, 100);
+    const xp = Number(ch.xp) || 0;
+    return `<div class="chalItem${done ? " done" : ""}" data-chal="${esc(ch.id)}">`
+      + `<div class="chalTop"><span class="chalName">${esc(ch.name || ch.id)}</span>`
+      + `<span class="chalXp${done ? " done" : ""}">${done ? `COMPLETE · +${xp} XP` : `+${xp} XP`}</span></div>`
+      + `<div class="chalDesc">${esc(ch.desc || "")}</div>`
+      + `<div class="chalProg"><div class="chalBar"><i style="width:${pct.toFixed(1)}%"></i></div><span class="chalCount">${cur} / ${goal}</span></div>`
+      + `</div>`;
+  }).join("");
+
+  if (doneEl) doneEl.textContent = `${doneCount} / ${list.length} COMPLETE`;
+  if (listEl) listEl.innerHTML = html || `<div class="chalItem"><div class="chalDesc">No tactical challenges available.</div></div>`;
+}
+
 export function initHUD(W) {
   H.W = W;
   H._lastSlotsHtml = "";
@@ -129,9 +235,19 @@ export function initHUD(W) {
   H._lastDownHtml = "";
   H._lastAirHtml = "";
   H._lastInvHtml = "";
+  H._lastVehHint = "";
   H._lastPingHtml = "";
   H._lastPingCount = -1;
   H._lastInvT = 0;
+  H._lastWorldEventMode = "none";
+  H._lastWorldEventTxt = "";
+  H._lastChopperPct = "";
+  H._lastResurgeShow = false;
+  H._lastResurgeActive = null;
+  H._lastResurgeTimer = "";
+
+  const weh = $("worldEventHud"); if (weh) weh.classList.add("hidden");
+  const rh = $("resurgeHud"); if (rh) rh.classList.add("hidden");
 
   // map base image
   const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d");
@@ -167,6 +283,8 @@ export function initHUD(W) {
   try {
     const saved = JSON.parse(localStorage.getItem("dillion:lastzone") || "null");
     updateOperatorStats(saved || {});
+    renderArmoryCosmetics(saved || {}, (saved && saved.loadout) || {});
+    renderChallenges(saved || {});
   } catch (e) { updateOperatorStats({}); }
 
   // Initialize loadout weapon stat bars & reactive listeners cleanly
@@ -193,7 +311,7 @@ function pingStyle(p) {
   return { col: "#ffd166", tag: "", cls: "gold" };
 }
 
-function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
+export function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
   const inBounds = (px, pz) => px > -20 && pz > -20 && px < S + 20 && pz < S + 20;
   // Buy Stations (green $)
   if (M.W && M.W.buyStations) {
@@ -206,6 +324,33 @@ function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
       x.beginPath(); x.arc(px, pz, r, 0, Math.PI * 2); x.fill(); x.stroke();
       x.fillStyle = "#4ade80"; x.fillText("$", px, pz + 0.5);
     }
+  }
+  // Tactical Vaults (amber V locked / emerald V open)
+  if (M.vaults) {
+    x.save();
+    x.font = fullMap ? "700 12px sans-serif" : "700 10px sans-serif";
+    x.textAlign = "center"; x.textBaseline = "middle";
+    for (const v of M.vaults) {
+      if (!v) continue;
+      const [px, pz] = w2m(v.x, v.z); if (!inBounds(px, pz)) continue;
+      const isOpen = !!(v.open || v.opened || v.unlocked);
+      const col = isOpen ? "#4ade80" : "#f59e0b";
+      const r = fullMap ? 9 : 7;
+      x.fillStyle = "rgba(16,14,10,0.9)";
+      x.strokeStyle = col;
+      x.lineWidth = fullMap ? 2 : 1.5;
+      x.beginPath();
+      x.moveTo(px, pz - r);
+      x.lineTo(px + r, pz);
+      x.lineTo(px, pz + r);
+      x.lineTo(px - r, pz);
+      x.closePath();
+      x.fill();
+      x.stroke();
+      x.fillStyle = col;
+      x.fillText("V", px, pz + 0.5);
+    }
+    x.restore();
   }
   // Ziplines (cyan triangles ▲)
   const zips = (M.W && M.W.ziplines) || [];
@@ -317,6 +462,45 @@ function drawWarzoneOverlay(x, M, me, w2m, k, S, fullMap) {
       const [px, pz] = w2m(q.x, q.z); if (!inBounds(px, pz)) continue;
       x.fillStyle = `rgba(255,59,59,${pulse})`; x.strokeStyle = "#fff"; x.lineWidth = 1;
       x.beginPath(); x.arc(px, pz, fullMap ? 6 : 4.5, 0, Math.PI * 2); x.fill(); x.stroke();
+    }
+  }
+  // Armored Supply Chopper (pulsing #ff9f1c crosshair H + rotor blades + HP mini bar)
+  const ch = M.chopper;
+  if (ch && ch.active !== false && !ch.dead && (ch.hp == null || ch.hp > 0) && ch.x != null && ch.z != null) {
+    const [px, pz] = w2m(ch.x, ch.z);
+    if (inBounds(px, pz)) {
+      const tNow = M.t || 0;
+      const pulse = 0.65 + 0.35 * Math.sin(tNow * 8);
+      const r = fullMap ? 10 : 7.5;
+      const hp = ch.hp != null ? ch.hp : 100;
+      const maxHp = ch.maxHp != null ? ch.maxHp : (ch.hpMax || 100);
+      const frac = clamp(hp / Math.max(1, maxHp), 0, 1);
+      x.save();
+      x.save();
+      x.translate(px, pz);
+      x.rotate(tNow * 10);
+      x.strokeStyle = `rgba(255,159,28,${(0.45 + 0.45 * pulse).toFixed(2)})`;
+      x.lineWidth = fullMap ? 2 : 1.4;
+      const br = r * 1.45;
+      x.beginPath();
+      x.moveTo(-br, 0); x.lineTo(br, 0);
+      x.moveTo(0, -br); x.lineTo(0, br);
+      x.stroke();
+      x.restore();
+      x.fillStyle = "rgba(18,12,8,0.92)";
+      x.strokeStyle = `rgba(255,159,28,${(0.7 + 0.3 * pulse).toFixed(2)})`;
+      x.lineWidth = fullMap ? 2 : 1.6;
+      x.beginPath(); x.arc(px, pz, r, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = "#ff9f1c";
+      x.font = fullMap ? "700 12px sans-serif" : "700 10px sans-serif";
+      x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText("H", px, pz + 0.5);
+      const bw = fullMap ? 28 : 20, bh = fullMap ? 4 : 3;
+      x.fillStyle = "rgba(0,0,0,0.85)";
+      x.fillRect(px - bw / 2 - 1, pz + r + 2, bw + 2, bh + 2);
+      x.fillStyle = "#ff9f1c";
+      x.fillRect(px - bw / 2, pz + r + 3, bw * frac, bh);
+      x.restore();
     }
   }
 }
@@ -583,18 +767,119 @@ export function updateHUD(dt, M, me, cam, view) {
   const feedEl = $("feed");
   if (feedEl && feedEl.children.length === 0 && H._lastFeedHtml !== "") H._lastFeedHtml = "";
 
-  if (!M) return;
+  if (!M) {
+    if (H._lastWorldEventMode !== "none") {
+      const weh = $("worldEventHud"); if (weh) weh.classList.add("hidden");
+      H._lastWorldEventMode = "none"; H._lastWorldEventTxt = ""; H._lastChopperPct = "";
+    }
+    if (H._lastResurgeShow) {
+      const rh = $("resurgeHud"); if (rh) rh.classList.add("hidden");
+      H._lastResurgeShow = false; H._lastResurgeActive = null; H._lastResurgeTimer = "";
+    }
+    return;
+  }
+
+  // World Event Banner (#worldEventHud): prioritize live Supply Chopper HP bar, else Fire Sale timer
+  const weh = $("worldEventHud");
+  if (weh) {
+    const chp = M.chopper;
+    const chLive = !!(chp && chp.active !== false && !chp.dead && (chp.hp == null || chp.hp > 0));
+    if (chLive) {
+      const hp = chp.hp != null ? chp.hp : 100;
+      const maxHp = chp.maxHp != null ? chp.maxHp : (chp.hpMax || 100);
+      const pct = clamp((hp / Math.max(1, maxHp)) * 100, 0, 100);
+      const pctStr = pct.toFixed(1) + "%";
+      const txt = M.fireSaleT > 0
+        ? `SUPPLY CHOPPER · ${Math.round(pct)}% · FIRE SALE ${Math.ceil(M.fireSaleT)}s`
+        : `SUPPLY CHOPPER · ${Math.round(pct)}% HP`;
+      if (H._lastWorldEventMode !== "chopper") {
+        weh.classList.remove("hidden", "firesale");
+        weh.classList.add("chopper");
+        const bar = $("chopperHpBar"); if (bar) bar.classList.remove("hidden");
+        H._lastWorldEventMode = "chopper";
+      }
+      if (txt !== H._lastWorldEventTxt) {
+        const wt = $("worldEventTxt"); if (wt) wt.textContent = txt;
+        H._lastWorldEventTxt = txt;
+      }
+      if (pctStr !== H._lastChopperPct) {
+        const fill = $("chopperHpFill"); if (fill) fill.style.width = pctStr;
+        H._lastChopperPct = pctStr;
+      }
+    } else if (M.fireSaleT > 0) {
+      const txt = `FIRE SALE · ${Math.ceil(M.fireSaleT)}s · UP TO FREE REDEPLOYS`;
+      if (H._lastWorldEventMode !== "firesale") {
+        weh.classList.remove("hidden", "chopper");
+        weh.classList.add("firesale");
+        const bar = $("chopperHpBar"); if (bar) bar.classList.add("hidden");
+        H._lastWorldEventMode = "firesale";
+      }
+      if (txt !== H._lastWorldEventTxt) {
+        const wt = $("worldEventTxt"); if (wt) wt.textContent = txt;
+        H._lastWorldEventTxt = txt;
+      }
+    } else if (H._lastWorldEventMode !== "none") {
+      weh.classList.add("hidden");
+      weh.classList.remove("chopper", "firesale");
+      const bar = $("chopperHpBar"); if (bar) bar.classList.add("hidden");
+      H._lastWorldEventMode = "none";
+      H._lastWorldEventTxt = "";
+      H._lastChopperPct = "";
+    }
+  }
+
+  // Resurgence Status HUD (#resurgeHud): show in M.resurgence matches, including dead redeploy countdown
+  const rh = $("resurgeHud");
+  if (rh) {
+    if (M.resurgence) {
+      const active = !!M.resurgeActive;
+      const localHuman = (M.players && (M.players.find((q) => q.human) || M.players[0])) || null;
+      const deadCounter = (me && me.st === "dead" && me.resurgeT > 0)
+        ? me
+        : (localHuman && localHuman.st === "dead" && localHuman.resurgeT > 0 ? localHuman : null);
+      const timerTxt = deadCounter ? `REDEPLOY IN ${Math.ceil(deadCounter.resurgeT)}s · TEAMMATE ALIVE` : "";
+      if (!H._lastResurgeShow) {
+        rh.classList.remove("hidden");
+        H._lastResurgeShow = true;
+      }
+      if (H._lastResurgeActive !== active) {
+        rh.classList.toggle("active", active);
+        rh.classList.toggle("closed", !active);
+        const rs = $("resurgeState");
+        if (rs) rs.textContent = active ? "RESURGENCE ACTIVE" : "RESURGENCE DISABLED";
+        H._lastResurgeActive = active;
+      }
+      if (timerTxt !== H._lastResurgeTimer) {
+        const rt = $("resurgeTimer");
+        if (rt) {
+          rt.textContent = timerTxt;
+          rt.classList.toggle("hidden", !timerTxt);
+        }
+        rh.classList.toggle("counting", !!timerTxt);
+        H._lastResurgeTimer = timerTxt;
+      }
+    } else if (H._lastResurgeShow) {
+      rh.classList.add("hidden");
+      rh.classList.remove("active", "closed", "counting");
+      const rt = $("resurgeTimer"); if (rt) { rt.textContent = ""; rt.classList.add("hidden"); }
+      H._lastResurgeShow = false;
+      H._lastResurgeActive = null;
+      H._lastResurgeTimer = "";
+    }
+  }
+
   $("hAlive").textContent = M.alive; $("hKills").textContent = me ? me.kills : 0;
   // gas box
   const g = M.gas;
   if (g) {
+    const totalStages = M.resurgence && DATA.RESURGENCE_GAS ? DATA.RESURGENCE_GAS.length : GAS_STAGES.length;
     $("gasbox").classList.remove("hidden");
-    $("gasK").textContent = g.ph === "wait" ? `Stage ${g.st + 1}/6 · zone closes in` : g.ph === "shrink" ? `Stage ${g.st + 1}/6 · gas advancing` : "Final zone";
+    $("gasK").textContent = g.ph === "wait" ? `Stage ${g.st + 1}/${totalStages} · zone closes in` : g.ph === "shrink" ? `Stage ${g.st + 1}/${totalStages} · gas advancing` : "Final zone";
     $("gasV").textContent = g.ph === "done" ? "—" : fmtTime(g.t);
     $("gasBar").style.width = (g.ph === "done" ? 100 : (1 - g.t / g.dur) * 100) + "%";
   } else $("gasbox").classList.add("hidden");
   if (!me) {
-    for (const id of ["vehHud", "downHud", "pitHud", "contractHud", "maskBox"]) $(id).classList.add("hidden");
+    for (const id of ["vehHud", "downHud", "pitHud", "contractHud", "maskBox", "air", "actbar", "prompt", "scope"]) $(id).classList.add("hidden");
     return;
   }
   // cash + tactical gear badges
@@ -708,6 +993,12 @@ export function updateHUD(dt, M, me, cam, view) {
   const hpb = document.querySelector("#vitals .hp b"), hpe = document.querySelector("#vitals .hp em"); hpb.style.width = Math.max(0, me.hp) + "%"; hpe.style.width = Math.max(0, me.hp) + "%"; $("hpN").textContent = Math.max(0, Math.ceil(me.hp));
   const inv = me.inv; $("iPlate").textContent = inv.plate; $("iBand").textContent = inv.bandage; $("iMed").textContent = inv.medkit; $("iFrag").textContent = inv.frag; $("iSmoke").textContent = inv.smoke;
   const kStim = $("kStim"); if (kStim) kStim.textContent = inv.stim || 0;
+  const iKey = $("iKeycard");
+  if (iKey) {
+    const kn = inv.keycard || 0;
+    iKey.textContent = kn;
+    if (iKey.parentElement) iKey.parentElement.style.color = kn > 0 ? "#f59e0b" : "";
+  }
 
   // Tac-Sprint stamina bar & active Perk badge
   const tb = $("tacBar");
@@ -832,6 +1123,13 @@ export function updateHUD(dt, M, me, cam, view) {
       const v = b.veh || b.v;
       const drv = v.occ ? v.occ[0] == null : !v.driver;
       t = `<kbd>E</kbd> ${drv ? "Drive" : "Ride in"} <span style="color:#ff7a45">${VEHICLES[v.kind].name}</span>`;
+    } else if (b.k === "vault" || b.vault) {
+      const v = b.vault || b.v;
+      const vName = (v && v.name) ? v.name : "Vault";
+      const hasKey = !!(me.inv && (me.inv.keycard || 0) > 0);
+      t = hasKey
+        ? `<kbd>Press E</kbd> · Breach <span style="color:#f59e0b">${esc(vName)}</span> (Keycard)`
+        : `<span style="color:#f87171">Locked · Need Vault Keycard</span>`;
     } else if (b.k === "crate" || b.crate) {
       t = `<kbd>E</kbd> Open supply crate`;
     } else {
@@ -921,6 +1219,8 @@ export function fillBuyMenu(M, me, onBuy, msg) {
   if (!me) return;
   $("buyCash").textContent = "$" + (me.cash || 0);
   if (msg != null) $("buyMsg").textContent = msg;
+  const bm = $("buymenu");
+  if (bm) bm.classList.toggle("fireSaleOn", !!(M && M.fireSaleT > 0));
   const squadsOn = !!(M && M.squads);
   const hasDeadAlly = squadsOn && M.players.some((q) => q !== me && isAlly(me, q) && q.st === "dead");
   const list = $("buyList");
@@ -929,18 +1229,29 @@ export function fillBuyMenu(M, me, onBuy, msg) {
     if (bi.squadOnly && !squadsOn) return;
     const btn = document.createElement("button");
     btn.className = "bItem";
+    const cost = typeof Sim.effectiveBuyCost === "function" ? Sim.effectiveBuyCost(M, bi) : bi.cost;
+    const discounted = cost < bi.cost;
     let statusTag = "";
     let extraDesc = "";
     if (bi.id === "plates" && me.inv.plate >= ITEMS.plate.max) statusTag = "MAXED";
     else if (bi.id === "gasmask" && me.mask >= GASMASK_DUR - 0.5) statusTag = "MAXED";
     else if (bi.id === "selfrev" && me.selfRev) statusTag = "OWNED";
     else if (bi.id === "buyback" && !hasDeadAlly) extraDesc = " (no eliminated squadmate)";
-    const blocked = me.cash < bi.cost || !!statusTag || (bi.id === "buyback" && !hasDeadAlly);
+    const blocked = (me.cash || 0) < cost || !!statusTag || (bi.id === "buyback" && !hasDeadAlly);
     btn.disabled = blocked;
-    btn.innerHTML = `<span><kbd>${bi.key || idx + 1}</kbd> ${bi.name}<small>${bi.desc}${extraDesc}</small></span><span class="costWrap">${statusTag ? `<span class="bTag">${statusTag}</span>` : ""}<span class="cost">$${bi.cost}</span></span>`;
-    btn.onclick = () => onBuy(bi.id);
+    const tags = [];
+    if (statusTag) tags.push(`<span class="bTag">${statusTag}</span>`);
+    if (discounted) tags.push(`<span class="bTag fireSale">FIRE SALE</span>`);
+    const origHtml = discounted ? `<s class="origCost">$${bi.cost}</s>` : "";
+    const costHtml = cost <= 0 ? `<span class="cost free">$0 FREE</span>` : `<span class="cost">$${cost}</span>`;
+    btn.innerHTML = `<span><kbd>${bi.key || idx + 1}</kbd> ${bi.name}<small>${bi.desc}${extraDesc}</small></span><span class="costWrap">${tags.join("")}${origHtml}${costHtml}</span>`;
+    btn.onclick = () => { if (onBuy) onBuy(bi.id); };
     list.appendChild(btn);
   });
+}
+
+export function renderBuyMenu(M, me, onBuy, msg) {
+  return fillBuyMenu(M, me, onBuy, msg);
 }
 
 export function fillInventory(me) {
@@ -951,7 +1262,7 @@ export function fillInventory(me) {
   for (let s = 0; s < 2; s++) { const w = inv.w[s]; cells.push(w ? `<div class="cell" style="border-left-color:${RARITY[w.r].col}">Slot ${s + 1} · <span style="color:${RARITY[w.r].col}">${RARITY[w.r].name}</span><b>${WEAPONS[w.id].name}</b>${WEAPONS[w.id].cls} · ${w.mag}/${WEAPONS[w.id].mag} · ${AMMO[WEAPONS[w.id].ammo].name}</div>` : `<div class="cell">Slot ${s + 1}<b>Empty</b>&nbsp;</div>`); }
   for (const a in AMMO) cells.push(`<div class="cell" style="border-left-color:${AMMO[a].col}">${AMMO[a].name}<b>${inv.ammo[a]} / ${AMMO[a].max}</b></div>`);
   cells.push(`<div class="cell" style="border-left-color:#4ade80">Cash &amp; Killstreaks<b>$${me.cash || 0}</b>Airstrikes: ${me.airstrikes || 0} · UAV: ${me.uavT > 0 ? Math.ceil(me.uavT) + "s" : "—"}</div>`);
-  cells.push(`<div class="cell" style="border-left-color:#7fd0ff">Tactical Gear &amp; Perk<b>${me.mask > 0 ? Math.ceil(me.mask) + "s Gas Mask" : "No Gas Mask"}</b>Self-Revive: ${me.selfRev ? "Equipped" : "None"} · Perk: ${perkName}</div>`);
+  cells.push(`<div class="cell" style="border-left-color:#7fd0ff">Tactical Gear &amp; Perk<b>${me.mask > 0 ? Math.ceil(me.mask) + "s Gas Mask" : "No Gas Mask"}</b>Self-Revive: ${me.selfRev ? "Equipped" : "None"} · Perk: ${perkName} · Keycards: ${inv.keycard || 0}</div>`);
   cells.push(`<div class="cell" style="border-left-color:#7fd0ff">Armour plates (carried)<b>${inv.plate} / ${ITEMS.plate.max}</b>Equipped: ${me.pl.filter((v) => v > 0).length} / 3</div>`);
   cells.push(`<div class="cell" style="border-left-color:#ff6b6b">Medical &amp; Throwables<b>${inv.bandage} band · ${inv.medkit} med · ${inv.stim || 0} stim · ${inv.frag} frag · ${inv.smoke} smoke</b></div>`);
   if (inv.pickle) cells.push(`<div class="cell" style="border-left-color:#ffd166">Golden pickle<b>${inv.pickle}</b>Someone at head office has a sense of humour.</div>`);

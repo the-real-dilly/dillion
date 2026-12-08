@@ -3,7 +3,7 @@
 // Layout: updateBots -> (staggered) think() = perception + decisions, every tick act() = aim/fire/move.
 // Expensive work (LOS rays, cover search, loot scans, route checks) only happens in think() or on timers.
 import { clamp, wrapA, mulberry32 } from "./util.js";
-import { WEAPONS, AMMO, DIFFICULTY, CALLSIGNS, ITEMS, GAS_STAGES } from "./data.js";
+import { WEAPONS, AMMO, DIFFICULTY, CALLSIGNS, ITEMS, GAS_STAGES, RESURGENCE_GAS } from "./data.js";
 import { POIS, losClear, terrainH, boxesNear, buildingAt, SEA, groundAt, stairWaypoint } from "./world.js";
 import { addPlayer, curWeapon, eyeY, itemsNear, armor, smokeBlocks, plateMax, isAlly, canBoard } from "./sim.js";
 
@@ -57,7 +57,7 @@ function ensure(M, p, b) {
   b.pers = { kind, agg: clamp(P.agg + j(), 0, 1), caut: clamp(P.caut + j(), 0, 1), rangeMul: P.rangeMul * (1 + j() * 0.5), greed: P.greed * (1 + j()), rotEarly: P.rotEarly * (1 + j()), retreatHp: P.retreatHp * (0.85 + r() * 0.3) * (0.7 + b.diff.heal * 0.7), third: P.third, pref: P.pref };
   Object.assign(b, { vY: 0, vP: 0, vis: false, losT: 0, tac: "strafe", tacT: 0, cover: null, coverRT: 0, mem: null, hsAim: false, rc: b.diff.rcomp, burstLen: 0, shotN0: 0, swapCd: 0, wantSlot: null,
     hideT: 0, peekT: 0, peeking: false, glanceT: 2 + r() * 4, glanceE: 0, glanceA: 0, wp: null, wpT: 0, wpG: null, threats: 0, heardD: 1e9, heardK: null, lootT: 0, lootG: null, smokeT: 0,
-    holdT: 0, lostT: 0, ideal: [10, 50], veh: null, vehT: 0, vehStuck: 0, crawl: null, thirdT: 0, flinchT: -99, revSmoke: -99, pitOt: false, pingGoal: null, pingSkipT: -99 });
+    holdT: 0, lostT: 0, ideal: [10, 50], veh: null, vehT: 0, vehStuck: 0, crawl: null, thirdT: 0, flinchT: -99, revSmoke: -99, pitOt: false, pingGoal: null, pingSkipT: -99, chopperTgt: false, chBurst: 0, chShotN: 0 });
   if (b.lookY == null) b.lookY = 0;
 }
 
@@ -99,6 +99,7 @@ export function updateBots(M, dt) {
     }
     if (p.st === "fall" || p.st === "chute") {
       if (b.squadAlly && human && human.st !== "dead" && human.st !== "plane") { b.tx = human.x + (p.id % 2 ? 12 : -12); b.tz = human.z + 10; }
+      else if (M.gas && p.chuteT < 0.2 && Math.hypot(b.tx - M.gas.cx, b.tz - M.gas.cz) > M.gas.r * 0.85) { b.tx = p.x; b.tz = p.z; }
       dropSteer(M, p, b, inp); continue;
     }
     if (p.st === "veh") { if (p.seat > 0) gunnerAct(M, p, b, inp, dt, human); else driveAct(M, p, b, inp, dt); continue; }
@@ -236,6 +237,13 @@ function think(M, p, b, claims, human) {
   perceive(M, p, b, human);
   if (inv.slot === 2 && (inv.w[0] || inv.w[1])) p.inp.slot = inv.w[0] ? 0 : 1;
   const armed = hasGun(p), meds = inv.medkit + inv.bandage + (inv.stim || 0);
+  b.chopperTgt = false;
+  if (M.mode === "br" && M.chopper && !M.chopper.dead && !b.enemy && !p.act && !p.inGas && armed) {
+    const ch = M.chopper;
+    if (Math.hypot(ch.x - p.x, ch.z - p.z) <= 140 && losClear(M.W, p.x, eyeY(p), p.z, ch.x, ch.y + 1.0, ch.z)) {
+      b.chopperTgt = true;
+    }
+  }
   const eArmed = b.enemy && b.enemy.inv && (b.enemy.inv.w[0] || b.enemy.inv.w[1]), eD = b.enemy ? Math.hypot(b.enemy.x - p.x, b.enemy.z - p.z) : 1e9;
   const recentFight = (eArmed && M.t - b.seenT < 4 && eD < 90) || M.t - p.lastAtkT < 4;
   // revive downed teammate when it's safe enough (smoke it if the enemy is still around)
@@ -400,11 +408,12 @@ function segHitsBox(ax, az, bx_, bz, b) {
 // --------------------------------------------------------------------------------------------- zone + routes
 function gasPlan(M, p, b) {
   const g = M.gas; if (!g) return null;
+  const stages = M.resurgence ? RESURGENCE_GAS : GAS_STAGES;
   const done = g.ph === "done", tx = done ? g.cx : g.nx, tz = done ? g.cz : g.nz, tr = done ? g.r : g.nr;
   const dNext = Math.hypot(p.x - tx, p.z - tz), dSafe = dNext - tr * 0.8;
   let tEdge;
   if (done) tEdge = Math.hypot(p.x - g.cx, p.z - g.cz) > g.r - 4 ? 0 : 60;
-  else { const shrink = g.ph === "wait" ? GAS_STAGES[g.st].shrink : g.t, frac = clamp((g.r - dNext) / Math.max(1, g.r - tr), 0, 1); tEdge = (g.ph === "wait" ? g.t : 0) + frac * shrink; }
+  else { const st = stages[g.st] || stages[stages.length - 1]; const shrink = g.ph === "wait" ? st.shrink : g.t, frac = clamp((g.r - dNext) / Math.max(1, g.r - tr), 0, 1); tEdge = (g.ph === "wait" ? g.t : 0) + frac * shrink; }
   const travel = Math.max(0, dSafe) / 5.6 + (b.wpWater ? 12 : 0);
   const dNow = Math.hypot(p.x - g.cx, p.z - g.cz);
   const urgent = dNow > g.r - 6 || (dSafe > 0 && travel * 1.25 + 6 > tEdge);
@@ -589,6 +598,7 @@ function lootTarget(M, p, b, claims) {
     else if (it.k === "stim") { if ((inv.stim || 0) < ITEMS.stim.max) v = 13 * (inv.medkit + inv.bandage + (inv.stim || 0) < 2 ? 1.5 : 1); }
     else if (it.k === "frag" || it.k === "smoke") { if (inv[it.k] < ITEMS[it.k].max) v = 7; }
     else if (it.k === "gasmask" || it.k === "selfrev") v = 12;
+    else if (it.k === "keycard") v = (inv.keycard || 0) < ITEMS.keycard.max ? 9 : 0;
     else if (it.k === "pickle") v = 5;
     if (!v) continue;
     const d = Math.hypot(it.x - p.x, it.z - p.z), sc = v * P.greed / (d + 6);
@@ -661,6 +671,36 @@ function act(M, p, b, inp, dt) {
         else { b.goal = { x: v.x, z: v.z, veh: v }; sprint = true; }
       }
       if (b.mode === "investigate" && b.goal) { sprint = d > 35; if (d < (b.goal.stop || 6)) { wish = null; inp.crouch = b.pers.caut > 0.6; } }
+    }
+    if (M.mode === "br" && M.chopper && !M.chopper.dead && !b.enemy && !p.act && b.chopperTgt) {
+      const ch = M.chopper, dCh = Math.hypot(ch.x - p.x, ch.z - p.z);
+      if (dCh <= 140) {
+        if (!w || (w.mag <= 0 && inv.ammo[WEAPONS[w.id].ammo] <= 0)) {
+          const os = inv.slot === 0 ? 1 : 0, ow = inv.w[os];
+          if (ow && (ow.mag > 0 || inv.ammo[WEAPONS[ow.id].ammo] > 0) && b.swapCd <= 0) { inp.slot = os; b.swapCd = 1.0; }
+        } else {
+          const Wd = WEAPONS[w.id], dx = ch.x - p.x, dz = ch.z - p.z, ey = eyeY(p);
+          const wantY = Math.atan2(-dx, -dz), wantP = Math.atan2(ch.y + 1.0 - ey, Math.max(0.1, dCh));
+          inp.yaw = wantY - p.recY * b.rc;
+          inp.pitch = clamp(wantP - p.recP * b.rc, -1.4, 1.4);
+          b.aimY = inp.yaw; b.aimP = inp.pitch;
+          inp.ads = true; face = true; sprint = false;
+          if (w.mag <= 0) {
+            if (inv.ammo[Wd.ammo] > 0) inp.reload = true;
+          } else if (p.swapT <= 0) {
+            if (Wd.auto) {
+              if (b.chBurst > 0) {
+                inp.fire = true;
+                if (p.shotN !== b.chShotN) { b.chShotN = p.shotN; b.chBurst--; if (b.chBurst <= 0) b.burstCd = 0.35 + b.rng() * 0.35; }
+              } else if (b.burstCd <= 0) {
+                b.chBurst = 4 + (b.rng() * 4 | 0); b.chShotN = p.shotN; inp.fire = true;
+              }
+            } else if (b.burstCd <= 0 && p.cd <= 0 && !p.trig) {
+              inp.fire = true; b.burstCd = 60 / Wd.rpm + 0.14;
+            }
+          }
+        }
+      }
     }
   }
   steer(M, p, b, inp, wish, face, sprint, dt);
