@@ -927,7 +927,9 @@ function addBuilding(W, spec) {
   // Stairwell footprint tucked cleanly along interior right side (clear of central doorways!)
   const stairW = 1.9;
   const stairRun = Math.min(4.2, d - 2.6);
-  const stX0 = x1 - wt - stairW - 0.15;
+  // 3+ storeys: consecutive flights use two side-by-side lanes (a stacked switchback in one lane
+  // leaves no headroom, so the lower flight could not be walked).
+  const stX0 = x1 - wt - stairW * (floors > 2 ? 2 : 1) - 0.15;
   const stX1 = x1 - wt - 0.15;
   const stZ0 = z - stairRun * 0.5;
   const stZ1 = z + stairRun * 0.5;
@@ -972,7 +974,8 @@ function addBuilding(W, spec) {
         const sy0 = Math.max(yBot, sy1 - 0.35);
         const szA = goNegZ ? (stZ1 - (s + 1) * stepDepth) : (stZ0 + s * stepDepth);
         const szB = szA + stepDepth + 0.04;
-        addBox(W, stX0, sy0, szA, stX1, sy1, szB, "wood", id, { part: "stair", color: "#a16207" });
+        const lx0 = floors > 2 && fl % 2 === 1 ? stX0 : stX1 - stairW;
+        addBox(W, lx0, sy0, szA, lx0 + stairW, sy1, szB, "wood", id, { part: "stair", color: "#a16207" });
       }
     }
   }
