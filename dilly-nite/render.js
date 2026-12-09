@@ -3,12 +3,12 @@
 // so a busy view stays well under ~250 draw calls.
 import * as THREE from "three";
 import { mergeBufferGeometries } from "../vendor/jsm/utils/BufferGeometryUtils.js";
-import { HALF, SEA, GRID, GRID_H, POIS, RARITIES, HEALS, MATS } from "./data.js";
-import { terrainH, surfaceAt, poiAt } from "./world.js";
-import { makeBuildMesh, makeBuildGhost, makeChestMesh, makeLlamaMesh, makeSupplyDropMesh, makeLootMesh } from "./actors.js";
-import { clamp, lerp, mulberry32 } from "./util.js";
-import { biomeAt, riverRd } from "./mapgen.js";
-import { paintGround, buildDetail, updateDetail, buildRoadRibbons } from "./detail.js";
+import { HALF, SEA, GRID, GRID_H, POIS, RARITIES, HEALS, MATS } from "./data.js?v=20261208233859";
+import { terrainH, surfaceAt, poiAt } from "./world.js?v=20261208233859";
+import { makeBuildMesh, makeBuildGhost, makeChestMesh, makeLlamaMesh, makeSupplyDropMesh, makeLootMesh } from "./actors.js?v=20261208233859";
+import { clamp, lerp, mulberry32 } from "./util.js?v=20261208233859";
+import { biomeAt, riverRd } from "./mapgen.js?v=20261208233859";
+import { paintGround, buildDetail, updateDetail, buildRoadRibbons } from "./detail.js?v=20261208233859";
 
 if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
 
@@ -1539,11 +1539,13 @@ function crackify(mat) {
   mat.customProgramCacheKey = () => "dn-crack";
   return mat;
 }
-function getBucket(piece, mat, door) {
-  const key = piece + "|" + mat + "|" + (door ? 1 : 0);
+// wall edit mode of a build (0 solid, 1 door, 2 window, 3 arch; older saves only carry editDoor)
+const editModeOf = (bd) => (bd.editMode != null ? bd.editMode | 0 : bd.editDoor ? 1 : 0);
+function getBucket(piece, mat, em) {
+  const key = piece + "|" + mat + "|" + (em | 0);
   let b = BK.buckets.get(key);
   if (!b) {
-    const g = makeBuildMesh(piece, mat, !!door); g.updateMatrixWorld(true);
+    const g = makeBuildMesh(piece, mat, em | 0); g.updateMatrixWorld(true);
     let mainMat = null; const mainL = [], trimL = [];
     g.traverse((o) => {
       if (!o.isMesh) return; if (!mainMat) mainMat = o.material;
@@ -1574,12 +1576,12 @@ export function syncBuildMeshes(src, dt) {
   for (const b of BK.buckets.values()) b.n = 0;
   const cnt = new Map(), list = [];
   for (const bd of W.builds.values()) {
-    const key = bd.piece + "|" + bd.mat + "|" + (bd.editDoor ? 1 : 0); cnt.set(key, (cnt.get(key) || 0) + 1); list.push(bd);
+    const key = bd.piece + "|" + bd.mat + "|" + editModeOf(bd); cnt.set(key, (cnt.get(key) || 0) + 1); list.push(bd);
   }
-  for (const [key, n] of cnt) { const [pc, mt, dr] = key.split("|"); growBucket(getBucket(pc, mt, dr === "1"), n); }
+  for (const [key, n] of cnt) { const [pc, mt, em] = key.split("|"); growBucket(getBucket(pc, mt, +em), n); }
   let puffs = 0;
   for (const bd of list) {
-    const bucket = getBucket(bd.piece, bd.mat, bd.editDoor);
+    const bucket = getBucket(bd.piece, bd.mat, editModeOf(bd));
     let rec = BK.recs.get(bd.id);
     if (!rec) { rec = { age: 0, lastHp: bd.hp, damaged: false, flash: 0, grow: clamp(bd.hp / bd.maxHp, 0, 1), seen: 0, piece: bd.piece, mat: bd.mat, x: bd.x, y: bd.y, z: bd.z, ver: bd.version }; BK.recs.set(bd.id, rec); if (puffs++ < 3 && R.camera) spawnFX("buildPuff", { x: bd.x, y: bd.y + 0.2, z: bd.z, mat: bd.mat }); }
     rec.seen = BK.frame; rec.age += dt; rec.x = bd.x; rec.y = bd.y; rec.z = bd.z;

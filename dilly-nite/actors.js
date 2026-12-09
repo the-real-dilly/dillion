@@ -3,8 +3,8 @@ import * as THREE from "three";
 import { OBJLoader } from "../vendor/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "../vendor/jsm/loaders/MTLLoader.js";
 import { mergeBufferGeometries, mergeVertices } from "../vendor/jsm/utils/BufferGeometryUtils.js";
-import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js";
-import { clamp, lerp } from "./util.js";
+import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js?v=20261208233859";
+import { clamp, lerp } from "./util.js?v=20261208233859";
 
 export const ASSETS = {
   guns: {},
@@ -1105,7 +1105,7 @@ export class CharacterRig {
     this.activeItemKey = null; this.activeItemMesh = null; this.activeItemWasFallback = false; this.heldKind = "pickaxe";
 
     // animation state
-    this._runPhase = 0; this._ads = 0; this._crouch = 0; this._air = 0; this._dive = 0;
+    this._runPhase = 0; this._ads = 0; this._crouch = 0; this._air = 0; this._dive = 0; this._slide = 0; this._tac = 0;
     this._emoteTime = 0; this._lastEmote = null; this._deadT = 0;
     this._blinkT = 2 + Math.random() * 3; this._blink = 0;
     this._placeT = 0; this._lastBuilds = null; this._swing = 0;
@@ -1273,7 +1273,11 @@ export class CharacterRig {
     const onGround = p.onGround !== undefined ? !!p.onGround : true;
     this._crouch = lerp(this._crouch, p.crouch || p.crouching ? 1 : 0, Math.min(1, step * 12));
     this._ads = lerp(this._ads, p.ads ? 1 : clamp(p.adsT || 0, 0, 1), Math.min(1, step * 14));
-    this._air = lerp(this._air, onGround ? 0 : 1, Math.min(1, step * (onGround ? 14 : 8)));
+    const sliding = !!p.sliding, mantling = (p.mantleT || 0) > 0;
+    const mantleK = mantling ? 1 - clamp((p.mantleT || 0) / (p.mantleDur || 0.32), 0, 1) : 0; // 0 -> 1 over the vault
+    this._air = lerp(this._air, onGround || sliding || mantling ? 0 : 1, Math.min(1, step * (onGround ? 14 : 8)));
+    this._slide = lerp(this._slide, sliding ? 1 : 0, Math.min(1, step * 16));
+    this._tac = lerp(this._tac, p.tacSprint && !sliding ? 1 : 0, Math.min(1, step * 10));
 
     const emoteId = typeof p.emote === "string" ? p.emote : p.emote && p.emote.id ? p.emote.id : null;
     if (emoteId && onGround && spd < 0.8) {
@@ -1291,7 +1295,7 @@ export class CharacterRig {
     const yaw = p.yaw || 0, vx = p.vx || 0, vz = p.vz || 0;
     const fwd = -(vx * Math.sin(yaw) + vz * Math.cos(yaw));
     const side = vx * Math.cos(yaw) - vz * Math.sin(yaw);
-    const moving = spd > 0.35 && onGround;
+    const moving = spd > 0.35 && onGround && !sliding && !mantling;
     const sprint = !!p.sprint && spd > 5.5;
     const back = fwd < -0.3 && Math.abs(fwd) > Math.abs(side) * 0.7;
     const runAmp = moving ? clamp(spd / 6.2, 0.25, 1.1) : 0;
@@ -1337,6 +1341,28 @@ export class CharacterRig {
       b.legR.rotation.x = lerp(b.legR.rotation.x, -0.15, k); b.shinR.rotation.x = lerp(b.shinR.rotation.x, -0.55, k);
     }
 
+    // power-slide: low and leaning back, lead leg out straight along the ground, trailing leg tucked under
+    const sk = this._slide;
+    if (sk > 0.01) {
+      b.hips.position.y = lerp(b.hips.position.y, HIP_Y - 0.5, sk);
+      b.hips.rotation.x = lerp(b.hips.rotation.x, 0.42, sk);
+      b.hips.rotation.y = lerp(b.hips.rotation.y, 0.22, sk);
+      b.spine.rotation.x = lerp(b.spine.rotation.x, -0.3, sk);
+      b.spine.rotation.y = lerp(b.spine.rotation.y, -0.18, sk);
+      b.legL.rotation.set(lerp(b.legL.rotation.x, 1.05, sk), 0, lerp(b.legL.rotation.z, -0.12, sk));
+      b.shinL.rotation.x = lerp(b.shinL.rotation.x, -0.12, sk);
+      b.legR.rotation.set(lerp(b.legR.rotation.x, -0.05, sk), 0, lerp(b.legR.rotation.z, 0.28, sk));
+      b.shinR.rotation.x = lerp(b.shinR.rotation.x, -1.75, sk);
+      b.head.rotation.x -= 0.12 * sk;
+    }
+    // ledge mantle: torso pitches over the lip, knees tuck then push through
+    if (mantling) {
+      const up = Math.sin(mantleK * Math.PI);
+      b.spine.rotation.x -= 0.35 * up;
+      b.legL.rotation.x = 1.0 - mantleK * 0.7; b.shinL.rotation.x = -1.4 + mantleK * 1.1;
+      b.legR.rotation.x = 0.2 + up * 0.5; b.shinR.rotation.x = -0.9 - up * 0.4;
+    }
+
     // upper body by held item
     this.handMount.visible = heldKind !== "weapon";
     const armSwL = -s * 0.55 * a, armSwR = s * 0.55 * a;
@@ -1380,6 +1406,14 @@ export class CharacterRig {
         b.armL.rotation.set(armSwL + 0.06, 0, -0.13 - a * 0.05);
         b.foreL.rotation.x = 0.3 + a * 0.9;
       }
+    }
+    if (mantling && heldKind !== "weapon") {
+      // both hands plant on the ledge and push the body up
+      const push = lerp(1.5, 0.45, mantleK);
+      b.armL.rotation.set(push, 0, -0.28); b.foreL.rotation.x = 0.25;
+      if (heldKind !== "pickaxe" || !swingPhase) { b.armR.rotation.set(push, 0, 0.28); b.foreR.rotation.x = 0.25; }
+    } else if (sk > 0.3 && heldKind !== "weapon") {
+      b.armL.rotation.z = lerp(b.armL.rotation.z, -1.0, sk); b.armL.rotation.x = lerp(b.armL.rotation.x, 0.6, sk); // balance hand
     }
     if (this._air > 0.01 && heldKind !== "weapon") {
       const k = this._air;
@@ -1428,6 +1462,13 @@ export class CharacterRig {
       reloadK = sstep(0, 0.12, rr) * (1 - sstep(0.85, 1, rr));
       rx -= 0.45 * reloadK; rz += 0.55 * reloadK;
       sock.position.y -= 0.06 * reloadK; sock.position.x -= 0.05 * reloadK;
+    }
+    // tactical sprint: the weapon drops to a low carry angled across the chest (snaps back on ADS / firing)
+    const tk = this._tac * (1 - ads) * (p.lastShotT != null && t - p.lastShotT < 0.35 ? 0 : 1) * (1 - reloadK);
+    if (tk > 0.01) {
+      sock.position.lerp(V(0.02, 0.16, -0.26), tk);
+      rx = lerp(rx, -0.5, tk); ry = lerp(ry, -twist + 0.8, tk); rz = lerp(rz, 0.3, tk);
+      b.spine.rotation.y -= twist * 0.45 * tk;
     }
     sock.rotation.set(rx, ry, rz, "YXZ");
     sock.updateMatrix();
@@ -1916,10 +1957,12 @@ export function makeSupplyDropMesh() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Player-Built Fortifications: Wall (solid or door-edited), Floor, Ramp, Cone
+// Player-Built Fortifications: Wall (edit mode 0 solid, 1 door, 2 window, 3 arch), Floor, Ramp, Cone
 // render.js bakes these into instanced buckets: the FIRST mesh's material is the "main" bucket and
 // every other mesh is merged into the trim bucket, so only two materials are used per piece.
-export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false) {
+// `editMode` also accepts the legacy boolean (true = door). Openings match world.js buildWallBoxes.
+export function makeBuildMesh(piece = "wall", matType = "wood", editMode = 0) {
+  const em = typeof editMode === "boolean" ? (editMode ? 1 : 0) : (((editMode | 0) % 4) + 4) % 4;
   const g = new THREE.Group();
   const mainMat = getBuildMaterial(matType);
   const trimMat = getBuildTrimMaterial(matType);
@@ -1939,14 +1982,37 @@ export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false
   };
   // main surfaces first (bucket 0)
   if (piece === "wall") {
-    if (editDoor) {
-      const doorW = 1.32, doorH = 2.45, sideW = (W - doorW) * 0.5, topH = H - doorH;
+    if (em === 1) {
+      // doorway (1.4 x 2.4 m opening)
+      const doorW = 1.4, doorH = 2.4, sideW = (W - doorW) * 0.5, topH = H - doorH;
       addBox(sideW, H, T, mainMat, -(doorW * 0.5 + sideW * 0.5), H * 0.5, 0);
       addBox(sideW, H, T, mainMat, +(doorW * 0.5 + sideW * 0.5), H * 0.5, 0);
       addBox(doorW, topH, T, mainMat, 0, doorH + topH * 0.5, 0);
       addBox(0.16, doorH, T + 0.1, trimMat, -doorW * 0.5, doorH * 0.5, 0);
       addBox(0.16, doorH, T + 0.1, trimMat, +doorW * 0.5, doorH * 0.5, 0);
       addBox(doorW + 0.3, 0.18, T + 0.12, trimMat, 0, doorH, 0);
+    } else if (em === 2) {
+      // shoot-through window (1.36 x 1.12 m, sill at 1.12 m) with a chunky frame and a ledge
+      const winW = 1.36, winB = 1.12, winT = 2.24, sideW = (W - winW) * 0.5, topH = H - winT;
+      addBox(sideW, H, T, mainMat, -(winW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(sideW, H, T, mainMat, +(winW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(winW, winB, T, mainMat, 0, winB * 0.5, 0);
+      addBox(winW, topH, T, mainMat, 0, winT + topH * 0.5, 0);
+      const wh = winT - winB;
+      addBox(0.16, wh + 0.16, T + 0.1, trimMat, -winW * 0.5, (winB + winT) * 0.5, 0);
+      addBox(0.16, wh + 0.16, T + 0.1, trimMat, +winW * 0.5, (winB + winT) * 0.5, 0);
+      addBox(winW + 0.36, 0.16, T + 0.26, trimMat, 0, winB, 0);
+      addBox(winW + 0.3, 0.18, T + 0.12, trimMat, 0, winT, 0);
+    } else if (em === 3) {
+      // wide archway (2.56 x 2.62 m) with angled corner braces
+      const archW = 2.56, archH = 2.62, sideW = (W - archW) * 0.5, topH = H - archH;
+      addBox(sideW, H, T, mainMat, -(archW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(sideW, H, T, mainMat, +(archW * 0.5 + sideW * 0.5), H * 0.5, 0);
+      addBox(archW, topH, T, mainMat, 0, archH + topH * 0.5, 0);
+      addBox(0.16, archH, T + 0.1, trimMat, -archW * 0.5, archH * 0.5, 0);
+      addBox(0.16, archH, T + 0.1, trimMat, +archW * 0.5, archH * 0.5, 0);
+      addBox(archW + 0.3, 0.18, T + 0.12, trimMat, 0, archH, 0);
+      for (const sx of [-1, 1]) addBox(0.72, 0.16, T + 0.08, trimMat, sx * (archW * 0.5 - 0.25), archH - 0.25, 0, 0, 0, -sx * Math.PI * 0.25);
     } else if (wood) {
       // individual boards with a slight stagger so the planks read in silhouette
       const n = 5, bh = H / n;
@@ -1954,7 +2020,7 @@ export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false
     } else {
       addBox(W, H, T, mainMat, 0, H * 0.5, 0);
     }
-    if (!editDoor) {
+    if (em === 0) {
       if (wood) {
         // Z-brace
         const dl = Math.hypot(W - 0.5, H - 0.9), ang = Math.atan2(H - 0.9, W - 0.5);
@@ -2018,7 +2084,8 @@ export function makeBuildMesh(piece = "wall", matType = "wood", editDoor = false
   }
   g.userData.piece = piece;
   g.userData.matType = matType;
-  g.userData.editDoor = !!editDoor;
+  g.userData.editMode = em;
+  g.userData.editDoor = em === 1;
   return g;
 }
 

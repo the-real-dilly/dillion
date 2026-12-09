@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<script>window.DILLION_V="20261208134335";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<script>window.DILLION_V="20261208233859";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>DILLY NITE · Build &amp; Fight Battle Royale</title>
 <meta name="description" content="DILLY NITE — a build-and-fight pickle battle royale in your browser. Ride the Brine Blimp, harvest materials, build &amp; edit, explore 9 landmarks, and be the Last Dill Standing!" />
@@ -986,6 +986,12 @@
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
   }
   .vitalBar.shield .vitalTxt { font-size: 12px; }
+  /* stamina (tactical sprint): a slim pill above the shield, only while draining / refilling */
+  .vitalBar.stamina { height: 8px; border-width: 1px; border-radius: 999px; border-color: rgba(255, 226, 52, 0.55); transition: opacity 0.25s ease; }
+  .vitalBar.stamina.full { opacity: 0; }
+  #staminaFill { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--dn-gold-dark), var(--dn-gold), var(--dn-yellow)); }
+  .vitalBar.stamina.active #staminaFill { background: linear-gradient(90deg, var(--dn-blue-hi), var(--dn-storm-hi), var(--dn-yellow)); box-shadow: 0 0 8px rgba(94, 234, 212, 0.6); }
+  .vitalBar.stamina.low #staminaFill { background: linear-gradient(90deg, #b91c1c, #f97316); }
 
   /* Loadout, Materials, Build Bar & 6-Slot Hotbar (Bottom-right) */
   #loadoutPanel {
@@ -1175,6 +1181,8 @@
   #crosshair .ct, #crosshair .cb { width: 2px; height: 9px; left: -1px; top: 0; }
   #crosshair .cl, #crosshair .cr { height: 2px; width: 9px; top: -1px; left: 0; }
   #crosshair.dotOnly .ct, #crosshair.dotOnly .cb, #crosshair.dotOnly .cl, #crosshair.dotOnly .cr { opacity: 0.35; }
+  /* first-shot accuracy ready: ticks close in and turn brine-green */
+  #crosshair.fsa i { background: #a7f3d0; box-shadow: 0 0 4px rgba(20, 184, 166, 0.95), 0 0 1px #000; }
   /* reload progress ring around the crosshair */
   #reloadRing { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; pointer-events: none; }
   #reloadRing circle { fill: none; stroke-width: 3; }
@@ -1194,8 +1202,8 @@
     font-size: 15px; font-weight: 800; letter-spacing: 0.08em; text-shadow: 0 1px 2px #000;
     animation: dnFadeIn 0.2s ease-out;
   }
-  #stormWarn.hot { background: rgba(88, 28, 135, 0.82); border-color: #f0abfc; color: #fff; animation: dnWarn 0.9s ease-in-out infinite; }
-  @keyframes dnWarn { 50% { box-shadow: 0 0 18px rgba(217, 70, 239, 0.75); } }
+  #stormWarn.hot { background: rgba(127, 29, 29, 0.84); border-color: #fca5a5; color: #fff; animation: dnWarn 0.9s ease-in-out infinite; }
+  @keyframes dnWarn { 50% { box-shadow: 0 0 18px rgba(248, 113, 113, 0.75); } }
   #crosshair .cd { width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; }
   #hitMarker {
     position: absolute;
@@ -1520,7 +1528,7 @@
   #tBuild { right: 136px; bottom: 98px;  width: 50px; height: 50px; border-color: var(--dn-cyan); color: var(--dn-cyan); }
   #tWall  { right: 16px;  bottom: 162px; width: 46px; height: 42px; border-radius: 8px; }
   #tRamp  { right: 68px;  bottom: 162px; width: 46px; height: 42px; border-radius: 8px; }
-  #tEdit  { right: 120px; bottom: 162px; width: 46px; height: 42px; border-radius: 8px; border-color: #2dd4bf; color: #e9d5ff; }
+  #tEdit  { right: 120px; bottom: 162px; width: 46px; height: 42px; border-radius: 8px; border-color: #2dd4bf; color: #ccfbf1; }
   #tPause { left: 8px;    top: 44px;     width: 50px; height: 38px; border-radius: 6px; }
   #tMap   { left: 64px;   top: 44px;     width: 50px; height: 38px; border-radius: 6px; }
 
@@ -1635,6 +1643,7 @@
     }
     .vitalBar { height: 18px; }
     .vitalBar.shield { height: 15px; }
+    .vitalBar.stamina { height: 6px; }
     .vitalTxt { font-size: 12px; padding: 0 6px; }
     .vitalBar.shield .vitalTxt { font-size: 11px; }
     #prompt { font-size: 13px; padding: 4px 9px; max-width: calc(100vw - 20px); }
@@ -1708,7 +1717,7 @@
         <button type="button" class="fnBtn secondary" id="bSettings">SETTINGS</button>
         <button type="button" class="fnBtn secondary" id="bHelp">CONTROLS</button>
       </div>
-      <a class="fnBtn secondary" href="index.html?v=20261208134335" id="bBack">
+      <a class="fnBtn secondary" href="index.html?v=20261208233859" id="bBack">
         <span>BACK TO STUDIO</span><span class="tag">DILLION</span>
       </a>
     </div>
@@ -1792,10 +1801,10 @@
       <span class="kcol"><kbd>Mouse</kbd></span><span>Look &amp; Aim (click canvas to lock pointer)</span>
       <span class="kcol"><kbd>LMB</kbd></span><span>Fire weapon · Swing Pickaxe · Place Build piece</span>
       <span class="kcol"><kbd>RMB</kbd></span><span>Aim Down Sights (Bolt Sniper Scope) · Switch Material while Building</span>
-      <span class="kcol"><kbd>Space</kbd></span><span>Jump · Jump from the Blimp · Deploy / Cut Glider</span>
+      <span class="kcol"><kbd>Space</kbd></span><span>Jump · Ledge Mantle (near ledges) · Jump from the Blimp · Glider</span>
       <span class="kcol"><kbd>B</kbd></span><span>Salute the pilot</span>
-      <span class="kcol"><kbd>Shift</kbd> / <kbd>Ctrl</kbd></span><span>Sprint / Crouch</span>
-      <span class="kcol"><kbd>E</kbd></span><span>Open Chest / Golden Jar / Supply Drop / Pick Up Loot</span>
+      <span class="kcol"><kbd>Shift</kbd> / <kbd>Ctrl</kbd></span><span>Tactical Sprint / Crouch · Slide while Sprinting</span>
+      <span class="kcol"><kbd>E</kbd></span><span>Open Chest / Golden Jar / Supply Drop / Pick Up / Repair Build</span>
       <span class="kcol"><kbd>R</kbd></span><span>Reload weapon · Rotate Ramp while Building</span>
       <span class="kcol"><kbd>1</kbd>–<kbd>6</kbd></span><span>Hotbar: <kbd>1</kbd> Pickaxe · <kbd>2</kbd>–<kbd>6</kbd> Weapons &amp; Heals (or Mouse Wheel)</span>
       <span class="kcol"><kbd>Q</kbd></span><span>Toggle Build Mode on/off</span>
@@ -1893,6 +1902,7 @@
       <span id="actLbl">USING</span>
       <div class="actTrack"><i id="actFill"></i></div>
     </div>
+    <div class="vitalBar stamina full" id="staminaBar"><div id="staminaFill"></div></div>
     <div class="vitalBar shield">
       <div id="shieldFill"></div>
       <div class="vitalTxt"><span>SHIELD</span><span id="shieldTxt">0 / 100</span></div>
@@ -1959,7 +1969,7 @@
 <div id="fatal" class="hidden"></div>
 
 <script type="module">
-import("./dilly-nite/main.js?v=20261208134335").catch((e) => {
+import("./dilly-nite/main.js?v=20261208233859").catch((e) => {
   const f = document.getElementById("fatal");
   const b = document.getElementById("boot");
   if (b) b.classList.add("hidden");

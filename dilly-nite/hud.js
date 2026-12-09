@@ -2,9 +2,9 @@
 import {
   HALF, SEA, POIS, WEAPONS, HEALS, RARITIES, AMMO_CAPS,
   MATS, MAT_LIST, BUILD_PIECES, SKINS, PICKAXES, GLIDERS, EMOTES, STORM_PHASES
-} from "./data.js";
-import { clamp, lerp, wrapA, fmtTime } from "./util.js";
-import { terrainH, surfaceAt, poiAt } from "./world.js";
+} from "./data.js?v=20261208233859";
+import { clamp, lerp, wrapA, fmtTime } from "./util.js?v=20261208233859";
+import { terrainH, surfaceAt, poiAt } from "./world.js?v=20261208233859";
 
 const LAKE_C = POIS.find((p) => p.id === "lootlake") || { x: 0, z: 0 };
 const $ = (id) => document.getElementById(id);
@@ -432,6 +432,7 @@ export function resetHUD() {
   for (const id of ["weakReticle", "busPrompt", "prompt", "actWrap", "scopeOverlay", "reloadRing", "stormWarn"]) { const e = $(id); if (e) e.classList.add("hidden"); }
   for (const id of ["stormTint", "hurtTint", "lowHpTint"]) { const e = $(id); if (e) { e.style.opacity = "0"; _sty.delete(e); } }
   for (const d of H.dirs) d.el.style.opacity = "0";
+  const sb = $("staminaBar"); if (sb) sb.classList.add("full");
 }
 
 export function mapClickToWorld(clientX, clientY, canvas) {
@@ -718,6 +719,16 @@ export function updateHUD(M, me, cam, opts = {}) {
   setStyle(hpFill, "width", hp.toFixed(1) + "%");
   setCls(hpFill, "low", hp <= 30);
   setText(el("hpTxt"), `${Math.ceil(hp)} / 100`);
+  // Stamina (tactical sprint): only shown while it is draining or refilling
+  const stBar = el("staminaBar");
+  if (stBar) {
+    const stam = clamp(me.stamina ?? 100, 0, 100);
+    const showStam = me.st === "ground" && (stam < 99.5 || !!me.tacSprint);
+    setCls(stBar, "full", !showStam);
+    setCls(stBar, "active", !!me.tacSprint);
+    setCls(stBar, "low", stam < 25);
+    setStyle(el("staminaFill"), "width", stam.toFixed(1) + "%");
+  }
 
   // Storm tint (render-driven fade), hurt flash, low-health vignette
   const live = me.st !== "bus" && me.st !== "dead";
@@ -888,6 +899,8 @@ export function updateHUD(M, me, cam, opts = {}) {
       setStyle(H.ch.r, "transform", `translate3d(${g}px,0,0)`);
       setStyle(chEl, "opacity", inBuild ? "0.55" : reloading ? "0.5" : "1");
       setCls(chEl, "dotOnly", !weaponOut && !inBuild);
+      // first-shot accuracy ready: the next single shot goes exactly where the dot is
+      setCls(chEl, "fsa", weaponOut && !!(opts.fsa != null ? opts.fsa : me.fsaReady));
     }
   }
 

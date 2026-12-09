@@ -640,6 +640,42 @@ export function sfxVictory() {
   } catch (_) { /* ignore */ }
 }
 
+export function sfxSlide() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  try {
+    const t = ctx.currentTime;
+    // Crisp gritty turf/gravel slide whoosh
+    playNoise(t, 0.34, 0.36, "bandpass", 1100, state.sfx, 0.75, 0.015, 420);
+    playNoise(t + 0.02, 0.28, 0.24, "lowpass", 460, state.sfx, 0.7, 0.02, 190, true);
+    playTone(t, 195, 0.14, "triangle", 0.14, state.sfx, 95, 0.006);
+  } catch (_) { /* ignore */ }
+}
+
+export function sfxMantle() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  try {
+    const t = ctx.currentTime;
+    // Ledge grab thump + quick upward vault scuff
+    playTone(t, 150, 0.09, "sine", 0.24, state.sfx, 78, 0.004);
+    playNoise(t, 0.08, 0.22, "bandpass", 950, state.sfx, 1.0, 0.005, 1650);
+    playTone(t + 0.09, 260, 0.12, "triangle", 0.14, state.sfx, 440, 0.006);
+  } catch (_) { /* ignore */ }
+}
+
+export function sfxSiphon() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  try {
+    const t = ctx.currentTime;
+    // Bright ascending crystal shield/siphon shimmer
+    playTone(t, 587.33, 0.14, "sine", 0.16, state.sfx, 620, 0.005);
+    playTone(t + 0.06, 880.0, 0.18, "triangle", 0.16, state.sfx, 910, 0.005);
+    playTone(t + 0.12, 1318.5, 0.28, "sine", 0.18, state.sfx, 1350, 0.006);
+  } catch (_) { /* ignore */ }
+}
+
 export function updateWind(active = false, speed = 0) {
   const ctx = getCtx();
   if (!ctx || !state.wind) return;

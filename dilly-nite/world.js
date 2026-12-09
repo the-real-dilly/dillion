@@ -1,11 +1,11 @@
 // DILLY NITE — island terrain, enterable POI buildings, harvestable props,
 // chests, Golden Jars, floor loot, launch pads, dynamic grid building & spatial collision/raycast.
 
-import { GRID, GRID_H, HALF, SEA, POIS, MATS, WEAPONS, HEALS, RARITIES, AMMO_CAPS } from "./data.js";
-import { clamp, lerp, mulberry32, rayBox, raySphere, dist2D } from "./util.js";
+import { GRID, GRID_H, HALF, SEA, POIS, MATS, WEAPONS, HEALS, RARITIES, AMMO_CAPS } from "./data.js?v=20261208233859";
+import { clamp, lerp, mulberry32, rayBox, raySphere, dist2D } from "./util.js?v=20261208233859";
 import {
   featureAdd, padsApply, bayouCarve, coveMask, riverCarve, riverRd, buildRiverField, occInit, occRect, occCircle, occTest, OCC, roadKindAt, genRoads, genBridges, rasterRoads, genMapDetail
-} from "./mapgen.js";
+} from "./mapgen.js?v=20261208233859";
 
 const CELL = 16;
 const NOISE_N = 128;
@@ -233,27 +233,42 @@ export function buildKey(gx, gy, gz, piece, rot = 0) {
   return `${gx},${gy},${gz},${piece},0`;
 }
 
-function buildWallBoxes(b, out) {
+export const EDIT_NAMES = ["Solid", "Door", "Window", "Arch"];
+
+function buildWallBoxes(b, out, modeOverride = null) {
   out.length = 0;
   const ht = WALL_THICK * 0.5;
   const y0 = b.y;
   const y1 = b.y + GRID_H;
+  const mode = modeOverride != null ? modeOverride : b.editMode != null ? b.editMode : (b.editDoor ? 1 : 0);
   if (b.rot % 2 === 0) {
     // Runs along X at fixed Z = gz * GRID
     const x0 = b.gx * GRID;
     const x1 = x0 + GRID;
     const z0 = b.z - ht;
     const z1 = b.z + ht;
-    if (!b.editDoor) {
+    const cx = (x0 + x1) * 0.5;
+    if (mode === 0) {
       out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
-    } else {
-      // Central 1.4m wide x 2.4m tall doorway opening
-      const cx = (x0 + x1) * 0.5;
-      const dHalf = 0.7;
-      const dTop = y0 + 2.4;
+    } else if (mode === 1) {
+      // Central 1.4m wide x 2.4m tall walk-through doorway
+      const dHalf = 0.7, dTop = y0 + 2.4;
       out.push({ minX: x0, maxX: cx - dHalf, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
       out.push({ minX: cx + dHalf, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
       out.push({ minX: cx - dHalf, maxX: cx + dHalf, minY: dTop, maxY: y1, minZ: z0, maxZ: z1 });
+    } else if (mode === 2) {
+      // Shoot-through central window opening (1.36m wide x 1.12m tall, sill at +1.12m)
+      const wHalf = 0.68, wBot = y0 + 1.12, wTop = y0 + 2.24;
+      out.push({ minX: x0, maxX: cx - wHalf, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
+      out.push({ minX: cx + wHalf, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
+      out.push({ minX: cx - wHalf, maxX: cx + wHalf, minY: y0, maxY: wBot, minZ: z0, maxZ: z1 });
+      out.push({ minX: cx - wHalf, maxX: cx + wHalf, minY: wTop, maxY: y1, minZ: z0, maxZ: z1 });
+    } else {
+      // Wide open walk-through archway (2.56m wide x 2.62m tall)
+      const aHalf = 1.28, aTop = y0 + 2.62;
+      out.push({ minX: x0, maxX: cx - aHalf, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
+      out.push({ minX: cx + aHalf, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
+      out.push({ minX: cx - aHalf, maxX: cx + aHalf, minY: aTop, maxY: y1, minZ: z0, maxZ: z1 });
     }
   } else {
     // Runs along Z at fixed X = gx * GRID
@@ -261,15 +276,25 @@ function buildWallBoxes(b, out) {
     const z1 = z0 + GRID;
     const x0 = b.x - ht;
     const x1 = b.x + ht;
-    if (!b.editDoor) {
+    const cz = (z0 + z1) * 0.5;
+    if (mode === 0) {
       out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: z1 });
-    } else {
-      const cz = (z0 + z1) * 0.5;
-      const dHalf = 0.7;
-      const dTop = y0 + 2.4;
+    } else if (mode === 1) {
+      const dHalf = 0.7, dTop = y0 + 2.4;
       out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: cz - dHalf });
       out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: cz + dHalf, maxZ: z1 });
       out.push({ minX: x0, maxX: x1, minY: dTop, maxY: y1, minZ: cz - dHalf, maxZ: cz + dHalf });
+    } else if (mode === 2) {
+      const wHalf = 0.68, wBot = y0 + 1.12, wTop = y0 + 2.24;
+      out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: cz - wHalf });
+      out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: cz + wHalf, maxZ: z1 });
+      out.push({ minX: x0, maxX: x1, minY: y0, maxY: wBot, minZ: cz - wHalf, maxZ: cz + wHalf });
+      out.push({ minX: x0, maxX: x1, minY: wTop, maxY: y1, minZ: cz - wHalf, maxZ: cz + wHalf });
+    } else {
+      const aHalf = 1.28, aTop = y0 + 2.62;
+      out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: cz - aHalf });
+      out.push({ minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: cz + aHalf, maxZ: z1 });
+      out.push({ minX: x0, maxX: x1, minY: aTop, maxY: y1, minZ: cz - aHalf, maxZ: cz + aHalf });
     }
   }
   return out;
@@ -315,7 +340,7 @@ function buildBounds(b) {
   };
 }
 
-export function computeBuildSlot(p, piece = "wall", rot = 0) {
+export function computeBuildSlot(p, piece = "wall", rot = 0, gyOff = 0) {
   const yaw = p.yaw || 0;
   const pitch = p.pitch || 0;
   const fx = -Math.sin(yaw);
@@ -326,9 +351,9 @@ export function computeBuildSlot(p, piece = "wall", rot = 0) {
   const finalRot = (((facingRot + (rot | 0)) % 4) + 4) % 4;
 
   // Vertical snapping aligned to GRID_H with generous step-up so ramps start cleanly at feet
-  let gy = Math.floor((p.y + 0.65) / GRID_H);
+  let gy = Math.floor((p.y + 0.65) / GRID_H) + (gyOff | 0);
   if (pitch > 0.48) gy += 1;
-  else if (pitch < -0.68 && piece === "floor") gy = Math.floor((p.y + 0.25) / GRID_H);
+  else if (pitch < -0.68 && piece === "floor") gy = Math.floor((p.y + 0.25) / GRID_H) + (gyOff | 0);
 
   let gx, gz, x, y, z, outRot = finalRot;
   y = gy * GRID_H;
@@ -369,8 +394,8 @@ export function computeBuildSlot(p, piece = "wall", rot = 0) {
   return { gx, gy, gz, piece, rot: outRot, x, y, z, key };
 }
 
-export function placeBuild(W, p, piece = "wall", rot = 0) {
-  const slot = computeBuildSlot(p, piece, rot);
+export function placeBuild(W, p, piece = "wall", rot = 0, slotOverride = null) {
+  const slot = slotOverride || computeBuildSlot(p, piece, rot);
   if (W.builds.has(slot.key)) return null;
   if (Math.abs(slot.x) > HALF - 12 || Math.abs(slot.z) > HALF - 12) return null;
   if (slot.y < SEA - 4 || slot.y > 200) return null;
@@ -393,6 +418,7 @@ export function placeBuild(W, p, piece = "wall", rot = 0) {
     maxHp: spec.hp,
     buildRate: spec.buildRate,
     ownerId: p.id,
+    editMode: 0,
     editDoor: false,
     version: 1,
     hitT: 0
@@ -419,9 +445,11 @@ export function damageBuild(W, b, dmg) {
   return false;
 }
 
-export function editBuildWall(W, b) {
+export function editBuildWall(W, b, mode = null) {
   if (!b || b.piece !== "wall" || b.hp <= 0) return false;
-  b.editDoor = !b.editDoor;
+  const cur = b.editMode != null ? b.editMode : (b.editDoor ? 1 : 0);
+  b.editMode = mode != null ? (((mode | 0) % 4) + 4) % 4 : (cur + 1) % 4;
+  b.editDoor = b.editMode === 1;
   b.version++;
   W.version++;
   return true;
@@ -704,7 +732,8 @@ export function raycastWorld(W, ox, oy, oz, dx, dy, dz, maxD = 300, opts = {}) {
       const b = builds[i];
       if (b.hp <= 0) continue;
       if (b.piece === "wall") {
-        buildWallBoxes(b, _wallBoxes);
+        // opts.solidWalls: treat edited walls as whole panels (edit / repair targeting through a door or window)
+        buildWallBoxes(b, _wallBoxes, opts.solidWalls ? 0 : null);
         for (let j = 0; j < _wallBoxes.length; j++) {
           const hit = rayBox(ox, oy, oz, dx, dy, dz, _wallBoxes[j], bestD);
           if (hit && hit.t < bestD) {
