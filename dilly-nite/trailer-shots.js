@@ -1,6 +1,8 @@
 // DILLY NITE trailer - the shot script. Declares actors, camera moves, events (fx / builds / chests), title cards and sfx cues.
 // Everything is a pure function of time; all coordinates come from the live world (terrainH / POIs) so map edits don't break it.
 import { BEAT, BAR, bar, DURATION, cue } from "./trailer-timeline.js";
+import { fightSection } from "./trailer-fight.js";
+import { finaleSection } from "./trailer-finale.js";
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -246,9 +248,8 @@ export function buildScript(X) {
 function buildRest(X, C) {
   lootSection(X, C);
   buildSection(X, C);
-  X.shot(bar(14), DURATION + 5, "placeholder", {
-    pose(t) { X.setCam(250, 60, 260, 250, 20, 120, 55); }
-  });
+  fightSection(X, C);
+  finaleSection(X, C);
 }
 
 // =================================================================================================
@@ -418,13 +419,13 @@ function buildSection(X, C) {
   const SIXT = BEAT / 4;
 
   // ---- B1: harvesting a tree (26.25 - 28.125)
-  let tree = null; const treeP = () => tree || (tree = X.nearest(["pine", "oak", "maple"], 352, 54, 0, 70));
+  let tree = null; const treeP = () => tree || (tree = X.nearest(["crate"], 352, 54, 0, 140));
   const swingTs = [t14 + 0.3, t14 + 0.68, t14 + 1.06, t14 + 1.44];
   const swingT = (t) => { for (const ts of swingTs) { const u = t - ts; if (u >= 0 && u < 0.38) return 0.38 - u; } return 0; };
   swingTs.forEach((ts, i) => {
-    X.ev(ts + 0.2, () => { const p = treeP(); X.spawn("harvest", { x: p.x + 0.4, y: p.y + 1.4, z: p.z, mat: "wood", crit: i === 3, ny: 0.5 }); X.hurtProp(p, 60); if (i === 3) X.fell(p); });
+    X.ev(ts + 0.2, () => { const p = treeP(); X.spawn("harvest", { x: p.x + 0.4, y: p.y + 0.9, z: p.z, mat: "wood", crit: i === 3, ny: 0.5 }); X.hurtProp(p, 60); if (i === 3) X.fell(p); });
     cue(ts + 0.2, "swing", 0.9, { crit: i === 3 });
-    X.hit(ts + 0.22, () => { const p = treeP(); return new THREE.Vector3(p.x, p.y + 2.4, p.z); }, "+" + (i === 3 ? 90 : 30), i === 3, -30);
+    X.hit(ts + 0.22, () => { const p = treeP(); return new THREE.Vector3(p.x, p.y + 1.7, p.z); }, "+" + (i === 3 ? 90 : 30), i === 3, -30);
   });
   X.shot(t14, t15, "harvest", {
     pose(t, u) {
@@ -433,14 +434,14 @@ function buildSection(X, C) {
       const yaw = yawTo(p.x - dp.x, p.z - dp.z);
       X.put("dill", { x: dp.x, y: g, z: dp.z, yaw, state: "ground", onGround: true, swingT: swingT(t), item: "pickaxe", vx: 0, vz: 0, speed: 0 });
       const k = u / BAR;
-      const a = 2.3 + k * 0.55;
-      X.setCam(p.x + Math.cos(a) * 6.2, g + 1.1 + k * 0.6, p.z + Math.sin(a) * 6.2, p.x + 0.7, g + 2.1 - k * 0.2, p.z, 52 - k * 5);
+      const a = 1.35 + k * 0.4;
+      X.setCam(p.x + Math.cos(a) * 5.2, g + 1.0 + k * 0.4, p.z + Math.sin(a) * 5.2, p.x + 0.8, g + 1.2, p.z + 0.3, 46 - k * 4);
       X.hand(0.6); X.pulse(0.8);
       // friend chopping the next tree in the background
     }
   });
-  X.card({ t0: t14 + 0.05, t1: t14 + 2.0, x: 330, y: 150, letters: true, anim: "fade", in: 0.1, out: 0.3, stagger: 0.04, html: `<div class="big gold" style="font-size:150px">BUILD FAST</div>` });
-  X.card({ t0: t14 + 0.5, t1: t14 + 2.0, x: 330, y: 238, anim: "rise", html: `<div class="sub">Harvest · <b>build</b> · edit</div>` });
+  X.card({ t0: t14 + 0.05, t1: t14 + 2.0, x: 430, y: 120, letters: true, anim: "fade", in: 0.1, out: 0.3, stagger: 0.04, html: `<div class="big gold" style="font-size:130px">BUILD FAST</div>` });
+  X.card({ t0: t14 + 0.5, t1: t14 + 2.0, x: 430, y: 200, anim: "rise", html: `<div class="sub">Harvest · <b>build</b> · edit</div>` });
   X.flash(t14, 0.5, 0.3); X.shake(t14, 0.8); cue(t14, "hit", 0.9); cue(t14, "boom", 0.9);
 
   // ---- B3: the build spree (28.125 - 30.0)
@@ -470,7 +471,7 @@ function buildSection(X, C) {
       X.put("dill", { x: f.x - 0.2, y: f.y, z: f.z - 0.1, yaw: yawTo(px - f.x, pz - f.z), state: "ground", onGround: true, buildMode: true, buildsPlaced: n, item: "build", vx: 0, vz: 0, speed: 0 });
       const k = u / BAR, a = 0.55 + k * 1.0;
       const r = 12.5 - k * 3;
-      X.setCam(f.x + Math.cos(a) * r, f.y + 1.6 + k * 1.2, f.z + Math.sin(a) * r, f.x, f.y + 2.4, f.z, 58 - k * 6);
+      X.setCam(f.x + Math.cos(a) * r, f.y + 6.2 + k * 1.2, f.z + Math.sin(a) * r, f.x, f.y + 0.6, f.z, 58 - k * 6);
       X.hand(0.7); X.pulse(1.0);
     }
   });
