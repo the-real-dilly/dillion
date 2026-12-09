@@ -93,8 +93,21 @@
     pointer-events: none;
     background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(239, 68, 68, 0.5) 100%);
     opacity: 0;
-    transition: opacity 0.14s ease-out;
+    transition: opacity 0.06s ease-out;
   }
+  /* low-health vignette: a darker red edge that beats while you are under ~35 HP */
+  #lowHpTint {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(127, 29, 29, 0.42) 82%, rgba(69, 10, 10, 0.78) 100%);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  #lowHpTint.beat { animation: dnBeat 1.05s ease-in-out infinite; }
+  @keyframes dnBeat { 0%, 100% { filter: brightness(1); } 12% { filter: brightness(1.55); } 24% { filter: brightness(1.05); } 36% { filter: brightness(1.35); } 50% { filter: brightness(1); } }
+  body:not(.in-game) #lowHpTint, body:not(.in-game) #hurtTint { opacity: 0 !important; }
 
   /* ------- Boot Overlay ------- */
   #boot {
@@ -411,7 +424,11 @@
     padding: 12px;
     background: rgba(4, 10, 28, 0.74);
     backdrop-filter: blur(5px);
+    animation: dnFadeIn 0.14s ease-out;
   }
+  .modal:not(.hidden) .panel { animation: dnPanelIn 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  @keyframes dnFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes dnPanelIn { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
   .panel {
     width: min(700px, 100%);
     max-height: 90vh;
@@ -758,7 +775,10 @@
   .kfRow.bus { border-left-color: var(--dn-yellow); color: #fef08a; }
   .kfRow.elim { border-left-color: #f87171; }
   .kfRow.me { border-left-color: var(--dn-yellow); background: rgba(14, 90, 72, 0.82); }
-  @keyframes kfIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+  @keyframes kfIn { 0% { opacity: 0; transform: translateX(-18px) scale(1.04); } 70% { opacity: 1; transform: translateX(2px); } 100% { opacity: 1; transform: none; } }
+  .kfRow.me { animation: kfIn 0.22s ease-out, kfFlash 0.6s ease-out; }
+  @keyframes kfFlash { 0% { box-shadow: 0 0 0 2px rgba(255, 226, 52, 0.9); } 100% { box-shadow: 0 0 0 0 rgba(255, 226, 52, 0); } }
+  .kfRow.out { transition: opacity 0.3s ease, transform 0.3s ease; opacity: 0; transform: translateX(-14px); }
 
   /* Minimap & Storm / Alive / Elims (Top-right) */
   #minimapWrap {
@@ -873,6 +893,8 @@
     flex-direction: column;
     gap: 5px;
   }
+  #prompt.pop { animation: dnPop 0.16s ease-out; }
+  @keyframes dnPop { from { scale: 1.12; opacity: 0.4; } to { scale: 1; opacity: 1; } }
   #prompt {
     align-self: center;
     margin-bottom: 4px;
@@ -1071,6 +1093,10 @@
     line-height: 1;
   }
   #ammoReserve .arMag.low { color: #f87171; }
+  #ammoReserve .arMag.empty { color: #ef4444; animation: dnBlink 0.5s steps(2) infinite; }
+  #ammoReserve .arMag.tick { animation: dnTick 0.09s ease-out; }
+  @keyframes dnTick { from { scale: 1.22; } to { scale: 1; } }
+  @keyframes dnBlink { 50% { opacity: 0.35; } }
   #ammoReserve .arRes {
     font-size: 16px;
     color: #93c5fd;
@@ -1100,6 +1126,8 @@
     border-color: #fff;
     box-shadow: 0 0 14px rgba(255, 255, 255, 0.55);
   }
+  .hSlot.sel { animation: dnSlotSel 0.18s ease-out; }
+  @keyframes dnSlotSel { 0% { scale: 1.16; filter: brightness(1.6); } 100% { scale: 1; filter: none; } }
   .hSlot .hsKey {
     position: absolute;
     top: 2px;
@@ -1142,9 +1170,32 @@
     position: absolute;
     background: rgba(255, 255, 255, 0.94);
     box-shadow: 0 0 2px #000;
+    will-change: transform;
   }
-  #crosshair .ct, #crosshair .cb { width: 2px; height: 9px; left: -1px; }
-  #crosshair .cl, #crosshair .cr { height: 2px; width: 9px; top: -1px; }
+  #crosshair .ct, #crosshair .cb { width: 2px; height: 9px; left: -1px; top: 0; }
+  #crosshair .cl, #crosshair .cr { height: 2px; width: 9px; top: -1px; left: 0; }
+  #crosshair.dotOnly .ct, #crosshair.dotOnly .cb, #crosshair.dotOnly .cl, #crosshair.dotOnly .cr { opacity: 0.35; }
+  /* reload progress ring around the crosshair */
+  #reloadRing { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; pointer-events: none; }
+  #reloadRing circle { fill: none; stroke-width: 3; }
+  #reloadRing .rrTrack { stroke: rgba(0, 0, 0, 0.35); }
+  #reloadRing .rrArc { stroke: #ffe234; stroke-linecap: round; stroke-dasharray: 131.95; stroke-dashoffset: 131.95; transform: rotate(-90deg); transform-origin: 26px 26px; filter: drop-shadow(0 0 2px #000); }
+  /* damage direction arcs */
+  #dmgDir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+  #dmgDir i { position: absolute; left: -60px; top: -150px; width: 120px; height: 150px; transform-origin: 60px 150px; opacity: 0; }
+  #dmgDir i::before { content: ""; position: absolute; left: 0; top: 0; width: 120px; height: 34px; border-radius: 60px 60px 0 0 / 34px 34px 0 0; border-top: 6px solid rgba(239, 68, 68, 0.95); filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.9)); }
+  #dmgDir i.on::before { animation: dnDirIn 0.18s ease-out; }
+  @keyframes dnDirIn { from { scale: 1.25; } to { scale: 1; } }
+  /* storm warning strip under the compass */
+  #stormWarn {
+    position: absolute; left: 50%; top: 64px; transform: translateX(-50%);
+    padding: 4px 14px; border-radius: 6px; white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+    background: rgba(13, 79, 74, 0.86); border: 1px solid var(--dn-storm-hi); color: #ccfbf1;
+    font-size: 15px; font-weight: 800; letter-spacing: 0.08em; text-shadow: 0 1px 2px #000;
+    animation: dnFadeIn 0.2s ease-out;
+  }
+  #stormWarn.hot { background: rgba(88, 28, 135, 0.82); border-color: #f0abfc; color: #fff; animation: dnWarn 0.9s ease-in-out infinite; }
+  @keyframes dnWarn { 50% { box-shadow: 0 0 18px rgba(217, 70, 239, 0.75); } }
   #crosshair .cd { width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; }
   #hitMarker {
     position: absolute;
@@ -1154,8 +1205,10 @@
     height: 28px;
     transform: translate(-50%, -50%);
     opacity: 0;
-    transition: opacity 0.08s linear;
+    transition: opacity 0.1s linear;
   }
+  #hitMarker.pop { animation: dnHm 0.13s ease-out; }
+  @keyframes dnHm { from { scale: 1.6; } to { scale: 1; } }
   #hitMarker i {
     position: absolute;
     left: 13px;
@@ -1168,7 +1221,11 @@
   }
   #hitMarker.shield i { background: #38bdf8; }
   #hitMarker.crit i { background: #facc15; height: 11px; }
-  #hitMarker.elim i { background: #ef4444; height: 12px; }
+  #hitMarker.elim i { background: #ef4444; height: 12px; width: 3px; }
+  #hitMarker.break i { background: #e0f2fe; height: 12px; box-shadow: 0 0 6px #38bdf8, 0 0 2px #000; }
+  #hitMarker.weak i { background: #67e8f9; height: 10px; }
+  #hitMarker.elim.pop { animation: dnHmK 0.26s ease-out; }
+  @keyframes dnHmK { 0% { scale: 2; rotate: 20deg; } 100% { scale: 1; rotate: 0deg; } }
 
   /* Floating Damage Numbers & Weak Point Reticle */
   #dmgLayer {
@@ -1180,28 +1237,39 @@
   }
   .dmgNum {
     position: absolute;
-    transform: translate(-50%, -50%);
+    left: 0;
+    top: 0;
     font-family: var(--font-disp);
     font-size: 22px;
     letter-spacing: 0.03em;
     color: #fff;
     text-shadow: 0 2px 0 #000, 0 0 6px rgba(0, 0, 0, 0.85);
     will-change: transform, opacity;
+    white-space: nowrap;
   }
   .dmgNum.shield { color: #38bdf8; }
-  .dmgNum.crit { color: #facc15; font-size: 28px; }
+  .dmgNum.crit { color: #facc15; font-size: 30px; }
   .dmgNum.weak { color: #67e8f9; font-size: 26px; }
   .dmgNum.storm { color: #5eead4; }
+  .dmgNum.self { color: #fca5a5; font-size: 18px; }
+  .dmgNum.mat { color: #fef3c7; font-size: 19px; }
+  .dmgNum.build { color: #cbd5e1; font-size: 17px; opacity: 0.85; }
   #weakReticle {
     position: absolute;
+    left: 0;
+    top: 0;
     width: 38px;
     height: 38px;
-    transform: translate(-50%, -50%);
     border-radius: 50%;
+    will-change: transform;
+    animation: dnWeakIdle 0.8s ease-in-out infinite;
     border: 3px solid #38bdf8;
     box-shadow: 0 0 12px rgba(56, 189, 248, 0.9), inset 0 0 8px rgba(56, 189, 248, 0.65);
     pointer-events: none;
   }
+  #weakReticle.pop { animation: dnWeakPop 0.2s ease-out, dnWeakIdle 0.8s ease-in-out 0.2s infinite; }
+  @keyframes dnWeakPop { from { scale: 1.8; opacity: 0.3; } to { scale: 1; opacity: 1; } }
+  @keyframes dnWeakIdle { 50% { scale: 1.1; } }
   #weakReticle::before {
     content: "";
     position: absolute;
@@ -1266,9 +1334,11 @@
     pointer-events: none;
     text-align: center;
     opacity: 0;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.22s ease;
     max-width: calc(100vw - 24px);
   }
+  #banner.show { opacity: 1; animation: dnBanner 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+  @keyframes dnBanner { from { opacity: 0; scale: 1.18; translate: 0 -8px; } to { opacity: 1; scale: 1; translate: 0 0; } }
   #bannerTitle {
     font-family: var(--font-disp);
     font-size: clamp(30px, 6vw, 52px);
@@ -1304,10 +1374,12 @@
     letter-spacing: 0.05em;
     color: #fff;
     opacity: 0;
-    transition: opacity 0.25s ease;
+    transition: opacity 0.2s ease;
     max-width: calc(100vw - 24px);
     text-align: center;
   }
+  #toast.show { opacity: 1; animation: dnToast 0.16s ease-out; }
+  @keyframes dnToast { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
 
   /* ------- Full Island Map Overlay (#mapModal) ------- */
   #mapModal {
@@ -1598,6 +1670,7 @@
 <canvas id="c"></canvas>
 <div id="stormTint"></div>
 <div id="hurtTint"></div>
+<div id="lowHpTint"></div>
 
 <!-- Boot Screen -->
 <div id="boot">
@@ -1761,6 +1834,7 @@
   </div>
 
   <div id="busPrompt" class="hidden">[SPACE] JUMP FROM THE BLIMP · [B] SALUTE THE PILOT</div>
+  <div id="stormWarn" class="hidden"></div>
 
   <div id="killFeed"></div>
 
@@ -1783,6 +1857,8 @@
   <div id="crosshair">
     <i class="ct"></i><i class="cb"></i><i class="cl"></i><i class="cr"></i><i class="cd"></i>
   </div>
+  <svg id="reloadRing" class="hidden" viewBox="0 0 52 52" aria-hidden="true"><circle class="rrTrack" cx="26" cy="26" r="21" /><circle class="rrArc" cx="26" cy="26" r="21" /></svg>
+  <div id="dmgDir"></div>
   <div id="hitMarker">
     <i style="transform:rotate(45deg)"></i>
     <i style="transform:rotate(135deg)"></i>

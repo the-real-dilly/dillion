@@ -16,7 +16,12 @@ import {
 
 export const DT = 1 / 60;
 const GRAV = 24;
-const JUMP_V = 7.4;
+const GRAV_FALL = 29;          // a little heavier on the way down: snappier, less floaty jumps
+const JUMP_V = 7.6;
+// movement feel: linear accel / decel (reaches run speed in ~70 ms, stops in ~60 ms; no ice-skating),
+// real air control, coyote time and jump buffering
+const GROUND_ACC = 80, GROUND_DEC = 95, AIR_ACC = 24, AIR_DRAG = 1.2;
+const COYOTE_T = 0.11, JUMP_BUF_T = 0.13, FIRE_BUF_T = 0.16;
 const RAD = 0.38;
 export const STAND_H = 1.8;
 export const CROUCH_H = 1.3;
@@ -28,7 +33,7 @@ const MAX_HP = 100, MAX_SHIELD = 100;
 const HARVEST_MUL = 1.5;
 const PICK_RANGE = 3.4;
 const BUILD_COST = 10;
-const TURBO_CD = 0.11;
+const TURBO_CD = 0.09;
 const ACT_LABEL = { reload: "Reloading", chest: "Opening Chest", llama: "Cracking Golden Jar", drop: "Claiming Supply Drop" };
 const WEAPON_WEIGHTS = { ar: 22, burst: 10, pump: 14, tac: 12, smg: 16, pistol: 14, bolt: 6, rpg: 4 };
 const HEAL_WEIGHTS = { bandage: 28, mini: 28, medkit: 14, bigpot: 14, slurp: 9, chug: 3 };
@@ -41,7 +46,10 @@ export function emptyInput() {
     fire: false, ads: false, sprint: false, crouch: false,
     // edge-triggered (cleared by step after being consumed)
     jump: false, reload: false, interact: false, slot: -1, build: null, rot: false, matNext: false, mat: null,
-    edit: false, emote: null, thank: false, drop: false, pick: 0 // pick: uid of a specific floor item to take
+    edit: false, emote: null, thank: false, drop: false, pick: 0, // pick: uid of a specific floor item to take
+    // optional crosshair target (third-person parallax fix): when aimOn, shots / pickaxe / edits go from the eye
+    // toward (aimX, aimY, aimZ) instead of straight along yaw/pitch. Movement and build placement keep yaw/pitch.
+    aimOn: false, aimX: 0, aimY: 0, aimZ: 0
   };
 }
 function clearEdges(inp) {
@@ -138,6 +146,7 @@ export function addPlayer(M, name, o = {}) {
     inStorm: false, stormTick: 0, lastDmgT: -99, lastAtk: 0, lastAtkT: -99, hurtT: -99,
     kills: 0, elims: 0, dmg: 0, harvested: 0, buildsPlaced: 0, chestsOpened: 0, place: 0, eliminatedBy: null, deathT: 0,
     thanked: false, landT: -99, padT: -99, fallT: 0, airVy: 0, god: !!o.god,
+    coyote: 0, jumpBuf: 0, fireBuf: 0, bq: -1, bpit: 0, aimOn: false, aimX: 0, aimY: 0, aimZ: 0,
     loadout: o.loadout || null, inp: emptyInput(), ai: null
   };
   if (M.bus) { p.x = M.bus.x; p.y = M.bus.y; p.z = M.bus.z; }
@@ -152,6 +161,27 @@ export function curWeapon(p) { const it = curSlotItem(p); return it && it.type =
 export function aimDir(yaw, pitch) {
   const cp = Math.cos(pitch);
   return [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
+}
+// Direction a player's shots / swings travel: from the eye toward the crosshair target when the view layer
+// supplied one (over-the-shoulder camera parallax), else straight along yaw/pitch.
+export function aimVec(p) {
+  if (p.aimOn) {
+    const dx = p.aimX - p.x, dy = p.aimY - eyeY(p), dz = p.aimZ - p.z, l = Math.hypot(dx, dy, dz);
+    if (l > 1.2) {
+      const fx = dx / l, fy = dy / l, fz = dz / l, a = aimDir(p.yaw, p.pitch);
+      // never more than ~35 degrees off the view direction (target right behind a corner of the camera)
+      if (fx * a[0] + fy * a[1] + fz * a[2] > 0.82) return [fx, fy, fz];
+    }
+  }
+  return aimDir(p.yaw, p.pitch);
+}
+// Crosshair trace for the view layer: first world / player hit along a ray (players included, shooter skipped).
+export function aimTrace(M, p, ox, oy, oz, dx, dy, dz, maxD = 300) {
+  const hw = raycastWorld(M.W, ox, oy, oz, dx, dy, dz, maxD);
+  const wd = hw ? hw.dist : maxD;
+  const hp = rayPlayers(M, p, ox, oy, oz, dx, dy, dz, wd);
+  if (hp) return { dist: hp.t, kind: "player", p: hp.p, head: hp.head };
+  return hw ? { dist: hw.dist, kind: hw.kind, build: hw.build || null, prop: hw.prop || null } : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -684,6 +714,34 @@ export function hitBuild(M, b, dmg, atk, o = {}) {
   if (gone) onBuildGone(M, b, "damage");
   return gone;
 }
+// Build aim with hysteresis. computeBuildSlot picks the facing quadrant from yaw and the storey / floor
+// distance from pitch thresholds; right at a boundary tiny mouse noise flips the slot every tick (ghost
+// flicker, pieces landing in the other slot). The sim tracks the current quadrant / pitch band per player
+// (p.bq, p.bpit) and only switches once the view is clearly past the boundary; the yaw / pitch handed to
+// computeBuildSlot are nudged to stay inside the held band. Updated in step() only (deterministic).
+const Q = Math.PI / 2, BQ_HYST = 0.13, PITCH_EDGES = [-0.68, -0.5, 0.48], PITCH_HYST = 0.045;
+const wrapPi = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+function updateBuildAim(p) {
+  const qRaw = ((Math.round(p.yaw / Q) % 4) + 4) % 4, fresh = p.bq < 0;
+  if (fresh || Math.abs(wrapPi(p.yaw - p.bq * Q)) > Q / 2 + BQ_HYST) p.bq = qRaw;
+  let band = 0; while (band < PITCH_EDGES.length && p.pitch > PITCH_EDGES[band]) band++;
+  const cur = p.bpit | 0;
+  if (band !== cur) {
+    const lo = cur > 0 ? PITCH_EDGES[cur - 1] : -9, hi = cur < PITCH_EDGES.length ? PITCH_EDGES[cur] : 9;
+    if (fresh || p.pitch < lo - PITCH_HYST || p.pitch > hi + PITCH_HYST) p.bpit = band;
+  }
+}
+const _ba = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+function buildAim(p) {
+  const a = _ba; a.x = p.x; a.y = p.y; a.z = p.z; a.yaw = p.yaw; a.pitch = p.pitch;
+  if (p.bq >= 0) {
+    const d = wrapPi(p.yaw - p.bq * Q), lim = Q / 2 - 1e-3;
+    if (d > lim || d < -lim) a.yaw = p.bq * Q + clamp(d, -lim, lim);
+    const b = p.bpit | 0, lo = b > 0 ? PITCH_EDGES[b - 1] + 1e-3 : -9, hi = b < PITCH_EDGES.length ? PITCH_EDGES[b] - 1e-3 : 9;
+    a.pitch = clamp(p.pitch, lo, hi);
+  }
+  return a;
+}
 export function tryPlaceBuild(M, p, piece, rot) {
   if (!p || p.st !== "ground") return null;
   piece = piece || p.buildPiece || "wall";
@@ -693,13 +751,14 @@ export function tryPlaceBuild(M, p, piece, rot) {
     if (!alt) { ev(M, "buildFail", { pid: p.id, why: "mats" }); return null; }
     p.mat = alt;
   }
-  const slot = computeBuildSlot(p, piece, rot);
+  const aim = buildAim(p);
+  const slot = computeBuildSlot(aim, piece, rot);
   if (M.W.builds.has(slot.key)) return null;
   // support: grounded, or touching an existing piece
   const probe = { piece: slot.piece, gx: slot.gx, gy: slot.gy, gz: slot.gz, rot: slot.rot, x: slot.x, y: slot.y, z: slot.z, hp: 1 };
   const grounded = isGrounded(M, probe);
   if (!grounded && !hasSupport(M, probe)) { ev(M, "buildFail", { pid: p.id, why: "support" }); return null; }
-  const b = placeBuild(M.W, p, piece, rot);
+  const b = placeBuild(M.W, { id: p.id, mat: p.mat, x: aim.x, y: aim.y, z: aim.z, yaw: aim.yaw, pitch: aim.pitch }, piece, rot);
   if (!b) return null;
   b.grounded = grounded;
   b.buildT = 0; b.growing = true; b.placedT = M.t;
@@ -716,7 +775,7 @@ export function tryPlaceBuild(M, p, piece, rot) {
 // Ghost preview helper for the view layer: { slot, valid } for what the next tryPlaceBuild would do (no side effects).
 export function previewBuild(M, p) {
   if (!p || p.st !== "ground") return null;
-  const slot = computeBuildSlot(p, p.buildPiece || "wall", p.buildRot || 0);
+  const slot = computeBuildSlot(buildAim(p), p.buildPiece || "wall", p.buildRot || 0);
   let valid = !M.W.builds.has(slot.key) && MAT_LIST.some((m) => p.mats[m] >= BUILD_COST);
   if (valid) {
     const probe = { piece: slot.piece, gx: slot.gx, gy: slot.gy, gz: slot.gz, rot: slot.rot, x: slot.x, y: slot.y, z: slot.z, hp: 1 };
@@ -736,7 +795,7 @@ function updateGrowth(M, dt) {
   }
 }
 export function targetBuild(M, p, maxD = 6) {
-  const [dx, dy, dz] = aimDir(p.yaw, p.pitch);
+  const [dx, dy, dz] = aimVec(p);
   const h = raycastWorld(M.W, p.x, eyeY(p), p.z, dx, dy, dz, maxD, { onlyBuilds: true });
   return h && h.build ? h.build : null;
 }
@@ -758,7 +817,7 @@ export function swingPickaxe(M, p) {
   if (p.emote) p.emote = null;
   const W = M.W;
   const ex = p.x, ey = eyeY(p), ez = p.z;
-  const [dx, dy, dz] = aimDir(p.yaw, p.pitch);
+  const [dx, dy, dz] = aimVec(p);
   const hw = raycastWorld(W, ex, ey, ez, dx, dy, dz, PICK_RANGE, { ignoreTerrain: false });
   const hp = rayPlayers(M, p, ex, ey, ez, dx, dy, dz, hw ? hw.dist : PICK_RANGE);
   ev(M, "swing", { pid: p.id });
@@ -901,16 +960,17 @@ function fireWeapon(M, p, it) {
   it.mag--;
   M.stats.shots++;
   const ex = p.x, ey = eyeY(p), ez = p.z;
-  const [fx, fy, fz] = aimDir(p.yaw, p.pitch);
+  const [fx, fy, fz] = aimVec(p);
   const spread = spreadFor(M, p, w);
   p.lastShotT = M.t;
   p.recoil = Math.min(1, p.recoil + w.rec * 6);
   p.bloomAcc = Math.min(w.bloomMax, p.bloomAcc + (w.bloomMax - w.bloomBase) * (w.auto ? 0.16 : 0.32));
   if (p.emote) p.emote = null;
   if (p.act && p.act.kind !== "reload") cancelAct(M, p);
-  // basis for spread
-  const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw); // right (horizontal)
-  const sp = Math.sin(p.pitch), upx = Math.sin(p.yaw) * sp, upy = Math.cos(p.pitch), upz = Math.cos(p.yaw) * sp; // camera up
+  // basis for spread (orthonormal around the actual shot direction)
+  const hl = Math.hypot(fx, fz) || 1e-6;
+  const rx = -fz / hl, rz = fx / hl; // right (horizontal)
+  const upx = -fy * fx / hl, upy = hl, upz = -fy * fz / hl; // up, perpendicular to the shot
   if (w.projectile === "rocket") {
     const a = M.rng() * Math.PI * 2, r = Math.sqrt(M.rng()) * spread;
     let dx = fx + (rx * Math.cos(a) + upx * Math.sin(a)) * r, dy = fy + upy * Math.sin(a) * r, dz = fz + (rz * Math.cos(a) + upz * Math.sin(a)) * r;
@@ -1008,9 +1068,16 @@ function updateWeapon(M, p, inp, dt) {
   const w = it && it.type === "weapon" ? WEAPONS[it.id] : null;
   p.bloomAcc = Math.max(0, p.bloomAcc - dt * (w ? (w.bloomMax - w.bloomBase) * 2.2 : 0.1));
   p.bloom = w ? spreadFor(M, p, w) : 0.02;
+  // ADS blend (0..1, ~0.14 s) - read by the camera and the character rig
+  const adsTo = p.ads ? 1 : 0;
+  p.adsT += clamp(adsTo - p.adsT, -dt / 0.14, dt / 0.14);
+  // a fresh trigger press is remembered briefly, so a click during a semi-auto cooldown still fires when ready
+  const fresh = inp.fire && !p.trig;
+  if (fresh) p.fireBuf = FIRE_BUF_T; else if (p.fireBuf > 0) p.fireBuf -= dt;
   if (p.st !== "ground") { p.trig = inp.fire; return; }
 
   if (p.buildMode) {
+    if (fresh) p.buildCd = 0; // a new click always places at once; holding = turbo cadence
     if (inp.fire && p.buildCd <= 0) {
       const b = tryPlaceBuild(M, p, p.buildPiece, p.buildRot);
       p.buildCd = b ? TURBO_CD : 0.05;
@@ -1035,17 +1102,19 @@ function updateWeapon(M, p, inp, dt) {
     if (it.mag <= 0) p.burstLeft = 0;
     p.trig = inp.fire; return;
   }
-  const pressed = inp.fire && (w.auto || !p.trig);
+  const pressed = w.auto ? inp.fire : p.fireBuf > 0;
   if (pressed && p.cd <= 0) {
     if (it.mag > 0) {
       if (reloading) {
         if (w.cls === "Shotgun") cancelAct(M, p); else { p.trig = inp.fire; return; }
       }
+      p.fireBuf = 0;
       fireWeapon(M, p, it);
       if (w.burst) { p.burstLeft = Math.min(w.burst - 1, it.mag); p.burstT = 0.075; p.cd = 60 / w.rpm * w.burst + 0.15; }
       else p.cd = 60 / w.rpm;
     } else if (!reloading) {
-      if (!startReload(M, p) && !p.trig) ev(M, "dry", { pid: p.id });
+      p.fireBuf = 0;
+      if (!startReload(M, p) && fresh) ev(M, "dry", { pid: p.id, wid: it.id });
     }
   } else if (it.mag <= 0 && !p.act && p.cd <= 0 && p.ammo[w.ammo] > 0) startReload(M, p);
   p.trig = inp.fire;
@@ -1082,7 +1151,7 @@ function moveAir(M, p, inp, dt) {
   if (p.st === "fall") { hs = dive ? 26 : 17; vyT = dive ? -44 : -27; }
   else { hs = dive ? 19 : 14; vyT = dive ? -10.5 : -7; }
   const tvx = wx * hs, tvz = wz * hs;
-  const k = Math.min(1, dt * (p.st === "fall" ? 1.6 : 2.2));
+  const k = Math.min(1, dt * (p.st === "fall" ? 2.1 : 2.8));
   p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
   if (p.vy > 0) p.vy -= GRAV * dt; // launch pad ascent
   else p.vy += (vyT - p.vy) * Math.min(1, dt * 2.5);
@@ -1091,15 +1160,34 @@ function moveAir(M, p, inp, dt) {
   collideWorld(W, p, RAD, STAND_H);
   const g2 = floorAt(W, p.x, p.z, p.y + 0.5);
   if (p.y <= g2 + 0.02 && p.vy <= 0) {
-    p.y = g2; p.st = "ground"; p.onGround = true; p.vy = 0; p.landT = M.t; p.airVy = 0;
+    const impact = -p.vy;
+    p.y = g2; p.st = "ground"; p.onGround = true; p.vy = 0; p.landT = M.t; p.airVy = 0; p.coyote = COYOTE_T;
+    // touch down running, not skating: keep the heading but cap to sprint speed
+    const hs = Math.hypot(p.vx, p.vz);
+    if (hs > SPRINT) { p.vx *= SPRINT / hs; p.vz *= SPRINT / hs; }
     ev(M, "glide", { pid: p.id, open: false });
-    ev(M, "land", { pid: p.id, x: p.x, y: p.y, z: p.z, skydive: true });
+    ev(M, "land", { pid: p.id, x: p.x, y: p.y, z: p.z, skydive: true, vy: impact });
   }
   p.speed = Math.hypot(p.vx, p.vz);
 }
 function setGlide(M, p, open) {
   if (open && p.st !== "glide") { p.st = "glide"; p.fallT = 0; ev(M, "glide", { pid: p.id, open: true }); }
   else if (!open && p.st === "glide") { p.st = "fall"; p.fallT = 0; ev(M, "glide", { pid: p.id, open: false }); }
+}
+// Move velocity (vx, vz) toward (tx, tz) by at most `rate * dt` (linear, frame-rate independent).
+function accelToward(p, tx, tz, rate, dt) {
+  const dvx = tx - p.vx, dvz = tz - p.vz, dl = Math.hypot(dvx, dvz);
+  if (dl < 1e-6) return;
+  const k = Math.min(1, (rate * dt) / dl);
+  p.vx += dvx * k; p.vz += dvz * k;
+}
+// After collideWorld pushed the body out of something, drop the velocity component into it, so you slide
+// along walls / trees at the remaining speed instead of grinding (and animations don't run in place).
+function slideVelocity(p, bx, bz) {
+  const cx = p.x - bx, cz = p.z - bz, cl = Math.hypot(cx, cz);
+  if (cl < 1e-5) return;
+  const nx = cx / cl, nz = cz / cl, vn = p.vx * nx + p.vz * nz;
+  if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; }
 }
 function moveGround(M, p, inp, dt) {
   const W = M.W;
@@ -1114,22 +1202,48 @@ function moveGround(M, p, inp, dt) {
   if (tH < SEA - 0.3 && p.y < SEA) spd *= 0.6; // wading
   const [wx, wz] = wishVec(p, inp);
   const tvx = wx * spd, tvz = wz * spd;
-  const acc = p.onGround ? 14 : 3.5;
-  const k = Math.min(1, dt * acc);
-  p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
+  if (p.onGround) {
+    // speeding up uses GROUND_ACC; slowing down / reversing uses the (stronger) GROUND_DEC
+    const cur2 = p.vx * p.vx + p.vz * p.vz, tgt2 = tvx * tvx + tvz * tvz;
+    const braking = tgt2 < cur2 - 0.01 || tvx * p.vx + tvz * p.vz < 0;
+    accelToward(p, tvx, tvz, braking ? GROUND_DEC : GROUND_ACC, dt);
+  } else {
+    // air control: steer toward the wish velocity, but keep momentum when there's no input
+    if (wx !== 0 || wz !== 0) {
+      const cur = Math.hypot(p.vx, p.vz);
+      accelToward(p, tvx, tvz, AIR_ACC, dt);
+      // don't let steering bleed speed you already had (jumping off a sprint stays fast)
+      const now = Math.hypot(p.vx, p.vz), keep = Math.min(cur, Math.max(spd, SPRINT));
+      if (now < keep && now > 1e-4) { const f = keep / now; p.vx *= f; p.vz *= f; }
+    } else {
+      const sp = Math.hypot(p.vx, p.vz);
+      if (sp > 1e-4) { const f = Math.max(0, sp - AIR_DRAG * dt) / sp; p.vx *= f; p.vz *= f; }
+    }
+  }
   if (p.emote && (Math.abs(inp.mx) + Math.abs(inp.mz) > 0.1 || inp.fire || inp.jump)) { p.emote = null; p.emoteT = 0; }
-  if (inp.jump && p.onGround) { p.vy = JUMP_V; p.onGround = false; ev(M, "jump", { pid: p.id }); }
+  // coyote time + jump buffer
+  if (p.onGround) p.coyote = COYOTE_T; else p.coyote = Math.max(0, p.coyote - dt);
+  if (inp.jump) p.jumpBuf = JUMP_BUF_T; else if (p.jumpBuf > 0) p.jumpBuf = Math.max(0, p.jumpBuf - dt);
+  if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0) && p.vy <= 0.5) {
+    p.vy = JUMP_V; p.onGround = false; p.coyote = 0; p.jumpBuf = 0;
+    ev(M, "jump", { pid: p.id, x: p.x, y: p.y, z: p.z });
+  }
   p.x += p.vx * dt; p.z += p.vz * dt;
   keepOnIsland(p);
+  const bx = p.x, bz = p.z;
   collideWorld(W, p, RAD, p.crouch ? CROUCH_H : STAND_H);
-  if (!p.onGround) { p.vy -= GRAV * dt; p.airVy = Math.min(p.airVy, p.vy); }
+  slideVelocity(p, bx, bz);
+  if (!p.onGround) { p.vy -= (p.vy > 0 ? GRAV : GRAV_FALL) * dt; p.airVy = Math.min(p.airVy, p.vy); }
   p.y += p.vy * dt;
   const g = floorAt(W, p.x, p.z, p.y);
   if (p.y <= g) {
     if (!p.onGround) {
       const impact = -p.vy;
-      ev(M, "land", { pid: p.id, x: p.x, y: g, z: p.z, hard: impact > 12 });
-      if (impact > 19 && M.t - p.padT > 2) damage(M, p, Math.round((impact - 19) * 6), null, "fall", { fall: true });
+      // fall damage on the same drop heights as before the heavier fall gravity
+      const eq = impact * Math.sqrt(GRAV / GRAV_FALL);
+      ev(M, "land", { pid: p.id, x: p.x, y: g, z: p.z, hard: eq > 12, vy: impact });
+      if (impact > 6) p.landT = M.t;
+      if (eq > 19 && M.t - p.padT > 2) damage(M, p, Math.round((eq - 19) * 6), null, "fall", { fall: true });
     }
     p.y = g; p.vy = 0; p.onGround = true; p.airVy = 0;
   } else if (p.onGround && p.y - g < 0.75 && p.vy <= 0) {
@@ -1225,6 +1339,7 @@ export function step(M, dt = DT) {
     if (p.st === "fall" || p.st === "glide") {
       moveAir(M, p, inp, dt);
     } else {
+      if (p.buildMode || inp.build) updateBuildAim(p); else p.bq = -1;
       handleInput(M, p, inp);
       moveGround(M, p, inp, dt);
       if (p.st === "ground") {

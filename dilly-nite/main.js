@@ -58,13 +58,18 @@ const G = {
   rigs: new Map(), busMesh: null, lobby: null, hold: false,
   yaw: 0, pitch: -0.2, keys: Object.create(null), mouse: { l: false, r: false },
   paused: false, mapOpen: false, ping: null, locked: false, touch: IS_TOUCH,
-  E: { jump: false, reload: false, interact: false, thank: false, edit: false, matNext: false, rot: false, drop: false, slot: -1, build: null, emote: null, mat: null },
+  E: { jump: false, reload: false, interact: false, thank: false, edit: false, matNext: false, rot: false, drop: false, slot: -1, build: null, emote: null, mat: null, fire: false },
   pad: { mx: 0, mz: 0, fire: false, ads: false, sprint: false, crouch: false, lx: 0, ly: 0, prev: [], on: false },
   tch: { mx: 0, mz: 0, fire: false, ads: false, sprint: false, stickId: null, lookId: null, lx: 0, ly: 0, adsToggle: false },
   test: null, acc: 0, snap: false, frameN: 0, last: 0, camPos: new THREE.Vector3(),
-  camDist: 1, camFov: 76, hurt: 0, aimD: 60, endTimer: -1, resultShown: false, won: false,
+  camFov: 76, hurt: 0, endTimer: -1, resultShown: false, won: false,
   specId: 0, fps: 60, fpsAcc: 0, fpsN: 0, miniT: 0, curQuality: S.quality, draft: null, prevInside: false, wasBus: false,
-  statTimer: 0
+  statTimer: 0,
+  // ---- feel layer (camera springs, recoil, shake, hit-stop) - see updateCamera / feelEvents
+  cam: null, trauma: 0, hitStop: 0, aimFix: null, aimT: { x: 0, y: 0, z: 0, on: false, kind: null, dist: 0 },
+  rec: null, punch: null,
+  harvest: { prop: -1, t: -9, combo: 0 }, step: { acc: 0 }, mapT: 0, interT: 0, inter: null, hudT: 0,
+  prof: { on: false, n: 0, sim: 0, cam: 0, actors: 0, hud: 0, mini: 0, gl: 0, total: 0, max: 0, sims: 0 }
 };
 window.DN_G = G;
 window.DN_R = R;
@@ -87,6 +92,8 @@ async function boot() {
     buildIslandScene(W);
     bar.style.width = "62%"; tip.textContent = "Polishing the pickles…"; await nextFrame();
     HUD.initHUD(hudActions);
+    tip.textContent = "Charting the island…"; await nextFrame();
+    HUD.ensureMapCache(W); // ~1 s of work: do it behind the loading bar, not on the first in-match frame
     AUD.setVolumes(S.master, S.sfx, S.music);
     try { await loadGunModels(); } catch (e) { console.warn("gun models", e); }
     bar.style.width = "85%";
@@ -253,6 +260,7 @@ function lobbyUpdate(dt, t) {
 // game flow
 function toLobby() {
   G.mode = "lobby";
+  HUD.clearTransient();
   for (const id of ["hud"]) hide(id);
   show("titleScreen");
   hide("mapModal"); hide("summaryModal"); hide("pauseModal");
@@ -291,7 +299,8 @@ function startMatch(o = {}) {
   }
   G.M = M; G.me = me; G.mode = "game";
   G.acc = 0; G.snap = true; G.endTimer = -1; G.resultShown = false; G.won = false; G.hurt = 0; G.ping = null;
-  G.paused = false; G.mapOpen = false; G.specId = 0; G.test = null; G.camDist = 1; G.aimD = 60; G.wasBus = false;
+  G.paused = false; G.mapOpen = false; G.specId = 0; G.test = null; G.wasBus = false;
+  resetFeel();
   const B = M.bus;
   G.yaw = Math.atan2(-B.dx, -B.dz); G.pitch = -0.28;
   for (const p of M.players) { p._px = p.x; p._py = p.y; p._pz = p.z; }
@@ -348,9 +357,14 @@ function toggleMap(on) {
   if (G.mapOpen) { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ } }
   else if (!G.touch && !modalOpen()) lockPointer();
 }
+// Raw mouse: ask for unadjusted (no OS acceleration) movement where supported, fall back to a plain lock.
 function lockPointer() {
   const c = $("c"); if (!c || G.touch) return;
-  try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ }
+  const plain = () => { try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ } };
+  try {
+    const r = c.requestPointerLock({ unadjustedMovement: true });
+    if (r && r.catch) r.catch(() => plain());
+  } catch (e) { plain(); }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -388,7 +402,7 @@ const SLOT_ACTIONS = ["slot1", "slot2", "slot3", "slot4", "slot5", "slot6"];
 const PIECE_ACTIONS = { wall: "wall", floor: "floor", ramp: "ramp", cone: "cone" };
 
 // Rebind UI inside the Settings modal
-const BIND_UI = { listening: null };
+const BIND_UI = { listening: null, rev: 0 };
 function buildBindUI() {
   const host = $("bindList"); if (!host) return;
   host.innerHTML = ACTIONS.map(([id, label]) => `<div class="bindRow"><span>${esc(label)}</span><button type="button" class="bindBtn" data-act="${id}">${esc(codeName(bindOf(id)))}</button></div>`).join("");
@@ -396,6 +410,7 @@ function buildBindUI() {
   refreshBindUI();
 }
 function refreshBindUI() {
+  BIND_UI.rev++;
   document.querySelectorAll(".bindBtn").forEach((b) => { b.textContent = BIND_UI.listening === b.dataset.act ? "Press a key…" : codeName(bindOf(b.dataset.act)); b.classList.toggle("listening", BIND_UI.listening === b.dataset.act); });
   refreshBindHints();
 }
@@ -472,7 +487,7 @@ function pressCode(c) {
   if (is("emote")) G.E.emote = S.loadout.emote;
   if (is("mat")) G.E.matNext = true;
   if (is("ads") && me.buildMode) G.E.matNext = true;
-  if (is("fire") && me.st === "dead") cycleSpec(1);
+  if (is("fire")) { if (me.st === "dead") cycleSpec(1); else G.E.fire = true; } // latched: a click shorter than a tick still counts
   for (const p in PIECE_ACTIONS) if (is(PIECE_ACTIONS[p])) G.E.build = p;
   SLOT_ACTIONS.forEach((id, i) => { if (is(id)) G.E.slot = i; });
 }
@@ -510,11 +525,13 @@ function bindInput() {
   });
   window.addEventListener("mouseup", (e) => { G.keys["Mouse" + e.button] = false; });
   cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  // mouse look is raw and immediate: deltas go straight into yaw / pitch (no smoothing, no acceleration);
+  // the camera reads them on the very next render
   window.addEventListener("mousemove", (e) => {
     if (!G.locked || !acceptingInput()) return;
-    const mx = clamp(e.movementX || 0, -300, 300), my = clamp(e.movementY || 0, -300, 300);
+    const mx = clamp(e.movementX || 0, -600, 600), my = clamp(e.movementY || 0, -600, 600);
     const me = G.me, scoped = isScoped(me);
-    const k = 0.0022 * S.sens * (scoped ? 0.35 : me.ads ? 0.7 : 1);
+    const k = 0.0022 * S.sens * (scoped ? 0.32 : me.ads ? 0.72 : 1);
     G.yaw = wrapA(G.yaw - mx * k);
     G.pitch = clamp(G.pitch - my * k * (S.inv ? -1 : 1), -1.45, 1.45);
   });
@@ -588,7 +605,7 @@ function bindTouch() {
     b.addEventListener("touchend", end, { passive: false }); b.addEventListener("touchcancel", end, { passive: false });
     b.addEventListener("click", (e) => { if (e.detail === 0 || !G.touch) { down && down(); up && up(); } });
   };
-  btn("tFire", () => { if (G.me && G.me.st === "dead") cycleSpec(1); T.fire = true; }, () => { T.fire = false; });
+  btn("tFire", () => { if (G.me && G.me.st === "dead") cycleSpec(1); T.fire = true; G.E.fire = true; }, () => { T.fire = false; });
   btn("tAds", () => { T.adsToggle = !T.adsToggle; $("tAds").classList.toggle("on", T.adsToggle); if (G.me && G.me.buildMode) G.E.matNext = true; });
   btn("tJump", () => { G.E.jump = true; });
   btn("tUse", () => { if (G.me && G.me.st === "bus") G.E.thank = true; else G.E.interact = true; });
@@ -610,7 +627,9 @@ function pollGamepad() {
   const dz = (v) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84);
   const ax = gp.axes, bt = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
   P.mx = dz(ax[0] || 0); P.mz = -dz(ax[1] || 0); P.lx = dz(ax[2] || 0); P.ly = dz(ax[3] || 0);
-  P.fire = bt(7) || (gp.buttons[7] && gp.buttons[7].value > 0.4);
+  const fireNow = bt(7) || (gp.buttons[7] && gp.buttons[7].value > 0.4);
+  if (fireNow && !P.fire) G.E.fire = true;
+  P.fire = fireNow;
   P.ads = bt(6); P.sprint = bt(10); P.crouch = bt(11);
   const edge = (i) => { const v = bt(i), was = !!P.prev[i]; P.prev[i] = v; return v && !was; };
   const me = G.me;
@@ -654,10 +673,12 @@ function heldInput() {
 
 function feedInput(me) {
   const inp = me.inp, h = heldInput(), E = G.E;
-  inp.mx = h.mx; inp.mz = h.mz; inp.fire = !!h.fire; inp.ads = !!h.ads; inp.sprint = !!h.sprint; inp.crouch = !!h.crouch;
+  inp.mx = h.mx; inp.mz = h.mz; inp.fire = !!h.fire || E.fire; inp.ads = !!h.ads; inp.sprint = !!h.sprint; inp.crouch = !!h.crouch;
+  E.fire = false;
   const t = G.test;
   inp.yaw = t && t.yaw != null ? t.yaw : G.yaw;
   inp.pitch = t && t.pitch != null ? t.pitch : G.pitch;
+  computeAim(me, inp);
   if (E.jump) { inp.jump = true; E.jump = false; }
   if (E.reload) { inp.reload = true; E.reload = false; }
   if (E.interact) { inp.interact = true; E.interact = false; }
@@ -675,12 +696,37 @@ function feedInput(me) {
 // ---------------------------------------------------------------------------------------------
 // sim stepping
 function tick() {
-  const M = G.M, me = G.me;
-  for (const p of M.players) { p._px = p.x; p._py = p.y; p._pz = p.z; }
+  const M = G.M, me = G.me, P = M.players;
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i];
+    p._px = p.x; p._py = p.y; p._pz = p.z; p._pyaw = p.yaw; p._pso = p._so || 0;
+    p._pog = p.st === "ground" && p.onGround; p._pst = p.st;
+  }
   const B = M.bus; G._bpx = B.x; G._bpy = B.y; G._bpz = B.z;
   if (me.st !== "dead") feedInput(me);
   updateBots(M, DT);
   Sim.step(M, DT);
+  // visual step smoothing: a grounded player whose height jumped more than walking a slope explains (stairs,
+  // kerbs, ramp lips) gets an offset that cancels the pop. The offset is eaten at roughly the walking climb rate
+  // (so a flight of stairs reads as one steady glide instead of a sawtooth) with an exponential floor so it always
+  // settles quickly when standing still. Sim positions stay exact.
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i];
+    let so = p._so || 0;
+    const hd = Math.hypot(p.x - p._px, p.z - p._pz);
+    if (so !== 0) { const r = Math.max(Math.abs(so) * 0.2, hd * 0.9, 0.01); so = Math.abs(so) <= r ? 0 : so - Math.sign(so) * r; }
+    const dy = p.y - p._py;
+    // grounded both ticks, or popped up onto a ledge from a hop (never absorb a fall: landings must stay crisp)
+    if (p.st === "ground" && p.onGround && (p._pog || (dy > 0 && p._pst === "ground"))) {
+      if (dy !== 0 && Math.abs(dy) < 1.3) {
+        const allow = hd * 1.05 + 0.015;
+        // a clear step: absorb all of it; a slope that's just a bit too steep: absorb only the excess
+        if (Math.abs(dy) > Math.max(allow, 0.2)) so -= dy;
+        else so -= dy - clamp(dy, -allow, allow);
+      }
+    }
+    p._so = Math.abs(so) < 0.002 ? 0 : clamp(so, -1.3, 1.3);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -728,21 +774,32 @@ function handleEvents(fx = true) {
       case "supplyDrop": HUD.toast("Supply drop incoming — check your map [M]", 3.2); break;
       case "hit": {
         const kind = e.kill ? "elim" : e.head ? "crit" : e.shieldDmg > 0 && e.shieldDmg >= e.dmg - 0.01 ? "shield" : "hp";
-        if (e.by === me.id && e.pid !== me.id) { HUD.flashHitMarker(kind); AUD.sfxHit(e.shieldDmg > 0, e.head); }
-        if (e.dmg > 0.5 && (e.by === me.id || e.pid === me.id) && dist(e.x, e.y, e.z) < 400) HUD.pushDamageNumber(e.x, e.y, e.z, e.dmg, e.storm ? "storm" : kind === "elim" ? "crit" : kind);
-        if (e.pid === me.id) {
+        if (e.by === me.id && e.pid !== me.id) {
+          HUD.flashHitMarker(kind);
+          if (!e.kill) AUD.sfxHit(e.shieldDmg > 0, e.head);
+          hitFlash(e.x, e.y, e.z, kind);
+        }
+        if (e.dmg > 0.5 && (e.by === me.id || e.pid === me.id) && dist(e.x, e.y, e.z) < 400) HUD.pushDamageNumber(e.x, e.y, e.z, e.dmg, e.storm ? "storm" : e.pid === me.id ? "self" : kind === "elim" ? "crit" : kind);
+        if (e.pid === me.id && e.dmg > 0) {
           G.hurt = Math.min(0.85, G.hurt + Math.min(0.5, (e.dmg || 0) / 55));
-          R.shake = Math.max(R.shake, e.storm ? 0.05 : Math.min(0.4, (e.dmg || 0) / 120));
-          if (!e.storm) AUD.sfxHit(e.shieldDmg > 0, false);
+          feelHurt(e.dmg || 0, e.storm);
+          if (e.storm) AUD.sfxStormTick(); else AUD.sfxHurt(e.shieldDmg > 0);
+          if (e.by && e.by !== me.id && e.ax != null) HUD.damageDir(Math.atan2(e.ax - me.x, e.az - me.z), G.yaw);
         }
         break;
       }
-      case "shieldBreak": if (e.pid === me.id || e.by === me.id) AUD.sfxShieldBreak(); break;
+      case "shieldBreak":
+        if (e.by === me.id && e.pid !== me.id) { HUD.flashHitMarker("break"); AUD.sfxShieldBreak(); }
+        else if (e.pid === me.id) AUD.sfxShieldBreak();
+        break;
       case "elim": {
         spawnFX("eliminate", { x: e.x, y: e.y, z: e.z });
         const d = dist(e.x, e.y, e.z);
         if (d < 140 || e.by === me.id) AUD.sfxElim();
-        if (e.by === me.id && e.pid !== me.id) HUD.toast(`You eliminated ${nameOf(e.pid)}`, 2);
+        if (e.by === me.id && e.pid !== me.id) {
+          HUD.toast(`You eliminated ${nameOf(e.pid)}`, 2);
+          camState(); G.punch.F.x -= 3; G.trauma = Math.max(G.trauma, 0.18);
+        }
         if (e.pid === me.id) onMeEliminated();
         break;
       }
@@ -768,18 +825,38 @@ function handleEvents(fx = true) {
             else if (en.kind === "player") spawnFX("impact", { x: en.x, y: en.y, z: en.z, surf: "water", nx: 0, ny: 1, nz: 0, soft: true });
           }
         }
-        if (d < 300) AUD.sfxShot(e.wid, d);
+        if (d < 300) AUD.sfxShot(e.wid, d, mine);
+        if (mine) feelShot(e.wid);
         break;
       }
-      case "explode": spawnFX("explosion", { x: e.x, y: e.y, z: e.z, r: e.r }); AUD.sfxRocketBoom(dist(e.x, e.y, e.z)); break;
+      case "explode": {
+        spawnFX("explosion", { x: e.x, y: e.y, z: e.z, r: e.r });
+        const d = dist(e.x, e.y, e.z);
+        AUD.sfxRocketBoom(d);
+        if (d < 90) { G.trauma = Math.max(G.trauma, clamp(1.1 - d / 60, 0.15, 1)); camState(); G.punch.F.x += clamp(4 - d / 10, 0, 4); }
+        break;
+      }
       case "swing": if (mine) AUD.sfxSwing(); break;
       case "harvest": {
         spawnFX("harvest", { x: e.x, y: e.y, z: e.z, mat: e.mat, crit: e.crit });
-        if (mine) { AUD.sfxHarvest(e.mat, e.crit); if (e.amt > 0) HUD.pushDamageNumber(e.x, e.y + 0.2, e.z, e.amt, e.crit ? "weak" : "hp"); }
+        if (mine) {
+          // consecutive hits on the same thing climb in pitch; a short hit-stop + punch sells the impact
+          const H = G.harvest, now = performance.now() / 1000;
+          H.combo = H.prop === e.propId && now - H.t < 1.3 ? Math.min(10, H.combo + 1) : 0;
+          H.prop = e.propId; H.t = now;
+          AUD.sfxHarvest(e.mat, e.crit, H.combo);
+          G.hitStop = e.crit ? 0.07 : 0.045;
+          camState(); G.punch.P.x += e.crit ? 0.012 : 0.006; G.punch.R.x += (Math.random() - 0.5) * 0.012; G.punch.F.x -= e.crit ? 0.9 : 0.35;
+          G.trauma = Math.max(G.trauma, e.crit ? 0.2 : 0.11);
+          HUD.crosshairKick(e.crit ? 0.6 : 0.3);
+          if (e.crit) HUD.flashHitMarker("weak");
+          if (e.amt > 0) HUD.pushDamageNumber(e.x, e.y + 0.2, e.z, e.amt, e.crit ? "weak" : "mat");
+        }
         else if (dist(e.x, e.y, e.z) < 40) AUD.sfxHarvest(e.mat, false);
         break;
       }
-      case "pickTerrain": spawnFX("impact", { x: e.x, y: e.y, z: e.z, nx: 0, ny: 1, nz: 0, surf: surfFor("terrain", e.x, e.z) }); if (mine) AUD.sfxHarvest("brick", false); break;
+      case "buildHit": if (e.by === me.id && e.dmg > 0.5 && dist(e.x, e.y, e.z) < 90) { HUD.pushDamageNumber(e.x, e.y, e.z, e.dmg, "build"); if (e.gone) AUD.sfxBuildBreak(); } break;
+      case "pickTerrain": spawnFX("impact", { x: e.x, y: e.y, z: e.z, nx: 0, ny: 1, nz: 0, surf: surfFor("terrain", e.x, e.z) }); if (mine) { AUD.sfxHarvest("brick", false); G.hitStop = 0.03; camState(); G.punch.P.x += 0.004; } break;
       case "propDestroyed": spawnFX("harvest", { x: e.x, y: e.y + 1.2, z: e.z, mat: e.kind === "boulder" ? "rock" : "wood", big: true, ny: 0.8 }); break;
       case "chest": spawnFX("chestOpen", { x: e.x, y: e.y, z: e.z }); if (dist(e.x, e.y, e.z) < 60) AUD.sfxChestOpen(); break;
       case "llama": spawnFX("jarOpen", { x: e.x, y: e.y, z: e.z }); if (dist(e.x, e.y, e.z) < 80) AUD.sfxChestOpen(); if (mine) HUD.banner("GOLDEN JAR", "Cracked open!", 2); break;
@@ -795,13 +872,26 @@ function handleEvents(fx = true) {
       case "healStart": break;
       case "healDenied": if (mine) HUD.toast("Already topped up", 1.4); break;
       case "heal": if (mine) { AUD.sfxDrinkDone(); spawnFX("heal", { x: me.x, y: me.y, z: me.z, shield: (HEALS[e.id] || {}).sh > 0 }); } break;
-      case "build": if (dist(e.x, e.y, e.z) < 50) AUD.sfxBuildPlace(e.mat); break;
-      case "buildFail": if (mine) HUD.toast(e.why === "mats" ? "Not enough materials — harvest with your pickaxe" : "Build piece needs support", 1.6); break;
+      case "build":
+        if (mine) { AUD.sfxBuildPlace(e.mat, true); camState(); G.punch.F.x -= 0.35; G.punch.P.x += 0.003; HUD.crosshairKick(0.2); }
+        else if (dist(e.x, e.y, e.z) < 50) AUD.sfxBuildPlace(e.mat, false, dist(e.x, e.y, e.z));
+        break;
+      case "buildFail": if (mine) { AUD.sfxDenied(); HUD.toast(e.why === "mats" ? "Not enough materials — harvest with your pickaxe" : "Build piece needs support", 1.6); } break;
+      case "reload": if (mine) AUD.sfxReload(false, e.wid); break;
+      case "reloaded": if (mine) AUD.sfxReload(true, e.wid); break;
+      case "dry": if (mine) { AUD.sfxDry(); HUD.toast("Out of ammo", 1); } break;
+      case "swap": if (mine) AUD.sfxSwap(); break;
+      case "jump": if (mine) AUD.sfxJump(); break;
       case "edit": if (mine) AUD.sfxBuildEdit(); break;
       case "buildDestroyed": spawnFX("buildBreak", { x: e.x, y: e.y + 1.5, z: e.z, mat: e.mat }); break;
       case "emote": if (mine) AUD.sfxEmote(e.id); break;
       case "land": {
-        if (mine) { spawnFX("land", { x: e.x, y: e.y, z: e.z, power: e.skydive ? 1.6 : e.hard ? 1.4 : 0.6, surf: SURF_OF[surfaceAt(W, e.x, e.z)] || "grass" }); if (e.hard || e.skydive) R.shake = Math.max(R.shake, 0.2); }
+        if (mine) {
+          if (e.skydive || (e.vy || 0) > 5) spawnFX("land", { x: e.x, y: e.y, z: e.z, power: e.skydive ? 1.6 : e.hard ? 1.4 : 0.6, surf: SURF_OF[surfaceAt(W, e.x, e.z)] || "grass" });
+          feelLand(e.vy || 0, !!e.skydive);
+          AUD.sfxLand(e.skydive ? 1 : clamp(((e.vy || 0) - 2) / 12, 0.1, 1));
+          G.step.acc = 0;
+        }
         break;
       }
       case "glide": if (mine) AUD.sfxGlider(e.open); break;
@@ -830,26 +920,71 @@ function onWin(e) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// hit flash: a short additive burst on the target where my shot landed (pooled sprites, no allocations)
+const FLASH = { pool: [], i: 0, tex: null };
+const FLASH_COL = { hp: 0xffffff, shield: 0x7dd3fc, crit: 0xffe066, elim: 0xff6b6b };
+function hitFlash(x, y, z, kind) {
+  if (!R.scene) return;
+  if (!FLASH.tex) {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,0.75)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    FLASH.tex = new THREE.CanvasTexture(c);
+    for (let i = 0; i < 10; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASH.tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      m.visible = false; m.renderOrder = 9; m.userData.t = 0; m.userData.s = 1;
+      R.scene.add(m); FLASH.pool.push(m);
+    }
+  }
+  const m = FLASH.pool[FLASH.i++ % FLASH.pool.length], cp = R.camera.position;
+  // pull it a little toward the camera so it isn't buried in the body
+  const dx = cp.x - x, dy = cp.y - y, dz = cp.z - z, l = Math.hypot(dx, dy, dz) || 1, k = Math.min(0.45, l * 0.5) / l;
+  m.position.set(x + dx * k, y + dy * k, z + dz * k);
+  m.material.color.setHex(FLASH_COL[kind] || 0xffffff);
+  m.userData.t = 0.11; m.userData.s = (kind === "crit" || kind === "elim" ? 1.25 : 0.85) * clamp(l / 12, 0.6, 2.2);
+  m.visible = true;
+}
+function updateHitFlash(dt) {
+  for (const m of FLASH.pool) {
+    if (!m.visible) continue;
+    m.userData.t -= dt;
+    if (m.userData.t <= 0) { m.visible = false; continue; }
+    const k = m.userData.t / 0.11;
+    m.material.opacity = k; m.scale.setScalar(m.userData.s * (1.35 - 0.35 * k));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // actors: Brine Blimp mesh + character rigs
+// render-time position: lerp between the last two sim ticks (alpha = accumulator / DT), plus the visual
+// step-smoothing offset (stairs / ledges snap in the sim; the eye and the rig glide over ~0.1 s)
 function interpPos(p, a, out) {
   out.x = p._px != null ? lerp(p._px, p.x, a) : p.x;
   out.y = p._py != null ? lerp(p._py, p.y, a) : p.y;
   out.z = p._pz != null ? lerp(p._pz, p.z, a) : p.z;
+  out.so = p._so ? lerp(p._pso || 0, p._so, a) : 0;
 }
 function getProxy(p) {
   if (!p._proxy) p._proxy = Object.create(p);
   return p._proxy;
 }
+const _bus = { x: 0, y: 0, z: 0, vx: 0, vz: 0, active: false };
 function syncActors(M, dt, a) {
   const cam = R.camera.position, me = G.me;
-  const B = M.bus;
-  const bus = { x: lerp(G._bpx, B.x, a), y: lerp(G._bpy, B.y, a), z: lerp(G._bpz, B.z, a), vx: B.vx, vz: B.vz, active: B.active };
+  const B = M.bus, bus = _bus;
+  bus.x = lerp(G._bpx, B.x, a); bus.y = lerp(G._bpy, B.y, a); bus.z = lerp(G._bpz, B.z, a); bus.vx = B.vx; bus.vz = B.vz; bus.active = B.active;
   updateBattleBusMesh(G.busMesh, bus, dt);
   G.frameN++;
+  G.rigBudget = 2;
   for (const p of M.players) {
     let rig = G.rigs.get(p.id);
     const pr = getProxy(p);
     interpPos(p, a, pr);
+    pr.y += pr.so;
+    // facing: my own character turns with the camera every frame (no 60 Hz stepping); others interpolate
+    if (p === me && me.st !== "dead") { pr.yaw = G.yaw; pr.pitch = G.pitch; }
+    else if (p._pyaw != null) pr.yaw = p._pyaw + wrapA(p.yaw - p._pyaw) * a;
     if (p.st === "bus") { if (rig) rig.root.visible = false; continue; }
     const dx = pr.x - cam.x, dz = pr.z - cam.z, dy = pr.y - cam.y;
     const d2 = dx * dx + dz * dz + dy * dy;
@@ -857,18 +992,28 @@ function syncActors(M, dt, a) {
     if (far > 300 * 300) { if (rig) rig.root.visible = false; continue; }
     if (p.st === "dead" && M.t - p.deathT > 3.0) { if (rig) rig.root.visible = false; continue; }
     if (!rig) {
+      // building a rig is expensive (meshes + materials): at most 2 new rigs per frame (mine always), so 40
+      // players leaving the Blimp at once don't freeze a frame for 100+ ms
+      if (p !== me && G.rigBudget <= 0) continue;
+      G.rigBudget--;
       const ld = p.loadout || S.loadout;
       rig = new CharacterRig(ld.skin, ld.pickaxe, ld.glider);
       R.scene.add(rig.root); G.rigs.set(p.id, rig); rig._acc = 0;
+      G.prof.rigs++;
     }
     rig._acc = (rig._acc || 0) + dt;
     const every = d2 > 140 * 140 ? 4 : d2 > 70 * 70 ? 2 : 1;
     if (every > 1 && ((G.frameN + p.id) % every) !== 0 && rig.root.visible) continue;
     p.hideDead = M.t - p.deathT > 2.2;
-    rig.update(pr, Sim.curSlotItem(p), rig._acc, M.t);
-    rig._acc = 0;
-    // my own character vanishes in first-person scope view
-    if (p === me && G.scopedView) rig.root.visible = false;
+    if (p === me && G.hitStop > 0 && p.st === "ground") {
+      // harvest hit-stop: hold the pose for a couple of frames (the body still follows its position)
+      rig.root.position.set(pr.x, pr.y, pr.z);
+    } else {
+      rig.update(pr, Sim.curSlotItem(p), rig._acc, M.t);
+      rig._acc = 0;
+    }
+    // my own character vanishes in first-person scope view and when the camera is squeezed into it
+    if (p === me && (G.scopedView || (G.cam && G.cam.near))) rig.root.visible = false;
   }
 }
 
@@ -890,74 +1035,205 @@ function cycleSpec(dir) {
   G.specId = alive[(i + dir + alive.length) % alive.length].id;
 }
 
+// Critically damped spring (implicit Euler: unconditionally stable at any dt, never overshoots).
+// s = { x, v }; omega ~ 4.7 / (95% settle time in seconds).
+function spring(s, target, omega, dt) {
+  if (dt <= 0) return s.x;
+  const f = 1 + 2 * dt * omega, oo = omega * omega, hoo = dt * oo, hhoo = dt * hoo, inv = 1 / (f + hhoo);
+  const x = (f * s.x + dt * s.v + hhoo * target) * inv;
+  s.v = (s.v + hoo * (target - s.x)) * inv;
+  s.x = x;
+  return x;
+}
+const spr = (x = 0) => ({ x, v: 0 });
+function camState() {
+  if (!G.cam) {
+    G.cam = {
+      dist: spr(3.6), sh: spr(0.85), lift: spr(0.32), head: spr(1.62), fov: spr(S.fov), coll: 1, collOut: spr(1), collHold: 0,
+      land: spr(0), scoped: false, near: false, mode: "", wind: 0, lx: 0, ly: 0, lz: 0
+    };
+  }
+  if (!G.rec) G.rec = { P: spr(), Y: spr(), tp: 0, ty: 0, rate: 7 };
+  if (!G.punch) G.punch = { P: spr(), Y: spr(), F: spr(), R: spr() };
+  return G.cam;
+}
+function resetFeel() {
+  G.cam = null; G.rec = null; G.punch = null; camState();
+  G.trauma = 0; G.hitStop = 0; G.harvest.combo = 0; G.step.acc = 0;
+  G.cam.fov.x = S.fov; G.snapCam = true;
+}
+const aimFixOn = () => (G.aimFix != null ? !!G.aimFix : (G.locked || G.touch || G.pad.on));
+
+// Crosshair target, computed every sim tick from the same ray the camera looks along: the trace starts at the
+// point of the camera ray closest to the player's eye (so nothing behind the player counts) and includes other
+// players. The sim then fires from the eye toward that point (Sim.aimVec), so what is under the crosshair is
+// what gets hit, even with the over-the-shoulder offset. Aim recoil is folded in here (it never moves builds).
+function computeAim(me, inp) {
+  const A = G.aimT, C = camState();
+  inp.aimOn = false; A.on = false;
+  if (!G.M || me.st !== "ground" || !aimFixOn() || (G.test && G.test.yaw != null)) return;
+  const yaw = G.yaw + G.rec.Y.x, pitch = clamp(G.pitch + G.rec.P.x, -1.5, 1.5);
+  const f = Sim.aimDir(yaw, pitch);
+  const ex = me.x, ey = Sim.eyeY(me), ez = me.z;
+  let ox = ex, oy = ey, oz = ez;
+  if (!G.scopedView) {
+    const k = C.coll, rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    ox = me.x + (-f[0] * C.dist.x + rx * C.sh.x) * k;
+    oy = me.y + C.head.x + (-f[1] * C.dist.x + C.lift.x) * k;
+    oz = me.z + (-f[2] * C.dist.x + rz * C.sh.x) * k;
+  }
+  const t0 = Math.max(0, (ex - ox) * f[0] + (ey - oy) * f[1] + (ez - oz) * f[2]);
+  const sx = ox + f[0] * t0, sy = oy + f[1] * t0, sz = oz + f[2] * t0;
+  const h = Sim.aimTrace(G.M, me, sx, sy, sz, f[0], f[1], f[2], 320);
+  const d = h ? h.dist : 320;
+  A.x = sx + f[0] * d; A.y = sy + f[1] * d; A.z = sz + f[2] * d; A.kind = h ? h.kind : null; A.dist = t0 + d; A.on = true;
+  inp.aimOn = true; inp.aimX = A.x; inp.aimY = A.y; inp.aimZ = A.z;
+}
+
+// smooth layered noise for trauma shake (amplitude = trauma^2: small kicks stay subtle, blasts rock you)
+function shakeNoise(t, a, b, c) { return Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.3) * 0.3 + Math.sin(t * c + 2.1) * 0.1; }
+const HEAVY = { pump: 1, tac: 0.7, bolt: 1, rpg: 1.2 };
+// own-shot feel: aim recoil (kick + recovery), view punch, FOV punch, trauma, crosshair kick
+function feelShot(wid) {
+  camState();
+  const w = WEAPONS[wid]; if (!w) return;
+  const me = G.me, ads = me && me.ads ? 1 : 0, hv = HEAVY[wid] || 0;
+  const kick = w.rec * (0.55 - 0.22 * ads), side = (Math.random() - 0.5) * w.rec * (0.4 - 0.15 * ads);
+  G.rec.tp = Math.min(0.11, G.rec.tp + kick); G.rec.ty = clamp(G.rec.ty + side, -0.05, 0.05);
+  G.rec.rate = hv ? 5.5 : 8.5;
+  G.punch.P.x += w.rec * (0.7 + hv * 0.5) * (1 - ads * 0.4);
+  G.punch.Y.x += (Math.random() - 0.5) * w.rec * 0.6;
+  G.punch.R.x += (Math.random() - 0.5) * w.rec * (hv ? 1.6 : 0.6);
+  G.punch.F.x += hv ? 2.6 : 0.45;
+  G.trauma = Math.max(G.trauma, hv ? 0.3 + hv * 0.12 : 0.1);
+  HUD.crosshairKick(hv ? 1 : 0.35);
+}
+function feelHurt(dmg, storm) {
+  camState();
+  const k = clamp(dmg / 40, 0.15, 1);
+  if (storm) { G.trauma = Math.max(G.trauma, 0.16); return; }
+  G.punch.P.x += 0.02 * k; G.punch.Y.x += (Math.random() - 0.5) * 0.035 * k; G.punch.R.x += (Math.random() - 0.5) * 0.04 * k;
+  G.trauma = Math.max(G.trauma, 0.2 + 0.35 * k);
+}
+function feelLand(vy, skydive) {
+  const C = camState();
+  if (vy < 3.5 && !skydive) return;
+  const s = skydive ? 1 : clamp((vy - 3.5) / 11, 0.12, 1);
+  C.land.v -= 3.6 * s; // impulse: the camera dips ~0.1-0.15 m and springs back
+  G.punch.P.x -= 0.012 * s;
+  if (s > 0.45) G.trauma = Math.max(G.trauma, 0.22 * s);
+}
+
 const _cp = new THREE.Vector3();
-const _pp = { x: 0, y: 0, z: 0 };
+const _pp = { x: 0, y: 0, z: 0, so: 0 };
+const _ray = { x: 0, y: 0, z: 0 };
+// Camera collision: probe the pivot -> camera segment with 5 rays (centre + near-plane corners) so thin edges
+// don't make it flicker; props (tree crowns, crates) are ignored. Pull-in is instant, easing back out waits a
+// beat (hysteresis) and then springs out, so the view never pops.
+function cameraCollision(C, px, py, pz, ox, oy, oz, rx, rz, dt) {
+  const len = Math.hypot(ox, oy, oz);
+  if (len < 0.05) { C.coll = 1; return 1; }
+  let f = 1;
+  const off = [[0, 0], [0.24, 0.16], [-0.24, 0.16], [0.24, -0.16], [-0.24, -0.16]];
+  for (let i = 0; i < off.length; i++) {
+    const ex = ox + rx * off[i][0], ey = oy + off[i][1], ez = oz + rz * off[i][0];
+    const l = Math.hypot(ex, ey, ez);
+    const hit = raycastWorld(W, px, py, pz, ex / l, ey / l, ez / l, l + 0.25, { ignoreProps: true });
+    if (hit) f = Math.min(f, clamp((hit.dist - 0.28) / l, 0.06, 1));
+  }
+  if (G.snapCam) { C.coll = f; C.collOut.x = f; C.collOut.v = 0; C.collHold = 0; return f; }
+  if (f < C.coll - 0.001) { C.coll = f; C.collOut.x = f; C.collOut.v = 0; C.collHold = 0.14; }
+  else {
+    C.collHold -= dt;
+    if (C.collHold <= 0) C.coll = Math.min(f, spring(C.collOut, f, 7, dt));
+    else C.collOut.x = C.coll;
+  }
+  return C.coll;
+}
+
 function updateCamera(dt, a) {
-  const cam = R.camera, M = G.M, W_ = W;
-  const me = specTarget();
+  const cam = R.camera, M = G.M, C = camState();
+  const me = specTarget(), own = me === G.me, st = me.st;
+  // render.js asks for shake through R.shake (explosions); fold it into smooth trauma and drive it here
+  if (R.shake > 0) { G.trauma = Math.max(G.trauma, Math.min(1, R.shake)); R.shake = 0; }
   interpPos(me, a, _pp);
-  const st = me.st;
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   let baseFov = S.fov * (aspect < 1 ? 1 + (1 - aspect) * 0.38 : 1);
   baseFov = Math.min(105, baseFov);
-  let fovT = baseFov, dist = 3.6, shoulder = 0.85, lift = 0.3, headY = 1.65, scoped = false;
-  let yaw = G.yaw, pitch = G.pitch;
-  if (G.me.st === "dead" && me !== G.me) { /* orbit spectate target with mouse */ }
   const wpn = st === "ground" ? Sim.curWeapon(me) : null;
-  const ads = clamp(me.adsT || 0, 0, 1);
-  let px = _pp.x, py = _pp.y, pz = _pp.z;
-  let eyeX = px, eyeY, eyeZ = pz;
+  let px = _pp.x, py = _pp.y + _pp.so, pz = _pp.z;
+  let distT = 3.6, shT = 0.85, liftT = 0.32, headT = 1.62, fovT = baseFov, distW = 20, wind = 0;
+  let scoped = false;
+  const mode = st === "bus" ? "bus" : st === "fall" || st === "glide" ? "air" : "ground";
   if (st === "bus") {
     const B = M.bus;
     px = lerp(G._bpx, B.x, a); py = lerp(G._bpy, B.y, a) + 3.5; pz = lerp(G._bpz, B.z, a);
-    dist = 34; shoulder = 0; lift = 0; eyeY = py;
-  } else if (st === "fall" || st === "glide") {
-    py += 1.1; dist = st === "fall" ? 8 : 10; shoulder = 0.7; lift = 0.5; eyeY = py;
-    fovT = baseFov + (st === "fall" ? 8 : 2);
+    distT = 34; shT = 0; liftT = 0; headT = 0; distW = 6;
+  } else if (mode === "air") {
+    // skydive / glide: pulled back, FOV widens and the view buffets with speed
+    const sp = Math.hypot(me.vx || 0, me.vy || 0, me.vz || 0);
+    headT = 1.1; shT = 0.55; liftT = 0.7; distW = 5;
+    if (st === "fall") { distT = 7.2 + clamp((sp - 25) * 0.08, 0, 2.6); fovT = baseFov + 4 + clamp((sp - 22) * 0.45, 0, 14); wind = clamp((sp - 24) / 26, 0, 1) * 0.3; }
+    else { distT = 9.5; fovT = baseFov + 2 + clamp((sp - 12) * 0.3, 0, 5); wind = 0.07; }
   } else {
-    headY = me.crouch ? 1.2 : 1.65; py += headY; eyeY = _pp.y + (me.crouch ? 1.15 : 1.6);
-    if (wpn && WEAPONS[wpn.id].scope && me.ads) { scoped = true; dist = 0; shoulder = 0; lift = 0; fovT = baseFov / WEAPONS[wpn.id].zoom; }
-    else {
-      const z = wpn ? WEAPONS[wpn.id].zoom : 1.1;
-      dist = lerp(me.buildMode ? 4.4 : 3.7, 1.9, ads); shoulder = lerp(0.9, 0.5, ads); lift = lerp(0.35, 0.15, ads);
-      fovT = lerp(baseFov, baseFov / (1 + (z - 1) * 0.85), ads);
-      if (me.sprint) fovT += 3;
+    headT = me.crouch ? 1.2 : 1.62;
+    const adsOn = own && me.ads && !me.buildMode && st === "ground";
+    if (adsOn && wpn && WEAPONS[wpn.id].scope && (me.adsT || 0) > 0.55) {
+      scoped = true; distT = 0; shT = 0; liftT = 0; fovT = baseFov / WEAPONS[wpn.id].zoom;
+    } else {
+      const zoom = wpn ? WEAPONS[wpn.id].zoom : 1.1;
+      distT = adsOn ? 1.85 : me.buildMode ? 4.3 : 3.6;
+      shT = adsOn ? 0.58 : 0.85; liftT = adsOn ? 0.14 : 0.32;
+      fovT = adsOn ? baseFov / (1 + (zoom - 1) * 0.85) : baseFov;
+      if (!adsOn && me.sprint && (me.speed || 0) > 5.8) fovT += 5; // sprint FOV kick
+      distW = 22;
     }
+    if (st === "dead" && own) { distT = 5.5; liftT = 1.2; }
   }
-  G.scopedView = scoped && me === G.me;
-  G.camFov += (fovT - G.camFov) * Math.min(1, dt * 11);
-  if (Math.abs(cam.fov - G.camFov) > 0.01) { cam.fov = G.camFov; cam.updateProjectionMatrix(); }
-  const dir = Sim.aimDir(yaw, pitch);
-  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-  let cx = px - dir[0] * dist + rx * shoulder, cy = py - dir[1] * dist + lift, cz = pz - dir[2] * dist + rz * shoulder;
-  if (dist > 0.01) {
-    // collision: pull the camera toward the pivot if world geometry (terrain, buildings, builds) is in between
-    let vx = cx - px, vy = cy - py, vz = cz - pz; const len = Math.hypot(vx, vy, vz) || 1;
-    vx /= len; vy /= len; vz /= len;
-    const hit = st === "bus" ? null : raycastWorld(W_, px, py, pz, vx, vy, vz, len + 0.3);
-    let f = 1;
-    if (hit) f = clamp((hit.dist - 0.4) / len, 0.08, 1);
-    G.camDist = f < G.camDist ? f : G.camDist + (f - G.camDist) * Math.min(1, dt * 5);
-    if (G.snapCam) { G.camDist = f; G.snapCam = false; }
-    cx = px + vx * len * G.camDist; cy = py + vy * len * G.camDist; cz = pz + vz * len * G.camDist;
+  // springs: mode changes ease, ADS settles in ~0.2 s, crouch in ~0.25 s
+  if (C.mode !== mode || G.snapCam) {
+    if (G.snapCam || C.mode === "" || mode === "bus" || C.mode === "bus") { C.dist.x = distT; C.dist.v = 0; C.sh.x = shT; C.lift.x = liftT; C.head.x = headT; C.fov.x = fovT; C.fov.v = 0; }
+    C.mode = mode;
   }
-  const gh = Math.max(0, terrainH(W_, cx, cz)) + 0.35;
-  if (cy < gh && st !== "bus") cy = gh;
-  cam.position.set(cx, cy, cz);
-  // aim convergence: look at the point along the player's eye ray where the crosshair should land
-  let tx, ty, tz;
-  if (st === "ground" || st === "fall" || st === "glide") {
-    let ad = 70;
-    if (st === "ground") {
-      const hh = raycastWorld(W_, eyeX, eyeY, eyeZ, dir[0], dir[1], dir[2], 120);
-      ad = hh ? clamp(hh.dist, 6, 120) : 70;
-    }
-    G.aimD += (ad - G.aimD) * Math.min(1, dt * 8);
-    tx = eyeX + dir[0] * G.aimD; ty = eyeY + dir[1] * G.aimD; tz = eyeZ + dir[2] * G.aimD;
-  } else { tx = px; ty = py - 2; tz = pz; }
-  if (dist < 0.01) { tx = cx + dir[0] * 50; ty = cy + dir[1] * 50; tz = cz + dir[2] * 50; }
-  cam.lookAt(tx, ty, tz);
+  if (scoped !== C.scoped) { C.scoped = scoped; if (scoped) { C.dist.x = 0; C.dist.v = 0; C.sh.x = 0; C.lift.x = 0; } }
+  spring(C.dist, distT, distW, dt); spring(C.sh, shT, 20, dt); spring(C.lift, liftT, 20, dt); spring(C.head, headT, 19, dt);
+  spring(C.fov, fovT, scoped ? 30 : st === "ground" ? 20 : 6, dt);
+  spring(C.land, 0, 11, dt);
+  C.land.x = clamp(C.land.x, -0.5, 0.2);
+  // recoil (aim) and punch (visual) springs
+  const RC = G.rec, P = G.punch;
+  const rk = Math.exp(-dt * RC.rate); RC.tp *= rk; RC.ty *= rk;
+  spring(RC.P, RC.tp, 42, dt); spring(RC.Y, RC.ty, 42, dt);
+  spring(P.P, 0, 16, dt); spring(P.Y, 0, 16, dt); spring(P.R, 0, 13, dt); spring(P.F, 0, 10, dt);
+  G.scopedView = scoped && own;
+  // orientation: straight from yaw / pitch (raw mouse) + recoil; visual punch / shake added after the aim ray
+  const yaw = G.yaw + (own ? RC.Y.x : 0), pitch = clamp(G.pitch + (own ? RC.P.x : 0), -1.5, 1.5);
+  const f = Sim.aimDir(yaw, pitch), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const hx = px, hy = py + C.head.x + (own ? C.land.x : 0), hz = pz;
+  let cx, cy, cz;
+  if (scoped) {
+    cx = _pp.x; cy = _pp.y + (me.crouch ? 1.15 : 1.6); cz = _pp.z; C.coll = 1;
+  } else {
+    const ox = -f[0] * C.dist.x + rx * C.sh.x, oy = -f[1] * C.dist.x + C.lift.x, oz = -f[2] * C.dist.x + rz * C.sh.x;
+    const k = st === "bus" ? 1 : cameraCollision(C, hx, hy, hz, ox, oy, oz, rx, rz, dt);
+    cx = hx + ox * k; cy = hy + oy * k; cz = hz + oz * k;
+    if (st !== "bus") { const gh = Math.max(0, terrainH(W, cx, cz)) + 0.3; if (cy < gh) cy = gh; }
+  }
+  G.snapCam = false;
+  C.near = !scoped && own && st === "ground" && Math.hypot(cx - hx, cy - hy, cz - hz) < 0.75;
+  // trauma shake: smooth noise, never white jitter; wind buffet while skydiving
+  G.trauma = Math.max(0, G.trauma - dt * 1.7);
+  C.wind += (wind - C.wind) * Math.min(1, dt * 3);
+  const amp = Math.max(G.trauma * G.trauma, C.wind * C.wind), tt = performance.now() / 1000;
+  const shP = amp * 0.03 * shakeNoise(tt, 31, 47, 71), shY = amp * 0.03 * shakeNoise(tt + 3.1, 27, 41, 67), shR = amp * 0.045 * shakeNoise(tt + 7.7, 23, 37, 59);
+  cam.position.set(cx + rx * amp * 0.05 * shakeNoise(tt + 1.9, 29, 43, 61), cy + amp * 0.05 * shakeNoise(tt + 5.3, 33, 39, 53), cz + rz * amp * 0.05 * shakeNoise(tt + 1.9, 29, 43, 61));
+  cam.rotation.order = "YXZ";
+  cam.rotation.set(pitch + (own ? P.P.x : 0) + shP, yaw + (own ? P.Y.x : 0) + shY, (own ? P.R.x : 0) + shR);
+  const fov = clamp(C.fov.x + (own ? P.F.x : 0), 10, 120);
+  if (Math.abs(cam.fov - fov) > 0.005) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  G.camFov = fov;
   G.camPos.copy(cam.position);
+  C.lx = cx; C.ly = cy; C.lz = cz;
   cam.updateMatrixWorld(true);
   cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
 }
@@ -973,6 +1249,7 @@ function loop(now) {
 }
 
 function frame(dt, rdt) {
+  const PR = G.prof, pf = PR.on, f0 = pf ? performance.now() : 0;
   G.frameDt = dt;
   const t = performance.now() / 1000;
   G.fpsAcc += rdt != null ? rdt : dt; G.fpsN++;
@@ -994,57 +1271,85 @@ function frame(dt, rdt) {
     let steps = 0;
     while (G.acc >= DT && steps < 8) { tick(); G.acc -= DT; steps++; }
     if (steps >= 8) G.acc = 0;
+    if (pf) PR.sims += steps;
   }
   handleEvents(true);
+  if (pf) PR.sim += performance.now() - f0;
   if (G.endTimer >= 0 && !G.paused) {
     G.endTimer -= dt;
     if (G.endTimer <= 0) { G.endTimer = -1; showResults(me.st !== "dead" && !!M.over && M.winner === me); }
   }
   render(dt);
+  if (pf) { const ft = performance.now() - f0; PR.total += ft; PR.max = Math.max(PR.max, ft); PR.n++; }
 }
 
+// footsteps: one soft step per stride while running on the ground (surface-aware)
+function footsteps(me, dt) {
+  const S_ = G.step;
+  if (me.st !== "ground" || !me.onGround || (me.speed || 0) < 1.1) { S_.acc = Math.min(S_.acc, 0.9); return; }
+  S_.acc += me.speed * dt;
+  const stride = me.sprint ? 2.2 : me.crouch ? 1.2 : 1.75;
+  if (S_.acc < stride) return;
+  S_.acc -= stride;
+  const onTop = me.y > terrainH(W, me.x, me.z) + 0.35;
+  const surf = onTop ? "hard" : (surfaceAt(W, me.x, me.z) || "grass");
+  AUD.sfxStep(surf, me.crouch ? 0.35 : me.sprint ? 1 : 0.7);
+}
+
+const _hud = { dt: 0, yaw: 0, ping: null, hurt: 0, scoped: false, bloom: 0, promptHtml: "", weakPoint: null, stormK: 0, hint: "", kn: null, aim: null };
+let _promptKey = "", _promptHtml = "", _hintKey = "", _hintTxt = "";
 function render(dt) {
-  const M = G.M, me = G.me;
+  const M = G.M, me = G.me, PR = G.prof, pf = PR.on;
+  let t0 = pf ? performance.now() : 0, t1 = 0;
   const a = G.snap ? 1 : clamp(G.acc / DT, 0, 1);
   G.snap = false;
   G.hurt = Math.max(0, G.hurt - dt * 1.1);
+  if (G.hitStop > 0) G.hitStop -= dt;
   updateCamera(dt, a);
+  if (pf) { t1 = performance.now(); PR.cam += t1 - t0; t0 = t1; }
   const cp = R.camera.position;
   updateEnvironment(dt, cp);
   const st = updateStormMesh(M.storm, cp, dt);
   syncWorldProps(M, dt);
   syncBuildMeshes(M, dt);
-  // build ghost
+  // build ghost (sim state, with the sim's facing hysteresis, so it never flickers between two slots)
   if (me.st === "ground" && me.buildMode) {
     const pv = Sim.previewBuild(M, me);
     if (pv) setBuildGhost(me.buildPiece, pv.slot, pv.valid); else setBuildGhost(null, null);
   } else setBuildGhost(null, null);
   syncActors(M, dt, a);
+  updateHitFlash(dt);
+  if (pf) { t1 = performance.now(); PR.actors += t1 - t0; t0 = t1; }
+  footsteps(me, dt);
   // glide / skydive wind trail + wind audio
   if (me.st === "fall" || me.st === "glide") {
     const sp = Math.hypot(me.vx, me.vy, me.vz);
     if (G.frameN % 2 === 0) spawnFX("glide", { x: me.x, y: me.y + 0.8, z: me.z, vx: -me.vx, vy: -me.vy, vz: -me.vz });
     AUD.updateWind(true, sp);
   } else AUD.updateWind(false, 0);
-  // HUD
-  const bi = me.st === "ground" && !me.buildMode ? Sim.bestInteract(M, me) : null;
-  const scoped = isScoped(me);
-  HUD.updateHUD(M, me, R.camera, {
-    dt, yaw: G.yaw, ping: G.ping, hurt: G.hurt, scoped, bloom: Sim.currentSpread(M, me),
-    promptHtml: bi ? `${kbdOf("interact")} ${esc(bi.label)}` : "", weakPoint: me.weakPoint
-  });
-  const tint = $("stormTint");
-  if (tint) tint.style.opacity = me.st === "bus" || me.st === "dead" ? "0" : String(clamp(st.k, 0, 1).toFixed(2));
+  // HUD (interact lookup at 10 Hz; strings rebuilt only when their inputs change)
+  G.interT -= dt;
+  if (G.interT <= 0) { G.interT = 0.1; G.inter = me.st === "ground" && !me.buildMode ? Sim.bestInteract(M, me) : null; }
+  const bi = G.inter && !(G.inter.target && (G.inter.target.gone || G.inter.target.opened)) ? G.inter : null;
+  const pk = bi ? bi.label + "|" + bindOf("interact") : "";
+  if (pk !== _promptKey) { _promptKey = pk; _promptHtml = bi ? `${kbdOf("interact")} ${esc(bi.label)}` : ""; }
+  const hk = (me.buildMode ? 1 : 0) + "|" + me.mat + "|" + BIND_UI.rev;
+  if (hk !== _hintKey) { _hintKey = hk; _hintTxt = hintText(me); }
+  const H = _hud;
+  H.dt = dt; H.yaw = G.yaw; H.ping = G.ping; H.hurt = G.hurt; H.scoped = isScoped(me) && G.scopedView; H.bloom = Sim.currentSpread(M, me);
+  H.promptHtml = _promptHtml; H.weakPoint = me.weakPoint; H.stormK = me.st === "bus" || me.st === "dead" ? 0 : clamp(st.k, 0, 1);
+  H.hint = _hintTxt; H.kn = keyName; H.aim = G.aimT;
+  HUD.updateHUD(M, me, R.camera, H);
+  if (pf) { t1 = performance.now(); PR.hud += t1 - t0; t0 = t1; }
+  // minimap at 10 Hz, full map at 15 Hz (canvas redraws are the priciest HUD work)
   G.miniT -= dt;
-  if (G.miniT <= 0) { G.miniT = 0.09; HUD.drawMinimap(M, me, G.yaw, G.ping); }
-  if (G.mapOpen) HUD.drawFullMap(M, me, G.yaw, G.ping);
-  const eh = $("editHint"); if (eh) eh.textContent = hintText(me);
-  const bp = $("busPrompt");
-  if (bp && me.st === "dead") bp.classList.add("hidden");
-  else if (bp && me.st === "bus") { const n = (id) => codeName(bindOf(id)); bp.textContent = M.bus.canJump ? `[${n("jump")}] JUMP FROM THE BLIMP · [${n("salute")}] SALUTE THE PILOT · [${n("map")}] MAP` : `[${n("salute")}] SALUTE THE PILOT · PREPARING DROP…`; }
-  else if (bp && me.st === "fall") bp.textContent = bp.textContent.replace(/\[[^\]]*\] DEPLOY GLIDER/, `[${codeName(bindOf("jump"))}] DEPLOY GLIDER`);
+  if (G.miniT <= 0) { G.miniT = 0.1; HUD.drawMinimap(M, me, G.yaw, G.ping); }
+  if (G.mapOpen) { G.mapT -= dt; if (G.mapT <= 0) { G.mapT = 1 / 15; HUD.drawFullMap(M, me, G.yaw, G.ping); } } else G.mapT = 0;
+  if (pf) { t1 = performance.now(); PR.mini += t1 - t0; t0 = t1; }
   renderFrame();
+  if (pf) { t1 = performance.now(); PR.gl += t1 - t0; }
 }
+const keyName = (id) => codeName(bindOf(id));
 
 // ---------------------------------------------------------------------------------------------
 // test / debug API
@@ -1184,6 +1489,18 @@ window.DN = {
     return out;
   },
   mapOpen(on) { toggleMap(on); return G.mapOpen; },
+  // feel / perf probes
+  prof(on) {
+    const P = G.prof, n = Math.max(1, P.n);
+    const out = { frames: P.n, avgFrameMs: +(P.total / n).toFixed(3), maxFrameMs: +P.max.toFixed(2), simMs: +(P.sim / n).toFixed(3), simSteps: P.sims, camMs: +(P.cam / n).toFixed(3), actorsMs: +(P.actors / n).toFixed(3), hudMs: +(P.hud / n).toFixed(3), miniMs: +(P.mini / n).toFixed(3), glMs: +(P.gl / n).toFixed(3), rigsBuilt: P.rigs | 0 };
+    if (on != null) { Object.assign(P, { on: !!on, n: 0, sim: 0, cam: 0, actors: 0, hud: 0, mini: 0, gl: 0, total: 0, max: 0, sims: 0, rigs: 0 }); }
+    return out;
+  },
+  aimFix(on) { G.aimFix = on == null ? null : !!on; return aimFixOn(); },
+  cam() {
+    const c = R.camera, C = G.cam || {};
+    return { x: c.position.x, y: c.position.y, z: c.position.z, fov: c.fov, rx: c.rotation.x, ry: c.rotation.y, dist: C.dist && C.dist.x, coll: C.coll, land: C.land && C.land.x, trauma: G.trauma, recP: G.rec && G.rec.P.x, aim: { ...G.aimT } };
+  },
   pause(on) { setPause(on); return G.paused; },
   openLocker, locker() { openLocker(); },
   setLoadout(o) { Object.assign(S.loadout, o); sanitizeLoadout(S.loadout); persist(); applyLobbyLoadout(); },

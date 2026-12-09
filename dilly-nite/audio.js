@@ -270,24 +270,29 @@ export function sfxSwing() {
 
 const WEAK_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
 
-export function sfxHarvest(mat = "wood", weakPoint = false) {
+// combo = consecutive hits on the same object (main counts them): each one climbs in pitch, so a harvesting
+// rhythm feels like it's building up; weak-point crits add the bright chime ladder on top
+export function sfxHarvest(mat = "wood", weakPoint = false, combo = 0) {
   const ctx = getCtx();
   if (!ctx) return;
   try {
     const t = ctx.currentTime;
+    const pm = 1 + Math.min(10, Math.max(0, combo | 0)) * 0.045; // pitch multiplier
     if (mat === "metal") {
-      playTone(t, 680 + Math.random() * 60, 0.15, "triangle", 0.2, state.sfx, 510);
-      playTone(t, 1120 + Math.random() * 90, 0.12, "sine", 0.12, state.sfx, 980);
+      playTone(t, (680 + Math.random() * 60) * pm, 0.15, "triangle", 0.2, state.sfx, 510 * pm);
+      playTone(t, (1120 + Math.random() * 90) * pm, 0.12, "sine", 0.12, state.sfx, 980 * pm);
       playNoise(t, 0.09, 0.3, "highpass", 2600, state.sfx, 1.3);
     } else if (mat === "brick" || mat === "stone") {
-      playNoise(t, 0.12, 0.36, "bandpass", 1250, state.sfx, 1.1, 0.003, 620);
-      playTone(t, 310 + Math.random() * 40, 0.08, "triangle", 0.22, state.sfx, 145);
+      playNoise(t, 0.12, 0.36, "bandpass", 1250 * pm, state.sfx, 1.1, 0.003, 620);
+      playTone(t, (310 + Math.random() * 40) * pm, 0.08, "triangle", 0.22, state.sfx, 145 * pm);
       playNoise(t + 0.02, 0.07, 0.22, "highpass", 3200, state.sfx, 0.9);
     } else {
       // Wood thwack
-      playTone(t, 210 + Math.random() * 25, 0.1, "triangle", 0.28, state.sfx, 95);
-      playNoise(t, 0.1, 0.34, "bandpass", 820, state.sfx, 1.3, 0.002, 420);
+      playTone(t, (210 + Math.random() * 25) * pm, 0.1, "triangle", 0.28, state.sfx, 95 * pm);
+      playNoise(t, 0.1, 0.34, "bandpass", 820 * pm, state.sfx, 1.3, 0.002, 420);
     }
+    // low body thump so every hit lands with weight
+    playTone(t, 92 * Math.sqrt(pm), 0.07, "sine", 0.22, state.sfx, 55, 0.002);
 
     if (weakPoint) {
       if (t - state.weakLastT < 2.2) {
@@ -304,13 +309,22 @@ export function sfxHarvest(mat = "wood", weakPoint = false) {
   } catch (_) { /* ignore */ }
 }
 
-export function sfxBuildPlace(mat = "wood") {
+export function sfxBuildPlace(mat = "wood", mine = true, dist = 0) {
   const ctx = getCtx();
   if (!ctx) return;
   try {
     const t = ctx.currentTime;
-    // Blueprint snap + material thunk
-    playTone(t, 740, 0.055, "sine", 0.09, state.sfx, 1080, 0.002);
+    if (!mine) {
+      // someone else building: a short distant clack only (no blueprint chirp spam)
+      const at = 1 / (1 + Math.max(0, dist) / 14);
+      playNoise(t, 0.07, 0.26 * at, "bandpass", mat === "metal" ? 2200 : mat === "brick" ? 1100 : 900, state.sfx, 1.4);
+      playTone(t, mat === "metal" ? 480 : 230, 0.07, "triangle", 0.16 * at, state.sfx, 120);
+      return;
+    }
+    // Blueprint snap (random pitch so turbo building doesn't machine-gun one sample) + material thunk
+    const pv = 0.94 + Math.random() * 0.12;
+    playTone(t, 740 * pv, 0.055, "sine", 0.09, state.sfx, 1080 * pv, 0.002);
+    playTone(t, 120 * pv, 0.09, "sine", 0.2, state.sfx, 70, 0.002);
     if (mat === "metal") {
       playNoise(t + 0.01, 0.1, 0.32, "bandpass", 2400, state.sfx, 1.8);
       playTone(t + 0.01, 520, 0.13, "triangle", 0.22, state.sfx, 390);
@@ -370,15 +384,20 @@ export function sfxChestOpen() {
   } catch (_) { /* ignore */ }
 }
 
-export function sfxShot(weaponId = "ar", dist = 0) {
+export function sfxShot(weaponId = "ar", dist = 0, mine = false) {
   const ctx = getCtx();
   if (!ctx) return;
   try {
-    const d = Math.max(0, Number(dist) || 0);
+    const d = mine ? 0 : Math.max(0, Number(dist) || 0);
     if (d > 420) return;
     const atten = 1 / (1 + d / 36);
     const t = ctx.currentTime;
     const w = String(weaponId || "ar").toLowerCase();
+    if (mine) {
+      // your own gun: a short low "thump" under the crack for weight, plus a mechanical click tail
+      playTone(t, w === "pump" || w === "bolt" ? 70 : 95, w === "pump" || w === "bolt" ? 0.18 : 0.07, "sine", w === "smg" || w === "pistol" ? 0.18 : 0.32, state.sfx, 40, 0.001);
+      playNoise(t + 0.03, 0.03, 0.08, "bandpass", 3800, state.sfx, 3);
+    }
 
     if (w === "pump") {
       // Heavy booming Pump Shotgun + rack click
@@ -637,4 +656,69 @@ export function updateWind(active = false, speed = 0) {
       state.wind.gain.gain.setTargetAtTime(0, t, 0.12);
     }
   } catch (_) { /* ignore */ }
+}
+
+// ---------------------------------------------------------------------------------------------
+// feel cues (movement, reload, UI). All short and cheap; every one is wrapped so audio never throws.
+function cue(fn) { const ctx = getCtx(); if (!ctx) return; try { fn(ctx.currentTime); } catch (_) { /* ignore */ } }
+const STEP_SURF = {
+  grass: { f: 520, q: 0.7, v: 0.07 }, dirt: { f: 700, q: 0.9, v: 0.08 }, sand: { f: 420, q: 0.6, v: 0.07 },
+  rock: { f: 1500, q: 1.4, v: 0.08 }, asphalt: { f: 1300, q: 1.2, v: 0.08 }, water: { f: 900, q: 0.5, v: 0.1 },
+  hard: { f: 1100, q: 1.6, v: 0.09 }
+};
+export function sfxStep(surf = "grass", amt = 0.7) {
+  cue((t) => {
+    const S = STEP_SURF[surf] || STEP_SURF.grass, k = Math.max(0.2, Math.min(1, amt));
+    playNoise(t, 0.06, S.v * k, "bandpass", S.f * (0.88 + Math.random() * 0.24), state.sfx, S.q, 0.003);
+    playTone(t, 80 + Math.random() * 20, 0.05, "sine", 0.05 * k, state.sfx, 55, 0.002);
+    if (surf === "water") playNoise(t + 0.02, 0.12, 0.06 * k, "highpass", 2600, state.sfx, 0.8);
+  });
+}
+export function sfxJump() {
+  cue((t) => { playNoise(t, 0.09, 0.09, "bandpass", 1600, state.sfx, 0.8, 0.01, 700); });
+}
+export function sfxLand(power = 0.5) {
+  cue((t) => {
+    const k = Math.max(0.1, Math.min(1, power));
+    playTone(t, 105, 0.12 + 0.1 * k, "sine", 0.18 + 0.3 * k, state.sfx, 42, 0.002);
+    playNoise(t, 0.1 + 0.1 * k, 0.12 + 0.22 * k, "lowpass", 700, state.sfx, 0.7, 0.003, 200, true);
+  });
+}
+const RELOAD_TIME = { ar: 1, burst: 1, smg: 0.9, pistol: 0.8, pump: 1.4, tac: 1.3, bolt: 1.1, rpg: 1.2 };
+export function sfxReload(done = false, wid = "ar") {
+  cue((t) => {
+    if (!done) {
+      // mag release + pouch rustle
+      playTone(t, 900, 0.04, "square", 0.05, state.sfx, 600, 0.001);
+      playNoise(t, 0.05, 0.16, "bandpass", 2400, state.sfx, 2.2);
+      playNoise(t + 0.12 * (RELOAD_TIME[wid] || 1), 0.14, 0.07, "bandpass", 1100, state.sfx, 0.8);
+    } else {
+      // mag seat + bolt rack: the "you're ready" cue
+      playNoise(t, 0.04, 0.22, "bandpass", 1900, state.sfx, 2.5);
+      playTone(t, 520, 0.05, "square", 0.06, state.sfx, 380, 0.001);
+      playNoise(t + 0.08, 0.05, 0.2, "bandpass", 3000, state.sfx, 2.8);
+      playTone(t + 0.08, 760, 0.05, "triangle", 0.08, state.sfx, 980, 0.001);
+    }
+  });
+}
+export function sfxDry() {
+  cue((t) => { playTone(t, 1400, 0.03, "square", 0.06, state.sfx, 1100, 0.001); playNoise(t, 0.025, 0.1, "highpass", 3500, state.sfx, 2); });
+}
+export function sfxSwap() {
+  cue((t) => { playNoise(t, 0.07, 0.12, "bandpass", 1500, state.sfx, 1.2, 0.004, 2600); playTone(t + 0.04, 640, 0.04, "triangle", 0.05, state.sfx, 820, 0.001); });
+}
+export function sfxDenied() {
+  cue((t) => { playTone(t, 220, 0.09, "square", 0.06, state.sfx, 180, 0.002); playTone(t + 0.1, 180, 0.12, "square", 0.06, state.sfx, 150, 0.002); });
+}
+export function sfxBuildBreak() {
+  cue((t) => { playNoise(t, 0.3, 0.4, "lowpass", 1300, state.sfx, 0.7, 0.003, 300, true); playNoise(t + 0.02, 0.18, 0.25, "bandpass", 2300, state.sfx, 1.1); playTone(t, 140, 0.2, "triangle", 0.18, state.sfx, 60); });
+}
+export function sfxHurt(shield = false) {
+  cue((t) => {
+    if (shield) { playTone(t, 760, 0.09, "triangle", 0.12, state.sfx, 420, 0.002); playNoise(t, 0.08, 0.14, "highpass", 2800, state.sfx, 1.4); }
+    else { playTone(t, 150, 0.12, "sine", 0.3, state.sfx, 70, 0.002); playNoise(t, 0.09, 0.2, "lowpass", 900, state.sfx, 0.7, 0.002, 300, true); }
+  });
+}
+export function sfxStormTick() {
+  cue((t) => { playNoise(t, 0.22, 0.2, "bandpass", 700, state.sfx, 1.6, 0.01, 1400); playTone(t, 180, 0.2, "sawtooth", 0.06, state.sfx, 120, 0.01); });
 }

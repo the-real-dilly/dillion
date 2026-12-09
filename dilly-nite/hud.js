@@ -17,15 +17,14 @@ const H = {
   actions: {},
   mapCanvas: null,
   mapWorld: null,
-  dmgNums: [],
+  dmgNums: [], dmgFree: [],
   killFeed: [],
-  toastT: 0,
-  bannerT: 0,
-  hitT: 0,
-  lastHotbarHtml: "",
-  lastAmmoHtml: "",
+  toastUntil: 0, bannerUntil: 0, hitUntil: 0, toastTimer: 0, bannerTimer: 0, hitTimer: 0,
+  kick: 0, dirs: [], slowT: 0, compW: 0,
+  lastHotbarSig: "", lastActive: -2, lastAmmoKey: "",
   lastPromptHtml: "",
   lastCompassMarks: "",
+  lastWeakT: null, matTiles: null, pieces: null, ch: null, ringArc: null,
   lastNow: performance.now(),
   bound: false
 };
@@ -342,15 +341,7 @@ function getAliveCount(M) {
 // initHUD(actions)
 export function initHUD(actions = {}) {
   H.actions = actions || {};
-  H.lastHotbarHtml = "";
-  H.lastAmmoHtml = "";
-  H.lastPromptHtml = "";
   H.lastCompassMarks = "";
-  H.dmgNums = [];
-  H.killFeed = [];
-  H.toastT = 0;
-  H.bannerT = 0;
-  H.hitT = 0;
 
   // Build compass tick strip once
   const strip = $("compassStrip");
@@ -428,25 +419,19 @@ export function initHUD(actions = {}) {
 }
 
 export function resetHUD() {
+  for (const n of H.dmgNums) retireDmg(n);
   H.dmgNums = [];
+  for (const k of H.killFeed.slice()) retireFeed(k, true);
   H.killFeed = [];
-  H.toastT = 0;
-  H.bannerT = 0;
-  H.hitT = 0;
-  H.lastHotbarHtml = "";
-  H.lastAmmoHtml = "";
+  clearTransient();
+  H.kick = 0; H.slowT = 0;
+  H.lastHotbarSig = ""; H.lastAmmoKey = ""; H.lastActive = -2;
   H.lastPromptHtml = "";
+  H.lastCompassMarks = "";
   const kf = $("killFeed"); if (kf) kf.innerHTML = "";
-  const dl = $("dmgLayer"); if (dl) dl.innerHTML = "";
-  const wr = $("weakReticle"); if (wr) wr.classList.add("hidden");
-  const bp = $("busPrompt"); if (bp) bp.classList.add("hidden");
-  const pr = $("prompt"); if (pr) pr.classList.add("hidden");
-  const aw = $("actWrap"); if (aw) aw.classList.add("hidden");
-  const sc = $("scopeOverlay"); if (sc) sc.classList.add("hidden");
-  const st = $("stormTint"); if (st) st.style.opacity = "0";
-  const ht = $("hurtTint"); if (ht) ht.style.opacity = "0";
-  const bn = $("banner"); if (bn) bn.style.opacity = "0";
-  const ts = $("toast"); if (ts) ts.style.opacity = "0";
+  for (const id of ["weakReticle", "busPrompt", "prompt", "actWrap", "scopeOverlay", "reloadRing", "stormWarn"]) { const e = $(id); if (e) e.classList.add("hidden"); }
+  for (const id of ["stormTint", "hurtTint", "lowHpTint"]) { const e = $(id); if (e) { e.style.opacity = "0"; _sty.delete(e); } }
+  for (const d of H.dirs) d.el.style.opacity = "0";
 }
 
 export function mapClickToWorld(clientX, clientY, canvas) {
@@ -482,411 +467,442 @@ export function updateWinsBadge(saved = {}) {
 
 // ---------------------------------------------------------------------------------------------
 // Floating Damage Numbers, Kill Feed, Hitmarker, Toast & Banner
-export function pushDamageNumber(x, y, z, amt, kind = "hp") {
-  const dl = $("dmgLayer");
-  if (!dl) return;
-  const el = document.createElement("div");
-  const cls = kind === "shield" ? "shield" : kind === "crit" || kind === "head" ? "crit" : kind === "weak" ? "weak" : kind === "storm" ? "storm" : "";
-  el.className = "dmgNum" + (cls ? " " + cls : "");
-  const val = Math.max(1, Math.round(Number(amt) || 0));
-  el.textContent = kind === "weak" ? `${val}!` : String(val);
-  dl.appendChild(el);
-  H.dmgNums.push({
-    el,
-    x: x + (Math.random() - 0.5) * 0.45,
-    y: y + 0.25,
-    z: z + (Math.random() - 0.5) * 0.45,
-    vy: kind === "crit" || kind === "weak" ? 1.9 : 1.45,
-    t: 0,
-    dur: 0.95
-  });
-  // Cap simultaneous floating numbers
-  while (H.dmgNums.length > 24) {
-    const old = H.dmgNums.shift();
-    if (old && old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
-  }
+//
+// Timing rule: everything transient (toasts, banners, hitmarkers, kill feed rows, damage numbers) runs on
+// real time (performance.now / setTimeout), never on the game-frame dt, so nothing lingers when the frame
+// rate drops, the game is paused, the tab is in the lobby or frames are held by a test harness.
+const nowMs = () => performance.now();
+// cached DOM refs + write-if-changed helpers (no layout / style churn on frames where nothing changed)
+const EL = Object.create(null);
+const el = (id) => { let e = EL[id]; if (e === undefined || (e && !e.isConnected)) { e = $(id); EL[id] = e || null; } return e; };
+const _txt = new WeakMap(), _sty = new WeakMap();
+function setText(e, v) { if (e && _txt.get(e) !== v) { _txt.set(e, v); e.textContent = v; } }
+function setStyle(e, prop, v) {
+  if (!e) return;
+  let m = _sty.get(e); if (!m) _sty.set(e, (m = Object.create(null)));
+  if (m[prop] !== v) { m[prop] = v; e.style[prop] = v; }
 }
+function setHidden(e, hide) { if (e && e.classList.contains("hidden") !== !!hide) e.classList.toggle("hidden", !!hide); }
+function setCls(e, cls, on) { if (e && e.classList.contains(cls) !== !!on) e.classList.toggle(cls, !!on); }
+// restart a CSS animation on an element (class off -> reflow -> on)
+function replay(e, cls) { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
 
+const DMG_POOL = 28;
+export function pushDamageNumber(x, y, z, amt, kind = "hp") {
+  const dl = el("dmgLayer");
+  if (!dl) return;
+  const val = Math.max(1, Math.round(Number(amt) || 0));
+  // pellets / rapid hits on the same spot within 90 ms stack into one number instead of a pile
+  for (const n of H.dmgNums) {
+    if (n.kind === kind && nowMs() - n.born < 90 && Math.abs(n.x - x) + Math.abs(n.z - z) < 1.2) {
+      n.val += val; n.el.textContent = kind === "weak" ? `${n.val}!` : kind === "mat" ? `+${n.val}` : String(n.val); n.born = nowMs(); n.pop = 1; return;
+    }
+  }
+  let e = H.dmgFree.pop();
+  if (!e) { e = document.createElement("div"); dl.appendChild(e); }
+  const cls = { shield: "shield", crit: "crit", head: "crit", weak: "weak", storm: "storm", self: "self", mat: "mat", build: "build" }[kind] || "";
+  e.className = "dmgNum" + (cls ? " " + cls : "");
+  e.textContent = kind === "weak" ? `${val}!` : kind === "mat" ? `+${val}` : String(val);
+  e.style.opacity = "0";
+  const big = kind === "crit" || kind === "weak";
+  H.dmgNums.push({
+    el: e, kind, val, born: nowMs(), pop: 1,
+    x: x + (Math.random() - 0.5) * 0.5, y: y + 0.3, z: z + (Math.random() - 0.5) * 0.5,
+    vy: big ? 2.1 : 1.5, sx: (Math.random() - 0.5) * 26, dur: big ? 1.05 : 0.85
+  });
+  while (H.dmgNums.length > DMG_POOL) retireDmg(H.dmgNums.shift());
+}
+function retireDmg(n) { if (!n) return; n.el.style.opacity = "0"; H.dmgFree.push(n.el); }
+
+const HM_CLASSES = ["shield", "crit", "elim", "break", "weak", "pop"];
 export function flashHitMarker(kind = "hp") {
-  const hm = $("hitMarker");
+  const hm = el("hitMarker");
   if (!hm) return;
-  H.hitT = kind === "elim" ? 0.34 : 0.2;
-  hm.classList.remove("shield", "crit", "elim");
+  for (const c of HM_CLASSES) hm.classList.remove(c);
   if (kind === "shield") hm.classList.add("shield");
   else if (kind === "crit" || kind === "head") hm.classList.add("crit");
   else if (kind === "elim") hm.classList.add("elim");
+  else if (kind === "break") hm.classList.add("break");
+  else if (kind === "weak") hm.classList.add("weak");
+  void hm.offsetWidth; hm.classList.add("pop");
+  H.hitUntil = nowMs() + (kind === "elim" ? 420 : kind === "break" ? 360 : 230);
   hm.style.opacity = "1";
+  clearTimeout(H.hitTimer);
+  H.hitTimer = setTimeout(() => { if (nowMs() >= H.hitUntil - 5) hm.style.opacity = "0"; }, H.hitUntil - nowMs());
+}
+
+// a short visual crosshair bloom pulse on fire / harvest / build (decays in ~0.12 s; actual spread is separate)
+export function crosshairKick(amount = 0.4) { H.kick = Math.min(1.4, H.kick + amount); }
+
+// damage direction: a red arc around the crosshair pointing at the attacker (yaw-relative, follows your turn)
+export function damageDir(worldAng, yaw) {
+  const host = el("dmgDir"); if (!host) return;
+  let d = H.dirs.find((q) => nowMs() - q.born > 1400);
+  if (!d) {
+    if (H.dirs.length >= 4) d = H.dirs.shift(); else { d = { el: document.createElement("i") }; host.appendChild(d.el); }
+    H.dirs = H.dirs.filter((q) => q !== d);
+  }
+  d.ang = worldAng; d.born = nowMs();
+  H.dirs.push(d);
+  replay(d.el, "on");
 }
 
 export function pushKillFeed(html) {
-  const kf = $("killFeed");
+  const kf = el("killFeed");
   if (!kf || !html) return;
   const row = document.createElement("div");
   const lower = String(html).toLowerCase();
   const cls = lower.includes("pilot") || lower.includes("blimp") ? "bus"
-    : lower.includes("dilly") || lower.includes("you ") ? "me"
+    : lower.includes("ffe234") || lower.includes("dilly") || lower.includes("you ") ? "me"
     : "elim";
   row.className = `kfRow ${cls}`;
   row.innerHTML = html;
   kf.appendChild(row);
-  H.killFeed.push({ el: row, t: 8.5 });
-  while (H.killFeed.length > 6) {
-    const old = H.killFeed.shift();
-    if (old && old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
-  }
+  const item = { el: row, until: nowMs() + 7000 };
+  H.killFeed.push(item);
+  // rows leave on real time (slide + fade), even if no frame is drawn meanwhile
+  item.timer = setTimeout(() => retireFeed(item), 7000);
+  while (H.killFeed.length > 6) retireFeed(H.killFeed[0], true);
+}
+function retireFeed(item, fast) {
+  const i = H.killFeed.indexOf(item); if (i >= 0) H.killFeed.splice(i, 1);
+  clearTimeout(item.timer);
+  const e = item.el; if (!e || !e.parentNode) return;
+  if (fast) { e.parentNode.removeChild(e); return; }
+  e.classList.add("out");
+  setTimeout(() => { if (e.parentNode) e.parentNode.removeChild(e); }, 320);
 }
 
 export function toast(msg, dur = 2.4) {
-  const el = $("toast");
-  if (!el) return;
-  el.textContent = String(msg ?? "");
-  el.style.opacity = "1";
-  H.toastT = Math.max(0.4, Number(dur) || 2.4);
+  const e = el("toast");
+  if (!e) return;
+  e.textContent = String(msg ?? "");
+  replay(e, "show");
+  const ms = Math.max(0.4, Number(dur) || 2.4) * 1000;
+  H.toastUntil = nowMs() + ms;
+  clearTimeout(H.toastTimer);
+  H.toastTimer = setTimeout(() => e.classList.remove("show"), ms);
 }
 
 export function banner(title, sub = "", dur = 3.2, style = "") {
-  const wrap = $("banner");
+  const wrap = el("banner");
   if (!wrap) return;
-  const tEl = $("bannerTitle");
-  const sEl = $("bannerSub");
-  if (tEl) tEl.textContent = String(title ?? "");
-  if (sEl) sEl.textContent = String(sub ?? "");
+  setText(el("bannerTitle"), String(title ?? ""));
+  setText(el("bannerSub"), String(sub ?? ""));
   wrap.classList.remove("storm", "victory");
   if (style === "storm") wrap.classList.add("storm");
   else if (style === "victory") wrap.classList.add("victory");
-  wrap.style.opacity = "1";
-  H.bannerT = Math.max(0.5, Number(dur) || 3.2);
+  replay(wrap, "show");
+  const ms = Math.max(0.5, Number(dur) || 3.2) * 1000;
+  H.bannerUntil = nowMs() + ms;
+  clearTimeout(H.bannerTimer);
+  H.bannerTimer = setTimeout(() => wrap.classList.remove("show"), ms);
 }
+// hide every transient message now (match end / back to lobby)
+export function clearTransient() {
+  clearTimeout(H.toastTimer); clearTimeout(H.bannerTimer); clearTimeout(H.hitTimer);
+  const t = el("toast"); if (t) t.classList.remove("show");
+  const b = el("banner"); if (b) b.classList.remove("show");
+  const hm = el("hitMarker"); if (hm) hm.style.opacity = "0";
+  H.toastUntil = H.bannerUntil = H.hitUntil = 0;
+}
+
+const PRETTY_ACT = {
+  reload: "RELOADING", mini: "SIPPING SHIELD", bigpot: "DRINKING SHIELD FLASK", bandage: "APPLYING BANDAGE",
+  medkit: "USING MED KIT", slurp: "DRINKING BRINE JUICE", chug: "DRINKING BIG DILL KEG", chest: "OPENING CHEST",
+  llama: "CRACKING GOLDEN JAR", drop: "CLAIMING SUPPLY DROP", heal: "HEALING"
+};
+const RING_C = 2 * Math.PI * 21; // reload ring circumference (r = 21 in the SVG)
 
 // ---------------------------------------------------------------------------------------------
 // updateHUD(M, me, cam, opts)
 export function updateHUD(M, me, cam, opts = {}) {
-  const now = performance.now();
+  const now = nowMs();
   const dt = opts.dt != null ? opts.dt : clamp((now - H.lastNow) / 1000, 0, 0.1);
   H.lastNow = now;
-
-  // Timers: toast, banner, hitmarker, kill feed
-  if (H.toastT > 0) {
-    H.toastT -= dt;
-    if (H.toastT <= 0) { const ts = $("toast"); if (ts) ts.style.opacity = "0"; }
-  }
-  if (H.bannerT > 0) {
-    H.bannerT -= dt;
-    if (H.bannerT <= 0) { const bn = $("banner"); if (bn) bn.style.opacity = "0"; }
-  }
-  if (H.hitT > 0) {
-    H.hitT -= dt;
-    if (H.hitT <= 0) { const hm = $("hitMarker"); if (hm) hm.style.opacity = "0"; }
-  }
-  for (let i = H.killFeed.length - 1; i >= 0; i--) {
-    H.killFeed[i].t -= dt;
-    if (H.killFeed[i].t <= 0) {
-      const item = H.killFeed.splice(i, 1)[0];
-      if (item.el && item.el.parentNode) item.el.parentNode.removeChild(item.el);
-    } else if (H.killFeed[i].t < 0.8) {
-      H.killFeed[i].el.style.opacity = String(clamp(H.killFeed[i].t / 0.8, 0, 1));
-    }
-  }
-
-  // Floating 3D-projected damage numbers
   const vw = window.innerWidth, vh = window.innerHeight;
+
+  // Floating damage numbers: projected each frame, moved with transforms only (no layout), popped on spawn
   for (let i = H.dmgNums.length - 1; i >= 0; i--) {
     const n = H.dmgNums[i];
-    n.t += dt;
-    n.y += n.vy * dt;
-    n.vy *= 0.94;
-    if (n.t >= n.dur) {
-      if (n.el && n.el.parentNode) n.el.parentNode.removeChild(n.el);
-      H.dmgNums.splice(i, 1);
-      continue;
-    }
+    const age = (now - n.born) / 1000;
+    if (age >= n.dur) { retireDmg(n); H.dmgNums.splice(i, 1); continue; }
+    n.y += n.vy * dt; n.vy *= Math.exp(-dt * 3.2);
     const proj = projectToScreen(n.x, n.y, n.z, cam, vw, vh);
-    if (!proj || !proj.visible) {
-      n.el.style.opacity = "0";
-    } else {
-      n.el.style.left = proj.sx.toFixed(1) + "px";
-      n.el.style.top = proj.sy.toFixed(1) + "px";
-      const fade = n.t > n.dur * 0.65 ? clamp(1 - (n.t - n.dur * 0.65) / (n.dur * 0.35), 0, 1) : 1;
-      n.el.style.opacity = fade.toFixed(2);
-    }
+    if (!proj || !proj.visible) { setStyle(n.el, "opacity", "0"); continue; }
+    n.pop = Math.max(0, n.pop - dt * 9);
+    const sc = 1 + 0.75 * n.pop * n.pop, drift = n.sx * Math.min(1, age * 3);
+    const fade = age > n.dur * 0.62 ? clamp(1 - (age - n.dur * 0.62) / (n.dur * 0.38), 0, 1) : 1;
+    n.el.style.transform = `translate3d(${(proj.sx + drift).toFixed(1)}px,${proj.sy.toFixed(1)}px,0) translate(-50%,-50%) scale(${sc.toFixed(3)})`;
+    n.el.style.opacity = fade.toFixed(2);
   }
 
   if (!M) return;
   const W = getWorld(M);
   const alive = getAliveCount(M);
   const elims = me ? (me.elims ?? me.kills ?? 0) : 0;
+  setText(el("aliveVal"), String(alive));
+  setText(el("elimsVal"), String(elims));
 
-  const aliveEl = $("aliveVal"); if (aliveEl) aliveEl.textContent = String(alive);
-  const elimsEl = $("elimsVal"); if (elimsEl) elimsEl.textContent = String(elims);
-
-  // Storm timer & phase
+  // Storm timer & phase (10 Hz is plenty for text)
   const storm = getStorm(M);
-  const spEl = $("stormPhase");
-  const stEl = $("stormTimer");
-  const sbEl = $("mmStormBox");
-  if (storm) {
-    if (spEl) {
-      spEl.textContent = storm.done
-        ? "FINAL STORM"
-        : storm.shrinking
-          ? `STORM ${storm.phaseIdx + 1} CLOSING`
-          : `STORM ${storm.phaseIdx + 1}`;
-    }
-    if (stEl) stEl.textContent = storm.done ? "0:00" : fmtTime(storm.timeLeft);
-    if (sbEl) sbEl.classList.toggle("shrinking", !!storm.shrinking);
+  H.slowT -= dt;
+  const slow = H.slowT <= 0;
+  if (slow) H.slowT = 0.1;
+  if (storm && slow) {
+    setText(el("stormPhase"), storm.done ? "FINAL STORM" : storm.shrinking ? `STORM ${storm.phaseIdx + 1} CLOSING` : `STORM ${storm.phaseIdx + 1}`);
+    setText(el("stormTimer"), storm.done ? "0:00" : fmtTime(storm.timeLeft));
+    setCls(el("mmStormBox"), "shrinking", !!storm.shrinking);
   }
 
   // POI label inside minimap
-  const poiEl = $("poiLabel");
-  if (poiEl && me) {
-    if (me.st === "bus") {
-      poiEl.textContent = "Brine Blimp";
-    } else if (W && typeof poiAt === "function") {
-      const p = poiAt(me.x, me.z);
-      poiEl.textContent = p ? (p.name || String(p)) : "The Island";
-    }
+  if (me && slow) {
+    if (me.st === "bus") setText(el("poiLabel"), "Brine Blimp");
+    else if (W) { const p = poiAt(me.x, me.z); setText(el("poiLabel"), p ? (p.name || String(p)) : "The Island"); }
   }
 
-  // Bus / Skydive / Glider top prompt
-  const busEl = $("busPrompt");
+  // Blimp / skydive / glider prompt (rebind-aware key names from main)
+  const busEl = el("busPrompt");
   if (busEl && me) {
+    const kn = opts.kn || ((id) => ({ jump: "SPACE", salute: "B", map: "M", fwd: "W" }[id] || id));
     if (me.st === "bus") {
       const bus = getBus(M);
       const thanked = !!(me.thankedBus || me.thanked);
-      busEl.textContent = bus && !bus.canJump
-        ? (thanked ? "WAITING TO ENTER ISLAND AIRSPACE…" : "[B] SALUTE THE PILOT · PREPARING DROP…")
-        : (thanked ? "[SPACE] JUMP FROM THE BLIMP · [M] MAP" : "[SPACE] JUMP FROM THE BLIMP · [B] SALUTE THE PILOT");
-      busEl.classList.remove("hidden");
-    } else if (me.st === "fall") {
-      const gnd = W ? Math.max(SEA, terrainH(W, me.x, me.z)) : 0;
-      const alt = Math.max(0, Math.round(me.y - gnd));
-      busEl.textContent = `SKYDIVING · ${alt}m · [SPACE] DEPLOY GLIDER · [W] DIVE`;
-      busEl.classList.remove("hidden");
-    } else if (me.st === "glide") {
-      const gnd = W ? Math.max(SEA, terrainH(W, me.x, me.z)) : 0;
-      const alt = Math.max(0, Math.round(me.y - gnd));
-      busEl.textContent = `GLIDING · ${alt}m · [WASD] STEER · [SPACE] DIVE`;
-      busEl.classList.remove("hidden");
-    } else {
-      busEl.classList.add("hidden");
-    }
+      setText(busEl, bus && !bus.canJump
+        ? (thanked ? "WAITING TO ENTER ISLAND AIRSPACE…" : `[${kn("salute")}] SALUTE THE PILOT · PREPARING DROP…`)
+        : (thanked ? `[${kn("jump")}] JUMP FROM THE BLIMP · [${kn("map")}] MAP` : `[${kn("jump")}] JUMP FROM THE BLIMP · [${kn("salute")}] SALUTE THE PILOT`));
+      setHidden(busEl, false);
+    } else if (me.st === "fall" || me.st === "glide") {
+      if (slow) {
+        const gnd = W ? Math.max(SEA, terrainH(W, me.x, me.z)) : 0;
+        const alt = Math.max(0, Math.round(me.y - gnd));
+        setText(busEl, me.st === "fall"
+          ? `SKYDIVING · ${alt}m · [${kn("jump")}] DEPLOY GLIDER · [${kn("fwd")}] DIVE`
+          : `GLIDING · ${alt}m · STEER · [${kn("jump")}] DIVE`);
+      }
+      setHidden(busEl, false);
+    } else setHidden(busEl, true);
   }
 
   // Compass strip & direction markers (Safe Zone + Ping)
   const yaw = opts.yaw != null ? opts.yaw : (me ? me.yaw : 0);
-  const compEl = $("compass");
-  const stripEl = $("compassStrip");
+  const compEl = el("compass"), stripEl = el("compassStrip");
   if (compEl && stripEl) {
     const deg = (((-yaw * 180) / Math.PI) % 360 + 360) % 360;
-    stripEl.style.transform = `translateX(${-((deg + 360) * 4) + compEl.clientWidth / 2}px)`;
-    const degEl = $("compassDeg");
-    if (degEl) degEl.textContent = String(Math.round(deg));
-
-    let mkHtml = "";
-    if (me && storm) {
-      const a = Math.round(((Math.atan2(storm.nx - me.x, -(storm.nz - me.z)) * 180) / Math.PI + 360) % 360);
-      for (const off of [-360, 0, 360]) {
-        mkHtml += `<b class="cmk" style="left:${(a + off + 360) * 4}px;background:#ffffff"></b>`;
+    if (!H.compW || slow) H.compW = compEl.clientWidth;
+    setStyle(stripEl, "transform", `translate3d(${(-((deg + 360) * 4) + H.compW / 2).toFixed(1)}px,0,0)`);
+    setText(el("compassDeg"), String(Math.round(deg) % 360));
+    if (slow) {
+      let mkHtml = "";
+      if (me && storm) {
+        const a = Math.round(((Math.atan2(storm.nx - me.x, -(storm.nz - me.z)) * 180) / Math.PI + 360) % 360);
+        for (const off of [-360, 0, 360]) mkHtml += `<b class="cmk" style="left:${(a + off + 360) * 4}px;background:#ffffff"></b>`;
       }
-    }
-    if (me && opts.ping) {
-      const a = Math.round(((Math.atan2(opts.ping.x - me.x, -(opts.ping.z - me.z)) * 180) / Math.PI + 360) % 360);
-      for (const off of [-360, 0, 360]) {
-        mkHtml += `<b class="cmk" style="left:${(a + off + 360) * 4}px;background:#ffe234"></b>`;
+      if (me && opts.ping) {
+        const a = Math.round(((Math.atan2(opts.ping.x - me.x, -(opts.ping.z - me.z)) * 180) / Math.PI + 360) % 360);
+        for (const off of [-360, 0, 360]) mkHtml += `<b class="cmk" style="left:${(a + off + 360) * 4}px;background:#ffe234"></b>`;
       }
-    }
-    const marksEl = $("compassMarks");
-    if (marksEl && mkHtml !== H.lastCompassMarks) {
-      marksEl.innerHTML = mkHtml;
-      H.lastCompassMarks = mkHtml;
+      const marksEl = el("compassMarks");
+      if (marksEl && mkHtml !== H.lastCompassMarks) { marksEl.innerHTML = mkHtml; H.lastCompassMarks = mkHtml; }
     }
   }
 
   if (!me) return;
 
-  // Vitals: Shield & HP
+  // Vitals: Shield & HP (bars ease via CSS; a white "lost" ghost trails behind for a beat)
   const hp = clamp(me.hp ?? 100, 0, 100);
   const shield = clamp(me.shield ?? me.sh ?? 0, 0, 100);
-  const shFill = $("shieldFill");
-  const shTxt = $("shieldTxt");
-  const hpFill = $("hpFill");
-  const hpTxt = $("hpTxt");
-  if (shFill) shFill.style.width = shield.toFixed(1) + "%";
-  if (shTxt) shTxt.textContent = `${Math.ceil(shield)} / 100`;
-  if (hpFill) {
-    hpFill.style.width = hp.toFixed(1) + "%";
-    hpFill.classList.toggle("low", hp <= 30);
+  setStyle(el("shieldFill"), "width", shield.toFixed(1) + "%");
+  setText(el("shieldTxt"), `${Math.ceil(shield)} / 100`);
+  const hpFill = el("hpFill");
+  setStyle(hpFill, "width", hp.toFixed(1) + "%");
+  setCls(hpFill, "low", hp <= 30);
+  setText(el("hpTxt"), `${Math.ceil(hp)} / 100`);
+
+  // Storm tint (render-driven fade), hurt flash, low-health vignette
+  const live = me.st !== "bus" && me.st !== "dead";
+  const stK = opts.stormK != null ? opts.stormK : (me.inStorm && live ? 1 : 0);
+  setStyle(el("stormTint"), "opacity", stK.toFixed(2));
+  setStyle(el("hurtTint"), "opacity", clamp(opts.hurt || 0, 0, 0.9).toFixed(2));
+  const low = live && me.st !== "fall" && me.st !== "glide" ? clamp((35 - hp) / 30, 0, 1) : 0;
+  const lowEl = el("lowHpTint");
+  setStyle(lowEl, "opacity", (low > 0 ? 0.35 + 0.65 * low : 0).toFixed(2));
+  setCls(lowEl, "beat", low > 0);
+
+  // Storm warning: inside the storm, or outside the next safe zone with the timer running down
+  const sw = el("stormWarn");
+  if (sw && slow) {
+    let msg = "", hot = false;
+    if (storm && live && me.st === "ground" && M.storm && M.storm.state !== "form") {
+      const dNext = Math.hypot(me.x - storm.nx, me.z - storm.nz) - storm.nr;
+      if (me.inStorm) { msg = `IN THE STORM · −${storm.dps} HP/s · SAFE ZONE ${Math.max(0, Math.round(dNext))}m`; hot = true; }
+      else if (dNext > 0 && !storm.done && (storm.shrinking || storm.timeLeft < 25)) {
+        msg = storm.shrinking ? `STORM CLOSING · MOVE ${Math.round(dNext)}m TO THE SAFE ZONE` : `STORM MOVES IN ${fmtTime(storm.timeLeft)} · SAFE ZONE ${Math.round(dNext)}m`;
+      }
+    }
+    setText(sw, msg); setHidden(sw, !msg); setCls(sw, "hot", hot);
   }
-  if (hpTxt) hpTxt.textContent = `${Math.ceil(hp)} / 100`;
 
-  // Storm & hurt vignettes
-  const inStorm = !!(me.inStorm && me.st !== "bus" && me.st !== "dead");
-  const stTint = $("stormTint");
-  if (stTint) stTint.style.opacity = inStorm ? "1" : "0";
-  const htTint = $("hurtTint");
-  if (htTint) htTint.style.opacity = String(clamp(opts.hurt || 0, 0, 0.9));
+  // Damage direction arcs follow your turning
+  if (H.dirs.length) {
+    for (const d of H.dirs) {
+      const age = now - d.born;
+      if (age > 1300) { setStyle(d.el, "opacity", "0"); continue; }
+      const rel = wrapA(d.ang - Math.atan2(-Math.sin(yaw), -Math.cos(yaw)));
+      d.el.style.transform = `rotate(${(rel * 180 / Math.PI).toFixed(1)}deg)`;
+      d.el.style.opacity = (age < 900 ? 1 : 1 - (age - 900) / 400).toFixed(2);
+    }
+  }
 
-  // Action progress bar (healing, reloading, opening chest/drop)
+  // Action progress bar (healing, reloading, opening chest/drop) + reload ring at the crosshair
   const act = me.act || me.action || null;
-  const actWrap = $("actWrap");
+  const actWrap = el("actWrap");
+  const reloading = !!(act && act.dur > 0 && (act.kind === "reload" || act.k === "reload"));
   if (actWrap) {
     if (act && act.dur > 0) {
-      actWrap.classList.remove("hidden");
-      const actLbl = $("actLbl");
-      const actFill = $("actFill");
+      setHidden(actWrap, false);
       const kind = act.label || act.kind || act.k || "ACTION";
-      const pretty = {
-        reload: "RELOADING",
-        mini: "SIPPING SHIELD",
-        bigpot: "DRINKING SHIELD FLASK",
-        bandage: "APPLYING BANDAGE",
-        medkit: "USING MED KIT",
-        slurp: "DRINKING BRINE JUICE",
-        chug: "DRINKING BIG DILL KEG",
-        chest: "OPENING CHEST",
-        llama: "CRACKING GOLDEN JAR",
-        drop: "CLAIMING SUPPLY DROP",
-        heal: "HEALING"
-      }[String(kind).toLowerCase()] || String(kind).toUpperCase();
+      const pretty = PRETTY_ACT[String(act.kind || kind).toLowerCase()] || PRETTY_ACT[String(kind).toLowerCase()] || String(kind).toUpperCase();
       const rem = Math.max(0, act.dur - (act.t ?? 0));
-      if (actLbl) actLbl.textContent = `${pretty} (${rem.toFixed(1)}s)`;
-      if (actFill) actFill.style.width = clamp(((act.t ?? 0) / act.dur) * 100, 0, 100).toFixed(1) + "%";
-    } else {
-      actWrap.classList.add("hidden");
+      setText(el("actLbl"), `${pretty} (${rem.toFixed(1)}s)`);
+      setStyle(el("actFill"), "width", clamp(((act.t ?? 0) / act.dur) * 100, 0, 100).toFixed(1) + "%");
+    } else setHidden(actWrap, true);
+  }
+  const ring = el("reloadRing");
+  if (ring) {
+    setHidden(ring, !reloading);
+    if (reloading) {
+      const k = clamp((act.t ?? 0) / act.dur, 0, 1);
+      const arc = ring.querySelector ? (H.ringArc || (H.ringArc = ring.querySelector(".rrArc"))) : null;
+      if (arc) arc.style.strokeDashoffset = (RING_C * (1 - k)).toFixed(1);
     }
   }
 
   // Interact prompt
-  const promptEl = $("prompt");
+  const promptEl = el("prompt");
   if (promptEl) {
     const pHtml = opts.promptHtml || "";
     if (pHtml && me.st === "ground") {
-      if (pHtml !== H.lastPromptHtml) {
-        promptEl.innerHTML = pHtml;
-        H.lastPromptHtml = pHtml;
-      }
-      promptEl.classList.remove("hidden");
-    } else {
-      promptEl.classList.add("hidden");
-    }
+      if (pHtml !== H.lastPromptHtml) { promptEl.innerHTML = pHtml; H.lastPromptHtml = pHtml; replay(promptEl, "pop"); }
+      setHidden(promptEl, false);
+    } else { setHidden(promptEl, true); H.lastPromptHtml = ""; }
   }
 
   // Materials counters & active highlight
   const mats = me.mats || { wood: 0, brick: 0, metal: 0 };
   const activeMat = me.mat || me.buildMat || "wood";
-  const mw = $("matWood"); if (mw) mw.textContent = String(Math.floor(mats.wood || 0));
-  const mb = $("matBrick"); if (mb) mb.textContent = String(Math.floor(mats.brick || 0));
-  const mm = $("matMetal"); if (mm) mm.textContent = String(Math.floor(mats.metal || 0));
-  document.querySelectorAll(".matTile[data-mat]").forEach((el) => {
-    el.classList.toggle("active", el.dataset.mat === activeMat);
-  });
+  setText(el("matWood"), String(Math.floor(mats.wood || 0)));
+  setText(el("matBrick"), String(Math.floor(mats.brick || 0)));
+  setText(el("matMetal"), String(Math.floor(mats.metal || 0)));
+  if (!H.matTiles) H.matTiles = Array.from(document.querySelectorAll(".matTile[data-mat]"));
+  for (const t of H.matTiles) setCls(t, "active", t.dataset.mat === activeMat);
 
   // Build bar piece highlight & edit hint
   const inBuild = !!me.buildMode;
   const activePiece = me.buildPiece || me.piece || "wall";
-  document.querySelectorAll("#buildBar .bPiece").forEach((el) => {
-    el.classList.toggle("active", inBuild && el.dataset.piece === activePiece);
-  });
-  const eh = $("editHint");
+  if (!H.pieces) H.pieces = Array.from(document.querySelectorAll("#buildBar .bPiece"));
+  for (const t of H.pieces) setCls(t, "active", inBuild && t.dataset.piece === activePiece);
+  setCls(document.body, "building", inBuild && me.st === "ground");
+  const eh = el("editHint");
   if (eh) {
-    if (inBuild) {
+    if (opts.hint) setText(eh, opts.hint);
+    else {
       const mName = (MATS[activeMat] && MATS[activeMat].name) || activeMat;
-      eh.textContent = `BUILD MODE (${mName.toUpperCase()}) · [LMB] PLACE · [RMB] MAT · [R] ROTATE · [G] EDIT · [Q] EXIT`;
-    } else {
-      eh.textContent = "[Q] BUILD · [G] EDIT WALL · [T] EMOTE · [M] MAP";
+      setText(eh, inBuild ? `BUILD MODE (${mName.toUpperCase()}) · [LMB] PLACE · [RMB] MAT · [R] ROTATE · [G] EDIT · [Q] EXIT` : "[Q] BUILD · [G] EDIT WALL · [T] EMOTE · [M] MAP");
     }
   }
 
-  // Hotbar 6 slots + ammo readout
+  // Hotbar 6 slots + ammo readout: the HTML is only rebuilt when a cheap signature changes
   const { slots, activeSlot } = getPlayerSlots(me);
   const ammoBag = me.ammo || (me.inv && me.inv.ammo) || {};
-  let hbHtml = "";
-  for (let i = 0; i < 6; i++) {
-    const meta = getSlotMeta(slots[i]);
-    const isAct = !inBuild && activeSlot === i;
-    const bgTint = meta ? `background:linear-gradient(180deg, ${meta.color}44, rgba(8,21,51,0.92));border-color:${isAct ? "#ffffff" : meta.color};` : "";
-    hbHtml += `<div class="hSlot${isAct ? " active" : ""}" data-slot="${i}" style="${bgTint}">`
-      + `<span class="hsKey">${i + 1}</span>`
-      + (meta
-        ? `<span class="hsLabel">${esc(meta.label)}</span><span class="hsSub">${esc(meta.sub)}</span>`
-        : `<span class="hsLabel" style="opacity:0.3">—</span>`)
-      + `</div>`;
-  }
-  const hbEl = $("hotbar");
-  if (hbEl && hbHtml !== H.lastHotbarHtml) {
-    hbEl.innerHTML = hbHtml;
-    H.lastHotbarHtml = hbHtml;
+  let sig = (inBuild ? "B" : "S") + activeSlot;
+  for (let i = 1; i < 6; i++) { const it = slots[i]; sig += it ? `|${it.id}:${it.rarity ?? ""}:${it.mag ?? ""}:${it.count ?? ""}` : "|-"; }
+  if (sig !== H.lastHotbarSig) {
+    const prevActive = H.lastActive;
+    H.lastHotbarSig = sig; H.lastActive = inBuild ? -1 : activeSlot;
+    let hbHtml = "";
+    for (let i = 0; i < 6; i++) {
+      const meta = getSlotMeta(slots[i]);
+      const isAct = !inBuild && activeSlot === i;
+      const bgTint = meta ? `background:linear-gradient(180deg, ${meta.color}44, rgba(8,21,51,0.92));border-color:${isAct ? "#ffffff" : meta.color};` : "";
+      hbHtml += `<div class="hSlot${isAct ? " active" : ""}${isAct && prevActive !== i ? " sel" : ""}" data-slot="${i}" style="${bgTint}">`
+        + `<span class="hsKey">${i + 1}</span>`
+        + (meta ? `<span class="hsLabel">${esc(meta.label)}</span><span class="hsSub">${esc(meta.sub)}</span>` : `<span class="hsLabel" style="opacity:0.3">—</span>`)
+        + `</div>`;
+    }
+    const hbEl = el("hotbar");
+    if (hbEl) hbEl.innerHTML = hbHtml;
   }
 
   const activeMeta = inBuild ? null : getSlotMeta(slots[activeSlot]);
-  let ammoHtml = "";
-  if (inBuild) {
-    const mInfo = MATS[activeMat] || MATS.wood;
-    const pieceObj = BUILD_PIECES.find((p) => p.id === activePiece) || BUILD_PIECES[0];
-    ammoHtml = `<span class="arName" style="color:${mInfo.color}">${esc(mInfo.name)} ${esc(pieceObj.name)}</span>`
-      + `<span class="arMag">${Math.floor(mats[activeMat] || 0)}</span>`
-      + `<span class="arRes">/ 10 cost</span>`;
-  } else if (activeMeta && activeMeta.kind === "weapon") {
-    const w = activeMeta.weapon;
-    const res = ammoBag[w.ammo] ?? 0;
-    const low = activeMeta.mag <= Math.max(1, Math.ceil(w.mag * 0.25));
-    ammoHtml = `<span class="arName" style="color:${activeMeta.color}">${esc(activeMeta.name)}</span>`
-      + `<span class="arMag${low ? " low" : ""}">${activeMeta.mag}</span>`
-      + `<span class="arRes">/ ${res}</span>`;
-  } else if (activeMeta && activeMeta.kind === "heal") {
-    ammoHtml = `<span class="arName" style="color:${activeMeta.color}">${esc(activeMeta.name)}</span>`
-      + `<span class="arMag">×${activeMeta.count}</span>`
-      + `<span class="arRes">[LMB] USE</span>`;
-  } else {
-    ammoHtml = `<span class="arName" style="color:#38bdf8">Harvesting Tool</span>`
-      + `<span class="arRes">[LMB] HARVEST MATS</span>`;
-  }
-  const arEl = $("ammoReserve");
-  if (arEl && ammoHtml !== H.lastAmmoHtml) {
-    arEl.innerHTML = ammoHtml;
-    H.lastAmmoHtml = ammoHtml;
-  }
-
-  // Bolt Sniper Scope & Dynamic Crosshair
-  const scoped = !!opts.scoped;
-  const scEl = $("scopeOverlay");
-  if (scEl) scEl.classList.toggle("hidden", !scoped);
-
-  const chEl = $("crosshair");
-  if (chEl) {
-    const showCross = me.st === "ground" && !scoped;
-    chEl.style.display = showCross ? "" : "none";
-    if (showCross) {
-      const bloom = opts.bloom ?? me.bloom ?? 0.018;
-      const gap = clamp(5 + bloom * 340, 4, 48);
-      const ct = chEl.querySelector(".ct");
-      const cb = chEl.querySelector(".cb");
-      const cl = chEl.querySelector(".cl");
-      const cr = chEl.querySelector(".cr");
-      if (ct) ct.style.top = (-gap - 9) + "px";
-      if (cb) cb.style.top = gap + "px";
-      if (cl) cl.style.left = (-gap - 9) + "px";
-      if (cr) cr.style.left = gap + "px";
-      chEl.style.opacity = inBuild ? "0.45" : "1";
+  let ammoKey;
+  if (inBuild) ammoKey = `B|${activeMat}|${activePiece}|${Math.floor(mats[activeMat] || 0)}`;
+  else if (activeMeta && activeMeta.kind === "weapon") ammoKey = `W|${activeMeta.id}|${activeMeta.color}|${activeMeta.mag}|${ammoBag[activeMeta.weapon.ammo] ?? 0}`;
+  else if (activeMeta && activeMeta.kind === "heal") ammoKey = `H|${activeMeta.id}|${activeMeta.count}`;
+  else ammoKey = "P";
+  if (ammoKey !== H.lastAmmoKey) {
+    const prev = H.lastAmmoKey;
+    H.lastAmmoKey = ammoKey;
+    let ammoHtml = "";
+    if (inBuild) {
+      const mInfo = MATS[activeMat] || MATS.wood;
+      const pieceObj = BUILD_PIECES.find((p) => p.id === activePiece) || BUILD_PIECES[0];
+      ammoHtml = `<span class="arName" style="color:${mInfo.color}">${esc(mInfo.name)} ${esc(pieceObj.name)}</span>`
+        + `<span class="arMag">${Math.floor(mats[activeMat] || 0)}</span><span class="arRes">/ 10 cost</span>`;
+    } else if (activeMeta && activeMeta.kind === "weapon") {
+      const w = activeMeta.weapon, res = ammoBag[w.ammo] ?? 0;
+      const lowA = activeMeta.mag <= Math.max(1, Math.ceil(w.mag * 0.25));
+      ammoHtml = `<span class="arName" style="color:${activeMeta.color}">${esc(activeMeta.name)}</span>`
+        + `<span class="arMag${lowA ? " low" : ""}${activeMeta.mag === 0 ? " empty" : ""}">${activeMeta.mag}</span><span class="arRes">/ ${res}</span>`;
+    } else if (activeMeta && activeMeta.kind === "heal") {
+      ammoHtml = `<span class="arName" style="color:${activeMeta.color}">${esc(activeMeta.name)}</span><span class="arMag">×${activeMeta.count}</span><span class="arRes">[LMB] USE</span>`;
+    } else ammoHtml = `<span class="arName" style="color:#38bdf8">Harvesting Tool</span><span class="arRes">[LMB] HARVEST MATS</span>`;
+    const arEl = el("ammoReserve");
+    if (arEl) {
+      arEl.innerHTML = ammoHtml;
+      // tick the magazine counter when a round leaves (same weapon, count changed)
+      if (prev && prev.split("|")[1] === ammoKey.split("|")[1] && prev[0] === ammoKey[0]) { const mg = arEl.querySelector(".arMag"); if (mg) mg.classList.add("tick"); }
     }
   }
 
-  // Harvesting Weak Point bullseye reticle
-  const wrEl = $("weakReticle");
+  // Bolt Sniper Scope & dynamic crosshair. The gap is the real shot spread projected to pixels:
+  // a pellet / bullet can land anywhere inside the four ticks.
+  const scoped = !!opts.scoped;
+  setHidden(el("scopeOverlay"), !scoped);
+  const chEl = el("crosshair");
+  if (chEl) {
+    const showCross = me.st === "ground" && !scoped;
+    setStyle(chEl, "display", showCross ? "" : "none");
+    H.kick = Math.max(0, H.kick - dt * 9);
+    if (showCross) {
+      const spread = opts.bloom ?? me.bloom ?? 0.018;
+      const fovV = (cam && cam.fov ? cam.fov : 70) * Math.PI / 180;
+      const pxPerRad = (vh * 0.5) / Math.tan(fovV * 0.5);
+      const weaponOut = activeMeta && activeMeta.kind === "weapon" && !inBuild;
+      const gap = clamp((weaponOut ? Math.tan(spread) * pxPerRad : 3) + H.kick * 7, 2.5, 90);
+      if (!H.ch) H.ch = { t: chEl.querySelector(".ct"), b: chEl.querySelector(".cb"), l: chEl.querySelector(".cl"), r: chEl.querySelector(".cr") };
+      const g = gap.toFixed(1);
+      setStyle(H.ch.t, "transform", `translate3d(0,${(-gap - 9).toFixed(1)}px,0)`);
+      setStyle(H.ch.b, "transform", `translate3d(0,${g}px,0)`);
+      setStyle(H.ch.l, "transform", `translate3d(${(-gap - 9).toFixed(1)}px,0,0)`);
+      setStyle(H.ch.r, "transform", `translate3d(${g}px,0,0)`);
+      setStyle(chEl, "opacity", inBuild ? "0.55" : reloading ? "0.5" : "1");
+      setCls(chEl, "dotOnly", !weaponOut && !inBuild);
+    }
+  }
+
+  // Harvesting Weak Point bullseye reticle (pops when it jumps to a new spot)
+  const wrEl = el("weakReticle");
   if (wrEl) {
     const wp = opts.weakPoint || me.weakPoint;
     if (wp && wp.active !== false && me.st === "ground" && !inBuild && activeSlot === 0) {
       const proj = projectToScreen(wp.x, wp.y, wp.z, cam, vw, vh);
       if (proj && proj.visible) {
-        wrEl.style.left = proj.sx.toFixed(1) + "px";
-        wrEl.style.top = proj.sy.toFixed(1) + "px";
-        wrEl.classList.remove("hidden");
-      } else {
-        wrEl.classList.add("hidden");
-      }
-    } else {
-      wrEl.classList.add("hidden");
-    }
+        wrEl.style.transform = `translate3d(${proj.sx.toFixed(1)}px,${proj.sy.toFixed(1)}px,0) translate(-50%,-50%)`;
+        setHidden(wrEl, false);
+        if (H.lastWeakT !== wp.t) { H.lastWeakT = wp.t; replay(wrEl, "pop"); }
+      } else setHidden(wrEl, true);
+    } else setHidden(wrEl, true);
   }
 }
 
