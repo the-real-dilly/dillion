@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>DILLY NITE · Official Trailer</title>
+<meta name="description" content="The official DILLY NITE trailer: drop from the Brine Blimp, loot up, build fast, outplay and be the Last Dill Standing. Free in your browser." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --dn-navy: #07231f; --dn-blue: #0f6b57; --dn-blue-hi: #14a37f; --dn-cyan: #38bdf8; --dn-aqua: #00e5ff;
+    --dn-yellow: #ffe234; --dn-gold: #facc15; --dn-gold-dark: #b45309; --dn-storm: #14b8a6; --dn-storm-hi: #5eead4;
+    --dn-hp: #4ade80; --dn-red: #ef4444; --dn-ink: #f8fafc; --dn-dim: #cbd5e1;
+    --dn-glass: rgba(8, 36, 32, 0.78); --dn-line: rgba(150, 235, 200, 0.28);
+    --font-disp: "Lilita One", "Impact", "Arial Black", sans-serif;
+    --font-hud: "Barlow Condensed", "Arial Narrow", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #030d0b; color: var(--dn-ink); font-family: var(--font-hud); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #030d0b; }
+  /* the stage is always a 1280x720 design canvas scaled to fit the window (16:9) */
+  #stage { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #07231f; transform-origin: center center; }
+  canvas#c { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #bars .bar { position: absolute; left: 0; right: 0; height: 56px; background: #000; z-index: 30; will-change: transform; }
+  #bars .top { top: 0; } #bars .bot { bottom: 0; }
+  #vig { position: absolute; inset: 0; z-index: 12; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(2,14,12,0.5) 100%); }
+  #fade { position: absolute; inset: 0; z-index: 25; background: #000; opacity: 0; pointer-events: none; }
+  #flash { position: absolute; inset: 0; z-index: 26; background: #fff; opacity: 0; pointer-events: none; }
+  #fx { position: absolute; inset: 0; z-index: 14; pointer-events: none; overflow: hidden; }
+  #cards { position: absolute; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; }
+  #cards > * { position: absolute; will-change: transform, opacity; }
+
+  /* ---- title cards ---- */
+  .big { font-family: var(--font-disp); font-size: 148px; line-height: 0.9; letter-spacing: 2px; color: #fff; text-transform: uppercase; white-space: nowrap;
+    text-shadow: 0 6px 0 #0a3a30, 0 10px 0 rgba(0,0,0,0.55), 0 0 36px rgba(20,184,166,0.55); -webkit-text-stroke: 3px #07231f; paint-order: stroke fill; }
+  .big.gold { color: var(--dn-yellow); text-shadow: 0 6px 0 var(--dn-gold-dark), 0 10px 0 rgba(0,0,0,0.55), 0 0 36px rgba(250,204,21,0.55); }
+  .big.teal { color: var(--dn-storm-hi); text-shadow: 0 6px 0 #0b5d52, 0 10px 0 rgba(0,0,0,0.55), 0 0 40px rgba(20,184,166,0.8); }
+  .sub { font-family: var(--font-hud); font-weight: 800; font-size: 34px; letter-spacing: 7px; text-transform: uppercase; color: var(--dn-ink); text-shadow: 0 3px 0 rgba(0,0,0,0.6), 0 0 14px rgba(0,0,0,0.6); white-space: nowrap; }
+  .sub b { color: var(--dn-yellow); font-weight: 800; }
+  .tag { display: inline-block; font-family: var(--font-hud); font-weight: 800; font-size: 26px; letter-spacing: 4px; padding: 4px 16px; background: var(--dn-yellow); color: #07231f; transform: skew(-10deg); text-transform: uppercase; box-shadow: 0 4px 0 var(--dn-gold-dark); white-space: nowrap; }
+  .tag.t { background: var(--dn-storm-hi); box-shadow: 0 4px 0 #0b5d52; }
+  .lower { font-family: var(--font-hud); font-weight: 700; font-size: 26px; letter-spacing: 3px; text-transform: uppercase; color: #fff; background: rgba(8,36,32,0.78); border-left: 5px solid var(--dn-yellow); padding: 6px 18px 6px 14px; text-shadow: 0 2px 0 rgba(0,0,0,0.5); white-space: nowrap; }
+  .lower i { font-style: normal; color: var(--dn-yellow); margin-right: 10px; }
+  .hit { font-family: var(--font-disp); font-size: 34px; color: #fff; -webkit-text-stroke: 2px #07231f; paint-order: stroke fill; text-shadow: 0 3px 0 rgba(0,0,0,0.5); white-space: nowrap; }
+  .hit.crit { color: var(--dn-yellow); font-size: 46px; }
+  .elim { font-family: var(--font-hud); font-weight: 800; font-size: 30px; letter-spacing: 3px; color: #fff; background: rgba(8,36,32,0.82); border-bottom: 3px solid var(--dn-aqua); padding: 4px 16px; white-space: nowrap; text-transform: uppercase; }
+  .elim em { font-style: normal; color: var(--dn-yellow); }
+  .logo { font-family: var(--font-disp); color: #fff; text-transform: uppercase; white-space: nowrap; text-align: center; -webkit-text-stroke: 4px #07231f; paint-order: stroke fill; }
+  .cta { font-family: var(--font-hud); font-weight: 800; letter-spacing: 6px; text-transform: uppercase; text-align: center; white-space: nowrap; text-shadow: 0 3px 0 rgba(0,0,0,0.6); }
+  .stormtxt { font-family: var(--font-hud); font-weight: 800; font-size: 30px; letter-spacing: 6px; color: var(--dn-storm-hi); text-shadow: 0 0 18px rgba(20,184,166,0.9), 0 3px 0 rgba(0,0,0,0.6); white-space: nowrap; }
+
+  /* ---- chrome (outside the film frame) ---- */
+  #ui { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: linear-gradient(0deg, rgba(3,13,11,0.92), rgba(3,13,11,0)); transition: opacity .3s; }
+  #ui.hide { opacity: 0; pointer-events: none; }
+  #ui button { font-family: var(--font-hud); font-weight: 800; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; color: #07231f; background: var(--dn-yellow); border: 0; border-radius: 6px; padding: 8px 16px; cursor: pointer; box-shadow: 0 3px 0 var(--dn-gold-dark); }
+  #ui button.alt { background: var(--dn-glass); color: var(--dn-ink); box-shadow: 0 0 0 1px var(--dn-line); }
+  #ui button:disabled { opacity: .45; cursor: default; }
+  #prog { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.18); overflow: hidden; cursor: pointer; }
+  #prog > div { height: 100%; width: 0; background: var(--dn-yellow); }
+  #time { font-weight: 700; font-size: 16px; letter-spacing: 1px; color: var(--dn-dim); min-width: 84px; text-align: right; }
+  #start { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at center, rgba(7,35,31,0.55), rgba(2,12,10,0.92)); }
+  #start.gone { display: none; }
+  #start h1 { margin: 0; font-family: var(--font-disp); font-weight: 400; font-size: 118px; letter-spacing: 3px; line-height: 0.9; color: #fff; -webkit-text-stroke: 4px #07231f; paint-order: stroke fill; text-shadow: 0 7px 0 #0a3a30, 0 0 40px rgba(20,184,166,0.6); }
+  #start p { margin: 0; font-weight: 700; font-size: 24px; letter-spacing: 6px; color: var(--dn-storm-hi); text-transform: uppercase; }
+  #playBig { font-family: var(--font-disp); font-size: 40px; letter-spacing: 3px; text-transform: uppercase; color: #07231f; background: var(--dn-yellow); border: 0; border-radius: 12px; padding: 14px 54px; cursor: pointer; box-shadow: 0 7px 0 var(--dn-gold-dark), 0 0 40px rgba(250,204,21,0.35); }
+  #playBig:disabled { opacity: .5; cursor: wait; }
+  #bootbar { width: 360px; height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; }
+  #bootbar > div { height: 100%; width: 4%; background: var(--dn-storm-hi); transition: width .2s; }
+  #hint { font-size: 18px !important; letter-spacing: 3px !important; color: var(--dn-dim) !important; }
+  body.rec #ui, body.rec #start { display: none; }
+  #fatal { position: absolute; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; text-align: center; font-size: 26px; padding: 40px; background: #07231f; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="c" width="1280" height="720"></canvas>
+    <div id="vig"></div>
+    <div id="fx"></div>
+    <div id="cards"></div>
+    <div id="bars"><div class="bar top"></div><div class="bar bot"></div></div>
+    <div id="flash"></div>
+    <div id="fade"></div>
+    <div id="start">
+      <h1>DILLY NITE</h1>
+      <p>Official Trailer</p>
+      <button id="playBig" disabled>Loading…</button>
+      <div id="bootbar"><div></div></div>
+      <p id="hint">Sound on for the full ride</p>
+    </div>
+    <div id="fatal"></div>
+  </div>
+</div>
+<div id="ui">
+  <button id="bPlay" disabled>Play</button>
+  <button id="bReplay" class="alt" disabled>Replay</button>
+  <button id="bMute" class="alt">Mute</button>
+  <button id="bFull" class="alt">Fullscreen</button>
+  <div id="prog"><div></div></div>
+  <div id="time">0:00 / 0:00</div>
+  <button id="bGame" class="alt" onclick="location.href='dilly-nite.html'">Play the game</button>
+</div>
+<script type="module" src="./dilly-nite/trailer.js?v=20261208233859"></script>
+</body>
+</html>

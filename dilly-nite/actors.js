@@ -654,15 +654,15 @@ function buildGlider(def) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Blueprint + pencil prop for build mode (held in the right fist)
+// Builder's mallet prop for build mode (held in the right fist; internal key stays "blueprint")
 function makeBlueprintProp() {
   return cachedProto("blueprint", () => {
     const P = new PartBuilder(null, true);
-    P.add(sbox(0.34, 0.25, 0.012, 0.25, 8, 8), 0x1d6fd8, { p: [-0.12, 0.1, -0.06], r: [0.2, 0.3, 0.15] });
-    for (let i = 0; i < 4; i++) P.add(sbox(0.3, 0.006, 0.004, 0.5, 4, 4), 0xbfe3ff, { p: [-0.12, 0.02 + i * 0.055, -0.07], r: [0.2, 0.3, 0.15], unlit: 1 });
-    for (let i = 0; i < 5; i++) P.add(sbox(0.006, 0.22, 0.004, 0.5, 4, 4), 0xbfe3ff, { p: [-0.25 + i * 0.065, 0.1, -0.07], r: [0.2, 0.3, 0.15], unlit: 1 });
-    P.add(cap(0.012, 0.16, 1, 6), 0xfacc15, { p: [0.0, 0.12, 0.0], r: [0.5, 0, -0.4] });
-    P.add(cone(0.012, 0.03, 6), 0x3a2a1a, { p: [0.04, 0.19, 0.04], r: [0.5, 0, -0.4] });
+    P.add(cap(0.022, 0.3, 1, 8), 0xb7793f, { p: [0, 0.1, 0] });                       // wooden handle
+    P.add(cyl(0.028, 0.028, 0.06, 8), 0x2f6f4f, { p: [0, -0.02, 0] });                 // green grip wrap
+    P.add(sbox(0.17, 0.075, 0.075, 0.3, 6, 6), 0x8a96a8, { p: [0, 0.27, 0] });         // steel head
+    P.add(sbox(0.035, 0.09, 0.09, 0.4, 4, 4), 0xfacc15, { p: [0.09, 0.27, 0] });       // yellow striking face
+    P.add(sbox(0.035, 0.09, 0.09, 0.4, 4, 4), 0xfacc15, { p: [-0.09, 0.27, 0] });
     return kitMesh(P, true);
   });
 }

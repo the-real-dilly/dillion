@@ -219,6 +219,7 @@ views.home = () => {
           <p>Jump from the Brine Blimp, glide onto the island, harvest wood, brick and metal, and build forts mid-fight. Crack Golden Jars, outrun the Brine Storm and be the Last Dill Standing.</p>
           <div class="dg-actions">
             <a class="btn" href="dilly-nite.html">▶ Play Now</a>
+            <a class="btn ghost small" href="dilly-nite-trailer.html">🎬 Trailer</a>
           </div>
         </div>
       </article>
