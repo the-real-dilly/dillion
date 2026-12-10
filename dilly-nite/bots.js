@@ -45,6 +45,20 @@ const IDEAL = { AR: [9, 95], Shotgun: [0, 11], SMG: [3, 26], Sniper: [50, 300], 
 // how much a loadout wants one of each class (shotgun + AR is the classic pair)
 const ROLE = { Shotgun: 20, AR: 22, SMG: 12, Sniper: 8, Explosive: 3, Pistol: 0 };
 const HEAL_VAL = { chug: 34, bigpot: 30, slurp: 29, mini: 27, medkit: 22, bandage: 12 };
+// Match pacing: how readily fights start (aim, perception and movement are separate). Tuned so a 40-player
+// solo match keeps most of the lobby through the early circles and is decided in the late ones (phase 4-5).
+//   dropPoi / dropSep   share landing at POIs; spacing kept between drop spots
+//   lootT / lootD       right after landing, only fight what's this close
+//   earlyT / earlyMul / earlyD   the first stretch on the ground: engage-chance scale, always-fight distance
+//   closeD / eng        later on: always-fight distance; engage-chance scale
+//   hold                mid-game chance (minus agg / 2) to sit on a spot inside the zone
+//   invest / investLate / investR   chasing gunfire (mid game / late), and how far
+//   endCaution          engage-chance scale once 12 or fewer are left
+//   lateAlive / latePhase   from then on nobody passes on a fight
+//   campGap / campHold / campEdge   held spots: distance from known enemies and other holders, seconds before
+//                       repositioning, how far out in the next circle (share of its radius)
+//   rotPhase / rotAlive from then on rotate as soon as the next circle shows (else when the shrink / clock says go)
+const PACE = { dropPoi: 0.5, dropSep: 45, lootT: 35, lootD: 2.5, earlyT: 90, earlyMul: 0.25, earlyD: 5, closeD: 6, eng: 0.35, hold: 1.0, invest: 0.3, investR: 80, lateAlive: 2, latePhase: 5, campGap: 55, campHold: 60, endCaution: 0.15, investLate: 0.3, rotPhase: 5, rotAlive: 3, campEdge: 0.92 };
 const HQ = Math.PI / 2, TAU = Math.PI * 2;
 const gauss = (r) => (r() + r() + r() - 1.5) * 2; // ~N(0,1), bounded to +-3
 const wrapPi = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -64,7 +78,7 @@ export function weaponScore(it) {
 const SHARED = new WeakMap();
 function shared(M) {
   let S = SHARED.get(M);
-  if (!S) { S = { tick: -1, noise: new Map(), shot: new Map(), nb: new Map(), sw: new Map(), focus: new Map() }; SHARED.set(M, S); }
+  if (!S) { S = { tick: -1, noise: new Map(), shot: new Map(), nb: new Map(), sw: new Map(), focus: new Map(), camps: new Map() }; SHARED.set(M, S); }
   return S;
 }
 function updateShared(M, S) {
@@ -100,26 +114,31 @@ export function initBots(M, count, opts = {}) {
   const names = BOT_NAMES.slice();
   for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
   const B = M.bus;
-  const bots = [], taken = new Set(); // people spread out over a POI's chests rather than all landing on one
+  const bots = [], taken = new Set(), spots = []; // people spread out rather than all landing on one chest
   for (let i = 0; i < n; i++) {
     const nm = names[i % names.length] + (i >= names.length ? String(i) : "");
     const p = addPlayer(M, nm, { bot: true });
     let diff = opts.difficulty;
     if (!diff) { const d = r(); diff = d < 0.35 ? "easy" : d < 0.8 ? "normal" : "hard"; }
-    // drop target: often a POI (bigger = more popular), else a quieter lone chest / loot spot
+    // drop target: often a POI (bigger = more popular), else a quieter lone chest / loot spot;
+    // like players eyeing who else jumps, most steer clear of a spot someone already called
     let tx, tz;
-    if (r() < 0.6) {
-      let tot = 0; for (const q of POIS) tot += q.r; let k = r() * tot, poi = POIS[0];
-      for (const q of POIS) { k -= q.r; if (k <= 0) { poi = q; break; } }
-      const inPoi = M.chests.filter((c) => Math.hypot(c.x - poi.x, c.z - poi.z) < poi.r);
+    for (let tries = 0; tries < 6; tries++) {
       let c = null;
-      if (inPoi.length && r() < 0.6) for (let k = 0; k < 4 && (!c || taken.has(c)); k++) c = inPoi[(r() * inPoi.length) | 0];
-      if (c && !taken.has(c)) { taken.add(c); tx = c.x + (r() - 0.5) * 8; tz = c.z + (r() - 0.5) * 8; }
-      else { tx = poi.x + (r() - 0.5) * poi.r * 1.5; tz = poi.z + (r() - 0.5) * poi.r * 1.5; }
-    } else {
-      const c = M.chests[(r() * M.chests.length) | 0];
-      tx = c.x + (r() - 0.5) * 10; tz = c.z + (r() - 0.5) * 10;
+      if (r() < PACE.dropPoi) {
+        let tot = 0; for (const q of POIS) tot += q.r; let k = r() * tot, poi = POIS[0];
+        for (const q of POIS) { k -= q.r; if (k <= 0) { poi = q; break; } }
+        const inPoi = M.chests.filter((ch) => Math.hypot(ch.x - poi.x, ch.z - poi.z) < poi.r);
+        if (inPoi.length && r() < 0.6) for (let k = 0; k < 4 && (!c || taken.has(c)); k++) c = inPoi[(r() * inPoi.length) | 0];
+        if (c && !taken.has(c)) { tx = c.x + (r() - 0.5) * 8; tz = c.z + (r() - 0.5) * 8; }
+        else { c = null; tx = poi.x + (r() - 0.5) * poi.r * 1.5; tz = poi.z + (r() - 0.5) * poi.r * 1.5; }
+      } else {
+        c = M.chests[(r() * M.chests.length) | 0];
+        tx = c.x + (r() - 0.5) * 10; tz = c.z + (r() - 0.5) * 10;
+      }
+      if (!spots.some(([x, z]) => Math.hypot(x - tx, z - tz) < PACE.dropSep) || r() < 0.15) { if (c) taken.add(c); break; }
     }
+    spots.push([tx, tz]);
     const sStar = (tx - B.ax) * B.dx + (tz - B.az) * B.dz;
     const perp = Math.abs((tx - B.ax) * -B.dz + (tz - B.az) * B.dx);
     const b = newBrain(M, p, diff, r());
@@ -279,7 +298,7 @@ function look(M, p, b, q, ex, ey, ez) {
 
 function chooseTarget(M, p, b, S) {
   const now = M.t;
-  const late = M.alive <= 8 || M.storm.phase >= 3; // endgame: no more passing on fights
+  const late = M.alive <= PACE.lateAlive || M.storm.phase >= PACE.latePhase; // endgame: no more passing on fights
   const armed = bestGunSlot(p, 30) >= 0;
   const maxFocus = M.alive > 10 ? 2 : 3;
   let best = null, bs = -1e9;
@@ -299,8 +318,8 @@ function chooseTarget(M, p, b, S) {
       if (!late) {
         if (now > m.engT) { m.eng = b.rng() < engageChance(M, p, b, d); m.engT = now + 5 + b.rng() * 8; }
         // fresh off the glider: grab loot first, only fight what's in our face
-        if (now - p.landT < 20 && d > 5) continue;
-        if (!m.eng && d > (now - p.landT < 60 ? 7 : 12)) continue;
+        if (now - p.landT < PACE.lootT && d > PACE.lootD) continue;
+        if (!m.eng && d > (now - p.landT < PACE.earlyT ? PACE.earlyD : PACE.closeD)) continue;
       }
     }
     let s = 150 - d;
@@ -317,9 +336,11 @@ function engageChance(M, p, b, d) {
   // poking at range is cheap (and noisy, which draws others in); closing in is the real commitment
   let c = b.diff.agg;
   if (d < 25) c += 0.3; else if (d > 80) c *= 0.5;
+  c *= PACE.eng;
+  if (M.alive <= 12) c *= PACE.endCaution; // few left: let the others thin each other out first
   if (p.hp + p.shield < 70) c *= 0.5;
   if (p.shield < 25 && countType(p, "weapon") < 2) c *= 0.75; // still kitting up
-  if (M.t - p.landT < 60) c *= 0.35; // first minute on the ground: loot up first
+  if (M.t - p.landT < PACE.earlyT) c *= PACE.earlyMul; // first stretch on the ground: loot up first
   const s = bestGunSlot(p, d);
   if (s >= 0 && d > IDEAL[WEAPONS[p.slots[s].id].cls][1] * 1.2) c *= 0.5; // nothing that reaches that far
   return c;
@@ -399,7 +420,7 @@ function think(M, p, b) {
   if (!danger && planHarvest(M, p, b, late)) return;
   // mid game: kitted-up players often sit on a good spot inside the zone for a while instead of roaming
   const kitted = countType(p, "weapon") >= 2 && p.shield >= 25;
-  if ((late || (kitted && chance(b, "hold", 0.7 - b.diff.agg * 0.5, 30, now))) && planCamp(M, p, b)) return;
+  if ((late || (kitted && chance(b, "hold", PACE.hold - b.diff.agg * 0.5, 30, now))) && planCamp(M, p, b)) return;
   b.camp = null;
   // wander toward the safe zone / a POI
   if (!b.goal || b.goal.kind !== "wander" || now > b.wanderT || Math.hypot(b.goal.x - p.x, b.goal.z - p.z) < 4) {
@@ -562,13 +583,13 @@ function planInvestigate(M, p, b, late) {
   const now = M.t, D = b.diff;
   if (b.goal && b.goal.kind === "invest" && now - b.investT < 25 && Math.hypot(b.goal.x - p.x, b.goal.z - p.z) > 6) { b.mode = "move"; return true; }
   if (now - b.investT < 12 || p.hp + p.shield < 110 || bestGunSlot(p, 40) < 0) return false;
-  let best = null, bd = 140;
+  let best = null, bd = PACE.investR;
   for (const m of b.mem.values()) {
     if (now - m.gunT > 3 || m.vis) continue;
     const d = Math.hypot(m.hx - p.x, m.hz - p.z);
     if (d < bd && d > 15) { bd = d; best = m; }
   }
-  if (!best || !chance(b, "invest", D.agg * (late ? 1.1 : 0.65), 12, now)) return false;
+  if (!best || !chance(b, "invest", D.agg * (late ? PACE.investLate : PACE.invest), 12, now)) return false;
   b.investT = now;
   setGoal(M, p, b, { kind: "invest", x: best.hx, z: best.hz });
   b.mode = "move";
@@ -594,20 +615,25 @@ function planCamp(M, p, b) {
   if (S.state === "form" || !S.active) return false;
   // re-pick when the circle moves on, or after holding a while (restless/aggressive players reposition sooner)
   if (!b.camp || b.camp.ph !== S.phase || now > b.camp.until || b.camp.st !== S.state && S.state === "shrink" && Math.hypot(b.camp.x - S.nx, b.camp.z - S.nz) > S.nr * 0.85) {
-    // high ground inside the next circle, close by
+    // high ground inside the next circle, close by, away from people we know about and others' spots
+    const camps = shared(M).camps;
     let bx = 0, bz = 0, bh = -1e9;
-    for (let k = 0; k < 6; k++) {
-      const a = b.rng() * TAU, rr = 6 + b.rng() * 26;
+    for (let k = 0; k < 8; k++) {
+      const a = b.rng() * TAU, rr = 6 + b.rng() * 34;
       let x = p.x + Math.cos(a) * rr, z = p.z + Math.sin(a) * rr;
-      const dn = Math.hypot(x - S.nx, z - S.nz), lim = S.nr * 0.75;
+      const dn = Math.hypot(x - S.nx, z - S.nz), lim = S.nr * PACE.campEdge;
       if (dn > lim) { x = S.nx + (x - S.nx) * lim / dn; z = S.nz + (z - S.nz) * lim / dn; }
       const h = terrainH(M.W, x, z);
       if (h < 0.4) continue;
-      const v = h + b.rng() * 2 - Math.hypot(x - p.x, z - p.z) * 0.05;
+      let v = h + b.rng() * 2 - Math.hypot(x - p.x, z - p.z) * 0.05;
+      const G = PACE.campGap;
+      for (const m of b.mem.values()) if (now - m.t < 30 && m.q.st !== "dead") { const dd = Math.hypot(x - m.x, z - m.z); if (dd < G) v -= (G - dd) * 0.5; }
+      for (const c of camps.values()) if (c.p !== p && c.p.st !== "dead") { const dd = Math.hypot(x - c.x, z - c.z); if (dd < G) v -= (G - dd) * 0.35; }
       if (v > bh) { bh = v; bx = x; bz = z; }
     }
     if (bh === -1e9) return false;
-    b.camp = { x: bx, z: bz, ph: S.phase, st: S.state, t: now, until: now + 25 + b.rng() * 30 * (1.4 - b.diff.agg) };
+    camps.set(p.id, { x: bx, z: bz, p });
+    b.camp = { x: bx, z: bz, ph: S.phase, st: S.state, t: now, until: now + PACE.campHold * (1 + b.rng() * (1.4 - b.diff.agg)) };
     b.campBuilt = false;
     setGoal(M, p, b, { kind: "camp", x: bx, z: bz });
   } else if (!b.goal || b.goal.kind !== "camp") setGoal(M, p, b, { kind: "camp", x: b.camp.x, z: b.camp.z });
@@ -626,7 +652,7 @@ function stormPlan(M, p, b) {
   const tLeft = S.state === "wait" ? S.t + shrinkDur * 0.55 : S.state === "shrink" ? S.t * 0.55 : 0;
   const margin = S.nr > 60 ? S.nr * 0.85 : S.nr * 0.6;
   const need = Math.max(0, dNext - margin) / 6.2;
-  const late = S.phase >= 2 || M.alive <= 15;
+  const late = S.phase >= PACE.rotPhase || M.alive <= PACE.rotAlive; // later on, rotate as soon as the next circle shows
   const go = inStorm || (need > 0 && (tLeft < need * D.rot + 12 || (late && b.diffName !== "easy") || S.state === "shrink"));
   if (!go) { if (b.stormGoal && b.stormGoal.ph !== S.phase) b.stormGoal = null; return null; }
   const g = b.stormGoal;
