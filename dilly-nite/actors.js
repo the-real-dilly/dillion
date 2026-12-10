@@ -746,6 +746,7 @@ const SKIN_LOOK = {
   raptor:         { shirt: 0x12809e, sleeve: 0x12809e, fore: 0x12809e, vest: null, pants: 0x3a4a5c, glove: 0x6b4a2e, boot: 0x7a4b2a, sole: 0x2a1f18, pad: 0x6b4a2e, belt: 0x4a3423, buckle: 0xd9d9d9, iris: 0x2a1c12 },
   drift:          { shirt: 0x7c3aed, sleeve: 0x7c3aed, fore: 0x7c3aed, vest: null, pants: 0x2e1a5e, glove: 0x1e1b3a, boot: 0xf2f4f8, sole: 0x22d3ee, pad: 0x22d3ee, belt: 0x1e1b3a, buckle: 0x22d3ee, iris: 0x0f172a },
   black_knight:   { shirt: 0x4a5566, sleeve: 0x4a5566, fore: 0xb8c4d2, vest: 0xb8c4d2, pants: 0x3a4250, glove: 0xb8c4d2, boot: 0xa9b5c4, sole: 0x2a2f38, pad: 0xc9d3df, belt: 0x5b3a1e, buckle: 0xe8c34a, iris: 0x0f172a },
+  nyx:            { shirt: 0x5b21b6, sleeve: 0x211d2e, fore: "skin", vest: 0x211d2e, pants: 0x232030, glove: 0x1a1724, boot: 0x1d1a26, sole: 0x0d0c12, pad: 0x1d1a28, belt: 0x0f0e14, buckle: 0xd4d8e0, iris: 0x7c3aed, fem: 1 },
   omega:          { shirt: 0xfacc15, sleeve: 0xfacc15, fore: 0x252d3b, vest: 0x252d3b, pants: 0x252d3b, glove: 0x1a1f29, boot: 0xfacc15, sole: 0x1a1f29, pad: 0xfacc15, belt: 0x1a1f29, buckle: 0x38bdf8, iris: 0x0f172a }
 };
 
@@ -766,14 +767,18 @@ function buildSkinGeometry(s, hi) {
   P.add(sbox(0.07, 0.05, 0.025, 0.4, 8, 6), L.buckle, { bone: BI.hips, p: [0, 0.045, -0.13], d: 1 });
 
   // ---- torso ----
-  const torsoProf = [[0, -0.07], [0.138, -0.05], [0.152, 0.04], [0.168, 0.16], [0.188, 0.27], [0.183, 0.35], [0.152, 0.425], [0.09, 0.48], [0, 0.5]];
-  P.add(lathe(torsoProf, q(12), 1.17 * bulk, 0.74), L.shirt, { bone: BI.spine, grad: [0.82, 1.0, -0.05, 0.3] });
+  const fem = !!L.fem;
+  // fem shape option: slightly narrower waist and shoulders, same skeleton
+  const torsoProf = fem
+    ? [[0, -0.07], [0.132, -0.05], [0.14, 0.04], [0.15, 0.15], [0.172, 0.27], [0.172, 0.35], [0.146, 0.425], [0.088, 0.48], [0, 0.5]]
+    : [[0, -0.07], [0.138, -0.05], [0.152, 0.04], [0.168, 0.16], [0.188, 0.27], [0.183, 0.35], [0.152, 0.425], [0.09, 0.48], [0, 0.5]];
+  P.add(lathe(torsoProf, q(12), (fem ? 1.1 : 1.17) * bulk, 0.74), L.shirt, { bone: BI.spine, grad: [0.82, 1.0, -0.05, 0.3] });
   P.add(limb(0.074, 0.08, 0.12, q(8), 1), skin, { bone: BI.spine, p: [0, NECK_Y + 0.07, 0.0] });
   if (L.vest) {
-    const vp = [[0.168, 0.08], [0.176, 0.15], [0.198, 0.27], [0.193, 0.35], [0.165, 0.415]];
-    if (id === "classic" || id === "pickle_trooper") {
+    const vp = fem ? [[0.15, 0.08], [0.158, 0.15], [0.182, 0.27], [0.181, 0.35], [0.156, 0.41]] : [[0.168, 0.08], [0.176, 0.15], [0.198, 0.27], [0.193, 0.35], [0.165, 0.415]];
+    if (id === "classic" || id === "pickle_trooper" || fem) {
       // open-front utility vest (shirt shows through the gap) with a turned collar edge
-      const g = new THREE.LatheGeometry(vp.map(([r, y]) => new THREE.Vector2(r, y)), q(12), Math.PI + 0.25, Math.PI * 2 - 0.5).scale(1.18, 1, 0.8);
+      const g = new THREE.LatheGeometry(vp.map(([r, y]) => new THREE.Vector2(r, y)), q(12), Math.PI + 0.25, Math.PI * 2 - 0.5).scale(fem ? 1.1 : 1.18, 1, 0.8);
       P.add(g, L.vest, { bone: BI.spine });
       P.pair((sx) => [sbox(0.022, 0.3, 0.03, 0.5, 4, 6), dark(L.vest, 0.8), { bone: BI.spine, p: [sx * 0.056, 0.245, -0.152], r: [0.06, -sx * 0.3, 0], d: 1 }]);
     } else P.add(lathe(vp, q(12), 1.18 * bulk, 0.8), L.vest, { bone: BI.spine });
@@ -819,7 +824,7 @@ function buildSkinGeometry(s, hi) {
       }
     } else {
       // one smooth lathed head: round cranium, full cheeks, soft chin (no seams in front)
-      P.add(lathe(HEAD_PROF, q(masked ? 10 : 16), 1, 0.97), masked ? 0x2a1650 : skin, { bone: BI.head, grad: [0.9, 1.03, 0.04, 0.3] });
+      P.add(lathe(fem ? HEAD_PROF_F : HEAD_PROF, q(masked ? 10 : 16), 1, 0.97), masked ? 0x2a1650 : skin, { bone: BI.head, grad: [0.9, 1.03, 0.04, 0.3] });
       if (!masked) P.pair((sx) => [ell(0.03, 0.045, 0.024, 7, 5), skin, { bone: BI.head, p: [sx * 0.163, 0.19, 0.016], r: [0, 0, -sx * 0.15], d: 1 }]);
     }
     if (!masked && s.helmet !== "mask") {
@@ -841,9 +846,18 @@ function buildSkinGeometry(s, hi) {
       P.add(hemi(0.0055, 0.0055, 0.004, 5, 3), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 - 0.009, -0.02, -0.0295], unlit: 1, d: 1 });
       P.add(tor(0.046, 0.0065, 3, q(7), Math.PI * 0.78), 0x1c1414, { bone: BI.eyes, p: [sx * 0.064, 0.004, -0.004], r: [0, ry, Math.PI * 0.11], s: [1, 1.18, 1], unlit: 1 });
       const browY = id === "pickle_trooper" ? 0.285 : 0.278;
-      P.add(sbox(0.07, 0.022, 0.014, 0.55, 7, 4), dark(hair, 0.72), { bone: BI.head, p: [sx * 0.066, browY, -0.148], r: [0.18, -sx * 0.34, sx * 0.14], unlit: 1 });
+      P.add(sbox(0.07, id === "nyx" ? 0.013 : 0.022, 0.014, 0.55, 7, 4), dark(hair, 0.72), { bone: BI.head, p: [sx * 0.066, browY + (id === "nyx" ? 0.012 : 0), -0.148], r: [0.18, -sx * 0.34, sx * (id === "nyx" ? -0.06 : 0.14)], unlit: 1 });
     }
-    if (s.helmet !== "mask") {
+    if (id === "nyx") {
+      // winged liner flicks, long lashes, thin arched brows, dark plum lips with a small smirk
+      for (const sx of [-1, 1]) {
+        P.add(sbox(0.04, 0.009, 0.012, 0.5, 6, 3), 0x120d18, { bone: BI.eyes, p: [sx * 0.112, 0.03, -0.012], r: [0, -sx * 0.55, sx * 0.5], unlit: 1 });
+        P.add(sbox(0.03, 0.008, 0.01, 0.5, 5, 3), 0x120d18, { bone: BI.eyes, p: [sx * 0.032, 0.06, -0.012], r: [0, -sx * 0.3, -sx * 0.25], unlit: 1, d: 1 });
+        P.add(ell(0.03, 0.008, 0.008, 6, 3), 0x7c3aed, { bone: BI.eyes, p: [sx * 0.07, 0.05, -0.006], r: [0, -sx * 0.36, 0], unlit: 1, d: 1 });
+      }
+      P.add(ell(0.036, 0.011, 0.007, 8, 4), 0x6b2a6e, { bone: BI.head, p: [0, 0.106, -0.147], r: [-0.3, 0, 0], unlit: 1 });
+      P.add(sbox(0.052, 0.0045, 0.008, 0.5, 6, 3), 0x2c0f33, { bone: BI.head, p: [0, 0.111, -0.15], r: [-0.3, 0, 0], unlit: 1 });
+    } else if (s.helmet !== "mask") {
       // open grin: dark mouth, tongue and a lip-line for a friendly, readable expression
       const grin = new THREE.SphereGeometry(1, q(10), 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.038, 0.027, 0.01);
       P.add(grin, 0x4a1418, { bone: BI.head, p: [0, 0.112, -0.141], r: [-0.3, 0, 0], unlit: 1 });
@@ -950,6 +964,59 @@ function buildSkinGeometry(s, hi) {
     P.add(ell(0.21, 0.24, 0.035, q(10), q(6)), s.bling, { bone: BI.spine, p: [0, 0.25, 0.185] });
     P.add(tor(0.21, 0.022, 4, q(16)), steel, { bone: BI.spine, p: [0, 0.25, 0.185], s: [1, 1.14, 1] });
     P.add(sph(0.05, 8, 6), 0xe8c34a, { bone: BI.spine, p: [0, 0.25, 0.215], s: [1, 1, 0.6], d: 1 });
+  } else if (id === "nyx") {
+    const blk = hair, vio = 0x7c3aed, ink = 0x14121c, sil = L.buckle;
+    // hair: dark cap, long back mass, blunt bangs, face-framing locks and a high ponytail with violet tips
+    P.add(ell(0.178, 0.145, 0.178, q(12), q(8)), blk, { bone: BI.head, p: [0, 0.265, 0.03] });
+    P.add(ell(0.172, 0.19, 0.15, q(12), q(8)), blk, { bone: BI.head, p: [0, 0.2, 0.062] });
+    P.add(sbox(0.285, 0.075, 0.05, 0.4, q(10), 5), blk, { bone: BI.head, p: [0, 0.322, -0.118], r: [0.28, 0, 0] });
+    P.pair((sx) => [sbox(0.05, 0.085, 0.06, 0.45, 6, 5), blk, { bone: BI.head, p: [sx * 0.135, 0.31, -0.095], r: [0.2, -sx * 0.5, 0] }]);
+    for (const sx of [-1, 1]) {
+      P.add(ell(0.03, 0.115, 0.034, q(7), q(5)), blk, { bone: BI.head, p: [sx * 0.165, 0.15, -0.045], r: [0, 0, sx * 0.04] });
+      P.add(ell(0.026, 0.05, 0.028, q(6), 4), vio, { bone: BI.head, p: [sx * 0.168, 0.045, -0.04], r: [0, 0, sx * 0.04] });
+      P.add(ell(0.014, 0.1, 0.02, 5, 4), vio, { bone: BI.head, p: [sx * 0.16, 0.18, -0.092], r: [0.1, 0, sx * 0.05], d: 1 });
+      // small silver hoops
+      P.add(tor(0.024, 0.0045, 4, q(10)), sil, { bone: BI.head, p: [sx * 0.172, 0.095, 0.0], r: [0, Math.PI / 2, 0] });
+    }
+    // high ponytail
+    P.add(tor(0.05, 0.014, 4, q(10)), vio, { bone: BI.head, p: [0, 0.37, 0.115], r: [Math.PI / 2 - 0.7, 0, 0] });
+    P.add(ell(0.06, 0.07, 0.06, q(8), q(6)), blk, { bone: BI.head, p: [0, 0.37, 0.14] });
+    P.add(ell(0.065, 0.12, 0.06, q(8), q(6)), blk, { bone: BI.head, p: [0, 0.31, 0.215], r: [-0.45, 0, 0] });
+    P.add(ell(0.062, 0.12, 0.054, q(8), q(6)), blk, { bone: BI.head, p: [0, 0.18, 0.275], r: [-0.12, 0, 0] });
+    P.add(ell(0.056, 0.1, 0.05, q(8), q(6)), mix(blk, vio, 0.35), { bone: BI.head, p: [0, 0.055, 0.285], r: [0.05, 0, 0] });
+    P.add(ell(0.048, 0.1, 0.045, q(8), q(6)), vio, { bone: BI.head, p: [0, -0.05, 0.285], r: [0.1, 0, 0] });
+    P.add(cone(0.042, 0.1, q(7)), vio, { bone: BI.head, p: [0, -0.15, 0.29], r: [Math.PI, 0, 0] });
+    // choker + pickle charm
+    P.add(tor(0.082, 0.014, 4, q(14)), ink, { bone: BI.spine, p: [0, NECK_Y + 0.03, 0.0], r: [Math.PI / 2, 0, 0] });
+    P.add(cap(0.011, 0.024, 2, 6), sil, { bone: BI.spine, p: [0, NECK_Y + 0.0, -0.088], r: [0.15, 0, 0] });
+    if (hi) for (let i = 0; i < 3; i++) P.add(sph(0.0035, 3, 3), ink, { bone: BI.spine, p: [(i - 1) * 0.006, NECK_Y - 0.002 + (i - 1) * 0.006, -0.1], d: 1 });
+    // jacket: collar, zip, studs, purple back stripe and emblem
+    P.add(tor(0.092, 0.02, 4, q(12)), ink, { bone: BI.spine, p: [0, 0.455, 0.0], r: [Math.PI / 2 + 0.15, 0, 0], s: [1.05, 1, 1] });
+    P.pair((sx) => [sbox(0.05, 0.075, 0.016, 0.5, 6, 4), ink, { bone: BI.spine, p: [sx * 0.05, 0.42, -0.125], r: [0.4, -sx * 0.45, sx * 0.3], d: 1 }]);
+    P.pair((sx) => [sbox(0.012, 0.3, 0.018, 0.5, 4, 6), sil, { bone: BI.spine, p: [sx * 0.074, 0.245, -0.145], r: [0.08, -sx * 0.32, 0], d: 1 }]);
+    P.pair((sx) => [sbox(0.07, 0.014, 0.016, 0.5, 6, 3), sil, { bone: BI.spine, p: [sx * 0.11, 0.16, -0.152], r: [0, -sx * 0.4, 0], d: 1 }]);
+    for (const [side, sx] of [["L", -1], ["R", 1]]) {
+      P.add(sbox(0.012, 0.16, 0.014, 0.5, 4, 5), sil, { bone: BI["arm" + side], p: [sx * 0.058, -0.14, -0.03], r: [0, 0, 0], d: 1 });
+      if (hi) for (let i = 0; i < 3; i++) P.add(cone(0.012, 0.022, 4), sil, { bone: BI["arm" + side], p: [sx * 0.04, 0.03, -0.02 + i * 0.03], r: [0, 0, -sx * Math.PI / 2] });
+      // purple cuff stripe, fingerless gloves (skin fingers), silver stud on the knuckles
+      P.add(tor(0.058, 0.007, 4, q(10)), vio, { bone: BI["fore" + side], p: [0, -0.19, 0], r: [Math.PI / 2, 0, 0], d: 1 });
+      P.add(sbox(0.108, 0.04, 0.104, 0.42, q(8), 4), skin, { bone: BI["fore" + side], p: [0, -GRIP - 0.055, -0.004] });
+      P.add(sph(0.008, 4, 3), sil, { bone: BI["fore" + side], p: [0, -GRIP - 0.02, -0.062], d: 1 });
+    }
+    P.add(tor(0.176, 0.02, 4, q(14)), ink, { bone: BI.spine, p: [0, 0.075, 0], r: [Math.PI / 2, 0, 0], s: [1.04, 0.8, 1] });
+    P.add(sbox(0.024, 0.2, 0.016, 0.5, 4, 5), vio, { bone: BI.spine, p: [0, 0.25, 0.126], d: 1 });
+    P.add(ell(0.014, 0.034, 0.01, 6, 4), sil, { bone: BI.spine, p: [0, 0.3, 0.136], r: [0, 0, 0.5], d: 1 });
+    // cargo pants: thigh pockets with silver zips, a studded belt with a chain, platform boots with buckles
+    P.add(sbox(0.2, 0.025, 0.145, 0.4, q(8), 4), 0x2b2540, { bone: BI.hips, p: [0, 0.045, 0.0], d: 1 });
+    for (const [side, sx] of [["L", -1], ["R", 1]]) {
+      P.add(sbox(0.034, 0.12, 0.1, 0.4, 6, 5), dark(L.pants, 1.5), { bone: BI["leg" + side], p: [sx * 0.082, -0.2, -0.015], d: 1 });
+      P.add(sbox(0.036, 0.012, 0.09, 0.5, 4, 3), sil, { bone: BI["leg" + side], p: [sx * 0.086, -0.15, -0.015], d: 1 });
+      P.add(tor(0.075, 0.011, 4, q(10)), vio, { bone: BI["shin" + side], p: [0, -0.17, 0], r: [Math.PI / 2, 0, 0], d: 1 });
+      P.add(sbox(0.16, 0.05, 0.285, 0.34, q(8), 4), 0x0d0c12, { bone: BI["shin" + side], p: [0, -0.452, -0.052] });
+      for (let i = 0; i < 2; i++) P.add(sbox(0.15, 0.016, 0.03, 0.5, 6, 3), sil, { bone: BI["shin" + side], p: [0, -0.205 + i * 0.045, -0.062 - 0.012], d: 1 });
+      P.add(sbox(0.03, 0.028, 0.02, 0.5, 5, 3), sil, { bone: BI["shin" + side], p: [0, -0.3, -0.125], d: 1 });
+    }
+    P.add(sbox(0.03, 0.03, 0.01, 0.5, 4, 3), sil, { bone: BI.hips, p: [0, 0.045, -0.13], d: 1 });
   } else if (id === "omega") {
     const yel = s.primary, blk = s.secondary, glow = s.bling;
     P.add(ell(0.19, 0.198, 0.19, q(14), q(10)), yel, { bone: BI.head, p: [0, 0.205, 0.004], grad: [0.85, 1.05, 0.0, 0.4] });
@@ -997,6 +1064,8 @@ function buildSkinGeometry(s, hi) {
 const cap = (r, len, cs = 3, rs = 8) => new THREE.CapsuleGeometry(r, len, cs, rs);
 // head profile (radius, y) from chin to crown, in head-bone units before HEAD_S
 const HEAD_PROF = [[0, 0.035], [0.062, 0.04], [0.108, 0.062], [0.14, 0.1], [0.159, 0.15], [0.167, 0.205], [0.163, 0.256], [0.146, 0.306], [0.113, 0.348], [0.063, 0.376], [0, 0.384]];
+// softer jaw / chin for the fem shape option
+const HEAD_PROF_F = [[0, 0.04], [0.05, 0.044], [0.092, 0.064], [0.128, 0.1], [0.152, 0.15], [0.165, 0.205], [0.163, 0.256], [0.146, 0.306], [0.113, 0.348], [0.063, 0.376], [0, 0.384]];
 const cone = (r, h, rs = 8) => new THREE.ConeGeometry(r, h, rs);
 const SKIN_GEO = new Map();
 function skinGeometry(id, hi) {
