@@ -453,13 +453,15 @@ function reactToDamage(M, p, b, hpT, mats) {
   b.buildCd = now + 2.5 + b.rng() * 2.5;
   if (b.rng() > D.build) return;
   const yaw = yawTo(atk.x - p.x, atk.z - p.z);
-  if (D.box > 0 && mats >= 40 && hpT < D.retreat + 35 && b.rng() < D.box) { queueBox(M, p, b, yaw); return; }
+  if (D.box > 0 && mats >= 40 && hpT < D.retreat + 35 && boxOk(p) && b.rng() < D.box) { queueBox(M, p, b, yaw); return; }
   b.buildQ = [["wall", yaw, 0, "cover"]];
   if (mats >= 20 && b.diffName !== "easy") b.buildQ.push(["ramp", yaw, 0, "cover"]);
   b.buildT = D.react * (0.3 + b.rng() * 0.5); // takes a beat to react
 }
 // walls snap to storeys: on some slopes the wall we'd get only reaches our waist
 function wallUseful(p) { const gy = Math.floor((p.y + 0.65) / 3.6); return (gy + 1) * 3.6 - p.y >= 1.95; }
+// a box we can still door our way out of (on a slope the walls' doorways can end up below head height)
+function boxOk(p) { return p.y - Math.floor((p.y + 0.65) / 3.6) * 3.6 <= 1.0; }
 function covered(b, p, x, z) {
   const c = b.coverB;
   if (c && c.hp > 0 && Math.hypot(c.x - p.x, c.z - p.z) < 4.5) {
@@ -503,8 +505,12 @@ function fightPlan(M, p, b, m, storm) {
   }
   // hurt: get out (or box up) and heal
   if (hpT < D.retreat && !weak && (hs >= 0 || mats >= 40) && !(m.vis && d < 6)) {
-    if (D.box > 0 && mats >= 40 && p.onGround && !b.buildQ.length && now - b.boxT > 10 && wallUseful(p) && chance(b, "box", D.box, 6, now)) {
+    if (D.box > 0 && mats >= 40 && p.onGround && !b.buildQ.length && now - b.boxT > 10 && boxOk(p) && chance(b, "box", D.box, 6, now)) {
       queueBox(M, p, b, yawTo(kx - p.x, kz - p.z)); b.tac = "turtle"; return true;
+    }
+    // can't box here: throw a wall between us while backing off
+    if (m.vis && d > 5 && mats >= 10 && p.onGround && !b.buildQ.length && now > b.buildCd && wallUseful(p) && !covered(b, p, kx, kz) && b.rng() < D.build) {
+      b.buildQ = [["wall", yawTo(kx - p.x, kz - p.z), 0, "cover"]]; b.buildCd = now + 2.5 + b.rng() * 2; b.buildT = D.react * 0.5;
     }
     if (!m.vis && hs >= 0 && now - p.lastDmgT > 2.5 && (d > 25 || age > 3)) { b.mode = "heal"; b.healSlot = hs; b.tac = "retreat"; return true; }
     b.tac = "retreat"; return true;
@@ -953,7 +959,13 @@ function doBreak(M, p, b, inp, dt) {
     b.breakChk = now + 1.6;
     if (B.hp >= b.breakHp) {
       if (!b.breakGun && bestGunSlot(p, 5) >= 0) b.breakGun = true;
-      else { b.breakB = null; b.breakGun = false; if (b.goal && b.goal.target) b.ignore.add(b.goal.target); b.goal = null; b.path = []; b.thinkT = 0; return false; }
+      else {
+        b.breakB = null; b.breakGun = false;
+        if (b.goal && b.goal.target) b.ignore.add(b.goal.target);
+        if (b.harvest) { b.ignore.add(b.harvest); b.harvest = null; }
+        if (b.goal && b.goal.kind === "camp") b.camp = null;
+        b.goal = null; b.path = []; b.thinkT = 0; return false;
+      }
     }
     b.breakHp = B.hp;
   }
@@ -1304,7 +1316,7 @@ function doCamp(M, p, b, inp, dt) {
   if (d > 2.5) { moveTo(M, p, b, inp, dt, d > 20); return; }
   if (!b.campBuilt) {
     b.campBuilt = true;
-    if (b.diff.box > 0 && matsOf(p) >= 60 && wallUseful(p) && b.rng() < b.diff.build) { queueBox(M, p, b, b.vy); b.tac = "turtle"; return; }
+    if (b.diff.box > 0 && matsOf(p) >= 60 && boxOk(p) && b.rng() < b.diff.build) { queueBox(M, p, b, b.vy); b.tac = "turtle"; return; }
   }
   lookAround(M, p, b, inp, dt);
   if (b.diffName !== "easy" && chance(b, "campCrouch", 0.6, 8, M.t)) inp.crouch = true;
@@ -1374,6 +1386,7 @@ function stuckCheck(M, p, b, inp, dt, fighting) {
   const wants = Math.abs(inp.mx) + Math.abs(inp.mz) > 0.3 && !inp.crouch;
   if (!wants || (moved > (fighting ? 0.35 : 0.6) && progress > 0.4)) { b.stuckN = Math.max(0, b.stuckN - 1); return; }
   b.stuckN++;
+  if (b.stuckN >= 7 && b.goal && !fighting) { giveUpGoal(b); return; }
   // which way are we trying to go, and what's in the way?
   const fx = -Math.sin(inp.yaw), fz = -Math.cos(inp.yaw), rx = Math.cos(inp.yaw), rz = -Math.sin(inp.yaw);
   let wx = fx * inp.mz + rx * inp.mx, wz = fz * inp.mz + rz * inp.mx;
@@ -1397,7 +1410,8 @@ function stuckCheck(M, p, b, inp, dt, fighting) {
         }
       }
     }
-    if (!fighting) { b.breakB = B; b.breakT = now + 5; b.breakHp = B.hp; b.breakChk = now + 1.6; b.vy = yawTo(wx, wz); return; } // pickaxe through
+    // pickaxe through (not our own ramp: that's the way up, walk it)
+    if (!fighting && !(B.piece === "ramp" && B.ownerId === p.id)) { b.breakB = B; b.breakT = now + 5; b.breakHp = B.hp; b.breakChk = now + 1.6; b.vy = yawTo(wx, wz); return; }
   }
   const my = Math.atan2(-wx, -wz);
   if (b.stuckN === 1 || b.stuckN === 3 || b.stuckN === 5) inp.jump = true; // hop / mantle
@@ -1408,10 +1422,12 @@ function stuckCheck(M, p, b, inp, dt, fighting) {
     b.detourT = now + 0.8 + b.rng() * 0.6 + b.stuckN * 0.2;
   }
   if (b.stuckN >= 4 && matsOf(p) >= 10 && b.rng() < 0.4 && !fighting) { b.buildQ = [["ramp", my, 0]]; b.buildT = 0; } // build our way up and over
-  if (b.stuckN >= 6 && b.goal) {
-    if (b.goal.target) b.ignore.add(b.goal.target);
-    if (b.goal.kind === "storm") b.stormGoal = null;
-    if (b.goal.kind === "camp") b.camp = null;
-    b.goal = null; b.path = []; b.stuckN = 0; b.thinkT = 0; b.harvest = null;
-  }
+  if (b.stuckN >= 6 && b.goal) giveUpGoal(b);
+}
+function giveUpGoal(b) {
+  if (b.goal.target) b.ignore.add(b.goal.target);
+  if (b.goal.kind === "storm") b.stormGoal = null;
+  if (b.goal.kind === "camp") b.camp = null;
+  if (b.harvest) b.ignore.add(b.harvest);
+  b.goal = null; b.path = []; b.stuckN = 0; b.thinkT = 0; b.harvest = null;
 }
