@@ -830,23 +830,29 @@ function buildSkinGeometry(s, hi) {
     if (!masked && s.helmet !== "mask") {
       // button nose + blushed cheeks
       P.add(ell(0.019, 0.015, 0.016, 7, 5), mix(skin, 0xc2410c, 0.1), { bone: BI.head, p: [0, 0.15, -0.162] });
-      if (id !== "pickle_trooper") P.pair((sx) => [ell(0.03, 0.017, 0.01, 7, 4), mix(skin, 0xff5d73, 0.42), { bone: BI.head, p: [sx * 0.104, 0.142, -0.118], r: [0, -sx * 0.72, 0], d: 1 }]);
+      if (id === "nyx") P.pair((sx) => [ell(0.024, 0.012, 0.003, 7, 4), mix(skin, 0xff5d73, 0.3), { bone: BI.head, p: [sx * 0.098, 0.136, -0.121], r: [0, -sx * 0.72, 0], unlit: 1, d: 1 }]);
+      else if (id !== "pickle_trooper") P.pair((sx) => [ell(0.03, 0.017, 0.01, 7, 4), mix(skin, 0xff5d73, 0.42), { bone: BI.head, p: [sx * 0.104, 0.142, -0.118], r: [0, -sx * 0.72, 0], d: 1 }]);
     }
   }
 
   // ---- face (unlit; eyeballs ride the "eyes" bone so they can blink) ----
   if (!helmetFull && !masked) {
     // big glossy cartoon eyes: white, coloured iris, pupil, two highlights and a lash line (all squash on blink)
+    const ES = id === "nyx" ? [0.9, 0.76, 1] : null;
     for (const sx of [-1, 1]) {
       const ry = -sx * 0.36;
-      P.add(hemi(0.043, 0.056, 0.02, q(10), q(6)), 0xfbfaf5, { bone: BI.eyes, p: [sx * 0.064, 0, 0], r: [0, ry, 0], unlit: 1 });
-      P.add(hemi(0.029, 0.037, 0.012, q(8), q(5)), L.iris, { bone: BI.eyes, p: [sx * 0.06, -0.006, -0.0165], r: [0, ry, 0], unlit: 1 });
-      P.add(hemi(0.016, 0.021, 0.008, 6, 4), 0x0b0b10, { bone: BI.eyes, p: [sx * 0.059, -0.007, -0.0232], r: [0, ry, 0], unlit: 1 });
+      P.add(hemi(0.043, 0.056, 0.02, q(10), q(6)), 0xfbfaf5, { bone: BI.eyes, p: [sx * 0.064, 0, 0], r: [0, ry, 0], unlit: 1, s: ES });
+      P.add(hemi(0.029, 0.037, 0.012, q(8), q(5)), L.iris, { bone: BI.eyes, p: [sx * 0.06, -0.006, -0.0165], r: [0, ry, 0], unlit: 1, s: ES });
+      P.add(hemi(0.016, 0.021, 0.008, 6, 4), 0x0b0b10, { bone: BI.eyes, p: [sx * 0.059, -0.007, -0.0232], r: [0, ry, 0], unlit: 1, s: ES });
       P.add(hemi(0.0105, 0.0105, 0.006, 6, 4), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 + 0.011, 0.012, -0.0305], unlit: 1 });
-      P.add(hemi(0.0055, 0.0055, 0.004, 5, 3), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 - 0.009, -0.02, -0.0295], unlit: 1, d: 1 });
-      P.add(tor(0.046, 0.0065, 3, q(7), Math.PI * 0.78), 0x1c1414, { bone: BI.eyes, p: [sx * 0.064, 0.004, -0.004], r: [0, ry, Math.PI * 0.11], s: [1, 1.18, 1], unlit: 1 });
+      P.add(hemi(0.0055, 0.0055, 0.004, 5, 3), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 - 0.009, -0.02, -0.0295], unlit: 1, d: 1, s: ES });
+      P.add(tor(0.046, 0.0065, 3, q(7), Math.PI * 0.78), 0x1c1414, { bone: BI.eyes, p: [sx * 0.064, 0.004, -0.004], r: [0, ry, Math.PI * 0.11], s: id === "nyx" ? [0.92, 0.95, 1] : [1, 1.18, 1], unlit: 1 });
       const browY = id === "pickle_trooper" ? 0.285 : 0.278;
-      P.add(sbox(0.07, id === "nyx" ? 0.013 : 0.022, 0.014, 0.55, 7, 4), dark(hair, 0.72), { bone: BI.head, p: [sx * 0.066, browY + (id === "nyx" ? 0.012 : 0), -0.148], r: [0.18, -sx * 0.34, sx * (id === "nyx" ? -0.06 : 0.14)], unlit: 1 });
+      if (id === "nyx") {
+        // thin, softly arched brows set high
+        P.add(sbox(0.034, 0.008, 0.012, 0.55, 5, 3), 0x1a1220, { bone: BI.head, p: [sx * 0.048, 0.302, -0.15], r: [0.18, -sx * 0.26, -sx * 0.2], unlit: 1 });
+        P.add(sbox(0.036, 0.008, 0.012, 0.55, 5, 3), 0x1a1220, { bone: BI.head, p: [sx * 0.086, 0.306, -0.143], r: [0.18, -sx * 0.5, sx * 0.22], unlit: 1 });
+      } else P.add(sbox(0.07, 0.022, 0.014, 0.55, 7, 4), dark(hair, 0.72), { bone: BI.head, p: [sx * 0.066, browY, -0.148], r: [0.18, -sx * 0.34, sx * 0.14], unlit: 1 });
     }
     if (id === "nyx") {
       // winged liner flicks, long lashes, thin arched brows, dark plum lips with a small smirk
@@ -855,8 +861,8 @@ function buildSkinGeometry(s, hi) {
         P.add(sbox(0.03, 0.008, 0.01, 0.5, 5, 3), 0x120d18, { bone: BI.eyes, p: [sx * 0.032, 0.06, -0.012], r: [0, -sx * 0.3, -sx * 0.25], unlit: 1, d: 1 });
         P.add(ell(0.03, 0.008, 0.008, 6, 3), 0x7c3aed, { bone: BI.eyes, p: [sx * 0.07, 0.05, -0.006], r: [0, -sx * 0.36, 0], unlit: 1, d: 1 });
       }
-      P.add(ell(0.036, 0.011, 0.007, 8, 4), 0x6b2a6e, { bone: BI.head, p: [0, 0.106, -0.147], r: [-0.3, 0, 0], unlit: 1 });
-      P.add(sbox(0.052, 0.0045, 0.008, 0.5, 6, 3), 0x2c0f33, { bone: BI.head, p: [0, 0.111, -0.15], r: [-0.3, 0, 0], unlit: 1 });
+      P.add(ell(0.028, 0.009, 0.007, 8, 4), 0x6b2a6e, { bone: BI.head, p: [0, 0.106, -0.147], r: [-0.3, 0, 0], unlit: 1 });
+      P.add(sbox(0.04, 0.004, 0.008, 0.5, 6, 3), 0x2c0f33, { bone: BI.head, p: [0, 0.111, -0.15], r: [-0.3, 0, 0], unlit: 1 });
     } else if (s.helmet !== "mask") {
       // open grin: dark mouth, tongue and a lip-line for a friendly, readable expression
       const grin = new THREE.SphereGeometry(1, q(10), 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.038, 0.027, 0.01);
@@ -967,25 +973,28 @@ function buildSkinGeometry(s, hi) {
   } else if (id === "nyx") {
     const blk = hair, vio = 0x7c3aed, ink = 0x14121c, sil = L.buckle;
     // hair: dark cap, long back mass, blunt bangs, face-framing locks and a high ponytail with violet tips
-    P.add(ell(0.178, 0.145, 0.178, q(12), q(8)), blk, { bone: BI.head, p: [0, 0.265, 0.03] });
-    P.add(ell(0.172, 0.19, 0.15, q(12), q(8)), blk, { bone: BI.head, p: [0, 0.2, 0.062] });
-    P.add(sbox(0.285, 0.075, 0.05, 0.4, q(10), 5), blk, { bone: BI.head, p: [0, 0.322, -0.118], r: [0.28, 0, 0] });
-    P.pair((sx) => [sbox(0.05, 0.085, 0.06, 0.45, 6, 5), blk, { bone: BI.head, p: [sx * 0.135, 0.31, -0.095], r: [0.2, -sx * 0.5, 0] }]);
+    // crown: a shell that follows the skull (hairline high at the front, down to the nape), a side part and wispy strands
+    const cs = [0.176, 0.2, 0.174];
+    P.add(new THREE.SphereGeometry(1, q(16), q(8), 0, Math.PI * 2, 0, Math.PI * 0.3).scale(...cs), blk, { bone: BI.head, p: [0, 0.2, 0.012] });
+    // sides + back of the head; the front is left open for the face and fringe
+    P.add(new THREE.SphereGeometry(1, q(16), q(10), Math.PI * 1.5 + 0.95, Math.PI * 2 - 1.9, Math.PI * 0.28, Math.PI * 0.42).scale(...cs), blk, { bone: BI.head, p: [0, 0.2, 0.012] });
+    P.add(ell(0.17, 0.12, 0.09, q(10), q(6)), blk, { bone: BI.head, p: [0, 0.16, 0.1] });
+    P.add(sbox(0.012, 0.012, 0.15, 0.5, 4, 4), 0x2a2036, { bone: BI.head, p: [0.035, 0.376, -0.02], r: [-0.2, 0, 0], d: 1 });
+    // fringe: separate tapered strands swept off a side part
+    const strands = [[-0.13, 0.318, -0.092, 0.55, 0.05], [-0.105, 0.33, -0.113, 0.4, 0.04], [-0.075, 0.338, -0.128, 0.25, 0.046], [-0.042, 0.342, -0.136, 0.12, 0.04], [-0.008, 0.344, -0.14, 0.02, 0.048], [0.026, 0.342, -0.139, -0.08, 0.04], [0.06, 0.34, -0.134, -0.18, 0.046], [0.094, 0.334, -0.123, -0.3, 0.04], [0.124, 0.322, -0.106, -0.45, 0.046], [0.145, 0.305, -0.082, -0.6, 0.04]];
+    P.add(ell(0.15, 0.05, 0.075, q(10), q(5)), blk, { bone: BI.head, p: [0, 0.345, -0.085], r: [0.2, 0, 0] });
+    for (const [x, y, z, rz, len] of strands) P.add(ell(0.0135, len, 0.011, 5, 4), blk, { bone: BI.head, p: [x, y + 0.012 - len * 0.2, z], r: [0.2, x * 1.4, rz] });
     for (const sx of [-1, 1]) {
-      P.add(ell(0.03, 0.115, 0.034, q(7), q(5)), blk, { bone: BI.head, p: [sx * 0.165, 0.15, -0.045], r: [0, 0, sx * 0.04] });
-      P.add(ell(0.026, 0.05, 0.028, q(6), 4), vio, { bone: BI.head, p: [sx * 0.168, 0.045, -0.04], r: [0, 0, sx * 0.04] });
-      P.add(ell(0.014, 0.1, 0.02, 5, 4), vio, { bone: BI.head, p: [sx * 0.16, 0.18, -0.092], r: [0.1, 0, sx * 0.05], d: 1 });
-      // small silver hoops
+      P.add(ell(0.026, 0.12, 0.034, q(7), q(5)), blk, { bone: BI.head, p: [sx * 0.164, 0.14, -0.04], r: [0, 0, sx * 0.04] });
+      P.add(ell(0.024, 0.05, 0.028, q(6), 4), vio, { bone: BI.head, p: [sx * 0.166, 0.04, -0.036], r: [0, 0, sx * 0.04] });
+      P.add(ell(0.01, 0.075, 0.016, 5, 4), vio, { bone: BI.head, p: [sx * 0.156, 0.19, -0.1], r: [0.1, 0, sx * 0.05], d: 1 });
       P.add(tor(0.024, 0.0045, 4, q(10)), sil, { bone: BI.head, p: [sx * 0.172, 0.095, 0.0], r: [0, Math.PI / 2, 0] });
     }
-    // high ponytail
-    P.add(tor(0.05, 0.014, 4, q(10)), vio, { bone: BI.head, p: [0, 0.37, 0.115], r: [Math.PI / 2 - 0.7, 0, 0] });
-    P.add(ell(0.06, 0.07, 0.06, q(8), q(6)), blk, { bone: BI.head, p: [0, 0.37, 0.14] });
-    P.add(ell(0.065, 0.12, 0.06, q(8), q(6)), blk, { bone: BI.head, p: [0, 0.31, 0.215], r: [-0.45, 0, 0] });
-    P.add(ell(0.062, 0.12, 0.054, q(8), q(6)), blk, { bone: BI.head, p: [0, 0.18, 0.275], r: [-0.12, 0, 0] });
-    P.add(ell(0.056, 0.1, 0.05, q(8), q(6)), mix(blk, vio, 0.35), { bone: BI.head, p: [0, 0.055, 0.285], r: [0.05, 0, 0] });
-    P.add(ell(0.048, 0.1, 0.045, q(8), q(6)), vio, { bone: BI.head, p: [0, -0.05, 0.285], r: [0.1, 0, 0] });
-    P.add(cone(0.042, 0.1, q(7)), vio, { bone: BI.head, p: [0, -0.15, 0.29], r: [Math.PI, 0, 0] });
+    // high ponytail: tie at the crown, hangs behind the neck to about the shoulder blades, violet tips
+    P.add(tor(0.052, 0.015, 4, q(10)), vio, { bone: BI.head, p: [0, 0.36, 0.125], r: [Math.PI / 2 - 0.9, 0, 0] });
+    const tail = [[0.36, 0.14, 0.07, 0.09, -0.6, blk], [0.29, 0.2, 0.085, 0.1, -0.35, blk], [0.19, 0.235, 0.09, 0.11, -0.12, blk], [0.07, 0.245, 0.088, 0.11, 0.0, blk], [-0.04, 0.245, 0.082, 0.1, 0.0, mix(blk, vio, 0.4)], [-0.14, 0.245, 0.074, 0.09, 0.0, vio], [-0.235, 0.245, 0.06, 0.075, 0.0, vio]];
+    for (const [y, z, rx, ry, rot, c] of tail) P.add(ell(rx * 0.78, ry, rx * 0.6, q(8), q(6)), c, { bone: BI.head, p: [0, y, z], r: [rot, 0, 0] });
+    P.add(cone(0.05, 0.1, q(7)), vio, { bone: BI.head, p: [0, -0.32, 0.245], r: [Math.PI, 0, 0], s: [0.9, 1, 0.8] });
     // choker + pickle charm
     P.add(tor(0.082, 0.014, 4, q(14)), ink, { bone: BI.spine, p: [0, NECK_Y + 0.03, 0.0], r: [Math.PI / 2, 0, 0] });
     P.add(cap(0.011, 0.024, 2, 6), sil, { bone: BI.spine, p: [0, NECK_Y + 0.0, -0.088], r: [0.15, 0, 0] });
