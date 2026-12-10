@@ -181,10 +181,10 @@ export function faceTexture(o) {
   const hair = o.hairCol;
   if (!o.masked) {
     // soft tonal variation: warm cheeks / nose, lighter forehead, darker jaw underside
-    for (const [ph, v, rr, col, a] of [[0.75, 0.58, 22, [214, 90, 70], 0.1], [-0.75, 0.58, 22, [214, 90, 70], 0.1], [0, 0.6, 14, [220, 100, 80], 0.1], [0, 0.3, 40, [255, 235, 215], 0.07], [0, 0.97, 60, [30, 15, 10], 0.18], [1.6, 0.5, 20, [120, 50, 40], 0.12], [-1.6, 0.5, 20, [120, 50, 40], 0.12]]) {
+    for (const [ph, v, rr, col, a] of [[0.75, 0.58, 26, [214, 90, 70], 0.16], [-0.75, 0.58, 26, [214, 90, 70], 0.16], [0, 0.6, 14, [220, 100, 80], 0.14], [0.42, 0.66, 18, [60, 30, 20], 0.16], [-0.42, 0.66, 18, [60, 30, 20], 0.16], [0.28, 0.35, 16, [255, 240, 225], 0.1], [-0.28, 0.35, 16, [255, 240, 225], 0.1], [0.12, 0.52, 9, [50, 25, 18], 0.18], [-0.12, 0.52, 9, [50, 25, 18], 0.18], [0, 0.3, 40, [255, 235, 215], 0.07], [0, 0.97, 60, [30, 15, 10], 0.18], [1.6, 0.5, 20, [120, 50, 40], 0.12], [-1.6, 0.5, 20, [120, 50, 40], 0.12]]) {
       const gr = g.createRadialGradient(X(ph), Y(v), 0, X(ph), Y(v), rr); gr.addColorStop(0, rgb(col, a)); gr.addColorStop(1, rgb(col, 0)); g.fillStyle = gr; g.fillRect(X(ph) - rr, Y(v) - rr, rr * 2, rr * 2);
     }
-    for (let i = 0; i < 90; i++) { g.fillStyle = r() < 0.5 ? "rgba(255,230,210,0.035)" : "rgba(60,30,20,0.04)"; g.beginPath(); g.arc(r() * FW, r() * FH, 3 + r() * 9, 0, 7); g.fill(); }
+    for (let i = 0; i < 140; i++) { g.fillStyle = r() < 0.5 ? "rgba(255,230,210,0.05)" : "rgba(60,30,20,0.06)"; g.beginPath(); g.arc(r() * FW, r() * FH, 3 + r() * 9, 0, 7); g.fill(); }
   } else {
     // knit fabric: rows of V stitches
     const base = shade(skin, 1.0), lo = shade(skin, 0.62), hi = shade(skin, 1.55, 6);
@@ -202,18 +202,18 @@ export function faceTexture(o) {
   const skinBase = o.masked ? (o.openSkin || 0xa07458) : skin;
   // eyes
   for (const sg of [-1, 1]) {
-    const cx = X(sg * 0.31), cy = Y(0.455), ew = 11.5, eh = 4.6;
+    const cx = X(sg * 0.31), cy = Y(0.455), ew = 9.6, eh = 3.8;
     if (!o.masked) { // socket shade and lid crease
-      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 19); gr.addColorStop(0, "rgba(70,35,25,0.26)"); gr.addColorStop(1, "rgba(70,35,25,0)"); g.fillStyle = gr; g.fillRect(cx - 20, cy - 20, 40, 40);
+      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 24); gr.addColorStop(0, "rgba(70,35,25,0.42)"); gr.addColorStop(1, "rgba(70,35,25,0)"); g.fillStyle = gr; g.fillRect(cx - 25, cy - 25, 50, 50);
       g.strokeStyle = rgb(shade(skinBase, 0.7), 0.55); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx - ew, cy - 3); g.quadraticCurveTo(cx, cy - eh * 2.4, cx + ew, cy - 2.5); g.stroke();
     }
     g.save(); g.beginPath(); g.moveTo(cx - ew, cy + 0.5); g.quadraticCurveTo(cx, cy - eh * 1.75, cx + ew, cy - 0.5); g.quadraticCurveTo(cx, cy + eh * 1.35, cx - ew, cy + 0.5); g.closePath(); g.clip();
     g.fillStyle = "#e6e0d6"; g.fillRect(cx - ew, cy - eh * 2, ew * 2, eh * 4);
     g.fillStyle = "rgba(120,60,50,0.25)"; g.fillRect(cx - ew, cy - eh * 2, 3, eh * 4); g.fillRect(cx + ew - 3, cy - eh * 2, 3, eh * 4);
-    const ix = cx + sg * -0.6, ir = 5.2; const ig = g.createRadialGradient(ix, cy, 0.5, ix, cy, ir); const ec = shade(o.eye, 1.5, 12);
+    const ix = cx + sg * -0.6, ir = 4.3; const ig = g.createRadialGradient(ix, cy, 0.5, ix, cy, ir); const ec = shade(o.eye, 1.5, 12);
     ig.addColorStop(0, rgb(shade(o.eye, 0.5))); ig.addColorStop(0.55, rgb(ec)); ig.addColorStop(1, rgb(shade(o.eye, 0.35)));
     g.fillStyle = ig; g.beginPath(); g.arc(ix, cy + 0.2, ir, 0, 7); g.fill();
-    g.fillStyle = "#0b0907"; g.beginPath(); g.arc(ix, cy + 0.2, 2.3, 0, 7); g.fill();
+    g.fillStyle = "#0b0907"; g.beginPath(); g.arc(ix, cy + 0.2, 1.9, 0, 7); g.fill();
     g.fillStyle = "rgba(255,255,255,0.9)"; g.beginPath(); g.arc(ix - 1.6, cy - 1.5, 1.1, 0, 7); g.fill();
     const lg = g.createLinearGradient(0, cy - eh * 1.4, 0, cy); lg.addColorStop(0, "rgba(30,15,10,0.65)"); lg.addColorStop(1, "rgba(30,15,10,0)"); g.fillStyle = lg; g.fillRect(cx - ew, cy - eh * 1.8, ew * 2, eh * 1.8);
     g.restore();
@@ -321,12 +321,12 @@ vec3 camo(vec3 base, vec3 p){
   if (uCamo > 1.5) {
     vec3 q1 = floor(p * 52.0), q2 = floor(p * 21.0 + 5.0);
     float a = n3(q2 * 0.5), b = n3(q1 * 0.38 + 7.0), c = n3(q1 * 0.7 + 3.0);
-    col = mix(col, cA, step(0.5, a)); col = mix(col, cB, step(0.6, b) * step(0.38, a)); col = mix(col, cC, step(0.8, c));
+    col = mix(col * 1.1, cA * 1.15, step(0.5, a)); col = mix(col, cB * 0.7, step(0.6, b) * step(0.38, a)); col = mix(col, cC * 0.5, step(0.8, c));
     return col * (0.95 + 0.1 * n3(p * 90.0));
   }
   vec3 w = p + 0.06 * vec3(n3(p * 8.0));
   float a = n3(w * 11.0) * 0.62 + n3(w * 23.0) * 0.38, b = n3(w * 8.0 + 11.0) * 0.58 + n3(w * 27.0 + 3.0) * 0.42, c = n3(w * 15.0 + 27.0) * 0.6 + n3(w * 41.0) * 0.4;
-  col = mix(col, cA, smoothstep(0.5, 0.53, a)); col = mix(col, cB, smoothstep(0.58, 0.61, b)); col = mix(col, cC, smoothstep(0.66, 0.69, c));
+  col = mix(col * 1.08, cA * 1.18, smoothstep(0.5, 0.53, a)); col = mix(col, cB * 0.68, smoothstep(0.56, 0.59, b)); col = mix(col, cC * 0.45, smoothstep(0.64, 0.67, c));
   return col * (0.94 + 0.12 * n3(p * 95.0));
 }
 float cloth(vec3 p, vec3 n, float fine){
@@ -373,7 +373,7 @@ if (P.y > 1.0) {
     zc *= 1.0 - 0.1 * epad;
     seam += (1.0 - smoothstep(0.0, 0.0024, abs(ax - 0.41))) * step(P.z, -0.075) * 0.7 + (1.0 - smoothstep(0.0, 0.0024, abs(ax - 0.52))) * step(P.z, -0.075) * 0.7;
     float cuffA = smoothstep(0.686, 0.69, ax) * (1.0 - smoothstep(0.73, 0.735, ax));
-    zc = mix(zc, top * 0.72, cuffA); seam += (1.0 - smoothstep(0.0, 0.0022, abs(ax - 0.686))) * 0.8;
+    zc = mix(zc, cTop * 0.5, cuffA); seam += (1.0 - smoothstep(0.0, 0.0022, abs(ax - 0.686))) * 0.8;
     if (uRolled > 0.5) {
       float skinA = smoothstep(0.545, 0.55, ax); float band = smoothstep(0.495, 0.5, ax) * (1.0 - smoothstep(0.545, 0.55, ax));
       zc = mix(zc, top * 1.12, band); seam += (1.0 - smoothstep(0.0, 0.002, abs(ax - 0.498))) + (1.0 - smoothstep(0.0, 0.002, abs(ax - 0.548))) * 0.8;
@@ -385,13 +385,13 @@ if (P.y > 1.0) {
   }
 }
 if (P.y < 0.2) { zc = cBoots; kind = 3.0; sk = 0.0;
-  zc *= 0.78 + 0.34 * n3(P * vec3(40.0, 90.0, 40.0));
+  zc *= (0.78 + 0.34 * n3(P * vec3(40.0, 90.0, 40.0))) * 0.7;
   seam += (1.0 - smoothstep(0.0, 0.0025, abs(P.y - 0.195)));
   if (P.z > 0.12 && P.y < 0.1) { zc *= 0.82; seam += (1.0 - smoothstep(0.0, 0.0022, abs(P.z - 0.125))) * 0.8; }
   if (P.z < -0.04 && P.y < 0.15) zc *= 0.8;
 }
 if (kind == 0.0 || kind == 1.0) { float cl = cloth(P, N, fine); if (kind == 0.0) zc *= cl; else zc *= 0.97 + 0.06 * n3(P * 120.0); }
-if (kind == 2.0) zc *= 0.92 + 0.16 * n3(P * 150.0);
+if (kind == 2.0) zc *= (0.92 + 0.16 * n3(P * 150.0)) * 0.62;
 zc *= 1.0 - 0.42 * clamp(seam, 0.0, 1.0);
 #ifdef IS_JOINT
 zc *= 0.82;
@@ -595,26 +595,26 @@ export function buildPerson(model, bones, st, uni, opts = {}) {
   const T = "DEF-spine003", N = "DEF-neck";
   put(new THREE.TorusGeometry(0.073, 0.0105, 6, 18, Math.PI * 1.55).rotateX(Math.PI / 2).rotateY(-(Math.PI / 2 + Math.PI * 0.225)), shadeF(1), K.CAMO_T, N, 0, 1.522, -0.011);
   const KC = hcol(kc), PC = hcol(pc), kb = (f) => [KC[0] * f, KC[1] * f, KC[2] * f];
-  put(bbox(0.31, 0.33, 0.05, 0.014), KC, K.MOLLE, T, 0, 1.285, 0.128);
-  put(bbox(0.31, 0.35, 0.05, 0.014), KC, K.MOLLE, T, 0, 1.30, -0.145);
-  put(bbox(0.22, 0.2, 0.012, 0.005), kb(0.8), K.PLAIN, T, 0, 1.31, 0.158); // front plate reveal
-  put(bbox(0.2, 0.012, 0.01, 0.004), kb(0.6), K.PLAIN, T, 0, 1.425, 0.156);
+  put(bbox(0.3, 0.31, 0.032, 0.01), KC, K.MOLLE, T, 0, 1.29, 0.12);
+  put(bbox(0.3, 0.33, 0.032, 0.01), KC, K.MOLLE, T, 0, 1.30, -0.14);
+  put(bbox(0.2, 0.17, 0.006, 0.003), kb(0.72), K.PLAIN, T, 0, 1.33, 0.138); // front plate reveal
+  put(bbox(0.2, 0.01, 0.008, 0.003), kb(0.55), K.PLAIN, T, 0, 1.425, 0.138);
   for (const sx of [-1, 1]) {
-    put(bbox(0.068, 0.03, 0.3, 0.012), KC, K.PLAIN, T, sx * 0.105, 1.464, -0.01);
-    put(bbox(0.05, 0.034, 0.2, 0.012), kb(0.75), K.PLAIN, T, sx * 0.105, 1.484, 0.0);
-    put(bbox(0.056, 0.17, 0.25, 0.014), KC, K.MOLLE, T, sx * 0.165, 1.2, -0.01);
+    put(bbox(0.046, 0.016, 0.28, 0.006), KC, K.PLAIN, T, sx * 0.105, 1.466, -0.01);
+    put(bbox(0.034, 0.014, 0.18, 0.005), kb(0.7), K.PLAIN, T, sx * 0.105, 1.478, 0.0);
+    put(bbox(0.04, 0.15, 0.25, 0.008), KC, K.MOLLE, T, sx * 0.158, 1.2, -0.01);
     put(bbox(0.02, 0.06, 0.012, 0.004), hcol(0x222222), K.PLAIN, T, sx * 0.14, 1.37, 0.14, 0, 0, sx * 0.4); // shoulder buckle tab
   }
-  const pouchC = hcol(kc === pc ? pc : pc);
-  for (const px of [-0.088, 0, 0.088]) {
-    put(bbox(0.076, 0.118, 0.054, 0.01), pouchC, K.PLAIN, T, px, 1.165, 0.17);
-    put(bbox(0.08, 0.036, 0.058, 0.01), [pouchC[0] * 0.9, pouchC[1] * 0.9, pouchC[2] * 0.9], K.PLAIN, T, px, 1.222, 0.172);
-    put(bbox(0.052, 0.034, 0.024, 0.005), hcol(0x26292b), K.RUBBER, T, px, 1.246, 0.166); // magazine peeking out
-    put(bbox(0.05, 0.007, 0.022, 0.003), hcol(0x5d5f5b), K.METAL, T, px, 1.264, 0.166);
-    put(bbox(0.01, 0.05, 0.004, 0.0015), hcol(0x222222), K.PLAIN, T, px, 1.17, 0.2);
+  const pouchC = hcol(pc), pdk = [pouchC[0] * 0.85, pouchC[1] * 0.85, pouchC[2] * 0.85];
+  for (const px of [-0.066, 0, 0.066]) { // three small mag pouches, tops open with magazines showing
+    put(bbox(0.05, 0.075, 0.03, 0.006), pouchC, K.PLAIN, T, px, 1.185, 0.152);
+    put(bbox(0.052, 0.014, 0.032, 0.004), pdk, K.PLAIN, T, px, 1.222, 0.154); // flap lip
+    put(bbox(0.036, 0.04, 0.018, 0.004), hcol(0x26292b), K.RUBBER, T, px, 1.238, 0.15); // magazine top
+    put(bbox(0.03, 0.006, 0.014, 0.002), hcol(0x7d7f78), K.METAL, T, px, 1.26, 0.15); // round / feed lip
+    put(bbox(0.006, 0.03, 0.003, 0.001), hcol(0x222222), K.PLAIN, T, px, 1.182, 0.169);
   }
-  put(bbox(0.2, 0.07, 0.034, 0.01), PC, K.PLAIN, T, 0, 1.355, 0.168);
-  put(bbox(0.17, 0.004, 0.006, 0.0015), hcol(0x1d1d1d), K.PLAIN, T, 0, 1.362, 0.187);
+  put(bbox(0.17, 0.05, 0.022, 0.006), PC, K.PLAIN, T, 0, 1.34, 0.152);
+  put(bbox(0.14, 0.004, 0.005, 0.0015), hcol(0x1d1d1d), K.PLAIN, T, 0, 1.35, 0.165);
   put(bbox(0.052, 0.125, 0.064, 0.012), hcol(0x1e2022), K.PLAIN, T, 0.2, 1.24, -0.06); // radio
   put(bbox(0.02, 0.02, 0.02, 0.006), hcol(0x3b3e40), K.METAL, T, 0.2, 1.31, -0.06);
   put(rod([0.2, 1.3, -0.075], [0.215, 1.62, -0.1], 0.0055, 0.0028, 5), hcol(0x1a1a1a), K.PLAIN, T);
