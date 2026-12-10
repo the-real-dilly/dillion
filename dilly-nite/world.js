@@ -1,11 +1,11 @@
 // DILLY NITE — island terrain, enterable POI buildings, harvestable props,
 // chests, Golden Jars, floor loot, launch pads, dynamic grid building & spatial collision/raycast.
 
-import { GRID, GRID_H, HALF, SEA, POIS, MATS, WEAPONS, HEALS, RARITIES, AMMO_CAPS } from "./data.js?v=20261208233859";
-import { clamp, lerp, mulberry32, rayBox, raySphere, dist2D } from "./util.js?v=20261208233859";
+import { GRID, GRID_H, HALF, SEA, POIS, MATS, WEAPONS, HEALS, RARITIES, AMMO_CAPS } from "./data.js?v=20261210164520";
+import { clamp, lerp, mulberry32, rayBox, raySphere, dist2D } from "./util.js?v=20261210164520";
 import {
   featureAdd, padsApply, bayouCarve, coveMask, riverCarve, riverRd, buildRiverField, occInit, occRect, occCircle, occTest, OCC, roadKindAt, genRoads, genBridges, rasterRoads, genMapDetail
-} from "./mapgen.js?v=20261208233859";
+} from "./mapgen.js?v=20261210164520";
 
 const CELL = 16;
 const NOISE_N = 128;

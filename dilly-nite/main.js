@@ -1,20 +1,20 @@
 // DILLY NITE - entry point: game loop, input (keyboard / mouse / gamepad / touch), cameras, lobby scene,
 // character + Brine Blimp sync, event wiring (render FX / audio / HUD) and the window.DN test API.
 import * as THREE from "three";
-import { buildWorld, terrainH, groundAt, raycastWorld, surfaceAt, computeBuildSlot, poiAt } from "./world.js?v=20261208233859";
-import * as Sim from "./sim.js?v=20261208233859";
-import { initBots, updateBots } from "./bots.js?v=20261208233859";
+import { buildWorld, terrainH, groundAt, raycastWorld, surfaceAt, computeBuildSlot, poiAt } from "./world.js?v=20261210164520";
+import * as Sim from "./sim.js?v=20261210164520";
+import { initBots, updateBots } from "./bots.js?v=20261210164520";
 import {
   R, createRenderer, setQuality, buildIslandScene, updateStormMesh, updateEnvironment, syncWorldProps,
   syncBuildMeshes, setBuildGhost, spawnFX, renderFrame
-} from "./render.js?v=20261208233859";
-import { CharacterRig, makeBattleBusMesh, updateBattleBusMesh, loadGunModels } from "./actors.js?v=20261208233859";
-import * as HUD from "./hud.js?v=20261208233859";
-import * as AUD from "./audio.js?v=20261208233859";
+} from "./render.js?v=20261210164520";
+import { CharacterRig, makeBattleBusMesh, updateBattleBusMesh, loadGunModels } from "./actors.js?v=20261210164520";
+import * as HUD from "./hud.js?v=20261210164520";
+import * as AUD from "./audio.js?v=20261210164520";
 import {
   WEAPONS, HEALS, MATS, MAT_LIST, SKINS, PICKAXES, GLIDERS, EMOTES, LOADOUT_DEFAULT, POIS, BUILD_PIECES, GRID_H
-} from "./data.js?v=20261208233859";
-import { clamp, lerp, wrapA, fmtTime } from "./util.js?v=20261208233859";
+} from "./data.js?v=20261210164520";
+import { clamp, lerp, wrapA, fmtTime } from "./util.js?v=20261210164520";
 
 const $ = (id) => document.getElementById(id);
 const DT = Sim.DT;
@@ -215,8 +215,13 @@ function makeLobbyStage() {
   under.position.set(SX, SY - 1.6, SZ);
   grp.add(base, top, ring, under);
   R.scene.add(grp);
-  const L = G.lobby = { grp, x: SX, y: SY + 0.1, z: SZ, rig: null, t: 0, ring, glow, emote: null, emoteLeft: 0, emoteEl: 0, gliderLeft: 0, nextEmote: 6, fake: null, busA: 0 };
+  const L = G.lobby = { grp, x: SX, y: SY + 0.1, z: SZ, rig: null, t: 0, ring, glow, emote: null, emoteLeft: 0, emoteEl: 0, gliderLeft: 0, nextEmote: 6, fake: null, busA: 0, spin: 0, drag: false, dragX: 0 };
   L.fake = { st: "ground", x: SX, y: L.y, z: SZ, yaw: 0.6, pitch: 0, speed: 0, vx: 0, vz: 0, onGround: true, crouch: false, ads: false, adsT: 0, emote: null, emoteT: 0, emoteElapsed: 0, recoil: 0 };
+  if (R.canvas) {
+    R.canvas.addEventListener("pointerdown", (e) => { if (G.mode === "lobby" && !modalOpen()) { L.drag = true; L.dragX = e.clientX; } });
+    window.addEventListener("pointermove", (e) => { if (L.drag && G.mode === "lobby") { L.spin += (e.clientX - L.dragX) * 0.012; L.dragX = e.clientX; } });
+    window.addEventListener("pointerup", () => { L.drag = false; });
+  }
   applyLobbyLoadout();
 }
 function applyLobbyLoadout(ld) {
@@ -235,7 +240,7 @@ function lobbyUpdate(dt, t) {
   if (L.emoteLeft <= 0 && L.nextEmote <= 0 && !modalOpen()) { L.emote = S.loadout.emote; L.emoteLeft = (EMOTES.find((e) => e.id === L.emote) || EMOTES[0]).dur; L.emoteEl = 0; L.nextEmote = 12; }
   if (L.emoteLeft > 0) { L.emoteLeft -= dt; L.emoteEl += dt; f.emote = L.emote; f.emoteT = L.emoteLeft; f.emoteElapsed = L.emoteEl; } else { f.emote = null; f.emoteT = 0; }
   if (L.gliderLeft > 0) { L.gliderLeft -= dt; f.st = "glide"; f.y = L.y + 0.9; } else { f.st = "ground"; f.y = L.y; }
-  f.yaw = -0.28 + Math.PI + 0.45 + Math.sin(L.t * 0.35) * 0.3;
+  f.yaw = -0.28 + Math.PI + 0.45 + L.spin + (L.spin === 0 ? Math.sin(L.t * 0.35) * 0.3 : 0);
   L.rig.update(f, null, dt, L.t);
   L.ring.rotation.y += dt * 0.6;
   // camera: slightly low, looking up at the hero with the island below / sky above; hero offset to the right of the lobby panel

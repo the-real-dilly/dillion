@@ -1,8 +1,8 @@
 // DILLY NITE trailer - the shot script. Declares actors, camera moves, events (fx / builds / chests), title cards and sfx cues.
 // Everything is a pure function of time; all coordinates come from the live world (terrainH / POIs) so map edits don't break it.
-import { BEAT, BAR, bar, DURATION, cue } from "./trailer-timeline.js?v=20261208233859";
-import { fightSection } from "./trailer-fight.js?v=20261208233859";
-import { finaleSection } from "./trailer-finale.js?v=20261208233859";
+import { BEAT, BAR, bar, DURATION, cue } from "./trailer-timeline.js?v=20261210164520";
+import { fightSection } from "./trailer-fight.js?v=20261210164520";
+import { finaleSection } from "./trailer-finale.js?v=20261210164520";
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

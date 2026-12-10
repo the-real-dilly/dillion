@@ -4,12 +4,12 @@
 // The picture is a pure function of time: seek(t) resets the world and fast-forwards in 1/30 s steps.
 //   window.DNT = { ready, duration, t, seek(t), frame(dt), play(), pause(), replay(), mute(), renderAudio() }
 import * as THREE from "three";
-import { buildWorld, terrainH, groundAt, placeBuild, damageBuild, editBuildWall, computeBuildSlot } from "./world.js?v=20261208233859";
-import { R, createRenderer, buildIslandScene, updateStormMesh, updateEnvironment, syncWorldProps, syncBuildMeshes, spawnFX, renderFrame, resize } from "./render.js?v=20261208233859";
-import { CharacterRig, makeBattleBusMesh, updateBattleBusMesh, loadGunModels } from "./actors.js?v=20261208233859";
-import { DURATION, BAR, BEAT, SFX, cue } from "./trailer-timeline.js?v=20261208233859";
-import { buildScript } from "./trailer-shots.js?v=20261208233859";
-import { Score } from "./trailer-music.js?v=20261208233859";
+import { buildWorld, terrainH, groundAt, placeBuild, damageBuild, editBuildWall, computeBuildSlot } from "./world.js?v=20261210164520";
+import { R, createRenderer, buildIslandScene, updateStormMesh, updateEnvironment, syncWorldProps, syncBuildMeshes, spawnFX, renderFrame, resize } from "./render.js?v=20261210164520";
+import { CharacterRig, makeBattleBusMesh, updateBattleBusMesh, loadGunModels } from "./actors.js?v=20261210164520";
+import { DURATION, BAR, BEAT, SFX, cue } from "./trailer-timeline.js?v=20261210164520";
+import { buildScript } from "./trailer-shots.js?v=20261210164520";
+import { Score } from "./trailer-music.js?v=20261210164520";
 
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);

@@ -1,7 +1,7 @@
 // DILLY NITE - second-wave places: eight medium named POIs (layouts only; terrain tweaks live in mapgen.js, decoration
 // meshes in detail.js). Called from mapgen.genMapDetail before the road network is routed so A* connects every place.
 // Pure data generation, deterministic (own seeded rng). Helpers come in through X so there is no import cycle.
-import { mulberry32 } from "./util.js?v=20261208233859";
+import { mulberry32 } from "./util.js?v=20261210164520";
 
 export function genPlaces(G, X) {
   const { W, ctx, H } = G;

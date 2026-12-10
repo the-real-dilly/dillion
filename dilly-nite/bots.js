@@ -8,10 +8,10 @@
 // or hear, so walls really hide you. Aim is a "virtual mouse": a turn-rate-limited view that flicks onto a target
 // with some overshoot, settles, trails strafing targets (its velocity estimate lags behind real strafes), has a little
 // tremor and fights weapon kick. Difficulty scales all of it plus reaction time, building and decision making.
-import { clamp, mulberry32 } from "./util.js?v=20261208233859";
-import { WEAPONS, HEALS, POIS, BOT_NAMES, STORM_PHASES } from "./data.js?v=20261208233859";
-import { raycastWorld, terrainH, computeBuildSlot } from "./world.js?v=20261208233859";
-import { addPlayer, curSlotItem, eyeY, itemsNear, aimDir } from "./sim.js?v=20261208233859";
+import { clamp, mulberry32 } from "./util.js?v=20261210164520";
+import { WEAPONS, HEALS, POIS, BOT_NAMES, STORM_PHASES } from "./data.js?v=20261210164520";
+import { raycastWorld, terrainH, computeBuildSlot } from "./world.js?v=20261210164520";
+import { addPlayer, curSlotItem, eyeY, itemsNear, aimDir } from "./sim.js?v=20261210164520";
 
 // think: seconds between decisions; react: seen -> first shot; notice: seen -> starts turning; turn: max view turn
 // rate (rad/s); flick: acquisition error (rad); settle: how fast it decays (1/s); jit: aim tremor (rad);

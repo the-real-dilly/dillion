@@ -1,5 +1,5 @@
 // DILLY NITE trailer - 6. OUTLAST THE BRINE STORM (45.0 - 52.5), 7. LAST DILL STANDING (52.5 - 63.75), 8. END CARD (63.75 - 71.25)
-import { BEAT, BAR, bar, DURATION, cue } from "./trailer-timeline.js?v=20261208233859";
+import { BEAT, BAR, bar, DURATION, cue } from "./trailer-timeline.js?v=20261210164520";
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

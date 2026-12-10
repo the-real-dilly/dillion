@@ -146,7 +146,8 @@ export const SKINS = [
   { id: "drift",          name: "Neon Runner",    rarity: 4, primary: 0x7c3aed, secondary: 0x22d3ee, skin: 0xf1c27d, hair: 0x22d3ee, helmet: "kitsune", bling: 0x5b21b6 },
   { id: "black_knight",   name: "Brine Knight",   rarity: 4, primary: 0x94a3b8, secondary: 0x16a34a, skin: 0x8d5524, hair: 0x09090b, helmet: "knight", bling: 0x166534 },
   { id: "omega",          name: "Voltline",       rarity: 4, primary: 0xfacc15, secondary: 0x1f2937, skin: 0x8d5524, hair: 0x09090b, helmet: "visor",  bling: 0x0ea5e9 },
-  { id: "nyx",            name: "Nyx Brinewood",  rarity: 4, primary: 0x6d28d9, secondary: 0x111018, skin: 0xf8d6bf, hair: 0x1a1626, helmet: null,   bling: 0xc4b5fd }
+  { id: "nyx",            name: "Nyx Brinewood",  rarity: 4, primary: 0x6d28d9, secondary: 0x111018, skin: 0xf8d6bf, hair: 0x1a1626, helmet: null,   bling: 0xc4b5fd },
+  { id: "sunny",          name: "Sunny Tide",     rarity: 4, primary: 0xdc2626, secondary: 0x1e224e, skin: 0xf6c496, hair: 0xf2c255, helmet: null,   bling: 0xfacc15 }
 ];
 
 export const PICKAXES = [

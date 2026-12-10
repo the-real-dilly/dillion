@@ -3,8 +3,8 @@ import * as THREE from "three";
 import { OBJLoader } from "../vendor/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "../vendor/jsm/loaders/MTLLoader.js";
 import { mergeBufferGeometries, mergeVertices } from "../vendor/jsm/utils/BufferGeometryUtils.js";
-import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js?v=20261208233859";
-import { clamp, lerp } from "./util.js?v=20261208233859";
+import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js?v=20261210164520";
+import { clamp, lerp } from "./util.js?v=20261210164520";
 
 export const ASSETS = {
   guns: {},
@@ -747,6 +747,7 @@ const SKIN_LOOK = {
   drift:          { shirt: 0x7c3aed, sleeve: 0x7c3aed, fore: 0x7c3aed, vest: null, pants: 0x2e1a5e, glove: 0x1e1b3a, boot: 0xf2f4f8, sole: 0x22d3ee, pad: 0x22d3ee, belt: 0x1e1b3a, buckle: 0x22d3ee, iris: 0x0f172a },
   black_knight:   { shirt: 0x4a5566, sleeve: 0x4a5566, fore: 0xb8c4d2, vest: 0xb8c4d2, pants: 0x3a4250, glove: 0xb8c4d2, boot: 0xa9b5c4, sole: 0x2a2f38, pad: 0xc9d3df, belt: 0x5b3a1e, buckle: 0xe8c34a, iris: 0x0f172a },
   nyx:            { shirt: 0x5b21b6, sleeve: 0x211d2e, fore: "skin", vest: 0x211d2e, pants: 0x232030, glove: 0x1a1724, boot: 0x1d1a26, sole: 0x0d0c12, pad: 0x1d1a28, belt: 0x0f0e14, buckle: 0xd4d8e0, iris: 0x7c3aed, fem: 1 },
+  sunny:          { shirt: 0xdc2626, sleeve: 0x1e224e, fore: 0x1e224e, vest: null, pants: 0xdc2626, glove: "skin", boot: 0xdc2626, sole: 0xf8fafc, pad: 0x1e224e, belt: 0xfacc15, buckle: 0xfef08a, iris: 0x0284c7, fem: 1, curvy: 1, shorts: 1 },
   omega:          { shirt: 0xfacc15, sleeve: 0xfacc15, fore: 0x252d3b, vest: 0x252d3b, pants: 0x252d3b, glove: 0x1a1f29, boot: 0xfacc15, sole: 0x1a1f29, pad: 0xfacc15, belt: 0x1a1f29, buckle: 0x38bdf8, iris: 0x0f172a }
 };
 
@@ -760,20 +761,35 @@ function buildSkinGeometry(s, hi) {
   const id = s.id;
   const armoured = id === "black_knight";
   const bulk = armoured ? 1.06 : 1;
+  const fem = !!L.fem, curvy = !!L.curvy;
 
   // ---- pelvis, belt ----
-  P.add(ell(0.165 * bulk, 0.125, 0.125, q(10), q(7)), L.pants, { bone: BI.hips, p: [0, -0.03, 0] });
-  P.add(tor(0.152, 0.024, 4, q(12)), L.belt, { bone: BI.hips, p: [0, 0.045, 0], r: [Math.PI / 2, 0, 0], s: [1.13 * bulk, 0.84, 1] });
-  P.add(sbox(0.07, 0.05, 0.025, 0.4, 8, 6), L.buckle, { bone: BI.hips, p: [0, 0.045, -0.13], d: 1 });
+  if (curvy) {
+    // contoured hourglass hips & sculpted rounded athletic glutes (+Z rear)
+    P.add(ell(0.180, 0.124, 0.130, q(14), q(10)), L.pants, { bone: BI.hips, p: [0, -0.036, 0.020], grad: [0.86, 1.04, -0.14, 0.05] });
+    P.pair((sx) => [ell(0.112, 0.118, 0.116, q(14), q(10)), L.pants, { bone: BI.hips, p: [sx * 0.076, -0.048, 0.078], r: [0.18, sx * 0.16, -sx * 0.06], grad: [0.84, 1.04, -0.15, 0.04] }]);
+    // snug tilted golden lifeguard waist belt + front clasp
+    P.add(tor(0.158, 0.017, 5, q(16)), L.belt, { bone: BI.hips, p: [0, 0.046, 0.018], r: [Math.PI / 2 + 0.12, 0, -0.09], s: [1.16, 1.00, 1] });
+    P.add(sbox(0.056, 0.036, 0.020, 0.42, 8, 6), L.buckle, { bone: BI.hips, p: [-0.018, 0.050, -0.140], r: [0.06, 0.14, -0.09], d: 1 });
+  } else {
+    P.add(ell(0.165 * bulk, 0.125, 0.125, q(10), q(7)), L.pants, { bone: BI.hips, p: [0, -0.03, 0] });
+    P.add(tor(0.152, 0.024, 4, q(12)), L.belt, { bone: BI.hips, p: [0, 0.045, 0], r: [Math.PI / 2, 0, 0], s: [1.13 * bulk, 0.84, 1] });
+    P.add(sbox(0.07, 0.05, 0.025, 0.4, 8, 6), L.buckle, { bone: BI.hips, p: [0, 0.045, -0.13], d: 1 });
+  }
 
   // ---- torso ----
-  const fem = !!L.fem;
-  // fem shape option: slightly narrower waist and shoulders, same skeleton
-  const torsoProf = fem
-    ? [[0, -0.07], [0.132, -0.05], [0.14, 0.04], [0.15, 0.15], [0.172, 0.27], [0.172, 0.35], [0.146, 0.425], [0.088, 0.48], [0, 0.5]]
-    : [[0, -0.07], [0.138, -0.05], [0.152, 0.04], [0.168, 0.16], [0.188, 0.27], [0.183, 0.35], [0.152, 0.425], [0.09, 0.48], [0, 0.5]];
-  P.add(lathe(torsoProf, q(12), (fem ? 1.1 : 1.17) * bulk, 0.74), L.shirt, { bone: BI.spine, grad: [0.82, 1.0, -0.05, 0.3] });
-  P.add(limb(0.074, 0.08, 0.12, q(8), 1), skin, { bone: BI.spine, p: [0, NECK_Y + 0.07, 0.0] });
+  // fem / curvy shape options: hourglass pinched waist and tailored shoulders on the same skeleton
+  const torsoProf = curvy
+    ? [[0, -0.08], [0.154, -0.06], [0.124, 0.01], [0.105, 0.08], [0.118, 0.16], [0.156, 0.25], [0.164, 0.34], [0.140, 0.425], [0.080, 0.48], [0, 0.5]]
+    : fem
+      ? [[0, -0.07], [0.132, -0.05], [0.14, 0.04], [0.15, 0.15], [0.172, 0.27], [0.172, 0.35], [0.146, 0.425], [0.088, 0.48], [0, 0.5]]
+      : [[0, -0.07], [0.138, -0.05], [0.152, 0.04], [0.168, 0.16], [0.188, 0.27], [0.183, 0.35], [0.152, 0.425], [0.09, 0.48], [0, 0.5]];
+  P.add(lathe(torsoProf, q(curvy ? 16 : 12), (curvy ? 1.11 : fem ? 1.1 : 1.17) * bulk, 0.74), L.shirt, { bone: BI.spine, grad: [0.84, 1.02, -0.05, 0.32] });
+  if (curvy) {
+    // smooth sculpted athletic bust contour inside the fitted rashguard (-Z front)
+    P.pair((sx) => [ell(0.073, 0.072, 0.070, q(12), q(8)), L.shirt, { bone: BI.spine, p: [sx * 0.058, 0.258, -0.082], r: [0.16, -sx * 0.15, 0], grad: [0.89, 1.04, 0.18, 0.34] }]);
+  }
+  P.add(limb(curvy ? 0.064 : 0.074, curvy ? 0.072 : 0.08, 0.12, q(8), 1), skin, { bone: BI.spine, p: [0, NECK_Y + 0.07, 0.0] });
   if (L.vest) {
     const vp = fem ? [[0.15, 0.08], [0.158, 0.15], [0.182, 0.27], [0.181, 0.35], [0.156, 0.41]] : [[0.168, 0.08], [0.176, 0.15], [0.198, 0.27], [0.193, 0.35], [0.165, 0.415]];
     if (id === "classic" || id === "pickle_trooper" || fem) {
@@ -787,30 +803,51 @@ function buildSkinGeometry(s, hi) {
   // ---- arms ----
   for (const [side, sx] of [["L", -1], ["R", 1]]) {
     const arm = BI["arm" + side], fore = BI["fore" + side];
-    P.add(ell(0.083 * bulk, 0.078, 0.083, q(7), q(5)), L.sleeve, { bone: arm, p: [sx * 0.008, -0.01, 0] });
-    P.add(limb(0.066 * bulk, 0.057, UPPER, q(8), 2), L.sleeve, { bone: arm });
-    P.add(limb(0.057, 0.05, 0.22, q(8), 2), col(L.fore), { bone: fore });
-    // glove: cuff + chunky mitten fist + thumb
-    P.add(limb(0.062, 0.066, 0.05, q(8), 1), L.glove, { bone: fore, p: [0, -0.18, 0] });
-    P.add(sbox(0.114, 0.126, 0.11, 0.42, q(8), q(6)), L.glove, { bone: fore, p: [0, -GRIP, -0.004] });
-    P.add(cap(0.027, 0.04, 1, 5), L.glove, { bone: fore, p: [-sx * 0.04, -0.27, -0.052], r: [0.7, 0, sx * 0.4], d: 1 });
+    const shCol = curvy ? L.shirt : L.sleeve;
+    const armR = curvy ? 0.056 : 0.066 * bulk, elR = curvy ? 0.047 : 0.057, wrR = curvy ? 0.041 : 0.05;
+    P.add(ell((curvy ? 0.062 : 0.083) * bulk, curvy ? 0.062 : 0.078, (curvy ? 0.062 : 0.083), q(8), q(6)), shCol, { bone: arm, p: [sx * (curvy ? 0.002 : 0.008), curvy ? -0.006 : -0.01, 0] });
+    P.add(limb(armR, elR, UPPER, q(9), 2), L.sleeve, { bone: arm });
+    P.add(limb(elR, wrR, 0.22, q(9), 2), col(L.fore), { bone: fore });
+    // glove / wrist cuff + hand + thumb
+    P.add(limb(curvy ? 0.048 : 0.062, curvy ? 0.050 : 0.066, 0.045, q(8), 1), curvy ? L.shirt : col(L.glove), { bone: fore, p: [0, -0.18, 0] });
+    P.add(sbox(curvy ? 0.094 : 0.114, curvy ? 0.106 : 0.126, curvy ? 0.092 : 0.11, 0.42, q(8), q(6)), col(L.glove), { bone: fore, p: [0, -GRIP, -0.004] });
+    P.add(cap(curvy ? 0.022 : 0.027, 0.04, 1, 5), col(L.glove), { bone: fore, p: [-sx * 0.036, -0.27, -0.048], r: [0.7, 0, sx * 0.4], d: 1 });
   }
 
   // ---- legs ----
   for (const [side, sx] of [["L", -1], ["R", 1]]) {
     const leg = BI["leg" + side], shin = BI["shin" + side];
-    P.add(limb(0.09 * bulk, 0.07, THIGH, q(9), 2), L.pants, { bone: leg });
-    P.add(limb(0.07, 0.06, 0.31, q(8), 2), L.pants, { bone: shin });
-    P.add(sbox(0.105, 0.115, 0.05, 0.4, 6, 4), L.pad, { bone: shin, p: [0, -0.015, -0.064], d: armoured ? 0 : 1 });
-    // chunky boot: cuffed shaft + rounded toe box + sole
-    P.add(limb(0.074, 0.078, 0.12, q(8), 1), L.boot, { bone: shin, p: [0, -0.245, 0] });
-    P.add(sbox(0.14, 0.12, 0.26, 0.36, q(8), q(5)), L.boot, { bone: shin, p: [0, -0.392, -0.052] });
-    P.add(sbox(0.15, 0.045, 0.272, 0.3, q(6), 4), L.sole, { bone: shin, p: [0, -0.437, -0.052] });
+    if (L.shorts) {
+      // fitted athletic shorts + navy hem trim + smooth bare sun-kissed legs + sporty socks & sneakers
+      P.add(limb(0.100, 0.082, 0.145, q(14), 2), L.pants, { bone: leg, p: [0, 0.005, 0], grad: [0.88, 1.03, -0.14, 0.02] });
+      P.add(tor(0.082, 0.010, 4, q(14)), L.sleeve, { bone: leg, p: [0, -0.142, 0], r: [Math.PI / 2, 0, 0] });
+      P.add(limb(0.081, 0.062, THIGH - 0.135, q(14), 2), skin, { bone: leg, p: [0, -0.135, 0], grad: [0.94, 1.03, -0.4, -0.13] });
+      P.add(limb(0.062, 0.046, 0.25, q(14), 2), skin, { bone: shin });
+      P.add(ell(0.056, 0.095, 0.060, q(10), q(6)), skin, { bone: shin, p: [0, -0.11, 0.014], d: 1 });
+      // crisp white crew socks with red/navy athletic stripes
+      P.add(limb(0.053, 0.051, 0.09, q(12), 1), 0xf8fafc, { bone: shin, p: [0, -0.23, 0] });
+      P.add(tor(0.054, 0.0055, 4, q(12)), L.pants, { bone: shin, p: [0, -0.242, 0], r: [Math.PI / 2, 0, 0], d: 1 });
+      P.add(tor(0.053, 0.005, 4, q(12)), L.sleeve, { bone: shin, p: [0, -0.262, 0], r: [Math.PI / 2, 0, 0], d: 1 });
+      // sleek crimson & white sporty sneakers
+      P.add(sbox(0.122, 0.102, 0.235, 0.38, q(8), q(5)), L.boot, { bone: shin, p: [0, -0.395, -0.048] });
+      P.add(ell(0.058, 0.042, 0.066, q(8), q(5)), 0xf8fafc, { bone: shin, p: [0, -0.404, -0.135], d: 1 });
+      P.add(sbox(0.072, 0.022, 0.08, 0.5, 6, 4), 0xf8fafc, { bone: shin, p: [0, -0.346, -0.088], r: [0.35, 0, 0], d: 1 });
+      P.add(sbox(0.132, 0.044, 0.25, 0.34, q(6), 4), L.sole, { bone: shin, p: [0, -0.438, -0.048] });
+    } else {
+      P.add(limb(0.09 * bulk, 0.07, THIGH, q(9), 2), L.pants, { bone: leg });
+      P.add(limb(0.07, 0.06, 0.31, q(8), 2), L.pants, { bone: shin });
+      P.add(sbox(0.105, 0.115, 0.05, 0.4, 6, 4), L.pad, { bone: shin, p: [0, -0.015, -0.064], d: armoured ? 0 : 1 });
+      // chunky boot: cuffed shaft + rounded toe box + sole
+      P.add(limb(0.074, 0.078, 0.12, q(8), 1), L.boot, { bone: shin, p: [0, -0.245, 0] });
+      P.add(sbox(0.14, 0.12, 0.26, 0.36, q(8), q(5)), L.boot, { bone: shin, p: [0, -0.392, -0.052] });
+      P.add(sbox(0.15, 0.045, 0.272, 0.3, q(6), 4), L.sole, { bone: shin, p: [0, -0.437, -0.052] });
+    }
   }
 
   // ---- head ----
   const helmetFull = s.helmet === "knight" || s.helmet === "visor";
   const masked = s.helmet === "kitsune";
+  const femFace = id === "nyx" || id === "sunny";
   if (!helmetFull) {
     if (id === "pickle_trooper") {
       P.add(ell(0.152, 0.205, 0.148, q(12), q(10)), skin, { bone: BI.head, p: [0, 0.205, 0.004], grad: [0.86, 1.04, 0.0, 0.4] });
@@ -828,9 +865,10 @@ function buildSkinGeometry(s, hi) {
       if (!masked) P.pair((sx) => [ell(0.03, 0.045, 0.024, 7, 5), skin, { bone: BI.head, p: [sx * 0.163, 0.19, 0.016], r: [0, 0, -sx * 0.15], d: 1 }]);
     }
     if (!masked && s.helmet !== "mask") {
-      // button nose + blushed cheeks
-      P.add(ell(0.019, 0.015, 0.016, 7, 5), mix(skin, 0xc2410c, 0.1), { bone: BI.head, p: [0, 0.15, -0.162] });
-      if (id === "nyx") P.pair((sx) => [ell(0.024, 0.012, 0.003, 7, 4), mix(skin, 0xff5d73, 0.3), { bone: BI.head, p: [sx * 0.098, 0.136, -0.121], r: [0, -sx * 0.72, 0], unlit: 1, d: 1 }]);
+      // cute nose (subtle unlit nose for Sunny so toon outline never draws a heavy dark ring on her face)
+      if (id === "sunny") P.add(ell(0.012, 0.007, 0.005, 7, 4), mix(skin, 0x9a4d2c, 0.22), { bone: BI.head, p: [0, 0.148, -0.159], unlit: 1 });
+      else P.add(ell(0.019, 0.015, 0.016, 7, 5), mix(skin, 0xc2410c, 0.1), { bone: BI.head, p: [0, 0.15, -0.162] });
+      if (femFace) P.pair((sx) => [ell(0.026, 0.013, 0.003, 7, 4), mix(skin, id === "sunny" ? 0xfb7185 : 0xff5d73, 0.30), { bone: BI.head, p: [sx * 0.098, 0.136, -0.121], r: [0, -sx * 0.72, 0], unlit: 1, d: 1 }]);
       else if (id !== "pickle_trooper") P.pair((sx) => [ell(0.03, 0.017, 0.01, 7, 4), mix(skin, 0xff5d73, 0.42), { bone: BI.head, p: [sx * 0.104, 0.142, -0.118], r: [0, -sx * 0.72, 0], d: 1 }]);
     }
   }
@@ -838,31 +876,41 @@ function buildSkinGeometry(s, hi) {
   // ---- face (unlit; eyeballs ride the "eyes" bone so they can blink) ----
   if (!helmetFull && !masked) {
     // big glossy cartoon eyes: white, coloured iris, pupil, two highlights and a lash line (all squash on blink)
-    const ES = id === "nyx" ? [0.9, 0.76, 1] : null;
+    const ES = id === "sunny" ? [0.92, 0.72, 1] : femFace ? [0.91, 0.78, 1] : null;
     for (const sx of [-1, 1]) {
       const ry = -sx * 0.36;
       P.add(hemi(0.043, 0.056, 0.02, q(10), q(6)), 0xfbfaf5, { bone: BI.eyes, p: [sx * 0.064, 0, 0], r: [0, ry, 0], unlit: 1, s: ES });
       P.add(hemi(0.029, 0.037, 0.012, q(8), q(5)), L.iris, { bone: BI.eyes, p: [sx * 0.06, -0.006, -0.0165], r: [0, ry, 0], unlit: 1, s: ES });
       P.add(hemi(0.016, 0.021, 0.008, 6, 4), 0x0b0b10, { bone: BI.eyes, p: [sx * 0.059, -0.007, -0.0232], r: [0, ry, 0], unlit: 1, s: ES });
-      P.add(hemi(0.0105, 0.0105, 0.006, 6, 4), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 + 0.011, 0.012, -0.0305], unlit: 1 });
-      P.add(hemi(0.0055, 0.0055, 0.004, 5, 3), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 - 0.009, -0.02, -0.0295], unlit: 1, d: 1, s: ES });
-      P.add(tor(0.046, 0.0065, 3, q(7), Math.PI * 0.78), 0x1c1414, { bone: BI.eyes, p: [sx * 0.064, 0.004, -0.004], r: [0, ry, Math.PI * 0.11], s: id === "nyx" ? [0.92, 0.95, 1] : [1, 1.18, 1], unlit: 1 });
+      P.add(hemi(0.0105, 0.0105, 0.006, 6, 4), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 + 0.011, 0.010, -0.0305], unlit: 1 });
+      P.add(hemi(0.0055, 0.0055, 0.004, 5, 3), 0xffffff, { bone: BI.eyes, p: [sx * 0.06 - 0.009, -0.018, -0.0295], unlit: 1, d: 1, s: ES });
+      P.add(tor(0.046, 0.0065, 3, q(7), Math.PI * 0.78), 0x1c1414, { bone: BI.eyes, p: [sx * 0.064, 0.004, -0.004], r: [0, ry, Math.PI * 0.11], s: femFace ? [0.92, 0.90, 1] : [1, 1.18, 1], unlit: 1 });
       const browY = id === "pickle_trooper" ? 0.285 : 0.278;
-      if (id === "nyx") {
-        // thin, softly arched brows set high
-        P.add(sbox(0.034, 0.008, 0.012, 0.55, 5, 3), 0x1a1220, { bone: BI.head, p: [sx * 0.048, 0.302, -0.15], r: [0.18, -sx * 0.26, -sx * 0.2], unlit: 1 });
-        P.add(sbox(0.036, 0.008, 0.012, 0.55, 5, 3), 0x1a1220, { bone: BI.head, p: [sx * 0.086, 0.306, -0.143], r: [0.18, -sx * 0.5, sx * 0.22], unlit: 1 });
+      if (femFace) {
+        const browC = id === "sunny" ? 0x8a5b28 : 0x1a1220;
+        const bHi = id === "sunny" ? 0.288 : 0.302;
+        // thin, softly arched brows
+        P.add(sbox(0.034, 0.008, 0.012, 0.55, 5, 3), browC, { bone: BI.head, p: [sx * 0.048, bHi, -0.151], r: [0.18, -sx * 0.26, -sx * 0.2], unlit: 1 });
+        P.add(sbox(0.036, 0.008, 0.012, 0.55, 5, 3), browC, { bone: BI.head, p: [sx * 0.086, bHi + 0.004, -0.144], r: [0.18, -sx * 0.5, sx * 0.22], unlit: 1 });
       } else P.add(sbox(0.07, 0.022, 0.014, 0.55, 7, 4), dark(hair, 0.72), { bone: BI.head, p: [sx * 0.066, browY, -0.148], r: [0.18, -sx * 0.34, sx * 0.14], unlit: 1 });
     }
-    if (id === "nyx") {
-      // winged liner flicks, long lashes, thin arched brows, dark plum lips with a small smirk
+    if (femFace) {
+      const liner = id === "sunny" ? 0x241714 : 0x120d18;
+      const shadow = id === "sunny" ? 0xf59e8b : 0x7c3aed;
       for (const sx of [-1, 1]) {
-        P.add(sbox(0.04, 0.009, 0.012, 0.5, 6, 3), 0x120d18, { bone: BI.eyes, p: [sx * 0.112, 0.03, -0.012], r: [0, -sx * 0.55, sx * 0.5], unlit: 1 });
-        P.add(sbox(0.03, 0.008, 0.01, 0.5, 5, 3), 0x120d18, { bone: BI.eyes, p: [sx * 0.032, 0.06, -0.012], r: [0, -sx * 0.3, -sx * 0.25], unlit: 1, d: 1 });
-        P.add(ell(0.03, 0.008, 0.008, 6, 3), 0x7c3aed, { bone: BI.eyes, p: [sx * 0.07, 0.05, -0.006], r: [0, -sx * 0.36, 0], unlit: 1, d: 1 });
+        P.add(sbox(0.04, 0.009, 0.012, 0.5, 6, 3), liner, { bone: BI.eyes, p: [sx * 0.112, 0.024, -0.012], r: [0, -sx * 0.55, sx * 0.5], unlit: 1 });
+        P.add(sbox(0.03, 0.008, 0.01, 0.5, 5, 3), liner, { bone: BI.eyes, p: [sx * 0.032, 0.052, -0.012], r: [0, -sx * 0.3, -sx * 0.25], unlit: 1, d: 1 });
+        P.add(ell(0.03, 0.008, 0.008, 6, 3), shadow, { bone: BI.eyes, p: [sx * 0.07, 0.044, -0.006], r: [0, -sx * 0.36, 0], unlit: 1, d: 1 });
       }
-      P.add(ell(0.028, 0.009, 0.007, 8, 4), 0x6b2a6e, { bone: BI.head, p: [0, 0.106, -0.147], r: [-0.3, 0, 0], unlit: 1 });
-      P.add(sbox(0.04, 0.004, 0.008, 0.5, 6, 3), 0x2c0f33, { bone: BI.head, p: [0, 0.111, -0.15], r: [-0.3, 0, 0], unlit: 1 });
+      if (id === "sunny") {
+        // glossy coral-rose lips with a warm confident beach smile
+        P.add(ell(0.032, 0.011, 0.008, 8, 4), 0xe14968, { bone: BI.head, p: [0, 0.105, -0.147], r: [-0.3, 0, 0], unlit: 1 });
+        P.add(ell(0.014, 0.004, 0.005, 6, 3), 0xffa8bc, { bone: BI.head, p: [0.004, 0.101, -0.153], r: [-0.3, 0, 0], unlit: 1, d: 1 });
+        P.add(sbox(0.044, 0.0038, 0.008, 0.5, 6, 3), 0x8f1d38, { bone: BI.head, p: [0, 0.109, -0.150], r: [-0.3, 0, 0], unlit: 1 });
+      } else {
+        P.add(ell(0.028, 0.009, 0.007, 8, 4), 0x6b2a6e, { bone: BI.head, p: [0, 0.106, -0.147], r: [-0.3, 0, 0], unlit: 1 });
+        P.add(sbox(0.04, 0.004, 0.008, 0.5, 6, 3), 0x2c0f33, { bone: BI.head, p: [0, 0.111, -0.15], r: [-0.3, 0, 0], unlit: 1 });
+      }
     } else if (s.helmet !== "mask") {
       // open grin: dark mouth, tongue and a lip-line for a friendly, readable expression
       const grin = new THREE.SphereGeometry(1, q(10), 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.038, 0.027, 0.01);
@@ -1026,6 +1074,54 @@ function buildSkinGeometry(s, hi) {
       P.add(sbox(0.03, 0.028, 0.02, 0.5, 5, 3), sil, { bone: BI["shin" + side], p: [0, -0.3, -0.125], d: 1 });
     }
     P.add(sbox(0.03, 0.03, 0.01, 0.5, 4, 3), sil, { bone: BI.hips, p: [0, 0.045, -0.13], d: 1 });
+  } else if (id === "sunny") {
+    const bld = hair, hiB = 0xfde68a, red = L.shirt, nav = L.sleeve, gld = L.belt, wht = 0xf8fafc;
+    // sun-bleached blonde crown shell + sides/back leaving forehead open for swept bangs & lifeguard visor
+    const cs = [0.176, 0.2, 0.174];
+    P.add(new THREE.SphereGeometry(1, q(16), q(8), 0, Math.PI * 2, 0, Math.PI * 0.3).scale(...cs), bld, { bone: BI.head, p: [0, 0.2, 0.012] });
+    P.add(new THREE.SphereGeometry(1, q(16), q(10), Math.PI * 1.5 + 0.95, Math.PI * 2 - 1.9, Math.PI * 0.28, Math.PI * 0.42).scale(...cs), bld, { bone: BI.head, p: [0, 0.2, 0.012] });
+    P.add(ell(0.168, 0.12, 0.09, q(10), q(6)), bld, { bone: BI.head, p: [0, 0.16, 0.1] });
+    // swept golden side-part fringe peeking under the visor
+    const bangs = [[-0.125, 0.312, -0.096, 0.52, 0.046], [-0.09, 0.326, -0.12, 0.36, 0.042], [-0.045, 0.334, -0.136, 0.22, 0.044], [0.005, 0.336, -0.141, 0.08, 0.044], [0.055, 0.332, -0.136, -0.12, 0.042], [0.10, 0.322, -0.12, -0.32, 0.044], [0.132, 0.305, -0.095, -0.5, 0.042]];
+    for (const [x, y, z, rz, len] of bangs) P.add(ell(0.016, len, 0.012, 5, 4), x > 0 ? hiB : bld, { bone: BI.head, p: [x, y + 0.006 - len * 0.22, z], r: [0.18, x * 1.4, rz] });
+    // soft wavy face-framing golden tendrils + gold hoop earrings
+    for (const sx of [-1, 1]) {
+      P.add(ell(0.026, 0.115, 0.032, q(7), q(5)), bld, { bone: BI.head, p: [sx * 0.162, 0.145, -0.042], r: [0.04, 0, sx * 0.06] });
+      P.add(ell(0.022, 0.055, 0.024, q(6), 4), hiB, { bone: BI.head, p: [sx * 0.158, 0.042, -0.048], r: [0.08, 0, -sx * 0.1] });
+      P.add(tor(0.026, 0.005, 4, q(10)), gld, { bone: BI.head, p: [sx * 0.172, 0.096, 0.002], r: [0, Math.PI / 2, 0] });
+    }
+    // sporty white & crimson beach-patrol sun visor (snug full wrap — zero loose ends!)
+    P.add(tor(0.172, 0.016, 5, q(18)), wht, { bone: BI.head, p: [0, 0.318, 0.008], r: [Math.PI / 2 - 0.12, 0, 0] });
+    P.add(tor(0.173, 0.0055, 4, q(16)), red, { bone: BI.head, p: [0, 0.330, 0.006], r: [Math.PI / 2 - 0.12, 0, 0], d: 1 });
+    P.add(ell(0.142, 0.011, 0.095, q(14), 4), wht, { bone: BI.head, p: [0, 0.312, -0.165], r: [0.22, 0, 0] });
+    P.add(ell(0.138, 0.008, 0.090, q(12), 4), red, { bone: BI.head, p: [0, 0.307, -0.164], r: [0.22, 0, 0], d: 1 });
+    // smooth bouncy golden-blonde high ponytail (lathed volume ending above the back lifeguard emblem!)
+    P.add(tor(0.052, 0.016, 4, q(12)), red, { bone: BI.head, p: [0, 0.358, 0.125], r: [Math.PI / 2 - 0.85, 0, 0] });
+    const ptProf = [[0, -0.34], [0.032, -0.27], [0.062, -0.18], [0.082, -0.07], [0.084, 0.04], [0.066, 0.13], [0.038, 0.18], [0, 0.195]];
+    P.add(lathe(ptProf, q(12), 0.92, 0.78), bld, { bone: BI.head, p: [0, 0.20, 0.225], r: [-0.28, 0, 0], grad: [1.08, 0.92, -0.15, 0.38] });
+    P.add(ell(0.064, 0.078, 0.062, q(10), q(8)), bld, { bone: BI.head, p: [0, 0.348, 0.155], r: [-0.6, 0, 0] });
+    P.add(ell(0.048, 0.10, 0.044, q(8), q(6)), hiB, { bone: BI.head, p: [0.016, 0.13, 0.258], r: [-0.14, 0, -0.12], d: 1 });
+    // fitted rashguard navy collar, short front zip & gold lifeguard whistle lanyard (-Z front)
+    P.add(tor(0.082, 0.016, 4, q(14)), nav, { bone: BI.spine, p: [0, NECK_Y - 0.008, 0.0], r: [Math.PI / 2 + 0.12, 0, 0], s: [1.06, 0.94, 1] });
+    P.add(sbox(0.014, 0.12, 0.014, 0.5, 4, 4), wht, { bone: BI.spine, p: [0, 0.39, -0.122], r: [-0.28, 0, 0], d: 1 });
+    P.add(tor(0.085, 0.006, 4, q(12)), nav, { bone: BI.spine, p: [0, 0.43, -0.028], r: [Math.PI / 2 + 0.65, 0, 0], s: [0.96, 1.35, 1], d: 1 });
+    P.add(cyl(0.011, 0.011, 0.034, 6), gld, { bone: BI.spine, p: [0, 0.34, -0.146], r: [0.25, 0, 0.35], d: 1 });
+    P.add(sph(0.013, 6, 5), gld, { bone: BI.spine, p: [-0.008, 0.328, -0.152], d: 1 });
+    // sleek navy hourglass side-contour panels & sleeve trim accents
+    for (const [side, sx] of [["L", -1], ["R", 1]]) {
+      P.add(tor(0.059, 0.008, 4, q(10)), wht, { bone: BI["arm" + side], p: [0, -0.04, 0], r: [Math.PI / 2, 0, 0], d: 1 });
+      P.add(tor(0.052, 0.007, 4, q(10)), gld, { bone: BI["fore" + side], p: [0, -0.155, 0], r: [Math.PI / 2, 0, 0], d: 1 });
+    }
+    // iconic crisp white coastal rescue buoy emblem between shoulder blades (+Z back, zero bulky backpack!)
+    P.add(tor(0.058, 0.017, 5, q(14)), wht, { bone: BI.spine, p: [0, 0.29, 0.126], r: [-0.06, 0, 0] });
+    for (const a of [0.785, 2.356, 3.927, 5.498]) {
+      P.add(sbox(0.022, 0.036, 0.024, 0.4, 4, 4), nav, { bone: BI.spine, p: [Math.cos(a) * 0.058, 0.29 + Math.sin(a) * 0.058, 0.132], r: [0, 0, a - Math.PI / 2], d: 1 });
+    }
+    P.add(sbox(0.056, 0.018, 0.014, 0.45, 4, 4), wht, { bone: BI.spine, p: [0, 0.29, 0.126], d: 1 });
+    P.add(sbox(0.018, 0.056, 0.014, 0.45, 4, 4), wht, { bone: BI.spine, p: [0, 0.29, 0.126], d: 1 });
+    // red beach-patrol rescue hip pouch clipped to the tilted golden belt on right hip
+    P.add(sbox(0.052, 0.095, 0.096, 0.38, 6, 5), dark(red, 0.92), { bone: BI.hips, p: [0.188, -0.004, 0.032], r: [0.06, -0.22, -0.10] });
+    P.add(sbox(0.056, 0.014, 0.088, 0.5, 4, 3), gld, { bone: BI.hips, p: [0.192, 0.022, 0.032], r: [0.06, -0.22, -0.10], d: 1 });
   } else if (id === "omega") {
     const yel = s.primary, blk = s.secondary, glow = s.bling;
     P.add(ell(0.19, 0.198, 0.19, q(14), q(10)), yel, { bone: BI.head, p: [0, 0.205, 0.004], grad: [0.85, 1.05, 0.0, 0.4] });
