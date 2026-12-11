@@ -199,7 +199,7 @@ export function createAudio(opts = {}) {
   // ------------------------------------------------------------------ one-shot events
   const EV = {};
   EV.step = (d, t) => {
-    const surf = d.surface || 'snow', sp = clamp((d.speed != null ? d.speed : 1.2) / 2.2, 0.3, 1.3), v = rnd(0.85, 1.15);
+    const surf = d.surface || 'snow', sp = 2.4 * clamp((d.speed != null ? d.speed : 1.2) / 2.2, 0.3, 1.3), v = rnd(0.85, 1.15);
     const o = N.sfx;
     if (surf === 'ice') { // glassy scrape + tiny tick
       burst(o, t, 0.07, { ftype: 'highpass', f: 4200 * v, q: 0.7, gain: 0.10 * sp, a: 0.002 }); tone(o, t, 0.05, { type: 'triangle', f: 3300 * v, f2: 2400, gain: 0.035 * sp, a: 0.001 });
@@ -345,7 +345,7 @@ export function createAudio(opts = {}) {
     get isOffline() { return virtual; },
     start() {
       if (!built) build();
-      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      if (!virtual && ctx.state === 'suspended' && ctx.resume) ctx.resume();
       if (!started) {
         started = true; const t = T();
         sched.breathNext = t + 0.5; sched.heartNext = t + 1.0; sched.musicNext = t + 0.2; sched.noteNext = t + 6;

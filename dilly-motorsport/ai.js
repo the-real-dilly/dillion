@@ -457,7 +457,9 @@ function think(car, ctx) {
 
   // ---- racecraft vs the car ahead
   const isOval = T.kind === "oval";
-  const desiredGap = sp.hl * 2 + (isOval ? 1.2 + (1 - ai.aggr) * 3.5 : 2.5 + (1 - ai.aggr) * 4) + v * (isOval ? 0.03 : (sp.stockish ? 0.14 : 0.08));
+  // first ~20 s after a (re)start the pack is still accordioning: leave more room and no bump-drafting
+  const settle = isOval && R && R.greenAt != null && R.time - R.greenAt < 20;
+  const desiredGap = sp.hl * 2 + (isOval ? 1.2 + (1 - ai.aggr) * 3.5 : 2.5 + (1 - ai.aggr) * 4) + v * (isOval ? (settle ? 0.08 : 0.03) : (sp.stockish ? 0.14 : 0.08));
   if (!obstacle) {
     if (ahead && aheadGap < 70 && !ahead.isPace) {
       const dv = v - Math.max(0, ahead.vf || 0); // closing speed
@@ -506,7 +508,7 @@ function think(car, ctx) {
       // never drive into the back of it: speed cap from the gap
       const overlapNow = Math.abs(ahead.lat - car.lat) < carW + 0.35;
       if (overlapNow || !ai.passSide) {
-        const bump = isOval && !noPass && phase === "green" && ai.aggr > 0.6 && dv < 2.5 && aheadGap < desiredGap + 3 && (ahead.ai ? ahead.ai.mode === "race" : true);
+        const bump = isOval && !settle && !noPass && phase === "green" && ai.aggr > 0.6 && dv < 2.5 && aheadGap < desiredGap + 3 && (ahead.ai ? ahead.ai.mode === "race" : true);
         const gapTarget = bump ? sp.hl * 2 + 0.2 : desiredGap;
         // anticipate the car ahead braking (project its speed ~0.5 s ahead)
         const vA = Math.max(0, (ahead.vf || 0) + Math.min(0, ahead.axF || 0) * 0.5);
