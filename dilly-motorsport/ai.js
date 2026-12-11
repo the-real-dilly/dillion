@@ -565,8 +565,11 @@ function formation(car, ctx) {
   const pace = R && R.paceCar;
   const slot = ai.slot;
   if (!pace || !slot) { ai.vCap = 25; return; }
-  const sTarget = pace.s - slot.back;
-  const err = dS(T, car.s, sTarget); // >0: we are behind our slot
+  // distance behind the pace car in [0, L): a signed shortest-way distance would wrap for cars more than half a
+  // lap back (strung-out field, cars rejoining from the pits) and make them crawl at pace - 8 instead of closing up
+  let dBehind = wrapS(T, pace.s - car.s);
+  if (dBehind > T.L - 40) dBehind -= T.L; // just ahead of the pace car (pick-up)
+  const err = dBehind - slot.back; // >0: we are behind our slot
   const pv = Math.max(0, pace.vf || 0);
   // far-back cars (waved around / rejoining from the pits) close up quicker
   const vWant = pv + clamp(err * 0.45, -8, err > 150 ? 32 : 14);
@@ -621,9 +624,13 @@ function pitDrive(car, ctx) {
   let vT = 1e9;
   if (ai.mode === "pit") {
     // brake toward pit entry so we cross the limiter line under the limit
-    const toLim = dS(T, car.s, P.sLimA);
+    const toLim = inRange(T, car.s, P.sLimA, P.sOut) ? 0 : wrapS(T, P.sLimA - car.s);
     if (toLim > 0) vT = Math.sqrt(lim * lim + 2 * 4.5 * Math.max(0, toLim - 15));
     else vT = lim;
+    // the entry road peels off the racing line (often mid-corner on ovals): be near the limit when it starts
+    const vIn = lim * 1.15;
+    if (!inRange(T, car.s, P.sIn, P.sOut)) vT = Math.min(vT, Math.sqrt(vIn * vIn + 2 * 4.5 * Math.max(0, wrapS(T, P.sIn - car.s) - 10)));
+    else if (toLim > 0) vT = Math.min(vT, vIn);
     if (box) {
       const dBox = dS(T, car.s, box.s);
       if (dBox > -3) vT = Math.min(vT, Math.sqrt(Math.max(0, 2 * 4.0 * Math.max(0, dBox - 0.4))) + 0.3);
@@ -631,7 +638,7 @@ function pitDrive(car, ctx) {
     }
   } else {
     vT = inZone || car.inPitLane ? lim : 1e9;
-    if (!inRange(T, car.s, P.sIn, P.sOut) && dIn > 0) { ai.mode = "race"; ai.inPitPath = false; ai.latOverride = null; ai.limiter = false; }
+    if (!inRange(T, car.s, P.sIn, P.sOut)) { ai.mode = "race"; ai.inPitPath = false; ai.latOverride = null; ai.limiter = false; }
   }
   ai.pitV = vT;
   ai.vCap = vT;

@@ -16,6 +16,7 @@ const [carsMod, audioMod, hudMod] = await Promise.all([
 ]);
 
 const IS_TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+document.body.classList.toggle("dms-touch", IS_TOUCH);
 const LS_KEY = "dillion:dillymotorsport";
 const $ = (id) => document.getElementById(id);
 
@@ -531,6 +532,7 @@ window.DMS = {
   pause(on) { if (!!on !== G.paused) togglePause(); },
   menu(name) { ({ series: menuSeries, track: menuTrack, settings: menuSettings, controls: () => menuControls(menuSeries), results: showResultsMenu })[name || "series"](); },
   quality(q) { S.quality = q; setQuality(RR, q); },
+  stats() { const i = RR.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, programs: (i.programs || []).length, camera: RR.camMode, quality: S.quality }; },
   modules: { cars: !!carsMod, audio: !!audioMod, hud: !!hudMod },
   tracks: TRACK_IDS.slice(), defs: TRACK_DEFS
 };

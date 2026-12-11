@@ -69,8 +69,25 @@
   #touch .b.on { background: rgba(143, 227, 107, 0.35); }
   #touch .tl { left: 18px; bottom: 26px; width: 92px; height: 92px; } #touch .tr { left: 124px; bottom: 26px; width: 92px; height: 92px; }
   #touch .gas { right: 18px; bottom: 26px; width: 96px; height: 124px; border-radius: 18px; } #touch .brk { right: 128px; bottom: 26px; width: 88px; height: 96px; border-radius: 18px; }
-  #touch .tcam { right: 18px; top: 46%; width: 56px; height: 56px; font-size: 15px; } #touch .tpause { left: 50%; top: 10px; transform: translateX(-50%); width: 54px; height: 54px; font-size: 18px; }
-  #touch .tboost { right: 236px; bottom: 30px; width: 62px; height: 62px; font-size: 14px; }
+  #touch .tcam { left: 222px; top: 8px; width: 46px; height: 46px; font-size: 13px; } #touch .tpause { left: 170px; top: 8px; width: 46px; height: 46px; font-size: 16px; }
+  #touch .tboost { right: 226px; bottom: 30px; width: 58px; height: 58px; font-size: 13px; }
+  #touch .hint { display: none; position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font: 600 14px Inter, sans-serif; white-space: nowrap; animation: dmsHint 8s ease-in forwards; }
+  @keyframes dmsHint { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+  /* touch: keep HUD panels clear of the thumb zones (bottom corners) */
+  body.dms-touch .dms-hud .dms-map { bottom: 128px; width: 84px; height: 84px; }
+  body.dms-touch .dms-hud .dms-stat { top: 142px; bottom: auto; }
+  body.dms-touch .dms-hud .dms-stat .dms-pill { display: none; }
+  body.dms-touch .dms-hud .dms-speed { width: min(260px, 40vw); }
+  @media (orientation: portrait) {
+    #touch .tl, #touch .tr { width: 70px; height: 70px; } #touch .tr { left: 94px; }
+    #touch .gas { width: 74px; height: 98px; } #touch .brk { right: 100px; width: 66px; height: 76px; }
+    #touch .tboost { right: 18px; bottom: 136px; width: 52px; height: 52px; }
+    #touch .tpause { left: auto; right: 152px; } #touch .tcam { left: auto; right: 100px; }
+    #touch .hint { display: block; }
+    body.dms-touch .dms-hud .dms-speed { bottom: 112px; width: min(240px, 62vw); }
+    body.dms-touch .dms-hud .dms-map { bottom: 112px; }
+    body.dms-touch .dms-hud .dms-stat { top: 128px; }
+  }
   @media (max-width: 560px) { .frow label { width: 100%; } .card h3 { font-size: 28px; } }
 </style>
 </head>
@@ -80,6 +97,7 @@
 <div id="touch" style="display:none">
   <div class="b tl">◀</div><div class="b tr">▶</div><div class="b brk">BRAKE</div><div class="b gas">GAS</div>
   <div class="b tcam">CAM</div><div class="b tpause">II</div><div class="b tboost">BOOST</div>
+  <div class="hint">Turn your phone sideways for the best view</div>
 </div>
 <div id="menu" class="hidden"></div>
 <div id="pause" class="hidden"></div>
