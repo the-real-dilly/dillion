@@ -9,6 +9,7 @@ const bestOf = (H, k) => H.store.get("games", {})[k];
 /* ---------- hub ---------- */
 V.games = H => {
   const g = [
+    ["thinair", "THIN AIR", "FLAGSHIP · 3D roped mountaineering on the Brinehorn (8,540 m) — climb with AI rope-mates, manage your oxygen, self-arrest falls & don't trust everything you see.", "🏔️", "thin-air.html", "FLAGSHIP"],
     ["dillyexchange", "Dilly Exchange (DX) — Stock Market", "FLAGSHIP · Live Global Stock Exchange & DillyCast Prediction Arena — Trade #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) & #3 Dilly Deli ($DELI), watch DX-TV Fake Press Conferences, bet YES/NO contracts & buy shares in live Empire Tycoon players.", "📈", "dilly-exchange/index.html", "FLAGSHIP"],
     ["dgm", "Dilly Gone Mad", "FLAGSHIP · Cinematic 3D open-world action across Los Pepinos & Tomato Island — supercars, jets, aircraft carrier, war train, submarine, story campaign & Dilly Cloud multiplayer.", "🎬", "dilly-gone-mad.html#play", "FLAGSHIP"],
     ["dillymotorsport", "Dilly Motorsport", "3D Open-Wheel & Stock Car Racing Sim — Formula Brine & 30-car Pickle Cup V8 packs across 4 circuits with slipstream drafting, pit strategy, cautions, and cockpit view.", "🏎️", "dilly-motorsport.html", "NEW"],
@@ -16,7 +17,6 @@ V.games = H => {
     ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Dilly Cloud Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html", "CLOUD"],
     ["imperiumroyale", "Imperium Royale", "Roman arena card battler — 18 illustrated Face Cards, Bronze Colossus mega unit, Evolutions, a Champion, 3 arenas, tactical AI Legates & live 1v1 PvP on Dilly Cloud.", "⚔️", "rome-royale/index.html"],
     ["lastzone", "Dillion: Last Zone", "3D Battle Royale (Solo & Trios) — 12 guns, vehicles, Buy Stations, Contracts, UAVs, Airstrikes & The Pit 1v1.", "🪂", "last-zone.html"],
-    ["deathzone", "DEATH ZONE", "3D Everest survival climb — rope together with AI partners, manage oxygen, arrest falls & reach 8,849 metres.", "🏔️", "death-zone/index.html", "NEW"],
     ["dillystrike", "Dilly Strike", "CS:GO + Valorant-style 3D tactical FPS with buy menu, abilities, tactical bots & live Dilly Cloud multiplayer.", "🎯", "dilly-strike/index.html"],
     ["dillyverse", "DillyVerse", "Build. Explore. Survive. — 3D voxel sandbox survival, crafting, biomes, caves, creatures & multiplayer.", "🧊", "dillyverse/index.html"],
     ["dillyfortress", "Dilly Fortress", "Tactical tower defense — 3 maps, 6 upgradeable turrets, commander abilities, boss waves & endless mode.", "🏰", "dilly-fortress/index.html"],

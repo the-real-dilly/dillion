@@ -1,0 +1,6 @@
+{
+  "name": "thin-air-sim",
+  "private": true,
+  "type": "module",
+  "description": "Marks thin-air/*.js as ES modules so the DOM-free sim runs headless in Node (tests). Not used by the site."
+}

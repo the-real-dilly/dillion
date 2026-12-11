@@ -59,17 +59,18 @@ views.home = () => {
   <section class="dg-hero">
     <div class="dg-hero-glow" aria-hidden="true"></div>
     <img class="dg-hero-logo" src="img/dilly-gaming-logo.png" alt="Dilly Gaming">
-    <div class="dg-pill">★ FLAGSHIPS: DILLY EXCHANGE STOCK MARKET &amp; DILLY GONE MAD</div>
+    <div class="dg-pill">★ NEW FLAGSHIP: THIN AIR · PLUS DILLY EXCHANGE &amp; DILLY GONE MAD</div>
     <h1>Next-Gen Browser Games.<br><em>Zero Downloads.</em></h1>
-    <p class="dg-lede">Home of our two flagship experiences — <strong>Dilly Exchange (DX)</strong>, our live global stock market &amp; DillyCast arena, and <strong>Dilly Gone Mad</strong>, our 3D open-world action epic across Los Pepinos &amp; Tomato Island — plus 9 more instant-play worlds.</p>
+    <p class="dg-lede">Home of our flagship climb <strong>THIN AIR</strong> — rope up and summit the Brinehorn while the thin air plays tricks on you — alongside <strong>Dilly Exchange (DX)</strong>, our live global stock market &amp; DillyCast arena, and <strong>Dilly Gone Mad</strong>, our 3D open-world action epic across Los Pepinos &amp; Tomato Island — plus 9 more instant-play worlds.</p>
     <div class="dg-hero-actions">
+      <a class="btn big" style="background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border-color:#a5b4fc" href="thin-air.html">🏔️ Play THIN AIR</a>
       <a class="btn big" href="dilly-exchange/index.html">📈 Play Dilly Exchange (Stock Market)</a>
       <a class="btn big" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#090c12;border-color:#fca5a5" href="dilly-gone-mad.html#play">🎬 Play Dilly Gone Mad</a>
       <a class="btn ghost" href="#dg-catalog">▼ More Games</a>
     </div>
     <div class="dg-stats">
-      <div><strong>2</strong><span>Flagship Titles</span></div>
-      <div><strong>11</strong><span>Total Studio Worlds</span></div>
+      <div><strong>3</strong><span>Flagship Titles</span></div>
+      <div><strong>12</strong><span>Total Studio Worlds</span></div>
       <div><strong>Dilly ID</strong><span>Dilly Cloud</span></div>
       <div><strong>0 MB</strong><span>Instant Play</span></div>
     </div>
@@ -82,16 +83,31 @@ views.home = () => {
     <div class="dg-sec-head">
       <div>
         <p class="dg-kicker">★ STUDIO SPOTLIGHT</p>
-        <h2>Our Two Flagship Titles</h2>
+        <h2>Our Flagship Titles</h2>
       </div>
-      <a class="btn small ghost" href="#dg-catalog">Explore All 11 Worlds ↓</a>
+      <a class="btn small ghost" href="#dg-catalog">Explore All 12 Worlds ↓</a>
     </div>
 
     <div class="dg-flagship-grid">
       <article class="dg-game featured">
+        <a class="dg-shot" href="thin-air.html">
+          <img src="img/cards/thin-air.jpg" width="1280" height="714" alt="THIN AIR flagship low-poly mountaineering game: the Brinehorn under a dark blue sky">
+          <span class="dg-badge gold">★ FLAGSHIP #1 · NEW · 3D MOUNTAINEERING · ROPE TEAM</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">FLAGSHIP CLIMB · The Brinehorn, 8,540 m · 6 Sections &amp; 4 Camps · AI Rope-Mates · Oxygen &amp; Hallucinations</div>
+          <h3>THIN AIR</h3>
+          <p>Our new flagship: rope up with your AI teammates and climb the Brinehorn from Base Camp to the summit. Kick-step up icy couloirs, balance on ladders over crevasses, clip into fixed ropes and brace in time when someone slips — or the whole team slides. The higher you go, the thinner the air: your oxygen gauge starts to lie and you see things nobody else can. Ping it to ask the team… if they say "there's nothing there", don't step on that ladder.</p>
+          <div class="dg-actions">
+            <a class="btn big" href="thin-air.html">🏔️ Start the Climb</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game featured">
         <a class="dg-shot" href="dilly-exchange/index.html">
           <img src="img/cards/dilly-exchange.jpg" width="1280" height="714" alt="Dilly Exchange live stock market, DillyCast prediction arena, and DX-TV press conferences">
-          <span class="dg-badge gold">★ FLAGSHIP #1 · STOCK MARKET · DILLYCAST · DILLY CLOUD</span>
+          <span class="dg-badge gold">★ FLAGSHIP #2 · STOCK MARKET · DILLYCAST · DILLY CLOUD</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">FLAGSHIP STOCK MARKET · #1 Dilly AI ($DLAI) · #2 Dilly Gaming ($DLYG) · #3 Dilly Deli ($DELI) · DillyCast</div>
@@ -107,7 +123,7 @@ views.home = () => {
       <article class="dg-game featured">
         <a class="dg-shot" href="dilly-gone-mad.html#play">
           <img src="img/cards/dilly-gone-mad.jpg" width="1280" height="714" alt="Dilly Gone Mad flagship 3D open-world action across Los Pepinos and Tomato Island">
-          <span class="dg-badge gold">★ FLAGSHIP #2 · 3D OPEN-WORLD ACTION · STORY + MULTIPLAYER</span>
+          <span class="dg-badge gold">★ FLAGSHIP #3 · 3D OPEN-WORLD ACTION · STORY + MULTIPLAYER</span>
         </a>
         <div class="dg-body">
           <div class="dg-meta">FLAGSHIP 3D OPEN WORLD · Los Pepinos &amp; Tomato Island · Jets, Carrier, War Train &amp; Online MP</div>

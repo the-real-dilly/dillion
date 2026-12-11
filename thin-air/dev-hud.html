@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>THIN AIR dev - hud</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<style>html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui}#bg{position:fixed;inset:0;background:linear-gradient(#24468f 0%,#7fa4e0 38%,#f3f8ff 40%,#e7f0ff 100%)}#bg.night{background:linear-gradient(#02040f,#0b1d4a 45%,#2c4a8a 46%,#c9d8f5)}
+#dev{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:50;background:rgba(0,0,0,.75);padding:4px 6px;border-radius:8px;display:flex;flex-wrap:wrap;gap:3px;max-width:98vw;justify-content:center}#dev button{font:12px system-ui;padding:4px 7px;border-radius:6px;border:1px solid #567;background:#234;color:#fff}</style>
+</head><body>
+<div id="bg"></div><div id="root" style="position:fixed;inset:0"></div><div id="dev"></div>
+<script type="module">
+import { createHud } from './hud.js?v=20261210164520';
+const hud = createHud(document.getElementById('root'));
+hud.onAction = (n, p) => { console.log('action', n, p); };
+let mobile = new URLSearchParams(location.search).has('mobile'); hud.setLayout(mobile);
+const H = { alt: 6742, o2: 0.62, o2Shown: 0.62, o2Flow: 0.5, stamina: 0.71, hypoxia: 0.3, section: 'The Ink Couloir', ropeTension: 0.35, objective: 'Reach Camp II before the wind rises', nextCamp: { name: 'Camp II', alt: 6700, dist: 120 }, timer: 5400,
+  team: [{ id: 'a', name: 'Marrow Quill', color: 0xff6a1f, alt: 6742, o2: 0.62, status: 'climbing', dist: 0, isLocal: true }, { id: 'b', name: 'Tamsin Vesper', color: 0xe6208f, alt: 6758, o2: 0.5, status: 'cheerful', dist: 14 }, { id: 'c', name: 'Oddvar Plume', color: 0x14c8b4, alt: 6731, o2: 0.15, status: 'tired, low O2', dist: 11 }],
+  pings: [{ sx: 0.62, sy: 0.38, kind: 'anchor', who: 'Tamsin' }], prompts: [{ key: 'Space', text: 'Plant axe' }, { key: 'E', text: 'Rest' }], warnings: ['Gust incoming', { text: 'Teammate low on oxygen', kind: 'amber' }] };
+window.H = H;
+let t = 0; setInterval(() => { t += 0.05; hud.update(H, 0.05); }, 50);
+const dev = document.getElementById('dev');
+const add = (l, f) => { const b = document.createElement('button'); b.textContent = l; b.onclick = f; dev.appendChild(b); };
+const D = { title: {}, setup: {}, pause: {}, camp: { name: 'Camp II', alt: 6700, lines: [['Time', '3h 12m'], ['O2 left', '58%'], ['Team', 'all roped'], ['Falls', '1']] }, fell: { camp: 'Camp I', lost: 412 }, summit: { rating: '★★★', stats: [['Climb time', '9h 41m'], ['Falls', '2'], ['Visions ignored', '11'], ['Visions chased', '2'], ['O2 used', '84%'], ['Team', '3 of 3']] }, settings: {} };
+const all = Object.keys(D); window.showOnly = (s) => { all.forEach((k) => hud.hide(k)); hud.setVisible(!s); if (s) hud.show(s, D[s]); };
+add('hud only', () => showOnly(null)); all.forEach((s) => add(s, () => showOnly(s)));
+add('mobile', () => { mobile = !mobile; hud.setLayout(mobile); });
+add('night/snow bg', () => document.getElementById('bg').classList.toggle('night'));
+add('o2 lying', () => { H.hypoxia = 0.8; H.o2Shown = 0.9; H.o2 = 0.3; });
+add('toast', () => hud.toast('Camp II reached', 'good'));
+window.hud = hud;
+</script></body></html>

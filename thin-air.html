@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script>window.DILLION_V="20261210164520";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>THIN AIR · Rope-team climbing on the Brinehorn</title>
+<meta name="description" content="THIN AIR — rope up with your team and climb the Brinehorn, 8,540 m. Kick-step, brace, catch falls and don't trust everything the thin air shows you." />
+<meta name="theme-color" content="#0b1d4a" />
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1d4a; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; overscroll-behavior: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #boot, #fatal { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+    background: radial-gradient(ellipse at 50% 30%, #1f4fa0, #0b1d4a 60%, #050b1c); }
+  #boot .w { font-weight: 900; font-size: clamp(48px, 11vw, 110px); letter-spacing: .06em; text-shadow: 0 4px 0 #2a5bd7, 0 10px 30px rgba(0,0,0,.6); }
+  #boot .m { margin-top: 18px; font-size: 15px; letter-spacing: 3px; text-transform: uppercase; opacity: .85; }
+  #fatal { font-size: 18px; font-weight: 700; z-index: 60; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="boot"><div class="w">THIN AIR</div><div class="m" id="bootMsg">Loading…</div></div>
+<div id="fatal" class="hidden"></div>
+<script type="module">
+import("./thin-air/main.js?v=20261210164520").catch((e) => {
+  const f = document.getElementById("fatal");
+  const b = document.getElementById("boot");
+  if (b) b.classList.add("hidden");
+  if (f) {
+    f.classList.remove("hidden");
+    f.textContent = "THIN AIR could not start: " + (e && e.message ? e.message : e);
+  }
+  console.error(e);
+});
+</script>
+</body>
+</html>

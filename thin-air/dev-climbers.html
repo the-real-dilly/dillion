@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THIN AIR dev - climbers</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<style>html,body{margin:0;height:100%;background:#0b1d4a;overflow:hidden}#ui button.on{background:#ff6a1f;border-color:#ffd21f}</style>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { makeStage, el, PANEL_CSS, button } from './dev-common.js?v=20261210164520';
+import { SUIT_PRESETS, lookFromPreset } from './look.js?v=20261210164520';
+import { makeClimber, updateClimber, setClimberLamp, POSE_MODES } from './climbers.js?v=20261210164520';
+
+const stage = makeStage({ bg: 0x24468f });
+const { scene, orbit } = stage;
+scene.fog = new THREE.Fog(0x24468f, 40, 140);
+// snowy floor with a slanted wedge for the steep modes
+const floor = new THREE.Mesh(new THREE.CircleGeometry(80, 12), new THREE.MeshStandardMaterial({ color: 0xeaf2ff, flatShading: true, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+const params = new URLSearchParams(location.search);
+const group = new THREE.Group(); scene.add(group);
+const climbers = SUIT_PRESETS.map((p, i) => {
+  const c = makeClimber(lookFromPreset(p), { local: i === 0 });
+  group.add(c); return c;
+});
+const state = { mode: params.get('mode') || 'walk', emote: null, lamp: false, hypoxia: 0.3, stamina: 0.8, focus: -1, fall: false };
+function layout() {
+  const n = climbers.length;
+  climbers.forEach((c, i) => {
+    if (state.focus >= 0) { c.visible = i === state.focus; c.position.set(0, 0, 0); return; }
+    c.visible = true;
+    const row = i < 7 ? 0 : 1, col = i % 7;
+    c.userData.home = new THREE.Vector3((col - 3) * 1.45, 0, row * 2.2 - 1.1);
+  });
+}
+layout();
+function mk(modeName, t, i) {
+  const ph = (t * 0.8 + i * 0.13) % 1;
+  const s = { mode: modeName, x: 0, y: 0, z: 0, yaw: Math.PI, speed: 1.4, slope: 0.2, stepPhase: ph, axeL: 0, axeR: 0, hypoxia: state.hypoxia, stamina: state.stamina, breath: (t * 0.45 + i * 0.2) % 1, ropeTension: 0.2, emote: state.emote, lamp: state.lamp, slipping: false };
+  if (modeName === 'walk') { s.speed = 1.5; }
+  if (modeName === 'climb') { s.speed = 0.9; s.slope = 1.2; const c = (t * 0.55 + i * 0.1) % 2; s.axeL = c < 1 ? c : 2; s.axeR = c < 1 ? 2 : c - 1; }
+  if (modeName === 'ladder') { s.speed = 0.6; }
+  if (modeName === 'fall') { s.speed = 14; }
+  if (modeName === 'arrest') { s.speed = 6; s.slope = 0.9; s.axeL = 2; s.axeR = 2; }
+  if (modeName === 'brace') { s.speed = 0; s.ropeTension = 0.85; s.axeL = 2; s.axeR = 2; }
+  if (modeName === 'rest' || modeName === 'down' || modeName === 'summit') { s.speed = 0; }
+  if (modeName === 'idle') { s.mode = 'walk'; s.speed = 0; }
+  if (modeName === 'slip') { s.mode = 'walk'; s.slipping = true; s.speed = 1; }
+  return s;
+}
+stage.run((dt, t) => {
+  climbers.forEach((c, i) => {
+    if (!c.visible) return;
+    const s = mk(state.mode, t, i);
+    if (c.userData.home) { s.x = c.userData.home.x; s.z = c.userData.home.z; }
+    if (state.mode === 'fall') { s.y = 1.4 + 0.0; }
+    const cd = stage.camera.position.distanceTo(c.position);
+    updateClimber(c, s, dt, params.get('forcefar') ? 999 : cd);
+  });
+});
+
+const ui = el('div', PANEL_CSS, '<b>climbers</b> &nbsp;<span id="info"></span><br>');
+ui.id = 'ui';
+const btns = {};
+['walk', 'idle', 'climb', 'ladder', 'fall', 'arrest', 'brace', 'down', 'rest', 'summit', 'emote', 'slip'].forEach((m) => { btns[m] = button(m, () => setMode(m), ui); });
+function setMode(m) { state.mode = m; Object.entries(btns).forEach(([k, b]) => b.classList.toggle('on', k === m)); }
+ui.appendChild(document.createElement('br'));
+['wave', 'point', 'shrug', 'summit'].forEach((e) => button('emote ' + e, () => { state.emote = e; if (state.mode !== 'rest') setMode('emote'); }, ui));
+button('no emote', () => { state.emote = null; }, ui);
+button('lamp', () => { state.lamp = !state.lamp; }, ui);
+button('hypoxia+', () => { state.hypoxia = Math.min(1, state.hypoxia + 0.2); }, ui);
+button('lineup', () => { state.focus = -1; layout(); orbit.target.set(0, 1.0, 0); orbit.dist = 10.5; orbit.phi = 1.38; orbit.theta = 0.0; }, ui);
+const sel = el('select', 'margin:2px', SUIT_PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join(''), ui);
+sel.onchange = () => { window.DEV.focus(+sel.value); };
+setMode(state.mode);
+
+window.DEV = {
+  stage, setMode, state,
+  focus(i, dist = 4.2, theta = 0.5, phi = 1.4, h = 1.0) { state.focus = i; layout(); orbit.target.set(0, h, 0); orbit.dist = dist; orbit.theta = theta; orbit.phi = phi; },
+  lineup() { state.focus = -1; layout(); orbit.target.set(0, 1.0, 0); orbit.dist = 10.5; orbit.phi = 1.38; orbit.theta = 0.0; }
+};
+window.DEV.lineup();
+if (params.get('i')) window.DEV.focus(+params.get('i'));
+stage.start();
+</script></body></html>

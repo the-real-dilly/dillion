@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THIN AIR dev - audio</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<style>body{margin:0;background:#0b1d4a;color:#e8f1ff;font:13px/1.45 system-ui,sans-serif;padding:16px}table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #3a5aa8;padding:3px 9px;text-align:right}td:first-child,th:first-child{text-align:left}button{margin:3px;padding:6px 11px;border-radius:7px;border:1px solid #4a6ab8;background:#1a2f6a;color:#fff;cursor:pointer}.bad{color:#ff8a8a}</style>
+</head><body>
+<h2>THIN AIR audio: offline render report</h2>
+<div><button id="run">Run offline tests</button> <button id="live">Live: play all events (needs click)</button> <span id="status"></span></div>
+<div id="out"></div>
+<script type="module">
+import { createAudio } from './audio.js?v=20261210164520';
+const SR = 44100;
+const stat = (buf) => { let s = 0, p = 0, n = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = d[i]; s += v * v; n++; if (Math.abs(v) > p) p = Math.abs(v); } } return { rms: Math.sqrt(s / n), peak: p }; };
+const win = (buf, a, b) => { let s = 0, p = 0, n = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = Math.floor(a * SR); i < Math.min(d.length, Math.floor(b * SR)); i++) { const v = d[i]; s += v * v; n++; if (Math.abs(v) > p) p = Math.abs(v); } } return { rms: Math.sqrt(s / Math.max(1, n)), peak: p }; };
+const db = (x) => (x > 1e-6 ? (20 * Math.log10(x)).toFixed(1) : '-inf');
+async function render(dur, script, opts = {}) {
+  const ctx = new OfflineAudioContext(2, Math.floor(SR * dur), SR);
+  const a = createAudio(Object.assign({ context: ctx, noMusic: true }, opts)); a.start(); script(a, dur);
+  return ctx.startRendering();
+}
+const events = [
+  ['step snow', 'step', { surface: 'snow' }], ['step ice', 'step', { surface: 'ice' }], ['step rock', 'step', { surface: 'rock' }], ['axe ice', 'axe', { surface: 'ice' }], ['axe rock', 'axe', { surface: 'rock' }],
+  ['slip', 'slip', {}], ['fall', 'fall', {}], ['arrest', 'arrest', {}], ['ropeTaut 0.3', 'ropeTaut', { amount: 0.3 }], ['ropeTaut 0.9', 'ropeTaut', { amount: 0.9 }],
+  ['avalanche far', 'avalanche', { dist: 1200 }], ['avalanche near', 'avalanche', { dist: 120 }], ['icefall', 'icefall', { pos: { x: 8, y: 5, z: -10 } }],
+  ['o2 on', 'o2', { on: true }], ['o2 off', 'o2', { on: false }], ['camp', 'camp', {}], ['summit', 'summit', {}], ['ping', 'ping', {}],
+  ['ui click', 'ui', { kind: 'click' }], ['ui confirm', 'ui', { kind: 'confirm' }], ['ui back', 'ui', { kind: 'back' }], ['ui warn', 'ui', { kind: 'warn' }]
+];
+const sounds = ['phone', 'piano', 'beat', 'hum', 'voices', 'radio', 'arcade', 'jingle', 'bell', 'chime'];
+async function runAll() {
+  const R = { events: [], hallucinations: [], sweep: [], layers: [] };
+  const st = document.getElementById('status');
+  for (const [label, name, data] of events) {
+    st.textContent = label;
+    const dur = /summit|avalanche|camp/.test(name) ? 9 : 3.5;
+    const buf = await render(dur, (a) => a.event(name, Object.assign({ at: 0.1 }, data)));
+    R.events.push(Object.assign({ name: label }, stat(buf)));
+  }
+  { const buf = await render(5, (a) => { a.update(0, { x: 0, y: 0, z: 0, yaw: 0 }, { alt: 5100 }); a.event('gust', { amount: 1, at: 0 }); for (let i = 0; i < 100; i++) a.update(0.05, null, { wind: 0.6 }); }); R.events.push(Object.assign({ name: 'gust + wind (5 s)' }, stat(buf))); }
+  for (const s of sounds) {
+    st.textContent = 'hallucination ' + s;
+    const buf = await render(8, (a) => { a.update(0, { x: 0, y: 0, z: 0, yaw: 0 }, { alt: 5100 }); a.event('hallucination', { id: 'x-' + s, sound: s, pos: { x: 6, y: 1, z: -8 }, on: true }); for (let i = 0; i < 160; i++) a.update(0.05, null, null); });
+    R.hallucinations.push(Object.assign({ name: s }, stat(buf)));
+  }
+  for (const h of [0, 0.5, 1]) {
+    st.textContent = 'layers hyp ' + h;
+    const buf = await render(10, (a) => { a.update(0, { x: 0, y: 0, z: 0, yaw: 0 }, { alt: 7000, hypoxia: h, o2Flow: 1, wind: 0.4, speed: 1.2 }); for (let i = 0; i < 200; i++) a.update(0.05, null, null); });
+    R.layers.push(Object.assign({ name: 'wind+breath+heart, hypoxia ' + h }, stat(buf)));
+  }
+  { st.textContent = 'music'; const buf = await render(30, (a) => { for (let i = 0; i < 600; i++) a.update(0.05, { x: 0, y: 0, z: 0, yaw: 0 }, { alt: 5100, hypoxia: 0 }); }, { noMusic: false }); R.layers.push(Object.assign({ name: 'ambient music + layers (30 s)' }, stat(buf))); }
+  { st.textContent = 'sweep';
+    const dur = 24, buf = await render(dur, (a) => { a.update(0, { x: 0, y: 0, z: 0, yaw: 0 }, {}); for (let i = 0; i < dur * 20; i++) { const k = i / (dur * 20); a.update(0.05, null, { alt: 5100 + k * 3440, hypoxia: k, o2Flow: 1 - k * 0.5, wind: 0.2 + k * 0.7, stamina: 1 - k * 0.8, speed: 1.2 }); } });
+    for (let w = 0; w < dur; w += 3) R.sweep.push(Object.assign({ name: `t ${w}-${w + 3}s  alt ${Math.round(5100 + (w + 1.5) / dur * 3440)} m  hyp ${((w + 1.5) / dur).toFixed(2)}` }, win(buf, w, w + 3)));
+  }
+  st.textContent = 'done'; window.RESULTS = R; render_(R); return R;
+}
+function render_(R) {
+  const tbl = (title, rows) => `<h3>${title}</h3><table><tr><th>name</th><th>RMS</th><th>RMS dBFS</th><th>peak</th></tr>${rows.map((r) => `<tr><td>${r.name}</td><td>${r.rms.toFixed(4)}</td><td>${db(r.rms)}</td><td class="${r.peak > 0.99 ? 'bad' : ''}">${r.peak.toFixed(3)}</td></tr>`).join('')}</table>`;
+  document.getElementById('out').innerHTML = tbl('Events (offline, 44.1 kHz stereo)', R.events) + tbl('Hallucination sounds (spatial, 8 s)', R.hallucinations) + tbl('Layers (10 s)', R.layers) + tbl('Altitude / hypoxia sweep (3 s windows)', R.sweep);
+}
+document.getElementById('run').onclick = runAll;
+document.getElementById('live').onclick = () => {
+  const a = createAudio(); a.start(); window.LIVE = a; let t = 0; a.update(0, { x: 0, y: 0, z: 0, yaw: 0 }, { alt: 6500, hypoxia: 0.5, wind: 0.5 });
+  setInterval(() => a.update(0.1, null, null), 100);
+  events.forEach(([l, n, d], i) => setTimeout(() => a.event(n, d), i * 2500));
+};
+window.runAll = runAll;
+</script></body></html>

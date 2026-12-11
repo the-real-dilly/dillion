@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THIN AIR dev - props and hallucinations</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<style>html,body{margin:0;height:100%;background:#0b1d4a;overflow:hidden}button.on{background:#ff6a1f!important}</style>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { makeStage, el, PANEL_CSS, button } from './dev-common.js?v=20261210164520';
+import { makeProp, PROP_KINDS } from './props.js?v=20261210164520';
+import { HALLUCINATIONS, makeHallucination } from './hallucinations.js?v=20261210164520';
+
+const stage = makeStage({ bg: 0x24468f });
+const { scene, orbit, camera } = stage;
+scene.fog = new THREE.Fog(0x24468f, 60, 220);
+const fl = new THREE.Mesh(new THREE.CircleGeometry(160, 14), new THREE.MeshStandardMaterial({ color: 0xeaf2ff, flatShading: true, roughness: 0.9 }));
+fl.rotation.x = -Math.PI / 2; scene.add(fl);
+const ups = [];
+const props = {};
+const row = PROP_KINDS.filter((k) => k !== 'camp');
+row.forEach((k, i) => {
+  const p = makeProp(k, { len: 4, lit: true, seed: 3, size: 1.5 });
+  p.position.set((i - (row.length - 1) / 2) * 5.2, 0, 0); scene.add(p); props[k] = p;
+  if (p.userData.update) ups.push(p.userData.update);
+  if (k === 'fixed-rope') p.position.z = 2;
+});
+const camp = makeProp('camp', { tents: 3, seed: 2, lit: true }); camp.position.set(0, 0, 14); scene.add(camp); ups.push(camp.userData.update); props.camp = camp;
+
+const halls = {};
+const cols = 7;
+HALLUCINATIONS.forEach((h, i) => {
+  const o = makeHallucination(h.id, { seed: i, len: 4, points: [[0, 0, 0], [0.2, 2.5, -2], [0.2, 5, -4]] });
+  o.position.set(((i % cols) - (cols - 1) / 2) * 9, 0, -22 - Math.floor(i / cols) * 11);
+  scene.add(o); halls[h.id] = o; ups.push(o.userData.update);
+});
+const far = new THREE.Vector3(9999, 0, 9999);
+stage.run((dt, t) => { ups.forEach((u) => u(dt, t, window.DEV && window.DEV.dissolve ? camera.position : far)); });
+
+const ui = el('div', PANEL_CSS, '<b>props &amp; hallucinations</b><br>');
+const mkBtn = (t, f) => button(t, f, ui);
+mkBtn('props overview', () => DEV.props());
+mkBtn('halls overview', () => DEV.halls());
+mkBtn('camp', () => DEV.look('camp', 13, 5));
+const sel = el('select', 'margin:2px', '<option>--</option>' + row.map((k) => `<option>${k}</option>`).join('') + HALLUCINATIONS.map((h) => `<option>${h.id}</option>`).join(''), ui);
+sel.onchange = () => DEV.look(sel.value);
+const info = el('div', 'margin-top:4px;max-width:420px', '', ui);
+
+window.DEV = {
+  stage, propObjs: props, hallObjs: halls,
+  props() { orbit.target.set(0, 1.3, 0); orbit.dist = 52; orbit.phi = 1.15; orbit.theta = 0.0; },
+  halls() { orbit.target.set(0, 3, -33); orbit.dist = 70; orbit.phi = 1.1; orbit.theta = 0.0; },
+  look(id, d, h) {
+    const o = props[id] || halls[id]; if (!o) return; const p = o.position;
+    const meta = HALLUCINATIONS.find((x) => x.id === id); info.textContent = meta ? `${meta.kind} / min hyp ${meta.minHypoxia} / sound ${meta.sound}: ${meta.desc}` : id;
+    const bb = new THREE.Box3().setFromObject(o), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+    const R = Math.max(sz.x, sz.y * 1.25, sz.z, 1.2);
+    orbit.target.set(c.x, h || c.y, c.z); orbit.dist = d || R * 1.75; orbit.phi = 1.3; orbit.theta = 0.35;
+  }
+};
+DEV.props();
+stage.start();
+</script></body></html>
