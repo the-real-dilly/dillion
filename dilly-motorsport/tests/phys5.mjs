@@ -1,0 +1,11 @@
+const WT = "/home/user/dillion/.claude/worktrees/dms-core/dilly-motorsport/";
+const { getTrack } = await import(WT + "tracks.js");
+const P = await import(WT + "physics.js");
+const T = getTrack("brinewater");
+const W = P.createWorld(T);
+const c = P.makeCar("formula", {}); c.fuel = 30; W.cars.push(c);
+P.placeCar(c, T, 1541, 0, 0);
+c.input.throttle = 1;
+for (let k = 0; k < 24; k++) P.stepWorld(W, P.DT);
+console.log(c._dbgW.map((a) => a.map((v) => v.toFixed(3)).join(" ")).join("\n"));
+console.log("vf", c.vf, "vr", c.vr, "yawRate", c.yawRate, "steerAngle", c.steerAngle);

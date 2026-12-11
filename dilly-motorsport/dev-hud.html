@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dilly Motorsport - HUD dev</title>
+<style>
+html,body{margin:0;height:100%;background:#071014;overflow:hidden;font:12px system-ui,sans-serif}
+#stage{position:absolute;inset:0;background:linear-gradient(180deg,#7fb1d1 0%,#bcd7e6 38%,#46503f 38.2%,#2b2f2c 100%)}
+#road{position:absolute;left:50%;bottom:0;width:0;height:0;border-left:42vw solid transparent;border-right:42vw solid transparent;border-bottom:62vh solid #3a3d41;transform:translateX(-50%)}
+#ctl{position:fixed;right:6px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;z-index:99}
+#ctl button{background:#16262c;border:1px solid #2c4650;color:#dfe9e4;border-radius:5px;padding:4px 7px;font:inherit;cursor:pointer;opacity:.85}
+</style></head><body>
+<div id="stage"><div id="road"></div></div>
+<div id="ctl"></div>
+<script type="module">
+import { createHud } from './hud.js';
+const Q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage'); const hud = createHud(stage);
+if (Q.get('mobile') === '1') hud.setLayout(true); else if (Q.get('mobile') === '0') hud.setLayout(false);
+const names = ['Rex Relish', 'Dilly Dane', 'Gus Gherkin', 'Pip Pickle', 'Sal Brine', 'Cora Cuke', 'Vik Vinegar', 'Zed Zest', 'Mo Mustard', 'Ana Dill', 'Bo Barrel', 'Tess Tang', 'Ivy Olive', 'Kai Kosher', 'Lou Lunch', 'Jax Jar', 'Nia Snap', 'Odo Oil', 'Pru Pucker', 'Quin Crunch'];
+let series = Q.get('series') || 'formula'; let flag = Q.get('flag') || 'none'; let cd = Q.get('cd') != null ? +Q.get('cd') : 0; let session = 'race'; let cdAuto = Q.get('cd') == null;
+const maxRpm = () => (series === 'formula' ? 13000 : 9000);
+const track = Array.from({ length: 160 }, (_, i) => { const a = (i / 160) * Math.PI * 2; return [Math.cos(a) * 400 + Math.cos(a * 3) * 60, Math.sin(a) * 240 + Math.sin(a * 2) * 70]; });
+const player = { id: 'p1', series, speed: 66, rpm: 9500, maxRpm: maxRpm(), gear: 5, throttle: 1, brake: 0, damage: +(Q.get('dmg') || 0.12), boost: false, drafting: 0.4, inPit: Q.get('pit') === '1' };
+let t = Q.get('t') != null ? +Q.get('t') : 0;
+function build() {
+  const st = names.map((n, i) => ({ id: i === 6 ? 'p1' : 'c' + i, driverName: n, number: i * 7 % 98 + 1, gapS: i === 0 ? 0 : i * 1.7 + Math.sin(t + i) * 0.2, lastLapS: 92 + i * 0.1, bestLapS: 91.2 + i * 0.13, inPit: i === 15, retired: i === 19 }));
+  const pi = Q.get('pos') ? +Q.get('pos') - 1 : 6; st.forEach((s, i) => { s.id = i === pi ? 'p1' : 'c' + i; });
+  const cars = st.map((s, i) => { const k = (t * 0.02 + (20 - i) * 0.03) % 1; const p = track[Math.floor(k * 160)]; return { id: s.id, x: p[0], z: p[1], isPlayer: s.id === 'p1' }; });
+  player.rpm = maxRpm() * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2))); player.speed = 55 + 20 * Math.sin(t * 0.7); player.gear = 1 + Math.floor(((player.rpm / maxRpm()) * 8) % 7); player.series = series; player.maxRpm = maxRpm(); player.boost = Math.sin(t * 0.5) > 0.7;
+  const lapT = (t * 1.0) % 92; const best = 91.4;
+  return { session, lap: 3, totalLaps: 10, position: pi + 1, standings: st, flag, countdown: cd, lapTimeS: lapT, bestLapS: best, deltaS: Math.sin(t * 0.8) * 0.9, fuel: Math.max(0.05, 0.62 - (t % 100) * 0.001), tyreWear: [0.22, 0.31, 0.46, 0.58], boostZones: { inZone: Math.sin(t * 0.5) > 0.4, available: true }, trackMap: { points: track, cars } };
+}
+let last = performance.now(); let cdT = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  if (cdAuto) { cdT += dt; const c = 8 - (cdT % 14); cd = c > 0 ? c : 0; }
+  hud.update(build(), player, dt); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+const ctl = document.getElementById('ctl');
+const add = (l, f) => { const b = document.createElement('button'); b.textContent = l; b.onclick = f; ctl.appendChild(b); };
+add('series: ' + series, () => { const u = new URL(location.href); u.searchParams.set('series', series === 'formula' ? 'stock' : 'formula'); location.href = u; });
+['none', 'green', 'yellow', 'chequered'].forEach((f) => add('flag ' + f, () => { flag = f; }));
+add('start seq', () => { cdAuto = true; cdT = 0; }); add('results', () => hud.show('results')); add('mobile', () => hud.setLayout(true)); add('desktop', () => hud.setLayout(false)); add('toast', () => hud.toast('FASTEST LAP  -  DILLY DANE', 'pur'));
+if (Q.get('results') === '1') setTimeout(() => hud.show('results'), 300);
+if (Q.get('toast') === '1') hud.toast('FASTEST LAP  -  DILLY DANE', 'pur');
+window.__hud = hud; window.__dev = { ready: true };
+</script></body></html>
