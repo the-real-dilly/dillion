@@ -3,12 +3,12 @@
 // so a busy view stays well under ~250 draw calls.
 import * as THREE from "three";
 import { mergeBufferGeometries } from "../vendor/jsm/utils/BufferGeometryUtils.js";
-import { HALF, SEA, GRID, GRID_H, POIS, RARITIES, HEALS, MATS } from "./data.js?v=20261210164520";
-import { terrainH, surfaceAt, poiAt } from "./world.js?v=20261210164520";
-import { makeBuildMesh, makeBuildGhost, makeChestMesh, makeLlamaMesh, makeSupplyDropMesh, makeLootMesh } from "./actors.js?v=20261210164520";
-import { clamp, lerp, mulberry32 } from "./util.js?v=20261210164520";
-import { biomeAt, riverRd } from "./mapgen.js?v=20261210164520";
-import { paintGround, buildDetail, updateDetail, buildRoadRibbons } from "./detail.js?v=20261210164520";
+import { HALF, SEA, GRID, GRID_H, POIS, RARITIES, HEALS, MATS } from "./data.js?v=20261211011758";
+import { terrainH, surfaceAt, poiAt } from "./world.js?v=20261211011758";
+import { makeBuildMesh, makeBuildGhost, makeChestMesh, makeLlamaMesh, makeSupplyDropMesh, makeLootMesh } from "./actors.js?v=20261211011758";
+import { clamp, lerp, mulberry32 } from "./util.js?v=20261211011758";
+import { biomeAt, riverRd } from "./mapgen.js?v=20261211011758";
+import { paintGround, buildDetail, updateDetail, buildRoadRibbons } from "./detail.js?v=20261211011758";
 
 if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
 

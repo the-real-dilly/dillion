@@ -1,5 +1,5 @@
 // DILLY NITE trailer - 5. OUTPLAY (33.75 - 45.0): the firefight around the sniper nest.
-import { BEAT, BAR, bar, cue } from "./trailer-timeline.js?v=20261210164520";
+import { BEAT, BAR, bar, cue } from "./trailer-timeline.js?v=20261211011758";
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

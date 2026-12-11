@@ -61,7 +61,7 @@ views.home = () => {
     <img class="dg-hero-logo" src="img/dilly-gaming-logo.png" alt="Dilly Gaming">
     <div class="dg-pill">★ FLAGSHIPS: DILLY EXCHANGE STOCK MARKET &amp; DILLY GONE MAD</div>
     <h1>Next-Gen Browser Games.<br><em>Zero Downloads.</em></h1>
-    <p class="dg-lede">Home of our two flagship experiences — <strong>Dilly Exchange (DX)</strong>, our live global stock market &amp; DillyCast arena, and <strong>Dilly Gone Mad</strong>, our 3D open-world action epic across Los Pepinos &amp; Tomato Island — plus 7 more instant-play worlds.</p>
+    <p class="dg-lede">Home of our two flagship experiences — <strong>Dilly Exchange (DX)</strong>, our live global stock market &amp; DillyCast arena, and <strong>Dilly Gone Mad</strong>, our 3D open-world action epic across Los Pepinos &amp; Tomato Island — plus 9 more instant-play worlds.</p>
     <div class="dg-hero-actions">
       <a class="btn big" href="dilly-exchange/index.html">📈 Play Dilly Exchange (Stock Market)</a>
       <a class="btn big" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#090c12;border-color:#fca5a5" href="dilly-gone-mad.html#play">🎬 Play Dilly Gone Mad</a>
@@ -69,7 +69,7 @@ views.home = () => {
     </div>
     <div class="dg-stats">
       <div><strong>2</strong><span>Flagship Titles</span></div>
-      <div><strong>9</strong><span>Total Studio Worlds</span></div>
+      <div><strong>11</strong><span>Total Studio Worlds</span></div>
       <div><strong>Dilly ID</strong><span>Dilly Cloud</span></div>
       <div><strong>0 MB</strong><span>Instant Play</span></div>
     </div>
@@ -84,7 +84,7 @@ views.home = () => {
         <p class="dg-kicker">★ STUDIO SPOTLIGHT</p>
         <h2>Our Two Flagship Titles</h2>
       </div>
-      <a class="btn small ghost" href="#dg-catalog">Explore All 9 Worlds ↓</a>
+      <a class="btn small ghost" href="#dg-catalog">Explore All 11 Worlds ↓</a>
     </div>
 
     <div class="dg-flagship-grid">
@@ -132,6 +132,21 @@ views.home = () => {
     </div>
 
     <div class="dg-grid">
+      <article class="dg-game">
+        <a class="dg-shot" href="dilly-motorsport.html">
+          <img src="img/cards/dilly-motorsport.jpg" width="1280" height="714" loading="lazy" alt="Dilly Motorsport Formula Brine open-wheel and Pickle Cup V8 stock car 3D racing sim">
+          <span class="dg-badge">NEW · 3D RACING SIM · F1 &amp; STOCK</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">Formula Brine Open-Wheel · Pickle Cup V8 Stock Series · 4 Circuits · Pit Stops &amp; Drafting</div>
+          <h3>DILLY MOTORSPORT</h3>
+          <p>Wheel-to-wheel 3D motorsport sim featuring high-downforce Formula Brine open-wheelers and 30-car Pickle Cup V8 stock packs. Race Dill Valley GP, Harbor Lights at night, Brinewater Superspeedway's 30° banking, and the Gherkin Bowl bullring with slipstream drafting, live pit strategy, cockpit view, and telemetry HUD.</p>
+          <div class="dg-actions">
+            <a class="btn" href="dilly-motorsport.html">🏎️ Race Now</a>
+          </div>
+        </div>
+      </article>
+
       <article class="dg-game">
         <a class="dg-shot" href="empire-tycoon/index.html">
           <img src="img/cards/empire-tycoon.jpg" width="1280" height="714" loading="lazy" alt="Empire Tycoon 3D idle business simulator">

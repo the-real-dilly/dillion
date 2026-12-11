@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dilly Motorsport - audio dev</title>
+<style>
+body{margin:0;padding:14px;background:#0b1114;color:#dfe9e4;font:14px system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 10px} section{background:#121f25;border:1px solid #243a43;border-radius:10px;padding:10px;margin:10px 0}
+button{background:#16363a;border:1px solid #2f5a60;color:#e6f3ee;border-radius:6px;padding:7px 12px;margin:3px;font:inherit;cursor:pointer} button.on{background:#1f8a62}
+input[type=range]{width:min(420px,80vw)} pre{background:#0a1013;padding:8px;border-radius:6px;overflow:auto;white-space:pre-wrap}
+.meter{height:10px;background:#0a1013;border-radius:5px;overflow:hidden;width:min(420px,80vw)} .meter i{display:block;height:100%;background:#2fd27f;width:0}
+</style></head><body>
+<h1>Dilly Motorsport - audio test bench</h1>
+<section><button id="start">Start audio (needs click)</button> <button id="mute">Mute</button> volume <input id="vol" type="range" min="0" max="1.2" step="0.01" value="0.8"></section>
+<section><b>Player engine</b><br>
+<button data-s="formula" class="ser on">Formula Brine</button><button data-s="stock" class="ser">Pickle Cup stock</button><br>
+rpm <input id="rpm" type="range" min="800" max="13000" step="10" value="4000"> <span id="rpmv"></span><br>
+throttle <input id="thr" type="range" min="0" max="1" step="0.01" value="0.8"> speed <input id="spd" type="range" min="0" max="95" step="1" value="40"> slip <input id="slip" type="range" min="0" max="1" step="0.01" value="0"><br>
+<button id="idle">Idle</button><button id="sweep">Sweep idle to redline</button><button id="lift">Redline then lift-off (pops)</button><button id="shifts">Shift up x4</button><button id="down">Shift down</button>
+<div class="meter"><i id="lvl"></i></div></section>
+<section><b>Others (spatial)</b><br><button id="pass">Pass-by (3 cars)</button><button id="grid">Grid of 12 (cap 8)</button><button id="stopothers">Stop</button></section>
+<section><b>Events</b><br>
+<button data-e="gearUp">gearUp</button><button data-e="gearDown">gearDown</button><button data-e="collision">collision</button><button data-e="kerb">kerb</button><button data-e="pitLimiter">pitLimiter</button><button data-e="flagGreen">flagGreen</button><button data-e="flagYellow">flagYellow</button><button data-e="flagChequered">flagChequered</button><button id="cd">countdown 5-1 + go</button><button id="pitOn">limiter on</button><button id="pitOff">limiter off</button></section>
+<section><b>Offline render check</b> <button id="off">Run OfflineAudioContext RMS/peak</button><pre id="out"></pre></section>
+<script type="module">
+import { createAudio } from './audio.js';
+const audio = createAudio(); let series = 'formula';
+const $ = (id) => document.getElementById(id);
+const car = { id: 'p', series, x: 0, y: 0, z: 0, yaw: 0, speed: 40, rpm: 4000, maxRpm: 13000, gear: 3, throttle: 0.8, brake: 0, slip: [0, 0, 0, 0], surface: ['asphalt', 'asphalt', 'asphalt', 'asphalt'], inPit: false, retired: false };
+const cam = { position: { x: 0, y: 1, z: -0.5 }, yaw: 0 };
+let others = [], auto = null;
+$('start').onclick = async () => { await audio.start(); $('start').textContent = 'Audio running'; $('start').classList.add('on'); };
+$('mute').onclick = (e) => { const on = !e.target.classList.contains('on'); e.target.classList.toggle('on', on); audio.mute(on); };
+$('vol').oninput = (e) => audio.setVolume(+e.target.value);
+document.querySelectorAll('.ser').forEach((b) => b.onclick = () => { series = b.dataset.s; car.series = series; car.maxRpm = series === 'formula' ? 13000 : 9000; $('rpm').max = car.maxRpm; document.querySelectorAll('.ser').forEach((x) => x.classList.toggle('on', x === b)); car.rpm = Math.min(car.rpm, car.maxRpm); });
+['rpm', 'thr', 'spd', 'slip'].forEach((k) => $(k).oninput = () => { auto = null; sync(); });
+function sync() { car.rpm = +$('rpm').value; car.throttle = +$('thr').value; car.speed = +$('spd').value; car.slip = [+$('slip').value, +$('slip').value, 0, 0]; $('rpmv').textContent = Math.round(car.rpm); }
+$('idle').onclick = () => { auto = null; $('rpm').value = series === 'formula' ? 3800 : 950; $('thr').value = 0; $('spd').value = 0; sync(); };
+$('sweep').onclick = () => { auto = { t: 0, f: (t) => { const mx = car.maxRpm; car.rpm = (series === 'formula' ? 3800 : 950) + (mx - (series === 'formula' ? 3800 : 950)) * Math.min(1, t / 5); car.throttle = 1; car.speed = 10 + 80 * Math.min(1, t / 5); return t > 6; } }; };
+$('lift').onclick = () => { auto = { t: 0, f: (t) => { if (t < 2.5) { car.rpm = car.maxRpm * 0.9; car.throttle = 1; } else { car.throttle = 0; car.rpm = Math.max(car.maxRpm * 0.35, car.maxRpm * 0.9 - (t - 2.5) * car.maxRpm * 0.3); } return t > 6; } }; };
+$('shifts').onclick = () => { auto = { t: 0, g: 1, f: (t) => { const g = 1 + Math.min(4, Math.floor(t / 1.2)); const ph = (t % 1.2) / 1.2; car.gear = g; car.rpm = car.maxRpm * (0.55 + 0.42 * ph); car.throttle = 1; car.speed = 20 + t * 14; if (g !== auto.g) { auto.g = g; audio.event('gearUp'); } return t > 6; } }; };
+$('down').onclick = () => { car.gear = 4; auto = { t: 0, f: (t) => { if (t > 0.1 && car.gear === 4) { car.gear = 3; audio.event('gearDown'); } car.rpm = car.maxRpm * (car.gear === 4 ? 0.55 : 0.8); car.throttle = 0; return t > 2; } }; };
+document.querySelectorAll('[data-e]').forEach((b) => b.onclick = () => audio.event(b.dataset.e, b.dataset.e === 'collision' ? { intensity: 0.9 } : b.dataset.e === 'pitLimiter' ? {} : {}));
+$('cd').onclick = () => { [5, 4, 3, 2, 1].forEach((n, i) => setTimeout(() => audio.event('countdown', { n }), i * 800)); setTimeout(() => audio.event('countdown', { n: 0, go: true }), 5 * 800 + 400); };
+$('pitOn').onclick = () => audio.event('pitLimiter', { on: true }); $('pitOff').onclick = () => audio.event('pitLimiter', { on: false });
+function mkOther(i, o) { return Object.assign({ id: 'o' + i, series, x: 0, y: 0, z: 0, yaw: 0, speed: 60, rpm: car.maxRpm * 0.8, maxRpm: car.maxRpm, gear: 4, throttle: 1, slip: [0, 0, 0, 0], surface: ['asphalt', 'asphalt', 'asphalt', 'asphalt'], retired: false }, o); }
+$('pass').onclick = () => { others = [0, 1, 2].map((i) => mkOther(i, { x: 6 + i * 2.5, z: -120 - i * 25, yaw: 0, speed: 75 })); others.forEach((o) => o.pass = true); };
+$('grid').onclick = () => { others = Array.from({ length: 12 }, (_, i) => mkOther(i, { x: ((i % 2) * 2 - 1) * 4, z: 8 + i * 8, speed: 0, rpm: series === 'formula' ? 5000 : 1800, throttle: 0.3, yaw: 0 })); };
+$('stopothers').onclick = () => { others = []; };
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (auto) { auto.t += dt; if (auto.f(auto.t)) auto = null; $('rpm').value = car.rpm; $('thr').value = car.throttle; $('spd').value = car.speed; $('rpmv').textContent = Math.round(car.rpm); }
+  others.forEach((o) => { if (o.pass) { o.z += o.speed * dt; o.rpm = car.maxRpm * (0.7 + 0.15 * Math.sin(now / 400 + o.x)); } });
+  audio.setListener(car, cam); audio.update([car, ...others], dt, cam);
+  $('lvl').style.width = Math.min(100, car.throttle * 80 + 10) + '%';
+  requestAnimationFrame(loop);
+}
+sync(); requestAnimationFrame(loop);
+
+// ---- offline measurement
+window.__offline = async function (kind) {
+  const sr = 44100, secs = 6; const oc = new OfflineAudioContext(2, sr * secs, sr); const a = createAudio({ context: oc }); await a.start();
+  const idle = kind === 'formula' ? 3800 : 950, mx = kind === 'formula' ? 13000 : 9000;
+  const pc = { id: 'p', series: kind, x: 0, y: 0, z: 0, yaw: 0, speed: 20, rpm: idle, maxRpm: mx, gear: 1, throttle: 1, slip: [0, 0, 0, 0], surface: ['asphalt', 'asphalt', 'asphalt', 'asphalt'], inPit: false, retired: false };
+  const o1 = { id: 'o1', series: kind, x: 8, y: 0, z: -60, yaw: 0, speed: 70, rpm: mx * 0.8, maxRpm: mx, gear: 4, throttle: 1, slip: [0.6, 0, 0, 0], surface: pc.surface, retired: false };
+  const o2 = { id: 'o2', series: kind, x: -6, y: 0, z: 30, yaw: Math.PI, speed: 70, rpm: mx * 0.7, maxRpm: mx, gear: 4, throttle: 1, slip: [0, 0, 0, 0], surface: pc.surface, retired: false };
+  const cam = { position: { x: 0, y: 1, z: 0 }, yaw: 0 }; a.setListener(pc, cam);
+  const step = 0.05; let gear = 1; const tick = (t) => { const ph = Math.min(1, t / 4); pc.rpm = idle + (mx - idle) * ph; pc.speed = 20 + 65 * ph; pc.gear = 1 + Math.floor(ph * 5); pc.throttle = t < 4.5 ? 1 : 0; if (t > 4.5) pc.rpm = mx * 0.5; pc.slip[0] = t > 2 && t < 3 ? 0.8 : 0; o1.z += o1.speed * step; o2.z += o2.speed * step; a.update([pc, o1, o2], step, cam); };
+  tick(0);
+  for (let i = 1; i < secs / step; i++) { const t = i * step; oc.suspend(Math.ceil(t * sr / 128) * 128 / sr).then(() => { tick(t); if (t > 2 && t < 2.1) a.event('collision', { intensity: 0.8 }); if (Math.abs(t - 1) < 0.03) a.event('gearUp'); oc.resume(); }); }
+  const buf = await oc.startRendering(); let sum = 0, peak = 0, n = 0; const win = []; const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  for (let i = 0; i < L.length; i++) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])); sum += L[i] * L[i] + R[i] * R[i]; n += 2; if (v > peak) peak = v; }
+  for (let w = 0; w < secs; w++) { let s = 0; for (let i = w * sr; i < (w + 1) * sr; i++) s += L[i] * L[i]; win.push(+Math.sqrt(s / sr).toFixed(4)); }
+  return { kind, rms: +Math.sqrt(sum / n).toFixed(4), peak: +peak.toFixed(4), perSecondRms: win };
+};
+$('off').onclick = async () => { const r = []; for (const k of ['formula', 'stock']) r.push(await window.__offline(k)); $('out').textContent = JSON.stringify(r, null, 1); };
+window.__ready = true;
+</script></body></html>

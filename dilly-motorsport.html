@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script>window.DILLION_V="20261211011758";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>DILLY MOTORSPORT · Formula Brine &amp; Pickle Cup Racing</title>
+<meta name="description" content="Dilly Motorsport: an original open-wheel and stock-car racing sim. Formula Brine and the Pickle Cup Stock Series on four fictional circuits." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+  :root { --green: #2f8f4e; --red: #d8262e; --ink: #0c1310; --paper: #f4f7f2; --panel: rgba(10, 18, 16, 0.82); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1310; color: var(--paper); font-family: "Barlow Condensed", system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: none; }
+  #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .hidden { display: none !important; }
+  #menu, #pause, #results { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 14px 16px;
+    background: radial-gradient(ellipse at 50% 30%, rgba(47, 143, 78, 0.55), rgba(8, 14, 12, 0.94) 70%), repeating-linear-gradient(135deg, rgba(255,255,255,0.03) 0 18px, rgba(0,0,0,0) 18px 36px); overflow-y: auto; }
+  #pause, #results { background: rgba(6, 12, 10, 0.78); backdrop-filter: blur(3px); }
+  .brand { text-align: center; }
+  .logo { font-family: "Lilita One", sans-serif; font-size: clamp(42px, 8vw, 84px); letter-spacing: 1px; line-height: 0.95; text-shadow: 0 4px 0 rgba(0,0,0,.45); }
+  .logo b { color: #8fe36b; font-weight: 400; }
+  .logo.small { font-size: clamp(26px, 4.4vw, 44px); }
+  .sub { font-size: 18px; opacity: 0.85; letter-spacing: 1px; text-transform: uppercase; }
+  .cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 1100px; }
+  .card { width: min(420px, 90vw); text-align: left; background: var(--panel); border: 2px solid rgba(255,255,255,0.12); border-radius: 14px; color: var(--paper); padding: 18px 20px; cursor: pointer; font-family: inherit; position: relative; overflow: hidden; transition: transform .12s, border-color .12s; }
+  .card:hover, .card.sel { transform: translateY(-3px); border-color: #8fe36b; }
+  .card h3 { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 34px; margin: 10px 0 6px; }
+  .card p { margin: 0; font-size: 19px; opacity: 0.85; }
+  .card .stripe { position: absolute; left: 0; top: 0; right: 0; height: 8px; }
+  .tracks .card { width: 240px; padding: 10px; }
+  .tracks canvas { width: 220px; height: 130px; background: rgba(255,255,255,0.05); border-radius: 8px; }
+  .tname { font-family: "Lilita One", sans-serif; font-size: 22px; margin-top: 6px; }
+  .tinfo { font-size: 16px; opacity: 0.8; }
+  .form { background: var(--panel); border-radius: 14px; padding: 10px 16px; width: min(760px, 94vw); display: flex; flex-direction: column; gap: 7px; }
+  .frow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .frow label { width: 112px; font-size: 17px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .seg button, .key, .col button, .foot button { font-family: inherit; font-size: 17px; padding: 5px 12px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: var(--paper); cursor: pointer; }
+  .seg button.on { background: #8fe36b; color: #0c1310; border-color: #8fe36b; font-weight: 700; }
+  .foot { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .foot .go, .col .go { background: linear-gradient(180deg, #ffd54a, #f2a900); color: #1b1300; border: 0; font-weight: 800; font-size: 22px; padding: 8px 28px; letter-spacing: 1px; }
+  .foot a.ghost { display: inline-flex; align-items: center; text-decoration: none; font-family: inherit; font-size: 17px; padding: 6px 14px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: var(--paper); cursor: pointer; }
+  .foot a.ghost:hover { border-color: #8fe36b; }
+  .livery-pick { display: flex; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; }
+  .livery-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 8px; background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.16); font-size: 17px; font-weight: 700; min-width: 190px; }
+  .livery-sw { display: inline-flex; width: 20px; height: 20px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.35); flex-shrink: 0; }
+  .livery-sw i { flex: 1; display: block; }
+  .ghost { opacity: 0.9; }
+  .col { display: flex; flex-direction: column; gap: 10px; width: min(320px, 90vw); }
+  .scroll { max-height: 60vh; overflow-y: auto; width: min(760px, 94vw); background: var(--panel); border-radius: 12px; }
+  table.res { width: 100%; border-collapse: collapse; font-size: 19px; }
+  table.res th { text-align: left; opacity: 0.7; font-weight: 600; padding: 6px 10px; position: sticky; top: 0; background: #101a17; }
+  table.res td { padding: 5px 10px; border-top: 1px solid rgba(255,255,255,0.06); }
+  table.res tr.me td { background: rgba(143, 227, 107, 0.18); }
+  .pen { color: #ffb04a; font-size: 15px; }
+  #toast { position: fixed; left: 50%; top: 14%; transform: translateX(-50%); z-index: 30; background: rgba(8,14,12,.85); padding: 8px 18px; border-radius: 10px; font-size: 22px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; max-width: 90vw; }
+  #toast.on { opacity: 1; }
+  #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 40; background: #0c1310; font-family: "Lilita One", sans-serif; font-size: 34px; }
+  #fatal { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 50; background: #5a1010; padding: 12px; border-radius: 8px; font-size: 18px; }
+  /* fallback HUD */
+  .fbhud { position: absolute; inset: 0; font-size: 20px; text-shadow: 0 2px 3px rgba(0,0,0,.7); }
+  .fbhud .tl { position: absolute; left: 16px; top: 12px; } .fbhud .pos { font-family: "Lilita One"; font-size: 40px; }
+  .fbhud .flag.yellow { color: #ffd400; } .fbhud .flag.green { color: #7cf06b; } .fbhud .flag.chequered { color: #fff; }
+  .fbhud .tr { position: absolute; right: 12px; top: 12px; background: rgba(0,0,0,.35); border-radius: 10px; }
+  .fbhud .br { position: absolute; right: 18px; bottom: 16px; text-align: right; } .fbhud .spd { font-family: "Lilita One"; font-size: 44px; } .fbhud .gear { font-family: "Lilita One"; font-size: 60px; color: #8fe36b; }
+  .fbhud .tower { position: absolute; left: 16px; top: 120px; font-size: 17px; background: rgba(0,0,0,.35); border-radius: 8px; padding: 6px 10px; min-width: 180px; } .fbhud .tower .me { color: #ffd400; } .fbhud .tower span { float: right; opacity: .8; margin-left: 10px; }
+  .fbhud .lights { position: absolute; left: 50%; top: 8%; transform: translateX(-50%); font-size: 60px; color: #ff2020; letter-spacing: 8px; }
+  /* touch */
+  #touch { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+  #touch .b { position: absolute; pointer-events: auto; border-radius: 50%; background: rgba(12,24,22,0.52); border: 2px solid rgba(255,255,255,0.32); display: flex; align-items: center; justify-content: center; font-family: "Lilita One"; font-size: 22px; color: rgba(255,255,255,.92); touch-action: none; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  #touch .b.on { background: rgba(143, 227, 107, 0.45); border-color: #8fe36b; }
+  #touch .tl { left: 16px; bottom: 20px; width: 84px; height: 84px; } #touch .tr { left: 112px; bottom: 20px; width: 84px; height: 84px; }
+  #touch .gas { right: 16px; bottom: 20px; width: 88px; height: 112px; border-radius: 18px; } #touch .brk { right: 116px; bottom: 20px; width: 80px; height: 88px; border-radius: 18px; font-size: 18px; }
+  #touch .tcam { left: 16px; bottom: 116px; width: 64px; height: 42px; border-radius: 12px; font-size: 14px; }
+  #touch .tpause { left: 50%; top: 8px; transform: translateX(-50%); width: 44px; height: 44px; font-size: 16px; }
+  #touch .tboost { right: 16px; bottom: 144px; width: 78px; height: 42px; border-radius: 12px; font-size: 14px; }
+  @media (max-width: 560px) {
+    .frow label { width: 100%; } .card h3 { font-size: 28px; }
+    #toast { top: 34%; font-size: 17px; padding: 6px 14px; }
+    #touch .tl { left: 10px; bottom: 18px; width: 76px; height: 76px; font-size: 20px; }
+    #touch .tr { left: 96px; bottom: 18px; width: 76px; height: 76px; font-size: 20px; }
+    #touch .brk { right: 98px; bottom: 18px; width: 74px; height: 84px; font-size: 15px; border-radius: 16px; }
+    #touch .gas { right: 10px; bottom: 18px; width: 78px; height: 104px; font-size: 18px; border-radius: 16px; }
+    #touch .tcam { left: 10px; bottom: 106px; width: 58px; height: 40px; font-size: 13px; }
+    #touch .tboost { right: 10px; bottom: 132px; width: 72px; height: 40px; font-size: 13px; }
+    #touch .tpause { top: 8px; width: 42px; height: 42px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" style="display:none"></div>
+<div id="touch" style="display:none">
+  <div class="b tl">◀</div><div class="b tr">▶</div><div class="b brk">BRAKE</div><div class="b gas">GAS</div>
+  <div class="b tcam">CAM</div><div class="b tpause">II</div><div class="b tboost">BOOST</div>
+</div>
+<div id="menu" class="hidden"></div>
+<div id="pause" class="hidden"></div>
+<div id="results" class="hidden"></div>
+<div id="toast"></div>
+<div id="boot">DILLY MOTORSPORT · loading…</div>
+<div id="fatal" class="hidden"></div>
+<script type="module">
+import("./dilly-motorsport/main.js?v=20261211011758").catch((e) => {
+  const f = document.getElementById("fatal");
+  const b = document.getElementById("boot");
+  if (b) b.classList.add("hidden");
+  if (f) {
+    f.classList.remove("hidden");
+    f.textContent = "DILLY MOTORSPORT could not start: " + (e && e.message ? e.message : e);
+  }
+  console.error(e);
+});
+</script>
+</body>
+</html>

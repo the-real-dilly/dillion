@@ -3,8 +3,8 @@ import * as THREE from "three";
 import { OBJLoader } from "../vendor/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "../vendor/jsm/loaders/MTLLoader.js";
 import { mergeBufferGeometries, mergeVertices } from "../vendor/jsm/utils/BufferGeometryUtils.js";
-import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js?v=20261210164520";
-import { clamp, lerp } from "./util.js?v=20261210164520";
+import { WEAPONS, HEALS, SKINS, PICKAXES, GLIDERS, RARITIES, MATS, GRID, GRID_H } from "./data.js?v=20261211011758";
+import { clamp, lerp } from "./util.js?v=20261211011758";
 
 export const ASSETS = {
   guns: {},

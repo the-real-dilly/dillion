@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dilly Motorsport - car dev</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<style>
+html,body{margin:0;height:100%;background:#0b1114;color:#dfe9e4;font:13px system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#ui{position:fixed;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:6px;max-width:96vw;z-index:2}
+#ui button,#ui label{background:#16262c;border:1px solid #2c4650;color:#dfe9e4;border-radius:6px;padding:5px 9px;font:inherit}
+#ui button.on{background:#1f7a5a}
+#info{position:fixed;left:8px;bottom:8px;color:#8fb3a6;z-index:2}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="ui"></div><div id="info"></div>
+<script type="module">
+import * as THREE from 'three';
+import { makeCarMesh, updateCarMesh, disposeCarMesh, LIVERIES, createEffects } from './cars.js';
+if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+const Q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = Q.get('shadow') !== '0'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x7fa6bd); scene.fog = new THREE.Fog(0x9db9c8, 60, 220);
+// environment for reflections
+{
+  const env = new THREE.Scene(); env.background = new THREE.Color(0x9bb6c6);
+  const mk = (w, h, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
+  mk(40, 8, 0, 14, 0, 0xffffff, 2); mk(30, 6, 20, 6, 10, 0xfff2dd, 1.5); mk(30, 6, -20, 6, -10, 0xdde9ff, 1); mk(60, 60, 0, -10, 0, 0x4a4f50, 1); mk(30, 4, 0, 4, 22, 0xffffff, 1.2);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.02).texture;
+}
+scene.add(new THREE.HemisphereLight(0xcfe3f2, 0x4b5240, 0.3));
+const sun = new THREE.DirectionalLight(0xfff3df, 1.5); sun.position.set(18, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 20, bottom: -20, near: 1, far: 90 }); scene.add(sun);
+// floor
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#3a3d41'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4000; i++) { const v = 50 + Math.random() * 30; x.fillStyle = `rgb(${v},${v},${v + 2})`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 40); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; scene.add(f);
+}
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
+const fx = createEffects(scene);
+const state = { view: Q.get('view') || 'lineup', series: Q.get('series') || 'formula', livery: +(Q.get('livery') || 0), dmg: +(Q.get('dmg') || 0), brake: Q.get('brake') === '1', cockpit: Q.get('cockpit') === '1', ang: +(Q.get('ang') || 0.6), elev: +(Q.get('elev') || 0.22), dist: +(Q.get('dist') || 0), auto: Q.get('auto') !== '0', num: +(Q.get('count') || 0), slide: Q.get('slide') === '1', cam: Q.get('cam') || '' };
+let cars = [];
+function fake(i, t) {
+  const sp = 45 + Math.sin(t * 0.5) * 10;
+  return { id: 'c' + i, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: sp, rpm: 9000, maxRpm: 13000, gear: 5, throttle: 1, brake: state.brake ? 1 : 0, steer: Math.sin(t * 1.3 + i) * 0.6, steerAngle: Math.sin(t * 1.3 + i) * 0.28,
+    wheelSpin: [0, 0, 0, 0], susp: [0, 0, 0, 0], slip: [0, 0, 0, 0], surface: ['asphalt', 'asphalt', 'asphalt', 'asphalt'], damage: state.dmg, boost: false, drafting: 0, inPit: false, retired: false, _spin: 0 };
+}
+function clear() { cars.forEach((c) => { disposeCarMesh(c.mesh); }); cars = []; }
+function add(series, id, x, z, yaw, o = {}) { const mesh = makeCarMesh(series, id, o); mesh.position.set(x, 0, z); scene.add(mesh); const st = fake(cars.length, 0); st.x = x; st.z = z; st.yaw = yaw; cars.push({ mesh, st, series, base: { x, z, yaw } }); return cars[cars.length - 1]; }
+function build() {
+  clear();
+  if (state.view === 'lineup') {
+    for (let i = 0; i < 8; i++) add('formula', i, -14 + i * 4, 6, 0.35 * Math.sin(i), { compound: ['soft', 'medium', 'hard'][i % 3] });
+    for (let i = 0; i < 8; i++) add('stock', i, -14 + i * 4, -6, 0.2 * Math.sin(i * 2));
+  } else if (state.view === 'count') {
+    for (let i = 0; i < state.num; i++) { const s = i % 2 ? 'stock' : 'formula'; add(s, i, ((i % 6) - 2.5) * 3.2, -Math.floor(i / 6) * 9, 0); }
+  } else { add(state.series, state.livery, 0, 0, 0, { cockpit: state.view === 'cockpit' || state.cockpit, compound: 'soft' }); }
+}
+build();
+const ui = document.getElementById('ui');
+function btn(t, f, on) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(); refresh(); }; if (on) b.className = 'on'; ui.appendChild(b); }
+function refresh() {
+  ui.innerHTML = '';
+  ['lineup', 'close', 'cockpit'].forEach((v) => btn(v, () => { state.view = v; build(); }, state.view === v));
+  btn('formula', () => { state.series = 'formula'; if (state.view === 'lineup') state.view = 'close'; build(); }, state.series === 'formula'); btn('stock', () => { state.series = 'stock'; if (state.view === 'lineup') state.view = 'close'; build(); }, state.series === 'stock');
+  btn('livery -', () => { state.livery = (state.livery + 49) % 50; build(); }); btn('livery +', () => { state.livery++; build(); });
+  btn('brake', () => { state.brake = !state.brake; }, state.brake); btn('damage ' + state.dmg.toFixed(1), () => { state.dmg = (state.dmg + 0.25) % 1.25; }, state.dmg > 0); btn('spin cam', () => { state.auto = !state.auto; }, state.auto);
+  document.getElementById('info').textContent = `${state.series} #${state.livery} ${(LIVERIES[state.series][state.livery % LIVERIES[state.series].length] || {}).name || ''} | drag to orbit`;
+}
+refresh();
+let drag = null; canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; state.auto = false; }); addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', (e) => { if (!drag) return; state.ang -= (e.clientX - drag[0]) * 0.008; state.elev = Math.max(-0.1, Math.min(1.3, state.elev + (e.clientY - drag[1]) * 0.005)); drag = [e.clientX, e.clientY]; });
+canvas.addEventListener('wheel', (e) => { state.dist = Math.max(2, (state.dist || 9) * (1 + e.deltaY * 0.001)); });
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); fx.setViewportHeight(h * renderer.getPixelRatio()); }
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock(); let T = 0, frames = 0;
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05); T += dt;
+  const slidingSlip = state.slide ? 0.9 : 0;
+  cars.forEach((c, i) => {
+    const st = c.st; st.speed = 38 + Math.sin(T * 0.7 + i) * 6; const rate = st.speed / (c.series === 'stock' ? 0.365 : 0.34);
+    for (let k = 0; k < 4; k++) st.wheelSpin[k] += rate * dt;
+    st.steer = Math.sin(T * 1.1 + i * 0.7) * 0.7; st.steerAngle = st.steer * 0.3; st.brake = state.brake ? 1 : 0; st.damage = state.dmg;
+    for (let k = 0; k < 4; k++) { st.susp[k] = 0.02 + 0.015 * Math.sin(T * 5 + k * 1.7 + i); st.slip[k] = slidingSlip; }
+    st.rpm = 8000 + 4000 * (0.5 + 0.5 * Math.sin(T * 2 + i)); st.pitch = Math.sin(T * 1.7 + i) * 0.01; st.roll = st.steer * 0.02;
+    const dist = Q.get('lod') === 'near' ? 0 : Q.get('lod') === 'far' ? 999 : camera.position.distanceTo(c.mesh.position);
+    const ev = updateCarMesh(c.mesh, st, dt, dist); if (state.slide || state.dmg > 0.4) fx.emit(ev);
+  });
+  fx.update(dt);
+  if (state.auto) state.ang += dt * 0.25;
+  const tgt = new THREE.Vector3();
+  if (state.view === 'lineup') {
+    const d = state.dist || 38; tgt.set(0, 0.6, 0); camera.fov = 38; camera.position.set(Math.sin(state.ang * 0.6) * d * 0.5, 7 + state.elev * 14, Math.cos(state.ang * 0.2 + 3.14) * -d * 0.75 + 4);
+    camera.position.set(Math.sin(state.ang * 0.4) * 10, 5 + state.elev * 12, 32 - Math.abs(Math.cos(state.ang * 0.4)) * 2);
+  } else if (state.view === 'count') { camera.fov = 50; camera.position.set(-18, 14, 22); tgt.set(0, 0, -16); }
+  else if (state.view === 'cockpit') {
+    const m = cars[0].mesh; const cp = m.userData.cam.cockpit; camera.fov = 78; camera.position.copy(cp).applyMatrix4(m.matrixWorld); tgt.set(cp.x, cp.y - 0.03, cp.z + 3).applyMatrix4(m.matrixWorld);
+  } else if (state.cam === 'hood') { const m = cars[0].mesh; const cp = m.userData.cam.hood; camera.fov = 70; camera.position.copy(cp).applyMatrix4(m.matrixWorld); tgt.set(0, cp.y - 0.1, cp.z + 8); }
+  else { const d = state.dist || (state.series === 'stock' ? 8.5 : 7.5); camera.fov = 34; tgt.set(0, state.series === 'stock' ? 0.7 : 0.45, 0); camera.position.set(Math.sin(state.ang) * d, 0.3 + state.elev * d * 0.9, Math.cos(state.ang) * d); }
+  camera.lookAt(tgt); camera.updateProjectionMatrix();
+  renderer.info.reset(); renderer.render(scene, camera); frames++;
+  window.__dev = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, frames, ready: true };
+  requestAnimationFrame(frame);
+}
+window.__THREE = { renderer, scene, camera, state, cars }; frame();
+</script></body></html>

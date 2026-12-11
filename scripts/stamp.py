@@ -5,8 +5,9 @@ Runs automatically in the Pages workflow with the commit SHA."""
 import re, sys, json, time, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 v = sys.argv[1] if len(sys.argv) > 1 else time.strftime("%Y%m%d%H%M%S", time.gmtime())
-files = ["index.html", "app.js", "games.js", "dilly-gone-mad.html", "dilly-goes-wild.html", "last-zone-preview.html", "last-zone.html", "dilly-nite.html", "dilly-nite-trailer.html"]
+files = ["index.html", "app.js", "games.js", "dilly-gone-mad.html", "dilly-goes-wild.html", "last-zone-preview.html", "last-zone.html", "dilly-nite.html", "dilly-nite-trailer.html", "dilly-motorsport.html"]
 files += sorted(str(f.relative_to(root)) for f in (root / "dilly-nite").glob("*.js"))
+files += sorted(str(f.relative_to(root)) for f in (root / "dilly-motorsport").glob("*.js"))
 for name in files:
     p = root / name
     if not p.exists():
@@ -14,6 +15,7 @@ for name in files:
     s = p.read_text()
     s2 = re.sub(r'(\?v=)[A-Za-z0-9]+', r'\g<1>' + v, s)
     s2 = re.sub(r'(window\.DILLION_V\s*=\s*")[^"]*(")', r'\g<1>' + v + r'\g<2>', s2)
+    s2 = re.sub(r'(const\s+V\s*=\s*")[^"]*(")', r'\g<1>' + v + r'\g<2>', s2)
     if s2 != s:
         p.write_text(s2)
 (root / "version.json").write_text(json.dumps({"v": v}) + "\n")
