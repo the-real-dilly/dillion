@@ -16,6 +16,7 @@ V.games = H => {
     ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Dilly Cloud Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html", "CLOUD"],
     ["imperiumroyale", "Imperium Royale", "Roman arena card battler — 18 illustrated Face Cards, Bronze Colossus mega unit, Evolutions, a Champion, 3 arenas, tactical AI Legates & live 1v1 PvP on Dilly Cloud.", "⚔️", "rome-royale/index.html"],
     ["lastzone", "Dillion: Last Zone", "3D Battle Royale (Solo & Trios) — 12 guns, vehicles, Buy Stations, Contracts, UAVs, Airstrikes & The Pit 1v1.", "🪂", "last-zone.html"],
+    ["deathzone", "DEATH ZONE", "3D Everest survival climb — rope together with AI partners, manage oxygen, arrest falls & reach 8,849 metres.", "🏔️", "death-zone/index.html", "NEW"],
     ["dillystrike", "Dilly Strike", "CS:GO + Valorant-style 3D tactical FPS with buy menu, abilities, tactical bots & live Dilly Cloud multiplayer.", "🎯", "dilly-strike/index.html"],
     ["dillyverse", "DillyVerse", "Build. Explore. Survive. — 3D voxel sandbox survival, crafting, biomes, caves, creatures & multiplayer.", "🧊", "dillyverse/index.html"],
     ["dillyfortress", "Dilly Fortress", "Tactical tower defense — 3 maps, 6 upgradeable turrets, commander abilities, boss waves & endless mode.", "🏰", "dilly-fortress/index.html"],
