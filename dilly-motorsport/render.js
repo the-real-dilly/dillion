@@ -266,6 +266,8 @@ export function updateCamera(R, car, dt, opts = {}) {
     // car frame: our pose (pitch + = nose down, roll + = right side down) == three.js YXZ euler
     _e.set(car.pitch, car.yaw, car.roll);
     _m.makeRotationFromEuler(_e);
+    // eye points are in the mesh's own local frame (which equals ours after cars.js undoes the view's sign flips),
+    // so they are used as-is: the stock eye then sits behind the interior's steering wheel
     _v.set(p.x, p.y, p.z).applyMatrix4(_m);
     cam.position.set(car.x + _v.x, car.y + _v.y, car.z + _v.z);
     _w.set(0, 0, 30).applyMatrix4(_m);

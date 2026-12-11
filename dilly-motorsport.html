@@ -63,32 +63,41 @@
   #fatal { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 50; background: #5a1010; padding: 12px; border-radius: 8px; font-size: 18px; }
   /* fallback HUD */
   .fbhud { position: absolute; inset: 0; font-size: 20px; text-shadow: 0 2px 3px rgba(0,0,0,.7); }
-  .fbhud .tl { position: absolute; left: 16px; top: 12px; } .fbhud .pos { font-family: "Lilita One"; font-size: 40px; }
+  .fbhud .tl { position: absolute; left: 16px; top: 12px; } .fbhud .pos { font-family: "Lilita One", sans-serif; font-size: 40px; }
   .fbhud .flag.yellow { color: #ffd400; } .fbhud .flag.green { color: #7cf06b; } .fbhud .flag.chequered { color: #fff; }
   .fbhud .tr { position: absolute; right: 12px; top: 12px; background: rgba(0,0,0,.35); border-radius: 10px; }
-  .fbhud .br { position: absolute; right: 18px; bottom: 16px; text-align: right; } .fbhud .spd { font-family: "Lilita One"; font-size: 44px; } .fbhud .gear { font-family: "Lilita One"; font-size: 60px; color: #8fe36b; }
+  .fbhud .br { position: absolute; right: 18px; bottom: 16px; text-align: right; } .fbhud .spd { font-family: "Lilita One", sans-serif; font-size: 44px; } .fbhud .gear { font-family: "Lilita One", sans-serif; font-size: 60px; color: #8fe36b; }
   .fbhud .tower { position: absolute; left: 16px; top: 120px; font-size: 17px; background: rgba(0,0,0,.35); border-radius: 8px; padding: 6px 10px; min-width: 180px; } .fbhud .tower .me { color: #ffd400; } .fbhud .tower span { float: right; opacity: .8; margin-left: 10px; }
   .fbhud .lights { position: absolute; left: 50%; top: 8%; transform: translateX(-50%); font-size: 60px; color: #ff2020; letter-spacing: 8px; }
   /* touch */
   #touch { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
   #touch .b { position: absolute; pointer-events: auto; border-radius: 50%; background: rgba(12,24,22,0.52); border: 2px solid rgba(255,255,255,0.32); display: flex; align-items: center; justify-content: center; font-family: "Lilita One"; font-size: 22px; color: rgba(255,255,255,.92); touch-action: none; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
   #touch .b.on { background: rgba(143, 227, 107, 0.45); border-color: #8fe36b; }
-  #touch .tl { left: 16px; bottom: 20px; width: 84px; height: 84px; } #touch .tr { left: 112px; bottom: 20px; width: 84px; height: 84px; }
-  #touch .gas { right: 16px; bottom: 20px; width: 88px; height: 112px; border-radius: 18px; } #touch .brk { right: 116px; bottom: 20px; width: 80px; height: 88px; border-radius: 18px; font-size: 18px; }
-  #touch .tcam { left: 16px; bottom: 116px; width: 64px; height: 42px; border-radius: 12px; font-size: 14px; }
-  #touch .tpause { left: 50%; top: 8px; transform: translateX(-50%); width: 44px; height: 44px; font-size: 16px; }
-  #touch .tboost { right: 16px; bottom: 144px; width: 78px; height: 42px; border-radius: 12px; font-size: 14px; }
-  @media (max-width: 560px) {
-    .frow label { width: 100%; } .card h3 { font-size: 28px; }
-    #toast { top: 34%; font-size: 17px; padding: 6px 14px; }
-    #touch .tl { left: 10px; bottom: 18px; width: 76px; height: 76px; font-size: 20px; }
-    #touch .tr { left: 96px; bottom: 18px; width: 76px; height: 76px; font-size: 20px; }
-    #touch .brk { right: 98px; bottom: 18px; width: 74px; height: 84px; font-size: 15px; border-radius: 16px; }
-    #touch .gas { right: 10px; bottom: 18px; width: 78px; height: 104px; font-size: 18px; border-radius: 16px; }
-    #touch .tcam { left: 10px; bottom: 106px; width: 58px; height: 40px; font-size: 13px; }
-    #touch .tboost { right: 10px; bottom: 132px; width: 72px; height: 40px; font-size: 13px; }
-    #touch .tpause { top: 8px; width: 42px; height: 42px; font-size: 15px; }
+  #touch .tl { left: 18px; bottom: 26px; width: 92px; height: 92px; } #touch .tr { left: 124px; bottom: 26px; width: 92px; height: 92px; }
+  #touch .gas { right: 18px; bottom: 26px; width: 96px; height: 110px; border-radius: 18px; } #touch .brk { right: 128px; bottom: 26px; width: 88px; height: 96px; border-radius: 18px; }
+  #touch .tcam { left: 222px; top: 8px; width: 46px; height: 46px; font-size: 13px; } #touch .tpause { left: 170px; top: 8px; width: 46px; height: 46px; font-size: 16px; }
+  #touch .tboost { right: 226px; bottom: 30px; width: 58px; height: 58px; font-size: 13px; }
+  #touch .hint { display: none; position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font: 600 14px Inter, sans-serif; white-space: nowrap; animation: dmsHint 8s ease-in forwards; }
+  @keyframes dmsHint { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+  /* touch: keep HUD panels clear of the thumb zones (bottom corners) */
+  body.dms-touch .dms-hud .dms-map { bottom: 128px; width: 84px; height: 84px; }
+  body.dms-touch .dms-hud .dms-stat { top: 136px; bottom: auto; }
+  body.dms-touch .dms-hud .dms-stat .dms-pill { display: none; }
+  body.dms-touch .dms-hud .dms-speed { width: min(260px, 40vw); }
+  @media (orientation: portrait) {
+    #touch .tl, #touch .tr { width: 70px; height: 70px; } #touch .tr { left: 94px; }
+    #touch .gas { width: 74px; height: 98px; } #touch .brk { right: 100px; width: 66px; height: 76px; }
+    #touch .tboost { right: 18px; bottom: 136px; width: 52px; height: 52px; }
+    #touch .tpause { left: 8px; top: 40%; } #touch .tcam { left: 8px; top: calc(40% + 54px); }
+    #touch .gas, #touch .brk { font-size: 17px; }
+    #touch .hint { display: block; top: 28%; }
+    body.dms-touch .dms-hud .dms-speed { bottom: 112px; width: min(200px, 52vw); }
+    body.dms-touch .dms-hud .dms-map { bottom: 112px; }
+    body.dms-touch .dms-hud .dms-stat { top: 40%; }
+    body.dms-touch .dms-hud .dms-info { width: min(178px, calc(100vw - 182px)); }
+    body.dms-touch .dms-hud .dms-times .dms-v { white-space: nowrap; }
   }
+  @media (max-width: 560px) { .frow label { width: 100%; } .card h3 { font-size: 28px; } #toast { top: 34%; font-size: 17px; padding: 6px 14px; } }
 </style>
 </head>
 <body>
@@ -97,6 +106,7 @@
 <div id="touch" style="display:none">
   <div class="b tl">◀</div><div class="b tr">▶</div><div class="b brk">BRAKE</div><div class="b gas">GAS</div>
   <div class="b tcam">CAM</div><div class="b tpause">II</div><div class="b tboost">BOOST</div>
+  <div class="hint">Turn your phone sideways for the best view</div>
 </div>
 <div id="menu" class="hidden"></div>
 <div id="pause" class="hidden"></div>

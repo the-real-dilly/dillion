@@ -43,7 +43,7 @@ export const TRACK_DEFS = [
       { len: "auto", bank: 4 },
       { arc: 10, r: 900, bank: 11 }
     ],
-    pit: { side: -1, sIn: -470, sWallA: -360, sWallB: 330, sOut: 450, wallLat: 16.5, laneW: 13, limit: 24.6, boxA: -300, boxB: 280 },
+    pit: { side: -1, sIn: -540, sWallA: -360, sWallB: 330, sOut: 500, wallLat: 16.5, laneW: 13, limit: 24.6, boxA: -300, boxB: 280 },
     start: { formula: "standing", stock: "rolling" },
     rollStart: 640, restartZone: 260, paceSpeed: 52,
     restrictor: 0.66, gear: { formula: 1.0, stock: 1.0 },
@@ -65,7 +65,7 @@ export const TRACK_DEFS = [
       { arc: 180, r: 64, bank: 24 },
       { len: 103, bank: 6 }
     ],
-    pit: { side: -1, sIn: -150, sWallA: -110, sWallB: 95, sOut: 135, wallLat: 15.2, laneW: 11, limit: 15.6, boxA: -90, boxB: 80 },
+    pit: { side: -1, sIn: -250, sWallA: -110, sWallB: 95, sOut: 215, wallLat: 15.2, laneW: 11, limit: 15.6, boxA: -90, boxB: 80 },
     start: { formula: "standing", stock: "rolling" },
     rollStart: 330, restartZone: 90, paceSpeed: 27,
     restrictor: 1.0, gear: { formula: 0.62, stock: 0.6 },
@@ -680,8 +680,9 @@ export function pitLaneLat(T, s, box = false) {
   const lane = box ? P.boxLat : P.fastLat;
   const i = Math.floor(wrapS(T, s) / T.ds) % T.n;
   const edge = P.side < 0 ? -(T.wl[i] * 0.55) : T.wr[i] * 0.55;
-  const dIn = dS(T, P.sIn, s), dOut = dS(T, s, P.sOut);
-  const wA = Math.max(1, dS(T, P.sIn, P.sWallA)), wB = Math.max(1, dS(T, P.sWallB, P.sOut));
+  // forward distances (s is inside [sIn, sOut]); signed shortest distances break when the lane spans over half a lap
+  const dIn = wrapS(T, s - P.sIn), dOut = wrapS(T, P.sOut - s);
+  const wA = Math.max(1, wrapS(T, P.sWallA - P.sIn)), wB = Math.max(1, wrapS(T, P.sOut - P.sWallB));
   if (dIn < wA) return lerp(edge, P.fastLat, smoothstep(0, 1, dIn / wA));
   if (dOut < wB) return lerp(edge, P.fastLat, smoothstep(0, 1, dOut / wB));
   return lane;

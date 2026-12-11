@@ -16,6 +16,7 @@ const [carsMod, audioMod, hudMod] = await Promise.all([
 ]);
 
 const IS_TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+document.body.classList.toggle("dms-touch", IS_TOUCH);
 const LS_KEY = "dillion:dillymotorsport";
 const $ = (id) => document.getElementById(id);
 
@@ -315,7 +316,8 @@ function menuTrack() {
   const m = $("menu"); m.innerHTML = "";
   m.appendChild(el("div", "brand", `<div class="logo small">${SERIES[S.series].name}</div><div class="sub">Choose a circuit</div>`));
   const row = el("div", "cards tracks");
-  for (const id of TRACK_IDS) {
+  // Pickle Cup races the banked ovals; Formula Brine races the road and street circuits
+  for (const id of TRACK_IDS.filter((id) => (trackDef(id).kind === "oval") === (S.series === "stock"))) {
     const d = trackDef(id), T = getTrack(id);
     const c = el("button", "card track" + (S.track === id ? " sel" : ""));
     const cv = document.createElement("canvas"); cv.width = 220; cv.height = 130;
@@ -469,7 +471,10 @@ function showResultsMenu() {
 }
 
 let toastT = null;
-function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
+function toast(t) {
+  // the broadcast HUD has its own toast stack placed clear of its flag banner
+  if (hud && hud.toast && G.race) { try { hud.toast(t); return; } catch (e) { /* fall back */ } }
+  const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
 
 // ---------------------------------------------------------------------------------------------
 // fallback HUD (when hud.js is missing)
@@ -552,6 +557,7 @@ window.DMS = {
   pause(on) { if (!!on !== G.paused) togglePause(); },
   menu(name) { ({ series: menuSeries, track: menuTrack, settings: menuSettings, controls: () => menuControls(menuSeries), results: showResultsMenu })[name || "series"](); },
   quality(q) { S.quality = q; setQuality(RR, q); },
+  stats() { const i = RR.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, programs: (i.programs || []).length, camera: RR.camMode, quality: S.quality }; },
   modules: { cars: !!carsMod, audio: !!audioMod, hud: !!hudMod },
   tracks: TRACK_IDS.slice(), defs: TRACK_DEFS
 };

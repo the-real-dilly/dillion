@@ -118,6 +118,7 @@ export function createRace(cfgIn = {}) {
     R.vpace = { s: 0, vf: 0, lat: 0, isPace: true, x: 0, z: 0, speed: 0 };
   }
   setupStart(R);
+  updateOrder(R); // positions are valid before the first step (grid HUD / tower)
   return R;
 }
 
@@ -328,9 +329,10 @@ function goGreen(R, text) {
 // pace car management outside formation: park it once it is down the pit lane
 function pacePre(R, dt) {
   const pc = R.pace, T = R.T, P = T.pit;
-  void dt;
   if (pc.hidden) return;
-  if (pc.ai.mode === "pit" && dS(T, P.sIn, pc.s) > 90 && inRange(T, pc.s, P.sIn, P.sOut)) {
+  // stuck on its way in (blocked / nosed into a wall): it is heading for the garage anyway
+  R._paceStuckT = pc.ai.mode === "pit" && pc.speed < 1.5 ? (R._paceStuckT || 0) + dt : 0;
+  if (pc.ai.mode === "pit" && ((inRange(T, pc.s, P.sIn, P.sOut) && wrapS(T, pc.s - P.sIn) > 90) || R._paceStuckT > 2.5)) {
     // park out of sight (garage)
     pc.hidden = true; pc.parked = false; pc.noCollide = true;
     pc.vx = pc.vy = pc.vz = 0;
@@ -355,7 +357,7 @@ function throwCaution(R, reason, s) {
   if (C.active || R.phase !== "green" || R.finished || R.chequeredAt) return;
   if (!R.pace) return;
   C.active = true; C.phase = "wait"; C.reason = reason; C.t = R.time; C.count++; C.wreckS = s ?? 0;
-  C.lapsLeft = R.totalLaps >= 30 ? 3 : 2; C.laps = 0; C.leaderLapAtPickup = null; C.lucky = false;
+  C.lapsLeft = R.totalLaps >= 30 ? 3 : 2; C.laps = 0; C.leaderLapAtPickup = null; C.lucky = false; C.formed = false;
   R.flag = "yellow";
   for (const c of R.cars) c.rd.curLapValid = false;
   ev(R, "flagYellow", { reason });
@@ -377,7 +379,7 @@ function cautionPhase(R, dt) {
     const vCapC = Math.max(cautionV, 95 - (R.time - C.t) * 2.5);
     for (const c of running) if (c.ai && c.ai.mode === "race" && (!c.isPlayer || R.cfg.playerAI)) c.ai.vMax = vCapC;
     const toExit = dS(T, leader.s, P.sOut);
-    const lo = Math.min(260, T.L * 0.3), hi = Math.max(T.L * 0.6, Math.min(T.L * 0.8, 1800));
+    const lo = Math.min(220, T.L * 0.12), hi = Math.min(900, T.L * 0.35);
     if (pc.hidden && toExit > lo && toExit < hi && R.time - C.t > 2) {
       deployPaceCar(R);
       C.phase = "lead";
@@ -393,15 +395,19 @@ function cautionPhase(R, dt) {
     const line = R.cars.filter((c) => !c.retired && !c.hidden && !c.inPitLane && !(c.ai && (c.ai.mode === "pit" || c.ai.mode === "pitExit")))
       .map((c) => ({ c, d: wrapS(T, ref.s - c.s) })).sort((a, b) => a.d - b.d);
     const double = C.phase === "oneToGo";
+    let maxErr = 0;
     line.forEach((e, k) => {
       const c = e.c;
       const back = double ? 14 + Math.floor(k / 2) * 10.5 : 14 + k * 10;
+      const d = e.d > T.L - 40 ? e.d - T.L : e.d;
+      maxErr = Math.max(maxErr, Math.abs(d - back));
       const lat = double ? (k % 2 === 0 ? -2.6 : 2.6) * (T.pit.side < 0 ? 1 : -1) : 0;
       if (c.ai && (!c.isPlayer || R.cfg.playerAI)) {
         if (c.ai.mode === "race" || c.ai.mode === "cautionLine") { c.ai.mode = "cautionLine"; c.ai.slot = { back, lat }; c.ai.vMax = null; }
       }
     });
     C.line = line.map((e) => e.c);
+    C.formed = maxErr < 140;
   }
   // pit lane open under caution: AI decides near pit entry
   for (const c of running) {
@@ -413,12 +419,12 @@ function cautionPhase(R, dt) {
     }
   }
   // leader laps under caution
-  if (C.phase === "lead" && C.leaderLapAtPickup == null && pc && !pc.hidden && pc.ai.mode === "race") C.leaderLapAtPickup = leader.rd.laps;
+  if (C.phase === "lead" && C.leaderLapAtPickup == null && pc && !pc.hidden && pc.ai.mode === "race" && (wrapS(T, pc.s - leader.s) < 250 || C.formed)) C.leaderLapAtPickup = leader.rd.laps;
   if (C.phase === "lead" && C.leaderLapAtPickup != null) {
     const done = leader.rd.laps - C.leaderLapAtPickup;
     // wreck must be cleared (towed) before we go green
     const blocked = R.cars.some((c) => c.retired && !c.hidden);
-    if (done >= C.lapsLeft - 1 && !blocked) {
+    if (done >= C.lapsLeft - 1 && !blocked && (C.formed || done >= C.lapsLeft)) {
       C.phase = "oneToGo";
       msg(R, "One to go! Double-file restart.");
       // free pass: first car one lap down gets its lap back
@@ -446,7 +452,9 @@ function wantsPit(R, c, underCaution) {
   const perLap = rd.fuelPerLap || rd.fuelPerLapEst;
   const wear = Math.max(...c.tyreWear);
   const fuelShort = c.fuel < perLap * (lapsLeft + 0.3);
-  if (underCaution) return fuelShort || wear > 0.3 || c.damage > 0.25 || (c.fuel < c.fuelMax * 0.55 && lapsLeft > 6);
+  // under yellow: stop when it is needed (fuel to the end, worn tyres, damage) or for tyres with a long run left;
+  // a race-length fuel load does not need topping off
+  if (underCaution) return fuelShort || wear > 0.3 || c.damage > 0.25 || (wear > 0.16 && lapsLeft > 10);
   return (fuelShort && c.fuel < perLap * 1.6) || (wear > 0.72 && lapsLeft > 2) || (c.damage > 0.45 && lapsLeft > 3);
 }
 
@@ -836,6 +844,7 @@ export function raceState(R) {
   }
   let flag = R.flag;
   if (flag === "green" && R.localYellow(p)) flag = "yellow";
+  if (R.phase === "formation") flag = "none"; // pace laps before a rolling start are not a caution (no banner)
   return {
     session: R.session, phase: R.phase, series: R.series, track: T.id, trackName: R.def.name,
     lap: clamp(rd.laps + 1, R.session === "race" ? 1 : 0, R.totalLaps), totalLaps: R.session === "race" ? R.totalLaps : null,

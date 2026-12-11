@@ -26,11 +26,15 @@ Extra fields the core also provides: `vx, vy, vz` (world velocity), `vf, vr` (fo
 
 ### Note for `cars.js` (as of dms-art `bbddb50`)
 
-`updateCarMesh` currently applies `rotation.set(-pitch, yaw, -roll)`, steers the front pivots by `+steerAngle` and places
-wheel 0 (FL) at -X. `render.js` therefore hands it a *view* object (`fillView`): `pitch` and `roll` negated, `steer` /
-`steerAngle` negated and the wheel arrays mirrored (`[FR, FL, RR, RL]`). The result on screen is correct. If `cars.js`
-is changed to the canonical convention above, drop the adapter in `render.js` (`fillView` / `SWAP`).
-Cockpit / hood eye points from `cars.js` are mirrored in x for the same reason (`updateCamera`).
+`cars.js` documents its own pose as "pitch + = nose up, roll + = right side down" with "+X = the car's right", applies
+`rotation.set(-pitch, yaw, -roll)`, steers the front pivots by `+steerAngle` and puts wheel 0 (FL) at -X. In three.js with
++Z forward, -X is physically the car's *right*, so its frame is a mirror image of the physics frame. `render.js` hands
+`updateCarMesh` a *view* object (`fillView`): `pitch`, `roll`, `steer`, `steerAngle` negated and the wheel arrays mirrored
+(`[FR, FL, RR, RL]`); after its own negation the mesh ends up with exactly the physics pose, so the result on screen is
+correct. If `cars.js` moves to the canonical convention above, drop `fillView` / `SWAP` in `render.js`.
+Cockpit / hood eye points (`mesh.userData.cam`) are in the mesh's local frame and are used as-is, so the stock eye sits
+behind the interior's steering wheel. A side effect of the mirror: the stock driver (interior at local -X) sits on the
+physical right; moving the interior and `cam.cockpit` to +X would seat him on the left.
 
 ## `cars.js`
 
@@ -55,7 +59,7 @@ Events sent by `main.js`: `gearUp`, `gearDown` (player only), `collision {intens
 session "race"|"practice"|"quali", phase "formation"|"grid"|"green"|"chequered"|"finished", series, track, trackName,
 lap, totalLaps, position, fieldSize,
 standings [{ id, driverName, number, gapS, lastLapS, bestLapS, inPit, retired, lapsDown, isPlayer, liveryId, finished, penaltyS }],
-flag "green"|"yellow"|"chequered"|"none", countdown (s to lights out on the grid), lights (0..5),
+flag "green"|"yellow"|"chequered"|"none" ("none" during pace laps), countdown (s to lights out on the grid), lights (0..5),
 lapTimeS, bestLapS, lastLapS, deltaS (vs own best, null if none), sectors { cur, last[3], best[3] },
 fuel 0..1, fuelLaps, tyreWear[4] 0..1, tyreTemp[4], damage,
 boostZones { zones: [{start, end, detect}], available, active, eligible, energy },
@@ -67,5 +71,24 @@ penaltyS, warnings, lapValid, messages [{t, text, car}], finished, results, spee
 ## Test API (`window.DMS`, see `main.js`)
 
 `start(cfg)`, `state()`, `race`, `player()`, `advance(sec)` (simulate + render once), `step(n)` (simulate only), `frame(dt)`,
-`teleport(s, lat, v)`, `setInput({steer, throttle, brake, ...} | null)`, `camera(mode)`, `pit(on)`, `pause(on)`, `menu(name)`,
-`quality(q)`, `ready`, `modules`. Set `window.DMS_HOLD_RAF = true` before load to stop the rAF loop (manual stepping).
+`teleport(s, lat, v)`, `setInput({steer, throttle, brake, ...} | null)`, `camera(mode)`, `setPlayerAI(on)`, `pit(on)`,
+`pause(on)`, `menu(name)`, `quality(q)`, `stats()` (draw calls, triangles, geometries, textures of the last frame), `ready`,
+`modules`. Set `window.DMS_HOLD_RAF = true` before load to stop the rAF loop (manual stepping); `DMS_PRESERVE = true`
+keeps the drawing buffer for screenshots.
+
+## Race control notes (`race.js`)
+
+- Stock cautions (ovals only): `wait` (field eases to 1.35x pace speed) -> `lead` (pace car leaves pit exit when the leader
+  is min(220 m, 0.12 L) to min(900 m, 0.35 L) short of it, single file by physical order, pits open) -> `oneToGo` (double file, free pass, pace car peels
+  off) -> green. Caution laps count from when the pace car has the leader; the restart waits until the line has closed up
+  (every car within 140 m of its slot) or one extra lap. Road and street courses use local yellows only.
+- Pit lane: `T.pit` `sIn < sWallA ... sWallB < sOut` (wrap-aware); `pitLaneLat` and the AI use forward distances, so a lane
+  may span more than half a lap (Gherkin Bowl). AI cars slow to 1.15x the limit before the entry road peels off.
+- AI ovals: for 20 s after a green flag the pack keeps longer gaps and does not bump-draft, so restarts do not accordion.
+
+## Touch layout (`dilly-motorsport.html`)
+
+`main.js` adds `body.dms-touch` on coarse-pointer devices. The page CSS then moves `hud.js` panels out of the thumb zones
+(minimap and speed panel up from the bottom, status panel up the right side, pills hidden) and, in portrait, shrinks the pads,
+moves pause/camera to the left edge and widens `.dms-info`. If `hud.js` renames `.dms-map`, `.dms-stat`, `.dms-speed`,
+`.dms-info` or `.dms-times`, update those overrides too. Toasts go through `hud.toast` when the HUD is loaded.
