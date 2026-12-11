@@ -1,8 +1,8 @@
 // Dilly Motorsport - procedural track scenery: road bands (asphalt, kerbs, run-off, apron, pit lane),
 // walls/barriers, start gantry, pit garages, grandstands, terrain, trees / city / lights. No external assets.
 import * as THREE from "three";
-import { clamp, lerp, smoothstep, mulberry32, fbm2 } from "./util.js?v=20261211011758";
-import { posAt, wrapS, dS, inRange, trackQuery, S_ASPHALT, S_KERB, S_GRASS, S_GRAVEL, S_APRON } from "./tracks.js?v=20261211011758";
+import { clamp, lerp, smoothstep, mulberry32, fbm2 } from "./util.js?v=20261211164850";
+import { posAt, wrapS, dS, inRange, trackQuery, S_ASPHALT, S_KERB, S_GRASS, S_GRAVEL, S_APRON } from "./tracks.js?v=20261211164850";
 
 // ---------------------------------------------------------------------------------------------
 // canvas textures

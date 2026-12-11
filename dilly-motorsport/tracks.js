@@ -10,7 +10,7 @@
 // Coordinate frame (same as three.js): Y up, heading/yaw 0 = +Z, forward = (sin yaw, cos yaw),
 // right = (-cos yaw, sin yaw). Positive curvature = left turn (yaw increasing).
 
-import { clamp, lerp, DEG, smoothstep } from "./util.js?v=20261211011758";
+import { clamp, lerp, DEG, smoothstep } from "./util.js?v=20261211164850";
 
 export const SURF = ["asphalt", "kerb", "grass", "gravel", "apron"];
 export const S_ASPHALT = 0, S_KERB = 1, S_GRASS = 2, S_GRAVEL = 3, S_APRON = 4;

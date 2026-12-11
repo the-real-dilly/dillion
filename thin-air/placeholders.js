@@ -4,8 +4,8 @@
 // Deliberately simple: readable low-poly shapes, no textures, no external assets.
 
 import * as THREE from "three";
-import { PLACEHOLDER_HALLUCINATIONS } from "./hallucinate.js?v=20261210164520";
-import { PLACEHOLDER_SUITS } from "./sim.js?v=20261210164520";
+import { PLACEHOLDER_HALLUCINATIONS } from "./hallucinate.js?v=20261211164850";
+import { PLACEHOLDER_SUITS } from "./sim.js?v=20261211164850";
 
 const mat = (color, o = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...o });
 const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);

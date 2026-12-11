@@ -1,16 +1,16 @@
 // THIN AIR — entry point: boot, game flow, fixed-step loop, events -> audio/HUD/camera, test API.
 
-import { buildMountain } from "./mountain.js?v=20261210164520";
-import { createSim, drain } from "./sim.js?v=20261210164520";
-import { createFlow, DEFAULT_CFG } from "./flow.js?v=20261210164520";
-import { createRender, pickQuality } from "./render.js?v=20261210164520";
-import { createCameraRig } from "./camera.js?v=20261210164520";
-import { createInput } from "./input.js?v=20261210164520";
-import * as PH from "./placeholders.js?v=20261210164520";
-import { createHud } from "./placeholders-hud.js?v=20261210164520"; // INTEGRATION: hud.createHud
+import { buildMountain } from "./mountain.js?v=20261211164850";
+import { createSim, drain } from "./sim.js?v=20261211164850";
+import { createFlow, DEFAULT_CFG } from "./flow.js?v=20261211164850";
+import { createRender, pickQuality } from "./render.js?v=20261211164850";
+import { createCameraRig } from "./camera.js?v=20261211164850";
+import { createInput } from "./input.js?v=20261211164850";
+import * as PH from "./placeholders.js?v=20261211164850";
+import { createHud } from "./placeholders-hud.js?v=20261211164850"; // INTEGRATION: hud.createHud
 
 // Art modules. INTEGRATION: swap each placeholder for the art helper's module, e.g.
-//   import * as look from "./look.js?v=20261210164520";
+//   import * as look from "./look.js?v=20261211164850";
 const look = PH.look; // INTEGRATION: look.PALETTE / look.SUIT_PRESETS / look.makeTerrainMaterial
 const climbers = PH.climbers; // INTEGRATION: climbers.makeClimber / updateClimber / disposeClimber / makeRope / updateRope
 const props = PH.props; // INTEGRATION: props.makeProp

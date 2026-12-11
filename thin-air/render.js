@@ -3,8 +3,8 @@
 // placeholders and the art helper's modules are interchangeable. See `// INTEGRATION:` marks.
 
 import * as THREE from "three";
-import { createTerrain } from "./terrain.js?v=20261210164520";
-import { clamp, lerp } from "./util.js?v=20261210164520";
+import { createTerrain } from "./terrain.js?v=20261211164850";
+import { clamp, lerp } from "./util.js?v=20261211164850";
 import { mergeBufferGeometries } from "../vendor/jsm/utils/BufferGeometryUtils.js";
 
 const QUALITY = {

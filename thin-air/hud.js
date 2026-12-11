@@ -14,7 +14,7 @@
 //     settings actions: setting {key,value}, back             data: { settings:{ volume, music, fx, reduced, mobile, ... }, onAction }
 // Extras: hud.root, hud.settings (live copy, persisted to localStorage when available), hud.onAction (global handler), hud.isMobile,
 //   hud.visible(screen), hud.setVisible(bool) (hide HUD layer, e.g. for photo mode), hud.dispose().
-import { SUIT_PRESETS } from './look.js?v=20261210164520';
+import { SUIT_PRESETS } from './look.js?v=20261211164850';
 
 const SECTIONS = ['Base Camp', 'The Shattered Icefall', 'The Ink Couloir', 'The Windback Shoulder', 'The Serac Gate', 'The Summit Ridge'];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

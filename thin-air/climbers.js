@@ -12,7 +12,7 @@
 //             For 'arrest' the body lies face-down with the head toward the facing direction (yaw should face uphill).
 //             Hand/foot IK targets (state.hands/feet) are not used; poses come from axe phases and stepPhase.
 import * as THREE from 'three';
-import { vcMaterial } from './look.js?v=20261210164520';
+import { vcMaterial } from './look.js?v=20261211164850';
 import { mergeBufferGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 
 export const POSE_MODES = ['walk', 'climb', 'ladder', 'fall', 'arrest', 'brace', 'down', 'rest', 'summit', 'emote'];

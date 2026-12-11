@@ -4,7 +4,7 @@
 // collision and damping. The gameplay layer bounds climber separation (constrainTeam), so the
 // rope can never be asked to stretch more than ROPE.MAX_STRETCH: no explosions.
 
-import { clamp } from "./util.js?v=20261210164520";
+import { clamp } from "./util.js?v=20261211164850";
 
 export const ROPE = {
   SEG: 8, // metres of rope between two climbers (7-9 m)

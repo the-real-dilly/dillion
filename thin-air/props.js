@@ -11,7 +11,7 @@
 //   'fixed-rope' takes opts.points = array of [x,y,z] / Vector3 in prop-local space; sag between points opts.sag (0.12).
 //   opts.color overrides the main colour of tent / crate; opts.lit lights tent door + glow; opts.seed seeds rocks / seracs.
 import * as THREE from 'three';
-import { GeoBuilder, vcMaterial, PALETTE, shadeHex, rng } from './look.js?v=20261210164520';
+import { GeoBuilder, vcMaterial, PALETTE, shadeHex, rng } from './look.js?v=20261211164850';
 
 export const PROP_KINDS = ['tent', 'pennants', 'o2-cache', 'ladder', 'anchor', 'fixed-rope', 'summit-cairn', 'camp-lamp', 'crate', 'stove', 'flagpole', 'rock', 'serac', 'camp'];
 

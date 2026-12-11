@@ -1,7 +1,7 @@
 // DILLY NITE trailer - procedural score + SFX (WebAudio only, original, no samples).
 // Score.schedule(ctx, dest, when, startT, { sfx }) schedules everything from film time startT onward (works for a live
 // AudioContext and for an OfflineAudioContext, so the MP4 soundtrack is the exact same score).
-import { BPM, BEAT, BAR, BARS, DURATION } from "./trailer-timeline.js?v=20261211011758";
+import { BPM, BEAT, BAR, BARS, DURATION } from "./trailer-timeline.js?v=20261211164850";
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

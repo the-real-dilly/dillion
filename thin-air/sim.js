@@ -3,12 +3,12 @@
 // the team rope, hazards, the clock/weather, falls and arrests, camps and stats.
 // The local viewer's hallucination director lives in sim.local (never shared, never read by AI).
 
-import { clamp, lerp, smoothstep, makeRng, len2, len3, yawOf, fmtClock, hashStr } from "./util.js?v=20261210164520";
-import { ROPE, createRope, resetRope, stepRope, climberTension, constrainTeam } from "./rope.js?v=20261210164520";
-import { createClimber, placeClimber, stepClimber, stepFallBody, knockDown, getUp } from "./climber.js?v=20261210164520";
-import { stepOxygen, setFlow, hypoxiaTarget, O2 } from "./oxygen.js?v=20261210164520";
-import { createBrain, think, brainSay, LINES } from "./ai.js?v=20261210164520";
-import { createDirector, PLACEHOLDER_HALLUCINATIONS, trapKind } from "./hallucinate.js?v=20261210164520";
+import { clamp, lerp, smoothstep, makeRng, len2, len3, yawOf, fmtClock, hashStr } from "./util.js?v=20261211164850";
+import { ROPE, createRope, resetRope, stepRope, climberTension, constrainTeam } from "./rope.js?v=20261211164850";
+import { createClimber, placeClimber, stepClimber, stepFallBody, knockDown, getUp } from "./climber.js?v=20261211164850";
+import { stepOxygen, setFlow, hypoxiaTarget, O2 } from "./oxygen.js?v=20261211164850";
+import { createBrain, think, brainSay, LINES } from "./ai.js?v=20261211164850";
+import { createDirector, PLACEHOLDER_HALLUCINATIONS, trapKind } from "./hallucinate.js?v=20261211164850";
 
 export const DIFFS = {
   easy: { id: "easy", name: "Easy", speed: 1.08, win: 1.4, hyp: 0.82, o2: 0.85, shockDelay: 1.0, aiReact: [0.22, 0.38], aiMiss: 0.01, aiSlip: 0.25, hazard: 0.7, ladder: 0.72, iceTell: 2.4, iceR: 2.0, cap: 1.12, reclip: 0.8, knock: 0.7 },

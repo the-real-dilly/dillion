@@ -1,7 +1,7 @@
 // THIN AIR — camera rig: over-the-shoulder chase that frames the rope team, dramatic shots on
 // falls / catches / team slides, optional first person, and a slow orbit for the title screen.
 
-import { clamp, lerp, damp, wrapAngle } from "./util.js?v=20261210164520";
+import { clamp, lerp, damp, wrapAngle } from "./util.js?v=20261211164850";
 
 export function createCameraRig(camera, M) {
   const R = {

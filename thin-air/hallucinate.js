@@ -5,7 +5,7 @@
 // and fade if you walk up to them or stare too long. PING (Q) asks the team: the AI answers
 // "Where? There's nothing there." for a hallucination.
 
-import { clamp, lerp, smoothstep, makeRng, hashStr, yawOf, len2 } from "./util.js?v=20261210164520";
+import { clamp, lerp, smoothstep, makeRng, hashStr, yawOf, len2 } from "./util.js?v=20261211164850";
 
 // Placeholder list with the same shape as the art module's HALLUCINATIONS.
 // INTEGRATION: hallucinations.HALLUCINATIONS (art) replaces this list (createDirector({list})).

@@ -4,7 +4,7 @@
 // The material is swappable: INTEGRATION: look.makeTerrainMaterial (reads aSurf/aSlope).
 
 import * as THREE from "three";
-import { hash2 } from "./util.js?v=20261210164520";
+import { hash2 } from "./util.js?v=20261211164850";
 
 const CH = 64; // cells per chunk side
 const LODS = [1, 2, 4, 8];

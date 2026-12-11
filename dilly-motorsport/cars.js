@@ -4,7 +4,7 @@
 // updateCarMesh applies the pose: yaw about +Y (0 = +Z), pitch positive = nose UP, roll positive = right side DOWN.
 import * as THREE from 'three';
 import { mergeBufferGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
-import { ATLAS, LIVERIES, drawLivery, getLivery } from './liveries.js?v=20261211011758';
+import { ATLAS, LIVERIES, drawLivery, getLivery } from './liveries.js?v=20261211164850';
 
 export { LIVERIES };
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, Q = THREE.Quaternion;
