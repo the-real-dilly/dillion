@@ -3,8 +3,8 @@
 // the autopilot and later remote players all drive climbers the same way.
 // The AI never reads the hallucination director: it cannot see or react to hallucinations.
 
-import { clamp, lerp, len2 } from "./util.js?v=20261211164850";
-import { ROPE } from "./rope.js?v=20261211164850";
+import { clamp, lerp, len2 } from "./util.js?v=20261215021846";
+import { ROPE } from "./rope.js?v=20261215021846";
 
 export const LINES = {
   falling: ["Falling!", "FALLING!", "I'm off!"],
@@ -66,12 +66,13 @@ export function think(B, sim, dt) {
   const c = B.c;
   const M = sim.M;
   const D = sim.diff;
-  const inp = { mx: 0, mz: 0, ax: 0, ay: 0, stepL: false, stepR: false, brace: false, jump: false, haul: false };
+  const inp = { mx: 0, mz: 0, ax: 0, ay: 0, stepL: false, stepR: false, brace: false, jump: false, haul: false, sprint: false };
   const team = sim.climbers;
   const ahead = team[c.idx - 1] || null;
   const behind = team[c.idx + 1] || null;
   const L = ROPE.SEG;
   const t = sim.t;
+  c.boost = 1;
 
   // ---------------- O2 management
   if (!B.autopilot || sim.autopilotO2) manageO2(B, sim);
@@ -88,7 +89,7 @@ export function think(B, sim, dt) {
     }
     if (B.braceAt != null && t >= B.braceAt) inp.brace = true;
     if (FS.resolved) inp.brace = false;
-    B.braceUntil = t + 0.6;
+    B.braceUntil = t + 0.45;
     // haul a hanging teammate
     if (B.autopilot && sim.anyHanging()) inp.haul = true;
     return inp;
@@ -132,11 +133,10 @@ export function think(B, sim, dt) {
   let target = null, amt = 1, wait = false;
   if (c.mode === "ladder") {
     const Ld = c.ladder;
-    inp.ay = Math.abs(Ld.bal) > 0.45 ? 0.15 : 0.85;
-    const lag = B.autopilot ? 0 : (1 - B.skill) * 0.4;
-    inp.ax = -clamp(Ld.bal * 2.3 + Ld.balV * (0.75 - lag) + (B.autopilot ? 0 : (sim.rng.next() - 0.5) * 0.25 * (1 - B.skill)), -1, 1);
-    // wait on the ladder if the rope ahead is taut
-    if (ahead && dist3(c, ahead) < L * 0.45) inp.ay = 0;
+    // Never deadlock mid-ladder — cross steadily while correcting balance
+    inp.ay = Math.abs(Ld.bal) > 0.55 ? 0.35 : 1.0;
+    const lag = B.autopilot ? 0 : (1 - B.skill) * 0.32;
+    inp.ax = -clamp(Ld.bal * 2.5 + Ld.balV * (0.8 - lag) + (B.autopilot ? 0 : (sim.rng.next() - 0.5) * 0.22 * (1 - B.skill)), -1, 1);
     return inp;
   }
 
@@ -144,26 +144,26 @@ export function think(B, sim, dt) {
     // ---- leader: follow the route, never solo away
     const S = sim.section;
     const sEnd = M.sections[S].s1;
-    const look = c.gait === "walk" ? 3.0 : 1.6;
+    const look = c.gait === "walk" ? 3.5 : 1.8;
     const p = M.routeAt(Math.min(sEnd + 1.5, c.routeS + look));
     target = p;
     if (behind) {
       const d = dist3(c, behind);
-      if (d > L * 0.9) wait = true;
+      if (d > L * 0.92) wait = true;
       if (behind.mode === "fall" || behind.mode === "down" || behind.mode === "arrest") wait = true;
-      if (behind.busy > 0 && d > L * 0.7) wait = true;
-      if (behind.mode === "ladder" && d > L * 0.6) wait = true;
+      if (behind.busy > 0 && d > L * 0.78) wait = true;
+      if (behind.mode === "ladder" && d > L * 0.68) wait = true;
     }
     // camp ahead?
     if (sEnd - c.routeS < 45 && B.saidCamp !== S && !sim.soloTeam) { B.saidCamp = S; say(B, sim, "camp", true); }
     if (sEnd - c.routeS < 1.5) wait = true;
-    // probe hidden crevasses ahead
+    // probe hidden crevasses ahead (brisk 0.85s check)
     const cv = sim.hiddenCrevasseAhead(c, 4.5);
     if (cv && !wait) {
       if (B.probing !== cv.id) { B.probing = cv.id; B.probeT = 0; say(B, sim, "probe", false); }
       B.probeT += dt;
       c.emote = "point"; c.emoteT = 0.3;
-      if (B.probeT > 2.2) {
+      if (B.probeT > 0.85) {
         sim.revealCrevasse(cv, c);
         B.probing = null;
         if (!c.isLocal) say(B, sim, "crevasse", true);
@@ -171,25 +171,27 @@ export function think(B, sim, dt) {
       return inp;
     }
   } else {
-    // ---- follower: tread in the footsteps of the climber ahead
+    // ---- follower: tread in the footsteps of the climber ahead with catch-up boost
     const d = dist3(c, ahead);
-    const spacing = L * 0.7;
-    if (d < spacing * 0.82) wait = true;
+    const spacing = L * 0.64;
+    if (d < spacing * 0.75) wait = true;
+    if (d > L * 0.68) c.boost = 1.28;
+    else if (d > L * 0.52) c.boost = 1.12;
     target = trailPoint(ahead, c, spacing);
     if (behind) {
       const db = dist3(c, behind);
-      if (db > L * 0.92 && d < L * 0.95) wait = true;
+      if (db > L * 0.94 && d < L * 0.95) wait = true;
       if ((behind.mode === "fall" || behind.mode === "down") && d < L) wait = true;
     }
-    if (ahead.mode === "ladder" && d < L * 0.8) wait = true;
-    if (d > L * 0.86) wait = false; // keep up
+    if (ahead.mode === "ladder" && d < L * 0.82) wait = true;
+    if (d > L * 0.82) wait = false; // keep up
   }
 
   // falling ice: wait out shadows ahead, dash through
   const ice = sim.iceDanger(c, target);
   if (ice === "wait") wait = true;
   else if (ice === "dash") {
-    wait = false; amt = 1;
+    wait = false; amt = 1; inp.sprint = true;
     const sh = sim._dashFrom;
     const ss = M.routeQuery(sh.x, sh.z, c.routeS).s;
     target = M.routeAt(c.routeS + (ss <= c.routeS ? 5 : -5));
@@ -197,7 +199,7 @@ export function think(B, sim, dt) {
 
   // clip into fixed ropes (bots always do; autopilot too)
   if (!c.clip && c.mode !== "ladder") {
-    const fr = sim.fixedRopeNear(c, 1.8);
+    const fr = sim.fixedRopeNear(c, 2.2);
     if (fr && c.routeS < fr.s1 - 2) {
       sim.clipIn(c, fr);
       if (!c.isLocal && !B.saidClip.has(fr.id) && !sim.player.clip) { B.saidClip.add(fr.id); say(B, sim, "clip", true); }
@@ -209,7 +211,7 @@ export function think(B, sim, dt) {
     const cache = sim.cacheNear(c, 4.5);
     if (cache && c.bottles < 3) {
       const dd = len2(cache.x - c.x, cache.z - c.z);
-      if (dd < 2.2) { sim.interact(c); return inp; }
+      if (dd < 2.4) { sim.interact(c); return inp; }
       target = { x: cache.x, y: cache.y, z: cache.z };
       wait = false;
     }
@@ -223,19 +225,19 @@ export function think(B, sim, dt) {
     const P = sim.player;
     if (P && P !== c && P.slipRisk > 0.55 && dist3(c, P) < 20) say(B, sim, "slow", false);
     if (t > B.nextLineT && !sim.fallState && c.mode !== "ladder") {
-      B.nextLineT = t + 60 + sim.rng.next() * 70;
+      B.nextLineT = t + 45 + sim.rng.next() * 55;
       say(B, sim, "personality", false);
     }
     // rope taut to the player
     const nb = P && Math.abs(P.idx - c.idx) === 1 ? P : null;
-    if (nb && dist3(c, nb) > L * 0.97) { B.ropeTautT += dt; if (B.ropeTautT > 1.2) { B.ropeTautT = -6; say(B, sim, "rope", false); } }
+    if (nb && dist3(c, nb) > L * 0.97) { B.ropeTautT += dt; if (B.ropeTautT > 1.4) { B.ropeTautT = -6; say(B, sim, "rope", false); } }
     else if (B.ropeTautT > 0) B.ropeTautT = 0;
   }
 
-  // catch your breath: short rest stops when spent (never mid-ladder or on a wall)
-  if (c.stamina < 0.18 && c.gait === "walk") B.resting = true;
-  if (B.resting && (c.stamina > 0.6 || c.gait !== "walk")) B.resting = false;
-  if (B.resting && ice !== "dash") { if (!B.saidBreath && !c.isLocal && sim.rng.chance(0.3)) { B.saidBreath = true; sim.callout(c, "Breather. Ten seconds.", "rest"); } wait = true; }
+  // catch your breath: brief rest only when truly spent and not holding up the climber ahead
+  if (c.stamina < 0.14 && c.gait === "walk" && (!ahead || dist3(c, ahead) < L * 0.72)) B.resting = true;
+  if (B.resting && (c.stamina > 0.40 || c.gait !== "walk" || (ahead && dist3(c, ahead) > L * 0.80))) B.resting = false;
+  if (B.resting && ice !== "dash") { if (!B.saidBreath && !c.isLocal && sim.rng.chance(0.25)) { B.saidBreath = true; sim.callout(c, "Quick breather.", "rest"); } wait = true; }
   else B.saidBreath = false;
   if (wait || !target) { c.kick.autoT = 0; return inp; }
 
@@ -245,12 +247,13 @@ export function think(B, sim, dt) {
   if (dl < 0.25) return inp;
   inp.mx = (dx / dl) * amt; inp.mz = (dz / dl) * amt;
   inp.ay = 1;
+  if (B.autopilot && c.gait === "walk" && c.stamina > 0.55 && sim.section === 2) inp.sprint = true;
 
   // gait-specific technique
   if (c.gait === "kick") {
-    const T = (0.55 + 0.25 * c.hypoxia) / Math.sqrt(D.speed);
-    if (t >= B.nextStepAt && c.kick.pend <= 0.02) {
-      const sigma = B.autopilot ? 0.03 : (1 - B.skill) * 0.11;
+    const T = (0.40 + 0.14 * c.hypoxia) / Math.sqrt(D.speed);
+    if (t >= B.nextStepAt && c.kick.pend <= 0.18) {
+      const sigma = B.autopilot ? 0.025 : (1 - B.skill) * 0.09;
       B.side = -B.side;
       if (B.side < 0) inp.stepL = true; else inp.stepR = true;
       let next = T + sim.rng.gauss() * sigma;
@@ -259,17 +262,17 @@ export function think(B, sim, dt) {
       B.nextStepAt = t + Math.max(0.12, next);
     }
   } else if (c.gait === "front") {
-    if (c.axeL === 2 && c.axeR === 2 && c.front.pend <= 0.02 && t >= B.nextSwingAt) {
+    if (c.axeL === 2 && c.axeR === 2 && c.front.pend <= 0.16 && t >= B.nextSwingAt) {
       if (c.front.next === "L") inp.stepL = true; else inp.stepR = true;
-      B.nextSwingAt = t + (B.autopilot ? 0.12 : 0.18 + (1 - B.skill) * 0.3);
+      B.nextSwingAt = t + (B.autopilot ? 0.02 : 0.06 + (1 - B.skill) * 0.16);
     }
   }
   // random slips on steep ground (bots; difficulty-scaled)
   if (!B.autopilot && (c.gait !== "walk" || c.mode === "ladder")) {
-    if (sim.rng.chance(dt * (D.aiSlip / 60) * (1.3 - B.skill) * (1 + c.hypoxia))) c.slipRisk = Math.max(c.slipRisk, 1.01);
+    if (sim.rng.chance(dt * (D.aiSlip / 50) * (1.3 - B.skill) * (1 + c.hypoxia))) c.slipRisk = Math.max(c.slipRisk, 1.01);
   }
   // stuck detection: nudge sideways
-  if (!B.lastPos || t - B.lastProgressT > 2) {
+  if (!B.lastPos || t - B.lastProgressT > 1.8) {
     if (B.lastPos && Math.hypot(c.x - B.lastPos.x, c.z - B.lastPos.z) < 0.3 && c.gait === "walk") B.stuckT += 2;
     else B.stuckT = 0;
     B.lastPos = { x: c.x, z: c.z };
@@ -278,7 +281,7 @@ export function think(B, sim, dt) {
   if (B.stuckT > 3 && c.gait === "walk") {
     const s = Math.sin(t * 0.7) > 0 ? 1 : -1;
     inp.mx += -inp.mz * 0.8 * s; inp.mz += inp.mx * 0.8 * s;
-    if (B.stuckT > 6 && !M.crevasseAt(c.x + inp.mx * 3, c.z + inp.mz * 3, true, 1.5)) inp.jump = true;
+    if (B.stuckT > 5 && !M.crevasseAt(c.x + inp.mx * 3, c.z + inp.mz * 3, true, 1.5)) inp.jump = true;
   }
   return inp;
 }
@@ -286,11 +289,11 @@ export function think(B, sim, dt) {
 function manageO2(B, sim) {
   const c = B.c;
   const alt = sim.M.altOf(c.y);
-  let f = alt < 6100 ? 0 : alt < 7000 ? 1 : alt < 7900 ? 2 : 2;
-  if (alt > 7900 && c.hypoxia > 0.5 && c.o2 > 0.3) f = 3;
+  let f = alt < 5900 ? 0 : alt < 6800 ? 1 : alt < 7800 ? 2 : 2;
+  if (alt > 7800 && c.hypoxia > 0.45 && c.o2 > 0.25) f = 3;
   if (c.o2 <= 0 && c.bottles <= 0) f = 0;
   if (c.flowSet !== f) { c.flowSet = f; c.o2Flow = f / 4; }
-  if (!c.isLocal && c.o2 < 0.15 && c.bottles <= 0 && c.flowSet > 0 && sim.t - B.askedO2 > 45) {
+  if (!c.isLocal && c.o2 < 0.18 && c.bottles <= 0 && c.flowSet > 0 && sim.t - B.askedO2 > 40) {
     B.askedO2 = sim.t;
     c.asked = true;
     say(B, sim, "o2low", true);

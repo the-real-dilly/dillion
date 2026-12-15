@@ -11,13 +11,13 @@
 // Modes (contract): walk | climb | ladder | fall | arrest | brace | down | rest | summit | emote
 // c.gait: 'walk' | 'kick' | 'front' (mode 'climb' = kick or front)
 
-import { clamp, lerp, damp, wrapAngle, yawOf, DEG } from "./util.js?v=20261211164850";
-import { altOf } from "./mountain.js?v=20261211164850";
-import { initOxygen } from "./oxygen.js?v=20261211164850";
+import { clamp, lerp, damp, wrapAngle, yawOf, DEG } from "./util.js?v=20261215021846";
+import { altOf } from "./mountain.js?v=20261215021846";
+import { initOxygen } from "./oxygen.js?v=20261215021846";
 
 export const GAIT = { KICK_FROM: 36, FRONT_FROM: 61, HYST: 3 };
-export const KICK = { T: 0.55, T_HYP: 0.25, WIN: 0.17, RUSH: 0.2, BAD: 0.26, DECAY: 0.3, SLIP_WINDOW: 0.42 };
-export const FRONT = { SWING: 0.5, REACH: 0.5, ROCK_FAIL: 0.25 };
+export const KICK = { T: 0.40, T_HYP: 0.14, WIN: 0.17, RUSH: 0.18, BAD: 0.24, DECAY: 0.42, SLIP_WINDOW: 0.52 };
+export const FRONT = { SWING: 0.30, REACH: 0.72, ROCK_FAIL: 0.12 };
 
 export function createClimber(o) {
   const c = {
@@ -35,11 +35,11 @@ export function createClimber(o) {
     brace: false, braceStart: -1, braceT: 0,
     clip: null, ladder: null, fall: null, down: null, arrest: null, jump: null,
     busy: 0, busyKind: null, busyCb: null,
-    kick: { last: -9, side: 0, combo: 0, pend: 0, rate: 2, dir: [0, -1], autoT: 0, lastQ: null, lastQT: -9 },
-    front: { queue: null, autoT: 0, pend: 0, rate: 2, dir: [0, -1], next: "L" },
+    kick: { last: -9, side: 0, combo: 0, pend: 0, rate: 2, dir: [0, -1], autoT: 0, lastQ: null, lastQT: -9, bufSide: 0, bufT: 0 },
+    front: { queue: null, autoT: 0, pend: 0, rate: 2, dir: [0, -1], next: "L", combo: 0 },
     routeS: 0, crumbs: [], crumbPL: 0,
     idleT: 0, crackT: 0, cornT: 0, stepAcc: 0, emoteT: 0, wideStep: 0,
-    ropeTug: 0,
+    ropeTug: 0, momentum: 0, boost: 1,
   };
   initOxygen(c, 1, 0, o.spares ?? 1);
   return c;
@@ -51,7 +51,9 @@ export function placeClimber(c, x, z, M, yaw = 0) {
   c.mode = "walk"; c.gait = "walk"; c.grounded = true;
   c.fall = c.down = c.arrest = c.ladder = c.jump = c.clip = null;
   c.slipping = false; c.slipRisk = 0; c.busy = 0; c.axeL = c.axeR = 0;
-  c.kick.pend = 0; c.front.pend = 0; c.brace = false;
+  c.kick.pend = 0; c.kick.bufSide = 0; c.kick.bufT = 0;
+  c.front.pend = 0; c.front.combo = 0; c.brace = false;
+  c.momentum = 0; c.boost = 1;
   c.crumbs.length = 0; c.crumbPL = 0;
 }
 
@@ -64,15 +66,26 @@ export function stepClimber(c, inp, dt, W) {
   if (c.emoteT > 0) { c.emoteT -= dt; if (c.emoteT <= 0) { c.emote = null; if (c.mode === "emote") c.mode = "walk"; } }
   if (c.wideStep > 0) c.wideStep -= dt;
   switch (c.mode) {
-    case "fall":
+    case "fall": {
+      const br = !!inp.brace;
+      if (br && !c.brace) c.braceStart = W.t;
+      c.brace = br;
+      c.braceT = br ? W.t - c.braceStart : 0;
+      c.axeL = br ? 2 : 0;
+      c.momentum = Math.max(0, c.momentum - dt * 2);
+      break; // body physics driven by sim.js stepFallBody
+    }
     case "arrest":
+      c.momentum = Math.max(0, c.momentum - dt * 2);
       break; // driven by the sim's fall system
     case "down":
+      c.momentum = 0;
       stepDown(c, inp, dt, W);
       break;
     case "summit":
+      c.momentum = 0;
       c.exertion = damp(c.exertion, 0.1, 1, dt);
-      c.stamina = Math.min(1, c.stamina + dt * 0.05);
+      c.stamina = Math.min(1, c.stamina + dt * 0.08);
       break;
     default:
       stepActive(c, inp, dt, W);
@@ -94,7 +107,7 @@ function stepActive(c, inp, dt, W) {
   if (c.busy > 0) {
     c.busy -= dt;
     c.exertion = damp(c.exertion, 0.15, 1.5, dt);
-    c.stamina = Math.min(1, c.stamina + dt * 0.03);
+    c.stamina = Math.min(1, c.stamina + dt * 0.04);
     if (c.busy <= 0) {
       c.busy = 0;
       const cb = c.busyCb; c.busyCb = null; c.busyKind = null;
@@ -112,7 +125,7 @@ function stepActive(c, inp, dt, W) {
     c.slipT -= dt;
     if (c.brace) {
       c.slipping = false;
-      c.slipRisk = 0.35;
+      c.slipRisk = 0.28;
       W.event("recover", { id: c.id });
       if (c.isLocal) W.toast("Caught it — axe in!", "good");
     } else if (c.slipT <= 0) {
@@ -145,10 +158,19 @@ function stepActive(c, inp, dt, W) {
   if (c.brace && !c.jump) {
     c.mode = c.gait === "front" ? "climb" : "brace";
     c.exertion = damp(c.exertion, 0.3, 2, dt);
-    c.stamina -= dt * 0.004;
+    c.stamina -= dt * 0.003;
     if (c.gait !== "front") { c.axeL = 2; c.axeR = 0; }
-    c.slipRisk = Math.max(0, c.slipRisk - dt * 0.6);
-    c.kick.pend = 0; c.front.pend = 0;
+    c.slipRisk = Math.max(0, c.slipRisk - dt * 0.75);
+    c.kick.pend = 0; c.kick.bufSide = 0; c.front.pend = 0;
+    c.momentum = Math.max(0, c.momentum - dt * 2.5);
+    // Allow slow hunched push-through on walk slopes when bracing against wind (never during an active rope fall)
+    if (c.gait === "walk" && dir && amt > 0.25 && !W.inFall && !c.slipping) {
+      const v = 0.95 * amt * speedFactors(c, W);
+      tryMove(c, c.x + dir[0] * v * dt, c.z + dir[1] * v * dt, W);
+      c.y = M.height(c.x, c.z);
+      c.yaw = c.yaw + wrapAngle(yawOf(dir[0], dir[1]) - c.yaw) * Math.min(1, dt * 6);
+      c.stepPhase = (c.stepPhase + (v * dt) / 1.4) % 1;
+    }
     return;
   }
   if (c.mode === "brace") c.mode = c.gait === "walk" ? "walk" : "climb";
@@ -164,7 +186,8 @@ function stepActive(c, inp, dt, W) {
 
 function changeGait(c, g) {
   c.gait = g;
-  c.kick.pend = 0; c.front.pend = 0; c.kick.combo = 0;
+  c.kick.pend = 0; c.kick.bufSide = 0; c.kick.bufT = 0; c.kick.combo = 0;
+  c.front.pend = 0; c.front.combo = 0;
   if (g === "front") { c.axeL = 2; c.axeR = 2; c.front.queue = null; }
   else { c.axeL = 0; c.axeR = 0; }
   c.mode = g === "walk" ? "walk" : "climb";
@@ -172,10 +195,14 @@ function changeGait(c, g) {
 
 function speedFactors(c, W) {
   const alt = altOf(c.y);
-  const fAlt = 1 - 0.25 * clamp((alt - 5100) / 3440);
-  const fHyp = 1 - 0.32 * c.hypoxia;
-  const fSt = 0.55 + 0.45 * c.stamina;
-  return fAlt * fHyp * fSt * W.diff.speed;
+  const fAlt = 1 - 0.15 * clamp((alt - 5100) / 3440);
+  const fHyp = 1 - 0.26 * c.hypoxia;
+  const fSt = 0.65 + 0.35 * c.stamina;
+  // O2 overdrive: cranking flow to 3 or 4 fuels a brisker pace at higher bottle cost
+  const fO2 = c.o2 > 0 ? (c.flowSet >= 4 ? 1.22 : c.flowSet >= 3 ? 1.12 : 1) : 1;
+  // Unclipped fixed-rope trade-off: actually move faster when climbing unprotected
+  const fUnclip = !c.clip && W.inFixedZone && W.inFixedZone(c) ? 1.14 : 1;
+  return fAlt * fHyp * fSt * fO2 * fUnclip * (c.boost || 1) * W.diff.speed;
 }
 
 function tryMove(c, nx, nz, W) {
@@ -199,50 +226,58 @@ function tryMove(c, nx, nz, W) {
 function stepWalk(c, inp, dt, W, dir, amt) {
   const M = W.M;
   c.axeL = 0; c.axeR = 0;
-  // jump / step-up
-  if (inp.jump && !c.jump && c.stamina > 0.12) {
-    c.jump = { t: 0, vy: 3.3, y: 0, dir: dir || [-Math.sin(c.yaw), -Math.cos(c.yaw)], v: Math.max(1.6, c.speed + 1.6) };
-    c.stamina -= 0.05;
-    W.event("jump", { id: c.id });
+  // athletic jump / crevasse vault
+  if (inp.jump && !c.jump && c.stamina > 0.08) {
+    const jDir = dir || [-Math.sin(c.yaw), -Math.cos(c.yaw)];
+    c.jump = { t: 0, vy: 4.5, y: 0, dir: jDir, v: Math.max(4.4, c.speed + 2.0) };
+    c.stamina -= 0.04;
+    c.crackT = 0; // vaulting off a cracking snow bridge saves you!
+    W.event("jump", { id: c.id, x: c.x, y: c.y, z: c.z });
   }
   if (c.jump) {
     const J = c.jump;
-    J.t += dt; J.vy -= 9.8 * dt; J.y += J.vy * dt;
+    J.t += dt; J.vy -= 13.5 * dt; J.y += J.vy * dt;
     tryMove(c, c.x + J.dir[0] * J.v * dt, c.z + J.dir[1] * J.v * dt, W);
     const g = M.height(c.x, c.z);
     c.y = Math.max(g, c.y + J.vy * dt);
     c.grounded = false;
-    if ((J.t > 0.12 && c.y <= g + 0.02) || J.t > 1.2) { c.y = g; c.jump = null; c.grounded = true; c.wideStep = 0.2; }
+    if ((J.t > 0.12 && c.y <= g + 0.03) || J.t > 1.05) { c.y = g; c.jump = null; c.grounded = true; c.wideStep = 0.25; }
     c.mode = "walk";
     return;
   }
   c.grounded = true;
   if (!dir || amt < 0.05) {
     c.idleT += dt;
-    c.mode = c.idleT > 2.5 ? "rest" : "walk";
-    c.stamina += dt * 0.075 * (1 - 0.5 * c.hypoxia) * (c.mode === "rest" ? 1.3 : 1);
-    c.exertion = damp(c.exertion, 0.08, 1.2, dt);
+    c.momentum = Math.max(0, c.momentum - dt * 1.4);
+    c.mode = c.idleT > 2.2 ? "rest" : "walk";
+    c.stamina += dt * 0.10 * (1 - 0.4 * c.hypoxia) * (c.mode === "rest" ? 1.35 : 1);
+    c.exertion = damp(c.exertion, 0.08, 1.5, dt);
     c.y = M.height(c.x, c.z);
     return;
   }
   c.idleT = 0;
   c.mode = "walk";
+  c.momentum = Math.min(1, c.momentum + dt * 0.58);
   const grade = M.gradeAlong(c.x, c.z, dir[0], dir[1]);
-  const fSlope = grade > 0 ? 1 / (1 + 1.25 * grade) : 1 / (1 + 0.5 * -grade);
-  const surfF = c.surface === "ice" ? 0.86 : c.surface === "rock" ? 0.9 : 1;
+  const fSlope = grade > 0 ? 1 / (1 + 0.76 * grade) : 1 / (1 + 0.32 * -grade);
+  const surfF = c.surface === "ice" ? 0.9 : c.surface === "rock" ? 0.93 : 1;
   // adrenaline dash out from under falling ice
-  const dash = W.inShadow && W.inShadow(c) ? 1.8 : 1;
-  const v = 2.2 * amt * fSlope * surfF * speedFactors(c, W) * dash;
+  const dash = W.inShadow && W.inShadow(c) ? 1.65 : 1;
+  // active sprint / push (Ctrl / C / mobile sprint)
+  const sprinting = !!(inp.sprint && c.stamina > 0.12);
+  const fSprint = sprinting ? 1.26 : 1;
+  const fMom = 1 + 0.18 * c.momentum;
+  const v = 3.6 * amt * fSlope * surfF * fMom * fSprint * speedFactors(c, W) * dash;
   tryMove(c, c.x + dir[0] * v * dt, c.z + dir[1] * v * dt, W);
   c.y = M.height(c.x, c.z);
-  c.yaw = c.yaw + wrapAngle(yawOf(dir[0], dir[1]) - c.yaw) * Math.min(1, dt * 8);
+  c.yaw = c.yaw + wrapAngle(yawOf(dir[0], dir[1]) - c.yaw) * Math.min(1, dt * 10);
   const prev = c.stepPhase;
-  c.stepPhase = (c.stepPhase + (v * dt) / 1.5) % 1;
-  if ((prev < 0.5 && c.stepPhase >= 0.5) || c.stepPhase < prev) W.event("step", { id: c.id, surface: c.surface });
-  const ex = clamp((v / 2.2) * (0.35 + 2.2 * Math.max(0, grade)));
-  c.exertion = damp(c.exertion, ex, 1.0, dt);
-  c.stamina -= dt * 0.0032 * ex * (1 + c.hypoxia);
-  if (ex < 0.35) c.stamina += dt * 0.02;
+  c.stepPhase = (c.stepPhase + (v * dt) / 1.55) % 1;
+  if ((prev < 0.5 && c.stepPhase >= 0.5) || c.stepPhase < prev) W.event("step", { id: c.id, surface: c.surface, x: c.x, y: c.y, z: c.z });
+  const ex = clamp((v / 3.8) * (0.35 + 1.8 * Math.max(0, grade)) * (sprinting ? 1.3 : 1));
+  c.exertion = damp(c.exertion, ex, 1.2, dt);
+  c.stamina -= dt * (0.0026 * ex * (1 + c.hypoxia) + (sprinting ? 0.042 : 0));
+  if (!sprinting && ex < 0.4) c.stamina += dt * 0.03;
 }
 
 function surfaceStep(c, d, dir, W) {
@@ -276,57 +311,80 @@ function stepKick(c, inp, dt, W, dir, amt, up) {
   } else c.y = W.M.height(c.x, c.z);
   const sdir = dir || up;
   const T = (KICK.T + KICK.T_HYP * c.hypoxia) / Math.sqrt(W.diff.speed);
-  const win = KICK.WIN * (1 - 0.45 * c.hypoxia) * W.diff.win;
-  const press = inp.stepL ? -1 : inp.stepR ? 1 : 0;
+  const win = KICK.WIN * (1 - 0.35 * c.hypoxia) * W.diff.win;
   const both = inp.stepL && inp.stepR;
+  let press = inp.stepL ? -1 : inp.stepR ? 1 : 0;
   const f = speedFactors(c, W);
+
+  // Input buffer: pressing the alternating foot up to 0.13s before the sweet-spot latches and fires cleanly
+  if (K.bufT > 0) K.bufT -= dt;
+  else K.bufSide = 0;
+
+  if (press && !both && press !== K.side) {
+    const since = now - K.last;
+    if (since < T - win && since >= T - win - 0.13) {
+      K.bufSide = press;
+      K.bufT = 0.14;
+      press = 0;
+    }
+  }
+  if (!press && K.bufSide && now - K.last >= T - win) {
+    press = K.bufSide;
+    K.bufSide = 0; K.bufT = 0;
+  }
+
   if (press) {
     const since = now - K.last;
     let q;
     if (both) q = "bad";
-    else if (press === K.side && since < 1.6) q = "bad";
+    else if (press === K.side && since < 1.2) q = "bad";
     else if (since < T - win) q = "rush";
     else if (since <= T + win) q = "good";
     else q = "ok";
-    if (c.stamina < 0.08 && q === "good") q = "ok";
-    const d = { good: 0.54 + 0.035 * Math.min(4, K.combo), ok: 0.42, rush: 0.26, bad: 0.12 }[q] * (0.75 + 0.25 * f);
+    if (c.stamina < 0.06 && q === "good") q = "ok";
+    const d = { good: 0.74 + 0.065 * Math.min(5, K.combo), ok: 0.56, rush: 0.36, bad: 0.18 }[q] * (0.72 + 0.28 * f);
     const risk = { good: 0, ok: 0, rush: KICK.RUSH, bad: KICK.BAD }[q] * (1 + c.hypoxia) / W.diff.win;
-    c.slipRisk += risk * (c.surface === "ice" ? 1.25 : 1);
+    c.slipRisk += risk * (c.surface === "ice" ? 1.2 : 1);
     K.combo = q === "good" ? K.combo + 1 : 0;
+    c.momentum = clamp(K.combo / 5);
     K.last = now; K.side = press; K.lastQ = q; K.lastQT = now;
-    K.pend += d; K.dir = sdir; K.rate = d / 0.24;
+    // Spread stride smoothly across ~76% of the rhythm interval so chaining feels fluid
+    K.pend += d; K.dir = sdir; K.rate = Math.max(K.pend / Math.max(0.20, T * 0.76), d / 0.28);
     K.autoT = 0;
     c.stepPhase = press < 0 ? 0.0 : 0.5;
     c.axeL = press < 0 ? 2 : 0.4; c.axeR = press > 0 ? 2 : 0.4;
-    c.stamina -= 0.011 * (1 + 0.8 * c.hypoxia);
-    c.exertion = Math.min(1, c.exertion + 0.08);
-    W.event("step", { id: c.id, surface: c.surface, q });
+    const stamDisc = K.combo >= 3 ? 0.6 : 1;
+    c.stamina -= 0.0085 * stamDisc * (1 + 0.65 * c.hypoxia);
+    c.exertion = Math.min(1, c.exertion + 0.07);
+    W.event("step", { id: c.id, surface: c.surface, q, x: c.x, y: c.y, z: c.z });
+    if (q === "good" && K.combo >= 2) W.event("combo", { id: c.id, combo: K.combo });
     if (c.isLocal) W.stat("steps", 1);
   } else if (dir && amt > 0.3) {
-    // single held key: slow, safe auto-steps
+    // held W: smooth, dependable auto-steps (~1.0 m/s; manual rhythm hits ~2.1 m/s)
     K.autoT += dt;
-    const autoInt = T * 2.0;
-    if (K.autoT >= autoInt && now - K.last > autoInt * 0.9) {
+    const autoInt = T * 1.42;
+    if (K.autoT >= autoInt && now - K.last > autoInt * 0.85) {
       K.autoT = 0;
       K.side = -K.side || 1;
-      const d = 0.38 * (0.75 + 0.25 * f);
-      K.pend += d; K.dir = sdir; K.rate = d / 0.3; K.last = now; K.combo = 0; K.lastQ = "auto"; K.lastQT = now;
+      const d = 0.56 * (0.72 + 0.28 * f);
+      K.pend += d; K.dir = sdir; K.rate = d / Math.max(0.26, autoInt * 0.82); K.last = now; K.combo = 0; K.lastQ = "auto"; K.lastQT = now;
+      c.momentum = damp(c.momentum, 0.25, 2, dt);
       c.stepPhase = K.side < 0 ? 0 : 0.5;
       c.axeL = K.side < 0 ? 2 : 0.4; c.axeR = K.side > 0 ? 2 : 0.4;
-      c.stamina -= 0.008 * (1 + 0.8 * c.hypoxia);
-      W.event("step", { id: c.id, surface: c.surface, q: "auto" });
+      c.stamina -= 0.006 * (1 + 0.6 * c.hypoxia);
+      W.event("step", { id: c.id, surface: c.surface, q: "auto", x: c.x, y: c.y, z: c.z });
     }
   } else K.autoT = 0;
-  if (now - K.last > 2.5) {
-    c.stamina += dt * 0.025;
-    K.combo = 0;
+  if (now - K.last > 0.9) {
+    c.stamina += dt * 0.095 * (1 - 0.35 * c.hypoxia);
+    if (now - K.last > 1.8) { K.combo = 0; c.momentum = Math.max(0, c.momentum - dt * 1.5); }
   }
-  c.exertion = damp(c.exertion, now - K.last < 1.2 ? 0.72 : 0.3, 1.2, dt);
+  c.exertion = damp(c.exertion, now - K.last < 1.1 ? 0.68 : 0.25, 1.4, dt);
   c.slipRisk = Math.max(0, c.slipRisk - dt * KICK.DECAY);
   if (c.stamina <= 0.02) c.slipRisk += dt * 0.08;
   slipCheck(c, W);
   const fy = yawOf(up[0], up[1]);
-  c.yaw = c.yaw + wrapAngle(fy - c.yaw) * Math.min(1, dt * 6);
+  c.yaw = c.yaw + wrapAngle(fy - c.yaw) * Math.min(1, dt * 8);
 }
 
 function stepFront(c, inp, dt, W, dir, amt, up) {
@@ -338,7 +396,7 @@ function stepFront(c, inp, dt, W, dir, amt, up) {
     F.pend -= d;
     surfaceStep(c, d, F.dir, W);
   } else c.y = W.M.height(c.x, c.z);
-  const Ts = FRONT.SWING * (1 + 0.6 * c.hypoxia) * (c.stamina < 0.15 ? 1.6 : 1) / W.diff.speed;
+  const Ts = FRONT.SWING * (1 + 0.45 * c.hypoxia) * (c.stamina < 0.12 ? 1.45 : 1) / Math.sqrt(W.diff.speed);
   // climbing direction: up (default) or down, with some lateral drift allowed
   let fdir = up;
   if (dir) {
@@ -347,14 +405,15 @@ function stepFront(c, inp, dt, W, dir, amt, up) {
     else {
       const rx = -up[1], rz = up[0];
       const lat = dir[0] * rx + dir[1] * rz;
-      const fx = up[0] + rx * lat * 0.4, fz = up[1] + rz * lat * 0.4;
+      const fx = up[0] + rx * lat * 0.45, fz = up[1] + rz * lat * 0.45;
       const L = Math.hypot(fx, fz) || 1;
       fdir = [fx / L, fz / L];
     }
   }
-  const startSwing = (side) => {
+  const startSwing = (side, manual = false) => {
     if (side === "L") c.axeL = 0.01; else c.axeR = 0.01;
     F.next = side === "L" ? "R" : "L";
+    F.manual = manual;
     W.event("swing", { id: c.id, side });
   };
   // swings in progress
@@ -366,16 +425,23 @@ function stepFront(c, inp, dt, W, dir, amt, up) {
       if (nv >= 1) {
         if (c.surface === "rock" && W.rng.chance(FRONT.ROCK_FAIL)) {
           nv = 0.02;
+          F.combo = 0;
           W.event("skitter", { id: c.id });
           if (c.isLocal) W.toast("Axe skitters on rock — swing again", "warn");
         } else {
           nv = 2;
-          W.event("axe", { id: c.id, side, surface: c.surface });
-          const d = fdir === up || fdir[0] * up[0] + fdir[1] * up[1] > 0 ? FRONT.REACH : FRONT.REACH * 0.8;
-          F.pend += d * (0.8 + 0.2 * speedFactors(c, W)); F.dir = fdir; F.rate = d / 0.26;
-          c.stamina -= 0.012 * (1 + 0.6 * c.hypoxia);
-          c.exertion = Math.min(1, c.exertion + 0.1);
-          if (F.queue && F.queue !== side) { const q = F.queue; F.queue = null; c[k] = nv; startSwing(q); continue; }
+          W.event("axe", { id: c.id, side, surface: c.surface, x: c.x, y: c.y + 1.6, z: c.z });
+          if (F.manual) {
+            F.combo = Math.min(6, (F.combo || 0) + 1);
+            if (F.combo >= 3) W.event("combo", { id: c.id, combo: F.combo });
+          } else F.combo = 0;
+          c.momentum = clamp(F.combo / 5);
+          const bonus = 1 + 0.05 * Math.min(5, F.combo || 0);
+          const d = (fdir === up || fdir[0] * up[0] + fdir[1] * up[1] > 0 ? FRONT.REACH : FRONT.REACH * 0.85) * bonus;
+          F.pend += d * (0.75 + 0.25 * speedFactors(c, W)); F.dir = fdir; F.rate = Math.max(F.pend / Math.max(0.22, Ts * 0.9), d / 0.24);
+          c.stamina -= 0.008 * (F.combo >= 3 ? 0.65 : 1) * (1 + 0.5 * c.hypoxia);
+          c.exertion = Math.min(1, c.exertion + 0.08);
+          if (F.queue && F.queue !== side) { const q = F.queue; F.queue = null; c[k] = nv; startSwing(q, true); continue; }
         }
       }
       c[k] = nv;
@@ -385,29 +451,34 @@ function stepFront(c, inp, dt, W, dir, amt, up) {
   const handle = (side) => {
     const me = side === "L" ? "axeL" : "axeR", other = side === "L" ? "axeR" : "axeL";
     if (c[me] !== 2) return; // already swinging
-    if (c[other] === 2) { startSwing(side); F.autoT = 0; return; }
-    if (c[other] >= 0.75) { F.queue = side; return; }
-    // released the second axe while the first is still in the air: both out -> fall
-    c[me] = 0; c[other] = 0;
+    if (c[other] === 2) { startSwing(side, true); F.autoT = 0; return; }
+    if (c[other] >= 0.38) { F.queue = side; F.autoT = 0; return; }
+    // released the second axe right after lifting the first: both out -> fall
+    c[me] = 0; c[other] = 0; F.combo = 0;
     W.event("bothAxes", { id: c.id });
-    if (c.isLocal) W.toast("Both axes out!", "bad");
+    if (c.isLocal) W.toast("Both axes out — BRACE to self-arrest!", "bad");
     W.startFall(c, "axes");
   };
-  if (both) { c.slipRisk += 0.3 / W.diff.win; handle("L"); }
+  if (both) { c.slipRisk += 0.25 / W.diff.win; handle("L"); }
   else if (inp.stepL) handle("L");
   else if (inp.stepR) handle("R");
   if (c.mode === "fall") return;
+  // Auto-swing only ticks when both axes are solidly planted (fixes bug where holding W matched manual clicking)
   if (!inp.stepL && !inp.stepR && dir && amt > 0.3) {
-    F.autoT += dt;
-    if (c.axeL === 2 && c.axeR === 2 && F.autoT > 0.55 / Math.sqrt(W.diff.speed)) { F.autoT = 0; startSwing(F.next); }
-  } else if (!dir) F.autoT = 0;
-  c.stamina -= dt * 0.01 * (1 + 0.5 * c.hypoxia);
-  if (c.stamina <= 0.02) c.slipRisk += dt * 0.14;
+    if (c.axeL === 2 && c.axeR === 2) {
+      F.autoT += dt;
+      if (F.autoT > 0.42 / Math.sqrt(W.diff.speed)) { F.autoT = 0; startSwing(F.next, false); }
+    }
+  } else if (!dir) {
+    F.autoT = 0;
+    if (c.axeL === 2 && c.axeR === 2) c.stamina += dt * 0.045;
+  }
+  if (c.stamina <= 0.02) c.slipRisk += dt * 0.12;
   c.slipRisk = Math.max(0, c.slipRisk - dt * KICK.DECAY);
-  c.exertion = damp(c.exertion, 0.85, 0.8, dt);
+  c.exertion = damp(c.exertion, 0.78, 0.9, dt);
   slipCheck(c, W);
   const fy = yawOf(up[0], up[1]);
-  c.yaw = c.yaw + wrapAngle(fy - c.yaw) * Math.min(1, dt * 6);
+  c.yaw = c.yaw + wrapAngle(fy - c.yaw) * Math.min(1, dt * 8);
   // IK hints: axe tips on the wall above
   const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
   const hx = c.x - sy * 0.35, hz = c.z - cy * 0.35;
@@ -419,7 +490,7 @@ function stepFront(c, inp, dt, W, dir, amt, up) {
 export function enterLadder(c, L, fromA, W) {
   c.mode = "ladder";
   c.ladder = { L, t: fromA ? 0 : 1, dir: fromA ? 1 : -1, bal: 0, balV: 0, pert: 0, vanished: false };
-  c.kick.pend = 0;
+  c.kick.pend = 0; c.kick.bufSide = 0;
   W.event("ladder", { id: c.id, on: true });
 }
 
@@ -432,11 +503,13 @@ function stepLadder(c, inp, dt, W) {
   if (typeof inp.ay === "number" && (c.isLocal || !(inp.mx || inp.mz))) fwd = inp.ay;
   else if (inp.mx || inp.mz) fwd = ((inp.mx || 0) * ax + (inp.mz || 0) * az) / al * Ld.dir;
   fwd = clamp(fwd, -0.6, 1);
-  const v = 0.72 * fwd * (1 - 0.3 * c.hypoxia) * W.diff.speed;
+  // Crisp ladder pace with a sweet-spot reward for staying centered
+  const steadyBoost = Math.abs(Ld.bal) < 0.32 ? 1.22 : 1.0;
+  const v = 1.58 * fwd * steadyBoost * (1 - 0.25 * c.hypoxia) * W.diff.speed;
   Ld.t += (Ld.dir * v * dt) / L.len;
-  const sigma = (0.8 + 1.5 * Math.abs(v) + 1.3 * c.hypoxia + (W.gustPush || 0) * 2) * W.diff.ladder;
-  Ld.pert += (W.rng.gauss() * sigma * 2.4 - Ld.pert * 1.3) * dt;
-  const balA = Ld.pert + Ld.bal * 1.15 + clamp(inp.ax || 0, -1, 1) * 3.4 - Ld.balV * 1.7;
+  const sigma = (0.72 + 1.05 * c.hypoxia + (W.gustPush || 0) * 1.9) * W.diff.ladder;
+  Ld.pert += (W.rng.gauss() * sigma * 2.1 - Ld.pert * 1.45) * dt;
+  const balA = Ld.pert + Ld.bal * 1.1 + clamp(inp.ax || 0, -1, 1) * 3.8 - Ld.balV * 2.0;
   Ld.balV += balA * dt;
   Ld.bal += Ld.balV * dt;
   c.mode = "ladder";
@@ -445,7 +518,7 @@ function stepLadder(c, inp, dt, W) {
   c.x = lerp(L.a[0], L.b[0], t); c.z = lerp(L.a[2], L.b[2], t); c.y = lerp(L.a[1], L.b[1], t) + 0.08;
   c.yaw = yawOf(ax * Ld.dir, az * Ld.dir);
   c.stepPhase = (c.stepPhase + Math.abs(v) * dt / 0.9) % 1;
-  c.exertion = damp(c.exertion, 0.45, 1, dt);
+  c.exertion = damp(c.exertion, 0.42, 1, dt);
   if (!L.real && c.isLocal && !Ld.vanished && Math.abs(Ld.t - (Ld.dir > 0 ? 0 : 1)) > 0.22) {
     Ld.vanished = true;
     W.fakeLadder(c, L);
@@ -474,9 +547,13 @@ function postMove(c, inp, dt, W, dir) {
   if (cv && !c.jump) {
     const st = W.crev(cv.id);
     if (cv.hidden && !st.revealed && !st.collapsed) {
+      const wasZero = c.crackT === 0;
       c.crackT += dt;
-      if (c.crackT === dt) W.event("bridgeCrack", { id: c.id, cv: cv.id });
-      if (c.crackT > 0.28) {
+      if (wasZero) {
+        W.event("bridgeCrack", { id: c.id, cv: cv.id });
+        if (c.isLocal) W.toast("Snow bridge cracking — JUMP (Space)!", "warn");
+      }
+      if (c.crackT > 0.45) {
         c.crackT = 0;
         W.collapseBridge(cv, c);
         W.startFall(c, "crevasse", { crevasse: cv.id });
@@ -495,18 +572,18 @@ function postMove(c, inp, dt, W, dir) {
       if (c.isLocal) W.toast("The cornice creaks — step back!", "bad");
     }
     c.cornT += dt;
-    if (c.cornT > 0.5) { c.cornT = 0; W.collapseCornice(c); W.startFall(c, "cornice"); return; }
+    if (c.cornT > 0.55) { c.cornT = 0; W.collapseCornice(c); W.startFall(c, "cornice"); return; }
   } else c.cornT = Math.max(0, c.cornT - dt * 2);
-  // ladder entry
+  // generous ladder entry
   if (c.gait === "walk" && dir && !c.jump) {
     const list = c.isLocal ? W.ladders.concat(W.localLadders) : W.ladders;
     for (const L of list) {
       const dA = Math.hypot(c.x - L.a[0], c.z - L.a[2]), dB = Math.hypot(c.x - L.b[0], c.z - L.b[2]);
-      if (Math.min(dA, dB) > 1.3) continue;
+      if (Math.min(dA, dB) > 1.9) continue;
       const lx = L.b[0] - L.a[0], lz = L.b[2] - L.a[2], ll = Math.hypot(lx, lz);
       const dot = (dir[0] * lx + dir[1] * lz) / ll;
-      if (dA <= dB && dot > 0.55) { enterLadder(c, L, true, W); break; }
-      if (dB < dA && dot < -0.55) { enterLadder(c, L, false, W); break; }
+      if (dA <= dB && dot > 0.35) { enterLadder(c, L, true, W); break; }
+      if (dB < dA && dot < -0.35) { enterLadder(c, L, false, W); break; }
     }
   }
 }
@@ -515,8 +592,8 @@ function postMove(c, inp, dt, W, dir) {
 function stepDown(c, inp, dt, W) {
   const d = c.down;
   d.t += dt;
-  c.exertion = damp(c.exertion, 0.35, 1, dt);
-  c.stamina = Math.min(1, c.stamina + dt * 0.02);
+  c.exertion = damp(c.exertion, 0.32, 1.2, dt);
+  c.stamina = Math.min(1, c.stamina + dt * 0.04);
   if (d.kind === "knock") {
     c.y = Math.max(c.y, W.M.height(c.x, c.z));
     if (d.t >= d.dur) getUp(c, W);
@@ -534,11 +611,11 @@ export function getUp(c, W) {
   W.event("getUp", { id: c.id });
 }
 
-export function knockDown(c, W, dur = 1.6, why = "gust") {
+export function knockDown(c, W, dur = 1.0, why = "gust") {
   c.mode = "down";
   c.down = { kind: "knock", t: 0, dur, why };
   c.ladder = null; c.jump = null;
-  c.kick.pend = 0; c.front.pend = 0;
+  c.kick.pend = 0; c.kick.bufSide = 0; c.front.pend = 0;
   W.event("knock", { id: c.id, why });
 }
 
@@ -565,14 +642,14 @@ export function stepFallBody(c, dt, W) {
     let a = 9.8 * (sinT - mu * ny);
     a = Math.max(a, 0.8);
     F.vx += gx * a * dt; F.vz += gz * a * dt;
-    // self-arrest: axe into the snow
+    // self-arrest: dig pick into snow or blue ice (works up to 65 deg slope)
     const sp = Math.hypot(F.vx, F.vz);
-    if (c.brace && F.canSelfArrest && sinT < Math.sin(52 * DEG) && surf !== "ice") {
-      const dec = 7.5 * dt;
+    if (c.brace && F.canSelfArrest && sinT < Math.sin(65 * DEG)) {
+      const dec = (surf === "ice" ? 6.0 : 11.2) * dt;
       const k = sp > dec ? (sp - dec) / sp : 0;
       F.vx *= k; F.vz *= k;
       F.selfArrest = (F.selfArrest || 0) + dt;
-      c.stamina -= dt * 0.08;
+      c.stamina -= dt * 0.07;
     }
     const sp2 = Math.hypot(F.vx, F.vz);
     if (sp2 > 15) { F.vx *= 15 / sp2; F.vz *= 15 / sp2; }

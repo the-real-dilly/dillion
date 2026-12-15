@@ -72,6 +72,8 @@ void main(){
   col += starCol * (star*tw*0.9 + big*1.3) * starMask * (1.0 - clamp(sd*sd*1.5,0.0,0.9));
   col += vec3(0.05,0.07,0.14) * band2 * uStars * smoothstep(0.0,0.4,h) * (0.55 + 0.45*sin(d.x*23.0+d.z*17.0)*sin(d.y*29.0+d.x*11.0));
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
 }`;
 
 // shared GLSL value-noise
@@ -114,11 +116,13 @@ void main(){
   float f = 1.0 - exp(-dist * uFog);
   col = mix(col, uHaze, clamp(f, 0.0, 1.0));
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
 }`;
 
 const PEAK_VS = `
 varying vec3 vW; attribute float aDist; varying float vD; attribute vec3 color; varying vec3 vC;
-void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; vD = aDist; vC = color; vec4 p = projectionMatrix * viewMatrix * wp; p.z = min(p.z, p.w*0.99999); gl_Position = p; }`;
+void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; vD = aDist; vC = color; vec4 p = projectionMatrix * viewMatrix * wp; p.z = min(p.z, p.w*0.99998); gl_Position = p; }`;
 const PEAK_FS = `
 uniform vec3 uSun, uSunCol, uHaze, uAmb;
 varying vec3 vW; varying float vD; varying vec3 vC;
@@ -126,9 +130,11 @@ void main(){
   vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (n.y < -0.2 && dot(n, normalize(vW)) > 0.0) n = -n;
   float l = clamp(dot(n, normalize(uSun)), 0.0, 1.0);
   vec3 col = vC * (uAmb + uSunCol * l * 0.9);
-  float rim = pow(clamp(1.0 - abs(n.y), 0.0, 1.0), 2.0) * 0.12; col += uSunCol * rim;
+  float rim = pow(clamp(1.0 - abs(n.y), 0.0, 1.0), 2.0) * 0.14; col += uSunCol * rim;
   col = mix(col, uHaze, clamp(vD, 0.0, 1.0));
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
 }`;
 
 function buildPeaks(R) {
@@ -138,7 +144,7 @@ function buildPeaks(R) {
   const rock = new THREE.Color(0x5a6aa6), snow = new THREE.Color(0xf2f6ff), tmp = new THREE.Color();
   const N = 34;
   for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2 + rnd() * 0.18, dist = 14000 + rnd() * 20000, hgt = 700 + rnd() * 2300, w = hgt * (0.9 + rnd() * 0.6);
+    const a = (i / N) * Math.PI * 2 + rnd() * 0.18, dist = 3600 + rnd() * 6400, hgt = 360 + rnd() * 760, w = hgt * (1.1 + rnd() * 0.7);
     const cx = Math.cos(a) * dist, cz = Math.sin(a) * dist, seg = 6 + Math.floor(rnd() * 2);
     const ring = []; const top = new THREE.Vector3(cx + (rnd() - 0.5) * w * 0.2, hgt, cz + (rnd() - 0.5) * w * 0.2);
     const mid = [];
@@ -148,9 +154,9 @@ function buildPeaks(R) {
       const r2 = r * 0.55;
       mid.push(new THREE.Vector3(cx + Math.cos(b + 0.2) * r2, hgt * (0.45 + rnd() * 0.2), cz + Math.sin(b + 0.2) * r2));
     }
-    const hz = clamp((dist - 14000) / 20000, 0, 1);
-    const push = (p, col, hh) => { P.push(p.x, p.y, p.z); C.push(col.r, col.g, col.b); D.push(0.55 + hz * 0.4); };
-    const colFor = (y) => { tmp.copy(rock).lerp(snow, sstep(0.45 * hgt, 0.75 * hgt, y)); return tmp.clone(); };
+    const hz = clamp((dist - 3600) / 6400, 0, 1);
+    const push = (p, col) => { P.push(p.x, p.y, p.z); C.push(col.r, col.g, col.b); D.push(0.45 + hz * 0.42); };
+    const colFor = (y) => { tmp.copy(rock).lerp(snow, sstep(0.42 * hgt, 0.72 * hgt, y)); return tmp.clone(); };
     for (let k = 0; k < seg; k++) {
       const k2 = (k + 1) % seg;
       const tri = (a1, b1, c1) => { for (const p of [a1, b1, c1]) push(p, colFor(p.y)); };
@@ -168,7 +174,7 @@ function buildPeaks(R) {
 export function createSky(scene, renderer, opts = {}) {
   const sunAz = opts.sunAzimuth != null ? opts.sunAzimuth : 2.4;
   const baseFog = opts.fogDensity != null ? opts.fogDensity : 0.00055;
-  let cloudY = opts.cloudLevel != null ? opts.cloudLevel : -380;
+  let cloudY = opts.cloudLevel != null ? opts.cloudLevel : -92;
   const state = {
     sunDir: new THREE.Vector3(), sunColor: new THREE.Color(), sunIntensity: 1, skyColor: new THREE.Color(), groundColor: new THREE.Color(),
     fogColor: new THREE.Color(), horizon: new THREE.Color(), zenith: new THREE.Color(), starAmt: 0, time: 0.6, alt: 5100, storm: 0
@@ -185,9 +191,9 @@ export function createSky(scene, renderer, opts = {}) {
 
   // ---- cloud sea (faceted)
   const cloudU = {
-    uTime: { value: 0 }, uWind: { value: 1 }, uAmp: { value: 240 }, uScale: { value: 0.0007 }, uCam: { value: new THREE.Vector3() },
+    uTime: { value: 0 }, uWind: { value: 1 }, uAmp: { value: 135 }, uScale: { value: 0.00075 }, uCam: { value: new THREE.Vector3() },
     uSun: { value: state.sunDir }, uSunCol: { value: new THREE.Color() }, uLit: { value: new THREE.Color(0xdfe6ff) }, uShade: { value: new THREE.Color(0x2a3a7c) },
-    uHaze: { value: new THREE.Color() }, uFog: { value: 0.00012 }, uStorm: { value: 0 }
+    uHaze: { value: new THREE.Color() }, uFog: { value: 0.00009 }, uStorm: { value: 0 }
   };
   const cell = 200;
   const cg = (() => { // polar grid: fine facets near the camera, huge distance
@@ -219,7 +225,17 @@ export function createSky(scene, renderer, opts = {}) {
 
   function update(dt, p = {}) {
     time += dt;
-    const alt = p.alt != null ? p.alt : 5100, tt = p.time != null ? clamp(p.time, 0, 1) : state.time;
+    const alt = p.alt != null ? p.alt : 5100;
+    // Support both normalized art time (0..1) and sim clock seconds (0..86400) + sunElev/night
+    let tt = state.time;
+    if (p.sunElev != null || p.night != null) {
+      const n = p.night != null ? clamp(p.night, 0, 1) : sstep(4, -7, p.sunElev);
+      const dayBoost = p.sunElev != null ? clamp(p.sunElev / 38, 0, 1) * 0.38 : 0.25;
+      // Preserve signature alpine deep-cobalt sky (0.58..0.92 in daylight, 0.08..0.22 at summit midnight)
+      tt = clamp(lerp(0.58 + dayBoost, 0.08, n), 0, 1);
+    } else if (p.time != null) {
+      tt = p.time > 1.5 ? clamp(0.65, 0, 1) : clamp(p.time, 0, 1);
+    }
     const storm = clamp(p.storm != null ? p.storm : weather.storm, 0, 1), wind = p.wind != null ? p.wind : weather.wind;
     const a = clamp((alt - 5100) / 3440, 0, 1);
     state.time = tt; state.alt = alt; state.storm = storm;
@@ -227,41 +243,49 @@ export function createSky(scene, renderer, opts = {}) {
     if (cam) { root.position.set(cam.x, 0, cam.z); dome.position.set(0, cam.y, 0); }
     // sky colours
     stops(H_STOPS, tt, state.horizon); stops(Z_STOPS, tt, state.zenith);
-    state.zenith.multiplyScalar(lerp(1, 0.45, a)); state.horizon.multiplyScalar(lerp(1.05, 0.82, a));
-    state.horizon.lerp(_c.copy(STORM_H).multiplyScalar(lerp(1.0, 0.55, 1 - tt)), storm * 0.85);
-    state.zenith.lerp(_c.copy(STORM_Z).multiplyScalar(lerp(0.5, 1, tt)), storm * 0.8);
-    // sun: low and warm, below the horizon at deep night
-    const elev = tt < 0.3 ? lerp(-0.35, 0.0, tt / 0.3) : lerp(0.0, 0.17, (tt - 0.3) / 0.7);
-    state.sunDir.set(Math.sin(sunAz) * Math.cos(elev), Math.sin(elev), -Math.cos(sunAz) * Math.cos(elev)).normalize();
-    const sunUp = sstep(-0.1, 0.03, elev);
-    state.sunColor.setRGB(1.0, lerp(0.62, 0.78, tt), lerp(0.36, 0.55, tt));
-    state.sunIntensity = (0.15 + 1.9 * sunUp) * (1 - storm * 0.7);
-    const moon = (1 - sunUp) * 0.35;
-    state.skyColor.copy(state.horizon).lerp(new THREE.Color(0x8fb0ff), 0.45 + 0.1 * tt).multiplyScalar(0.8 + moon);
-    state.groundColor.copy(_c2.setRGB(0.28, 0.32, 0.58)).lerp(state.horizon, 0.4);
-    state.starAmt = clamp((0.2 + 0.95 * a + (1 - tt) * 0.9) * (1 - storm), 0, 1);
+    state.zenith.multiplyScalar(lerp(1, 0.42, a)); state.horizon.multiplyScalar(lerp(1.08, 0.80, a));
+    state.horizon.lerp(_c.copy(STORM_H).multiplyScalar(lerp(1.0, 0.55, 1 - tt)), storm * 0.82);
+    state.zenith.lerp(_c.copy(STORM_Z).multiplyScalar(lerp(0.5, 1, tt)), storm * 0.78);
+    // sun: use sim sunDir when provided (clamped gently for dramatic alpine low-sun feel), else art sun
+    let elev;
+    if (p.sunDir && p.sunDir.length >= 3) {
+      state.sunDir.set(p.sunDir[0], p.sunDir[1], p.sunDir[2]).normalize();
+      elev = Math.asin(clamp(state.sunDir.y, -1, 1));
+    } else {
+      elev = tt < 0.3 ? lerp(-0.35, 0.0, tt / 0.3) : lerp(0.0, 0.17, (tt - 0.3) / 0.7);
+      state.sunDir.set(Math.sin(sunAz) * Math.cos(elev), Math.sin(elev), -Math.cos(sunAz) * Math.cos(elev)).normalize();
+    }
+    const sunUp = sstep(-0.12, 0.05, elev);
+    const lowSun = 1.0 - sstep(0.08, 0.55, elev);
+    state.sunColor.setRGB(1.0, lerp(0.88, 0.66, lowSun), lerp(0.76, 0.42, lowSun));
+    state.sunIntensity = (0.18 + 1.9 * sunUp) * (1 - storm * 0.65);
+    const moon = (1 - sunUp) * 0.38;
+    state.skyColor.copy(state.horizon).lerp(new THREE.Color(0x9ac0ff), 0.48 + 0.1 * tt).multiplyScalar(0.85 + moon);
+    state.groundColor.copy(_c2.setRGB(0.28, 0.34, 0.62)).lerp(state.horizon, 0.38);
+    state.starAmt = clamp((0.22 + 0.92 * a + (1 - tt) * 0.95) * (1 - storm * 0.9), 0, 1);
     state.fogColor.copy(state.horizon);
     // dome uniforms
     domeU.uH.value.copy(state.horizon); domeU.uZ.value.copy(state.zenith); domeU.uSunCol.value.copy(state.sunColor);
-    domeU.uTime.value = time; domeU.uStars.value = state.starAmt; domeU.uSunAmt.value = sunUp * (1 - storm * 0.9);
-    domeU.uDawn.value = sstep(0.4, 1.0, tt) * (1 - storm * 0.8); domeU.uStorm.value = storm; domeU.uAlt.value = alt;
+    domeU.uTime.value = time; domeU.uStars.value = state.starAmt; domeU.uSunAmt.value = sunUp * (1 - storm * 0.85);
+    domeU.uDawn.value = clamp((0.45 + 0.55 * lowSun) * sstep(0.32, 0.85, tt) * (1 - storm * 0.8), 0, 1);
+    domeU.uStorm.value = storm; domeU.uAlt.value = alt;
     // clouds
-    cloudU.uTime.value = time; cloudU.uWind.value = 1 + wind * 0.15; cloudU.uAmp.value = 240 + storm * 120;
+    cloudU.uTime.value = time; cloudU.uWind.value = 1.2 + wind * 1.4; cloudU.uAmp.value = 135 + storm * 85;
     if (cam) { cloudU.uCam.value.copy(cam); }
     cloudU.uSunCol.value.copy(state.sunColor);
-    cloudU.uLit.value.setRGB(0.92, 0.93, 1.0).lerp(state.sunColor, 0.3 * sunUp).multiplyScalar(0.18 + 0.82 * sunUp * (1 - storm * 0.3));
-    cloudU.uShade.value.copy(state.horizon).lerp(_c.setRGB(0.22, 0.28, 0.6), 0.5).multiplyScalar(0.7);
+    cloudU.uLit.value.setRGB(0.94, 0.96, 1.0).lerp(state.sunColor, 0.32 * sunUp * (0.4 + 0.6 * lowSun)).multiplyScalar(0.22 + 0.82 * sunUp * (1 - storm * 0.28));
+    cloudU.uShade.value.copy(state.horizon).lerp(_c.setRGB(0.22, 0.30, 0.64), 0.5).multiplyScalar(0.76);
     cloudU.uHaze.value.copy(state.horizon); cloudU.uStorm.value = storm;
-    cloudU.uFog.value = 0.00009 + storm * 0.00012;
+    cloudU.uFog.value = 0.00008 + storm * 0.00012;
     // snap the cloud grid to whole cells so the facets stay put while the camera moves
     cloud.position.set(cam ? Math.round(cam.x / cell) * cell - root.position.x : 0, cloudY, cam ? Math.round(cam.z / cell) * cell - root.position.z : 0);
     peakU.uSunCol.value.copy(state.sunColor).multiplyScalar(sunUp); peakU.uHaze.value.copy(state.horizon);
-    peakU.uAmb.value.copy(state.horizon).lerp(_c.setRGB(0.45, 0.55, 0.95), 0.6).multiplyScalar(1.5 + tt * 0.6);
-    peaks.position.y = cloudY - 20; peaks.position.x = 0; peaks.position.z = 0;
+    peakU.uAmb.value.copy(state.horizon).lerp(_c.setRGB(0.45, 0.56, 0.96), 0.62).multiplyScalar(1.45 + tt * 0.55);
+    peaks.position.y = cloudY - 35; peaks.position.x = 0; peaks.position.z = 0;
     // fog
     fog.color.copy(state.fogColor);
     if (fog.isFogExp2) fog.density = baseFog + storm * 0.0035 + (1 - a) * 0.00008;
-    else { fog.near = lerp(150, 20, storm); fog.far = lerp(2400, 260, storm); }
+    else { fog.near = lerp(180, 22, storm); fog.far = lerp(2600, 300, storm); }
     // lights
     if (lights) {
       lights.sun.color.copy(state.sunColor); lights.sun.intensity = state.sunIntensity;
@@ -280,6 +304,6 @@ export function createSky(scene, renderer, opts = {}) {
     root.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); });
     scene.remove(root);
   }
-  update(0, { alt: 5100, time: 0.6 });
-  return { update, setWeather, state, sunDir: state.sunDir, addLights, setCloudLevel(y) { cloudY = y; }, dispose, root, dome, clouds: cloud, peaks };
+  update(0, { alt: 5100, time: 0.65 });
+  return { update, setWeather, state, horizon: state.horizon, sunDir: state.sunDir, addLights, setCloudLevel(y) { cloudY = y; }, dispose, root, dome, clouds: cloud, peaks };
 }

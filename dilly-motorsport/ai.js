@@ -10,9 +10,9 @@
 // * Racecraft (staggered, ~10 Hz per car): follow / overtake / side-by-side lateral spacing / drafting lines /
 //   wreck avoidance / spin recovery / pit stop + caution + formation modes driven by race.js.
 
-import { clamp, lerp, sat, smoothstep, mulberry32, DEG } from "./util.js?v=20261211164850";
-import { wrapS, dS, inRange, pitLaneLat, sampleArr } from "./tracks.js?v=20261211164850";
-import { SERIES, gearRatios } from "./physics.js?v=20261211164850";
+import { clamp, lerp, sat, smoothstep, mulberry32, DEG } from "./util.js?v=20261215021846";
+import { wrapS, dS, inRange, pitLaneLat, sampleArr } from "./tracks.js?v=20261215021846";
+import { SERIES, gearRatios } from "./physics.js?v=20261215021846";
 
 const G = 9.81, RHO = 1.225;
 

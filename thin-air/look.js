@@ -39,6 +39,11 @@ export const SUIT_PRESETS = [
   { id: 'storm',   name: 'Wren Calloway',  suit: 0x3a4a8c, accent: 0xff6a1f, helmet: 0xffd21f, pack: 0xff6f61, pattern: 2, personality: 'Dreamer who sketches the peaks at every rest and loses the pencil.' }
 ];
 
+// Attach .look object so both flat consumers (hud.js) and nested consumers (sim.js) work seamlessly.
+for (const p of SUIT_PRESETS) {
+  p.look = { suit: p.suit, accent: p.accent, helmet: p.helmet, pack: p.pack, pattern: p.pattern };
+}
+
 export function lookFromPreset(p) {
   return { suit: p.suit, accent: p.accent, helmet: p.helmet, pack: p.pack, pattern: p.pattern };
 }
@@ -53,12 +58,12 @@ let _vc = null;
 // Shared flat-shaded vertex-colour material (props, climbers, hallucinations).
 export function vcMaterial() {
   if (!_vc) {
-    _vc = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.78, metalness: 0.0 });
-    // cheap cool rim light so silhouettes pop against bright snow and dark sky
+    _vc = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.60, metalness: 0.08 });
+    // crisp alpine rim light so colourful suits, helmets, gear & ice tools pop cleanly against snow and sky
     _vc.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float taRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6);
-        totalEmissiveRadiance += vec3(0.30, 0.48, 0.95) * taRim * 0.32;`);
+        totalEmissiveRadiance += vec3(0.38, 0.64, 1.0) * taRim * 0.34;`);
     };
     _vc.customProgramCacheKey = () => 'ta-vc-rim';
   }
@@ -96,39 +101,51 @@ function patchTerrain(mat, mode) {
         float isRock = step(1.5, vSurf) * (1.0 - step(2.5, vSurf));
         float isCrev = step(2.5, vSurf) * (1.0 - step(3.5, vSurf));
         float isCorn = step(3.5, vSurf);
-        float n = taHash(floor(vWp*0.45));
-        float n2 = taHash(floor(vWp*1.7));
-        vec3 snowC = mix(uSnow, uSnowSh, smoothstep(0.35, 0.95, slope)*0.55 + n*0.06);
-        vec3 rockC = mix(uRockLo, uRockHi, n*0.8 + n2*0.2);
+        float n = taHash(floor(vWp*0.42));
+        float n2 = taHash(floor(vWp*1.55));
+        // wind-carved sastrugi bands give subtle visual flow & speed feel across snowfields
+        float sastrugi = sin(vWp.x * 0.42 + vWp.z * 0.18 + sin(vWp.z * 0.14) * 2.0) * 0.5 + 0.5;
+        vec3 snowC = mix(uSnow, uSnowSh, smoothstep(0.24, 0.88, slope) * 0.54 + n * 0.06 + sastrugi * 0.06);
+        vec3 rockC = mix(uRockLo, uRockHi, n * 0.72 + n2 * 0.28);
         rockC = mix(rockC, uRock, 0.35);
-        vec3 iceC = mix(uIce, uIceDeep, 0.25 + n2*0.35);
+        // frost dust on flatter rock ledges
+        rockC = mix(rockC, uSnowSh, smoothstep(0.75, 0.45, slope) * 0.32);
+        vec3 iceC = mix(uIce, uIceDeep, 0.18 + n2 * 0.36 + sastrugi * 0.12);
         vec3 col = snowC;
         ${mode === 'terrain' ? `
-        float rockMix = smoothstep(0.62, 0.84, slope + (n-0.5)*0.12);
+        float rockMix = smoothstep(0.60, 0.82, slope + (n - 0.5) * 0.12);
         col = mix(snowC, rockC, rockMix);
-        col = mix(col, iceC, isIce*0.92);
+        col = mix(col, iceC, isIce * 0.92);
         col = mix(col, rockC, isRock);
-        col = mix(col, uIceDeep*0.55, isCrev);
-        col = mix(col, uSnow, isCorn);` : mode === 'rock' ? 'col = rockC;' : mode === 'ice' ? 'col = iceC;' : 'col = snowC;'}
+        // Crevasse stencil cells: stay crisp snow with a subtle icy lip hint (no dark 4 m grid box)
+        col = mix(col, mix(snowC, iceC, 0.22), isCrev);
+        col = mix(col, uSnow * 1.04, isCorn);` : mode === 'rock' ? 'col = rockC;' : mode === 'ice' ? 'col = iceC;' : 'col = snowC;'}
         diffuseColor.rgb *= col;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float rIce = step(0.5, vSurf) * (1.0 - step(1.5, vSurf));
+        float rRock = step(1.5, vSurf) * (1.0 - step(2.5, vSurf));
+        roughnessFactor = mix(0.84, 0.96, rRock);
+        roughnessFactor = mix(roughnessFactor, 0.16, rIce);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        // snow sparkle: sparse glints that blink with time and view angle
-        float sp = taHash(floor(vWp*9.0) + floor(uTaTime*3.0*(0.4+n)));
-        float glint = step(0.986, sp) * (1.0 - isRock) * (1.0 - isCrev);
-        totalEmissiveRadiance += vec3(0.9,0.97,1.0) * glint * 0.65;`)
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        // cool blue shadows on snow, glassy sheen on ice
+        // crisp alpine snow diamond sparkle + glacial ice fresnel glow
+        float sp = taHash(floor(vWp * 7.5) + floor(uTaTime * 3.4 * (0.45 + n)));
+        float glint = step(0.980, sp) * (1.0 - isRock) * (1.0 - isCrev);
+        float tRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        totalEmissiveRadiance += vec3(0.92, 0.98, 1.0) * glint * 0.72;
+        totalEmissiveRadiance += vec3(0.14, 0.48, 0.78) * tRim * isIce * 0.42;`)
+      .replace('#include <output_fragment>', `#include <output_fragment>
+        // luminous alpine blue shadows on snow, glassy sheen on ice (pre-tonemap & pre-fog!)
         float lum = dot(gl_FragColor.rgb, vec3(0.333));
-        float shd = 1.0 - smoothstep(0.18, 0.75, lum);
-        gl_FragColor.rgb += vec3(-0.03, 0.02, 0.14) * shd * (1.0 - isRock);
-        gl_FragColor.rgb += vec3(0.02,0.06,0.09) * isIce;`);
+        float shd = (1.0 - smoothstep(0.08, 0.58, lum)) * smoothstep(0.008, 0.06, lum);
+        gl_FragColor.rgb += vec3(-0.012, 0.016, 0.09) * shd * (1.0 - isRock);
+        gl_FragColor.rgb += vec3(0.012, 0.045, 0.075) * isIce * smoothstep(0.01, 0.12, lum);`);
   };
   mat.customProgramCacheKey = () => 'ta-terrain-' + mode;
   return mat;
 }
 
 export function makeTerrainMaterial() {
-  return patchTerrain(new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.82, metalness: 0.0 }), 'terrain');
+  return patchTerrain(new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.84, metalness: 0.0, side: THREE.DoubleSide }), 'terrain');
 }
 export function makeSnowMaterial() {
   return patchTerrain(new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.85, metalness: 0.0 }), 'snow');

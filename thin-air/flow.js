@@ -7,14 +7,16 @@ export const SETTINGS_KEY = "thinair.settings.v1";
 export const DEFAULT_SETTINGS = {
   sens: 1, // mouse/stick sensitivity multiplier
   invert: false, // invert Y
-  fov: 62,
+  fov: 65,
   quality: "auto", // auto | high | low
-  volume: 0.8,
+  volume: 0.85,
+  music: 0.65,
   hypoFx: 1, // hypoxia visual-effects intensity (accessibility) 0..1
+  shake: true,
   firstPerson: false,
 };
 
-export const DEFAULT_CFG = { team: 2, position: "middle", difficulty: "normal", suit: 0, section: 0 };
+export const DEFAULT_CFG = { team: 2, position: "lead", difficulty: "normal", suit: 0, section: 0 };
 
 export function memoryStorage() {
   const m = new Map();

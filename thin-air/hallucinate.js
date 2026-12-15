@@ -5,33 +5,33 @@
 // and fade if you walk up to them or stare too long. PING (Q) asks the team: the AI answers
 // "Where? There's nothing there." for a hallucination.
 
-import { clamp, lerp, smoothstep, makeRng, hashStr, yawOf, len2 } from "./util.js?v=20261211164850";
+import { clamp, lerp, smoothstep, makeRng, hashStr, yawOf, len2 } from "./util.js?v=20261215021846";
 
 // Placeholder list with the same shape as the art module's HALLUCINATIONS.
 // INTEGRATION: hallucinations.HALLUCINATIONS (art) replaces this list (createDirector({list})).
 export const PLACEHOLDER_HALLUCINATIONS = [
-  { id: "pickle-deckchair", kind: "gag", minHypoxia: 0.25, scale: 1.6, sound: "beach", desc: "A giant pickle lounging in a deckchair under a beach umbrella, cocoa in hand." },
-  { id: "phone-box", kind: "gag", minHypoxia: 0.3, scale: 1.2, sound: "phone", desc: "A red phone box, ringing." },
-  { id: "hotdog-cart", kind: "gag", minHypoxia: 0.3, scale: 1.1, sound: "sizzle", desc: "A steaming hot-dog cart with no vendor." },
-  { id: "flamingo-float", kind: "gag", minHypoxia: 0.28, scale: 1.4, sound: "squeak", desc: "An inflatable flamingo pool float." },
-  { id: "self-piano", kind: "gag", minHypoxia: 0.4, scale: 1.2, sound: "piano", desc: "A grand piano playing itself." },
-  { id: "knitting-granny", kind: "gag", minHypoxia: 0.45, scale: 1.0, sound: "humming", desc: "A granny knitting in a rocking chair. She waves." },
-  { id: "air-vending", kind: "gag", minHypoxia: 0.35, scale: 1.1, sound: "hum", desc: "A vending machine selling AIR." },
-  { id: "arcade-cabinet", kind: "gag", minHypoxia: 0.4, scale: 1.1, sound: "arcade", desc: "A glowing arcade cabinet." },
-  { id: "snowman-dj", kind: "gag", minHypoxia: 0.5, scale: 1.3, sound: "dj", desc: "A snowman DJ booth with lights." },
-  { id: "penguin-waiter", kind: "gag", minHypoxia: 0.35, scale: 1.0, sound: "clink", desc: "A penguin waiter with a tray." },
-  { id: "snow-lighthouse", kind: "gag", minHypoxia: 0.55, scale: 3.0, sound: "horn", desc: "A lighthouse standing in the snow." },
-  { id: "picnic-blanket", kind: "gag", minHypoxia: 0.3, scale: 1.2, sound: "birds", desc: "A sunlit picnic blanket." },
-  { id: "floating-goldfish", kind: "gag", minHypoxia: 0.45, scale: 0.9, sound: "bubble", desc: "A goldfish bowl floating at head height." },
-  { id: "camel", kind: "gag", minHypoxia: 0.5, scale: 1.4, sound: "grunt", desc: "A camel, unbothered." },
-  { id: "lonely-door", kind: "gag", minHypoxia: 0.5, scale: 1.2, sound: "creak", desc: "A front door standing alone, ajar, warm light behind it." },
-  { id: "voices-calling", kind: "voice", minHypoxia: 0.4, scale: 1, sound: "voices", desc: "Distant voices calling your name." },
-  { id: "phantom-teammate", kind: "lure", minHypoxia: 0.35, scale: 1, sound: "shout", desc: "A teammate waving from a ledge off-route." },
-  { id: "fake-ladder", kind: "trap", minHypoxia: 0.25, scale: 1, sound: "creak", desc: "A ladder over a crevasse. It isn't there." },
-  { id: "fake-fixed-rope", kind: "trap", minHypoxia: 0.3, scale: 1, sound: null, desc: "A fixed rope. Your clip closes on nothing." },
-  { id: "fake-o2-cache", kind: "trap", minHypoxia: 0.35, scale: 1, sound: null, desc: "An O2 cache. It's empty — it was never there." },
-  { id: "false-summit-flag", kind: "trap", minHypoxia: 0.5, scale: 1.4, sound: "flap", desc: "A summit flag on a cornice that isn't the summit." },
-  { id: "fake-tent-lights", kind: "lure", minHypoxia: 0.4, scale: 1, sound: "voices", desc: "Warm tent lights off-route." },
+  { id: "pickle-deckchair", kind: "gag", minHypoxia: 0.18, scale: 1.6, sound: "beach", desc: "A giant pickle lounging in a deckchair under a beach umbrella, cocoa in hand." },
+  { id: "phone-box", kind: "gag", minHypoxia: 0.22, scale: 1.2, sound: "phone", desc: "A red phone box, ringing." },
+  { id: "hotdog-cart", kind: "gag", minHypoxia: 0.24, scale: 1.1, sound: "sizzle", desc: "A steaming hot-dog cart with no vendor." },
+  { id: "flamingo-float", kind: "gag", minHypoxia: 0.2, scale: 1.4, sound: "squeak", desc: "An inflatable flamingo pool float." },
+  { id: "self-piano", kind: "gag", minHypoxia: 0.34, scale: 1.2, sound: "piano", desc: "A grand piano playing itself." },
+  { id: "knitting-granny", kind: "gag", minHypoxia: 0.36, scale: 1.0, sound: "humming", desc: "A granny knitting in a rocking chair. She waves." },
+  { id: "air-vending", kind: "gag", minHypoxia: 0.26, scale: 1.1, sound: "hum", desc: "A vending machine selling AIR." },
+  { id: "arcade-cabinet", kind: "gag", minHypoxia: 0.32, scale: 1.1, sound: "arcade", desc: "A glowing arcade cabinet." },
+  { id: "snowman-dj", kind: "gag", minHypoxia: 0.42, scale: 1.3, sound: "dj", desc: "A snowman DJ booth with lights." },
+  { id: "penguin-waiter", kind: "gag", minHypoxia: 0.26, scale: 1.0, sound: "clink", desc: "A penguin waiter with a tray." },
+  { id: "snow-lighthouse", kind: "gag", minHypoxia: 0.46, scale: 3.0, sound: "horn", desc: "A lighthouse standing in the snow." },
+  { id: "picnic-blanket", kind: "gag", minHypoxia: 0.22, scale: 1.2, sound: "birds", desc: "A sunlit picnic blanket." },
+  { id: "floating-goldfish", kind: "gag", minHypoxia: 0.38, scale: 0.9, sound: "bubble", desc: "A goldfish bowl floating at head height." },
+  { id: "camel", kind: "gag", minHypoxia: 0.42, scale: 1.4, sound: "grunt", desc: "A camel, unbothered." },
+  { id: "lonely-door", kind: "gag", minHypoxia: 0.42, scale: 1.2, sound: "creak", desc: "A front door standing alone, ajar, warm light behind it." },
+  { id: "voices-calling", kind: "voice", minHypoxia: 0.3, scale: 1, sound: "voices", desc: "Distant voices calling your name." },
+  { id: "phantom-teammate", kind: "lure", minHypoxia: 0.28, scale: 1, sound: "shout", desc: "A teammate waving from a ledge off-route." },
+  { id: "fake-ladder", kind: "trap", minHypoxia: 0.18, scale: 1, sound: "creak", desc: "A ladder over a crevasse. It isn't there." },
+  { id: "fake-fixed-rope", kind: "trap", minHypoxia: 0.24, scale: 1, sound: null, desc: "A fixed rope. Your clip closes on nothing." },
+  { id: "fake-o2-cache", kind: "trap", minHypoxia: 0.26, scale: 1, sound: null, desc: "An O2 cache. It's empty — it was never there." },
+  { id: "false-summit-flag", kind: "trap", minHypoxia: 0.4, scale: 1.4, sound: "flap", desc: "A summit flag on a cornice that isn't the summit." },
+  { id: "fake-tent-lights", kind: "lure", minHypoxia: 0.32, scale: 1, sound: "voices", desc: "Warm tent lights off-route." },
 ];
 
 /** Map an entry to its gameplay behaviour (works with art ids too, by keyword). */
@@ -55,7 +55,7 @@ export function createDirector({ list = PLACEHOLDER_HALLUCINATIONS, seed = 1, M 
     active: [],
     rng: makeRng(seed),
     section: 0,
-    nextT: 25,
+    nextT: 14,
     t: 0,
     uid: 1,
     stats: { spawned: 0, spotted: 0, fooled: 0 },
@@ -72,7 +72,7 @@ export function createDirector({ list = PLACEHOLDER_HALLUCINATIONS, seed = 1, M 
     D.rng = makeRng((seed ^ hashStr("sec" + section)) >>> 0);
     D.active.length = 0;
     D.ladders.length = 0; D.ropes.length = 0; D.caches.length = 0;
-    D.nextT = 20 + D.rng.next() * 15;
+    D.nextT = 10 + D.rng.next() * 10;
     D.t = 0;
     D.voice = null;
   };
@@ -229,22 +229,22 @@ export function createDirector({ list = PLACEHOLDER_HALLUCINATIONS, seed = 1, M 
     const v = ctx.viewer;
     const h = ctx.hypoxia;
     // spawn
-    if (h >= 0.22 && v.mode !== "fall" && v.mode !== "down") {
+    if (h >= 0.17 && v.mode !== "fall" && v.mode !== "down") {
       D.nextT -= dt;
-      const maxN = 1 + Math.floor(h * 2.6);
+      const maxN = 1 + Math.floor(h * 2.8);
       const live = D.active.filter((a) => !a.gone && !a.fading).length;
       if (D.nextT <= 0 && live < maxN) {
         const pool = eligible(h, ctx);
         const e = D.rng.weighted(pool, (x) => {
           const k = trapKind(x);
           if (k === null) return 1.0;
-          if (k === "voice") return 0.5;
-          if (k === "ladder") return 2.2;
-          if (k === "flag") return D.section === 4 ? 1.6 : 0.5;
-          return 0.9;
+          if (k === "voice") return 0.55;
+          if (k === "ladder") return 2.4;
+          if (k === "flag") return D.section === 4 ? 1.7 : 0.5;
+          return 0.95;
         });
         if (e) spawn(e, ctx, h);
-        const mean = lerp(70, 13, smoothstep(0.22, 0.9, h));
+        const mean = lerp(34, 9, smoothstep(0.17, 0.85, h));
         D.nextT = mean * (0.6 + D.rng.next() * 0.8);
       }
     }

@@ -7,7 +7,7 @@
 
 import {
   clamp, lerp, smoothstep, fbm2, ridged2, valueNoise2, hash2, catmullRomXZ, len2, len3, segT2, makeRng,
-} from "./util.js?v=20261211164850";
+} from "./util.js?v=20261215021846";
 
 export const ALT_BASE = 5100;
 export const ALT_SCALE = 5;
@@ -96,8 +96,8 @@ const WAYPOINTS = [
   [100, 130, 600, { w: 4, prof: "ridge" }],
   [86, 108, 610, { w: 4, prof: "ridge" }],
   [74, 92, 618, { w: 4, prof: "ridge" }],
-  [70, 87.5, 631, { w: 4, prof: "ridge", surf: "rock" }], // the Broken Tooth rock step
-  [58, 71, 640, { w: 4, prof: "ridge" }],
+  [70.5, 88.2, 633.5, { w: 4, prof: "ridge", surf: "rock" }], // the Broken Tooth rock step (~66 deg front-point)
+  [58, 71, 642, { w: 4, prof: "ridge" }],
   [44, 54, 650, { w: 4, prof: "ridge" }],
   [30, 36, 661, { w: 4, prof: "ridge" }],
   [16, 18, 674, { w: 5, prof: "ridge" }],

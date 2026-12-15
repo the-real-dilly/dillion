@@ -251,13 +251,20 @@ export function createAudio(opts = {}) {
     for (let i = 0; i < 14; i++) burst(o, t + 0.8 + rnd(0, 4.5), 0.18, { kind: 'brown', ftype: 'lowpass', f: rnd(120, 300), gain: 0.06 + near * 0.12, a: 0.01 });
   };
   EV.icefall = (d, t) => {
-    const o = N.sfx; let out = o;
-    if (d.pos && N.lis) { const p = makePanner(d.pos); p.connect(N.spatial); out = p; }
-    burst(out, t, 0.12, { kind: 'white', ftype: 'highpass', f: 1800, q: 0.5, gain: 0.45, a: 0.001 });      // crack
-    tone(out, t, 0.35, { type: 'sine', f: 2400, f2: 400, gain: 0.12, a: 0.001 });
-    tone(out, t + 0.03, 0.2, { type: 'sine', f: 140, f2: 50, gain: 0.3, a: 0.002 });
-    for (let i = 0; i < 9; i++) tone(out, t + 0.15 + i * rnd(0.05, 0.1), 0.18, { type: 'sine', f: rnd(2600, 5200), gain: rnd(0.02, 0.05), a: 0.001 }); // shard tinkle
-    burst(out, t + 0.4, 1.6, { kind: 'brown', ftype: 'lowpass', f: 400, q: 0.5, gain: 0.18, a: 0.3 });     // rumble of the fall
+    const o = N.sfx; let out = o; let pan = null;
+    if (d.pos && N.lis) { pan = makePanner(d.pos); pan.connect(N.spatial); out = pan; }
+    if (d.tell) {
+      // sharp overhead serac fracture crack before ice drops
+      burst(out, t, 0.14, { kind: 'white', ftype: 'highpass', f: 2200, q: 0.7, gain: 0.36, a: 0.001 });
+      tone(out, t, 0.28, { type: 'sine', f: 2600, f2: 700, gain: 0.1, a: 0.001 });
+      if (pan && !virtual) setTimeout(() => { try { pan.disconnect(); } catch (e) { /* ignore */ } }, 900);
+      return;
+    }
+    burst(out, t, 0.14, { kind: 'white', ftype: 'highpass', f: 1600, q: 0.5, gain: 0.48, a: 0.001 });
+    tone(out, t + 0.02, 0.24, { type: 'sine', f: 140, f2: 45, gain: 0.34, a: 0.002 });
+    for (let i = 0; i < 8; i++) tone(out, t + 0.12 + i * rnd(0.05, 0.09), 0.16, { type: 'sine', f: rnd(2600, 5200), gain: rnd(0.02, 0.05), a: 0.001 });
+    burst(out, t + 0.3, 1.5, { kind: 'brown', ftype: 'lowpass', f: 380, q: 0.5, gain: 0.2, a: 0.25 });
+    if (pan && !virtual) setTimeout(() => { try { pan.disconnect(); } catch (e) { /* ignore */ } }, 2600);
   };
   EV.o2 = (d, t) => {
     const o = N.sfx;
@@ -268,25 +275,43 @@ export function createAudio(opts = {}) {
   };
   EV.camp = (d, t) => { const o = N.sfx; [62, 66, 69, 73, 78].forEach((m, i) => bell(o, t + i * 0.13, mtof(m + 12), 2.2, 0.13, 0.7)); tone(o, t, 1.8, { type: 'sine', f: mtof(50), gain: 0.07, a: 0.2 }); };
   EV.summit = (d, t) => {
-    const o = N.sfx;
-    tone(o, t, 0.9, { type: 'sine', f: 70, f2: 34, gain: 0.5, a: 0.004 }); burst(o, t, 0.5, { kind: 'brown', ftype: 'lowpass', f: 180, gain: 0.4, a: 0.005 });   // boom
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(N.sfx);
+    const rs = ctx.createGain(); rs.gain.value = 0.65; bus.connect(rs); rs.connect(N.revIn);
+    tone(bus, t, 0.9, { type: 'sine', f: 70, f2: 34, gain: 0.5, a: 0.004 }); burst(bus, t, 0.5, { kind: 'brown', ftype: 'lowpass', f: 180, gain: 0.4, a: 0.005 });
     const chords = [[62, 69, 74, 78], [67, 71, 74, 79], [62, 69, 74, 78, 81]];
     chords.forEach((ch, k) => ch.forEach((m, i) => {
       const tt = t + 0.25 + k * 0.7;
-      tone(o, tt, 1.5 + k * 0.5, { type: 'sawtooth', f: mtof(m), gain: 0.055, a: 0.06, lp: 1900, detune: (i % 2 ? 6 : -6), vib: { rate: 5.5, depth: 5 } });
-      tone(o, tt, 1.8 + k * 0.5, { type: 'sine', f: mtof(m + 12), gain: 0.03, a: 0.2 });
+      tone(bus, tt, 1.5 + k * 0.5, { type: 'sawtooth', f: mtof(m), gain: 0.055, a: 0.06, lp: 1900, detune: (i % 2 ? 6 : -6), vib: { rate: 5.5, depth: 5 } });
+      tone(bus, tt, 1.8 + k * 0.5, { type: 'sine', f: mtof(m + 12), gain: 0.03, a: 0.2 });
     }));
-    [74, 78, 81, 86].forEach((m, i) => bell(o, t + 2.0 + i * 0.16, mtof(m), 2.8, 0.1, 0.9));
-    const rs = ctx.createGain(); rs.gain.value = 0.7; o.connect(rs); rs.connect(N.revIn);
+    [74, 78, 81, 86].forEach((m, i) => bell(bus, t + 2.0 + i * 0.16, mtof(m), 2.8, 0.1, 0.9));
+    if (!virtual) setTimeout(() => { try { bus.disconnect(); rs.disconnect(); } catch (e) { /* ignore */ } }, 6500);
   };
   EV.ping = (d, t) => { const o = N.sfx; tone(o, t, 0.12, { type: 'sine', f: 880, f2: 1320, gain: 0.22, a: 0.004, glide: 0.04 }); tone(o, t + 0.1, 0.16, { type: 'sine', f: 1320, gain: 0.15, a: 0.004 }); };
+  EV.jump = (d, t) => {
+    const o = N.sfx;
+    burst(o, t, 0.14, { kind: 'white', ftype: 'bandpass', f: 900, f2: 2200, q: 1.0, gain: 0.16, a: 0.004 });
+    tone(o, t, 0.1, { type: 'triangle', f: 160, f2: 280, gain: 0.12, a: 0.004 });
+  };
+  EV.combo = (d, t) => {
+    const o = N.sfx, n = clamp(d.combo || 1, 1, 8);
+    const notes = [62, 64, 67, 69, 71, 74, 76, 79];
+    const f = mtof(notes[n - 1]);
+    tone(o, t, 0.22, { type: 'triangle', f, gain: 0.11, a: 0.004 });
+    tone(o, t + 0.01, 0.18, { type: 'sine', f: f * 2, gain: 0.04, a: 0.004 });
+  };
+  EV.recover = (d, t) => {
+    const o = N.sfx;
+    tone(o, t, 0.12, { type: 'sine', f: 220, f2: 90, gain: 0.26, a: 0.003 });
+    burst(o, t, 0.24, { kind: 'white', ftype: 'bandpass', f: 2200, f2: 1100, q: 1.2, gain: 0.22, a: 0.01 });
+  };
   EV.ui = (d, t) => {
     const o = N.sfx, k = d.kind || 'click';
-    if (k === 'confirm') { tone(o, t, 0.1, { type: 'triangle', f: 660, gain: 0.12, a: 0.004 }); tone(o, t + 0.08, 0.16, { type: 'triangle', f: 990, gain: 0.12, a: 0.004 }); }
+    if (k === 'confirm' || k === 'start') { tone(o, t, 0.1, { type: 'triangle', f: 660, gain: 0.12, a: 0.004 }); tone(o, t + 0.08, 0.16, { type: 'triangle', f: 990, gain: 0.12, a: 0.004 }); }
     else if (k === 'back') { tone(o, t, 0.1, { type: 'triangle', f: 560, gain: 0.1, a: 0.004 }); tone(o, t + 0.08, 0.14, { type: 'triangle', f: 380, gain: 0.1, a: 0.004 }); }
-    else if (k === 'warn') { tone(o, t, 0.12, { type: 'square', f: 330, gain: 0.07, a: 0.004, lp: 1400 }); tone(o, t + 0.17, 0.14, { type: 'square', f: 280, gain: 0.07, a: 0.004, lp: 1400 }); }
-    else if (k === 'open') { tone(o, t, 0.25, { type: 'sine', f: 420, f2: 840, gain: 0.1, a: 0.02 }); burst(o, t, 0.2, { ftype: 'highpass', f: 3000, gain: 0.05, a: 0.05 }); }
-    else if (k === 'toggle') { tone(o, t, 0.05, { type: 'triangle', f: 740, gain: 0.1, a: 0.002 }); }
+    else if (k === 'warn' || k === 'fakeClip') { tone(o, t, 0.12, { type: 'square', f: 330, gain: 0.07, a: 0.004, lp: 1400 }); tone(o, t + 0.17, 0.14, { type: 'square', f: 280, gain: 0.07, a: 0.004, lp: 1400 }); }
+    else if (k === 'open' || k === 'clip' || k === 'reclip') { tone(o, t, 0.09, { type: 'sine', f: 1100, f2: 1680, gain: 0.12, a: 0.002 }); burst(o, t, 0.05, { ftype: 'highpass', f: 3200, gain: 0.08, a: 0.002 }); }
+    else if (k === 'toggle' || k === 'tick') { tone(o, t, 0.05, { type: 'triangle', f: 740, gain: 0.1, a: 0.002 }); }
     else { burst(o, t, 0.03, { ftype: 'bandpass', f: 2800, q: 2, gain: 0.12, a: 0.001 }); tone(o, t, 0.04, { type: 'sine', f: 1250, gain: 0.08, a: 0.002 }); }
   };
 
@@ -301,15 +326,15 @@ export function createAudio(opts = {}) {
     phone: { every: () => 3.4, play: (o, t) => { for (let k = 0; k < 2; k++) { const tt = t + k * 0.55; for (const f of [480, 620]) { const os = ctx.createOscillator(); os.type = 'sine'; os.frequency.value = f; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.1, tt + 0.01); g.gain.setValueAtTime(0.1, tt + 0.42); g.gain.linearRampToValueAtTime(0.0001, tt + 0.45); const am = ctx.createOscillator(); am.frequency.value = 22; const ag = ctx.createGain(); ag.gain.value = 0.05; am.connect(ag); ag.connect(g.gain); os.connect(g); g.connect(o); os.start(tt); os.stop(tt + 0.5); am.start(tt); am.stop(tt + 0.5); clean(os, g, am, ag); } } } },
     piano: { every: () => rnd(0.28, 0.8), play: (o, t, st) => { st.i = (st.i || 0); const sc = [60, 63, 65, 67, 70, 72, 75, 77]; st.p = clamp((st.p == null ? 3 : st.p) + pick([-2, -1, -1, 1, 1, 2]), 0, sc.length - 1); const m = sc[st.p] + (Math.random() < 0.15 ? -12 : 0); const f = mtof(m); [[1, 0.16], [2, 0.06], [3, 0.03], [4.2, 0.012]].forEach(([h, a], i) => tone(o, t, 1.6 / (1 + i * 0.45), { type: 'sine', f: f * h, gain: a, a: 0.003 })); burst(o, t, 0.03, { ftype: 'bandpass', f: 1800, q: 1, gain: 0.03, a: 0.001 }); if (Math.random() < 0.3) tone(o, t, 1.0, { type: 'sine', f: mtof(m - 12), gain: 0.07, a: 0.003 }); } },
     beat: { every: () => 60 / 124, play: (o, t, st) => { st.n = (st.n || 0) + 1; const n = st.n % 4; tone(o, t, 0.26, { type: 'sine', f: 150, f2: 42, gain: 0.5, a: 0.002, glide: 0.1 }); burst(o, t + 0.242, 0.04, { ftype: 'highpass', f: 7500, gain: 0.07, a: 0.001 }); if (n === 1 || n === 3) burst(o, t, 0.14, { kind: 'white', ftype: 'bandpass', f: 1700, q: 0.8, gain: 0.18, a: 0.002 }); tone(o, t + 0.121, 0.2, { type: 'sawtooth', f: mtof([33, 33, 36, 31][n]), gain: 0.12, a: 0.005, lp: 340 }); burst(o, t + 0.121, 0.03, { ftype: 'highpass', f: 8000, gain: 0.04, a: 0.001 }); } },
-    hum: { every: () => rnd(1.1, 1.7), play: (o, t, st) => { const sc = [55, 57, 59, 62, 64, 66]; st.p = clamp((st.p == null ? 2 : st.p) + pick([-1, 1, 1, -2, 0]), 0, sc.length - 1); const f = mtof(sc[st.p] + 12), d = rnd(0.9, 1.4); const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 520; lp.Q.value = 2.2; lp.connect(o); tone(lp, t, d, { type: 'triangle', f: f * 0.97, f2: f, gain: 0.2, a: 0.12, glide: 0.15, vib: { rate: 5.2, depth: 5 } }); tone(lp, t, d, { type: 'sine', f: f * 2, gain: 0.04, a: 0.12 }); } },
+    hum: { every: () => rnd(1.1, 1.7), play: (o, t, st) => { const sc = [55, 57, 59, 62, 64, 66]; st.p = clamp((st.p == null ? 2 : st.p) + pick([-1, 1, 1, -2, 0]), 0, sc.length - 1); const f = mtof(sc[st.p] + 12), d = rnd(0.9, 1.4); const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 520; lp.Q.value = 2.2; lp.connect(o); tone(lp, t, d, { type: 'triangle', f: f * 0.97, f2: f, gain: 0.2, a: 0.12, glide: 0.15, vib: { rate: 5.2, depth: 5 } }); tone(lp, t, d, { type: 'sine', f: f * 2, gain: 0.04, a: 0.12 }); if (!virtual) setTimeout(() => { try { lp.disconnect(); } catch (e) { /* ignore */ } }, (d + 0.4) * 1000); } },
     voices: { every: () => rnd(3.2, 6.5), play: (o, t) => { const n = 1 + (Math.random() < 0.5 ? 1 : 0); for (let k = 0; k < n; k++) { const tt = t + k * rnd(0.1, 0.3), f0 = rnd(190, 260) * (k ? 1.19 : 1), dur = 1.1; const sw = ctx.createOscillator(); sw.type = 'sawtooth'; sw.frequency.setValueAtTime(f0, tt); sw.frequency.linearRampToValueAtTime(f0 * 1.22, tt + 0.35); sw.frequency.linearRampToValueAtTime(f0 * 0.9, tt + dur); const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(); f1.type = f2.type = 'bandpass'; f1.Q.value = 6; f2.Q.value = 7; f1.frequency.setValueAtTime(720, tt); f1.frequency.linearRampToValueAtTime(430, tt + dur); f2.frequency.setValueAtTime(1150, tt); f2.frequency.linearRampToValueAtTime(780, tt + dur); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.16, tt + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, tt + dur); sw.connect(f1); sw.connect(f2); f1.connect(g); f2.connect(g); g.connect(o); sw.start(tt); sw.stop(tt + dur + 0.1); clean(sw, f1, f2, g); } burst(o, t, 1.2, { kind: 'pink', ftype: 'bandpass', f: 2100, f2: 2800, q: 3, gain: 0.05, a: 0.4 }); } },
-    radio: { every: () => rnd(2.2, 3.6), play: (o, t) => { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 0.7; bp.connect(o); burst(bp, t, 2.2, { kind: 'white', ftype: 'highpass', f: 900, gain: 0.07, a: 0.05 }); for (let i = 0; i < 9; i++) { const tt = t + 0.3 + i * rnd(0.09, 0.15); const sw = ctx.createOscillator(); sw.type = 'sawtooth'; sw.frequency.value = rnd(110, 150); const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = rnd(350, 850); f1.Q.value = 5; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.13, tt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.11); sw.connect(f1); f1.connect(g); g.connect(bp); sw.start(tt); sw.stop(tt + 0.14); clean(sw, f1, g); } tone(bp, t + 1.9, 0.3, { type: 'sine', f: 1500, f2: 900, gain: 0.04, a: 0.02 }); } },
+    radio: { every: () => rnd(2.2, 3.6), play: (o, t) => { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 0.7; bp.connect(o); burst(bp, t, 2.2, { kind: 'white', ftype: 'highpass', f: 900, gain: 0.07, a: 0.05 }); for (let i = 0; i < 9; i++) { const tt = t + 0.3 + i * rnd(0.09, 0.15); const sw = ctx.createOscillator(); sw.type = 'sawtooth'; sw.frequency.value = rnd(110, 150); const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = rnd(350, 850); f1.Q.value = 5; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.13, tt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.11); sw.connect(f1); f1.connect(g); g.connect(bp); sw.start(tt); sw.stop(tt + 0.14); clean(sw, f1, g); } tone(bp, t + 1.9, 0.3, { type: 'sine', f: 1500, f2: 900, gain: 0.04, a: 0.02 }); if (!virtual) setTimeout(() => { try { bp.disconnect(); } catch (e) { /* ignore */ } }, 2800); } },
     arcade: { every: () => 0.125, play: (o, t, st) => { st.n = (st.n || 0) + 1; const sc = [64, 67, 71, 72, 76, 72, 71, 67]; const m = sc[st.n % 8] + (Math.floor(st.n / 16) % 2) * 5; tone(o, t, 0.1, { type: 'square', f: mtof(m), gain: 0.05, a: 0.002, lp: 3000 }); if (st.n % 8 === 0) tone(o, t, 0.12, { type: 'square', f: mtof(m - 24), gain: 0.06, a: 0.002 }); if (Math.random() < 0.05) tone(o, t + 0.05, 0.18, { type: 'square', f: 1200, f2: 2400, gain: 0.04, a: 0.002, glide: 0.05 }); } },
     jingle: { every: () => 0.3, play: (o, t, st) => { const mel = [76, 79, 81, 79, 76, 74, 72, 74, 76, 76, 74, 74, 76, 79, 79, -1, -1, -1, -1, -1]; st.n = (st.n || 0) % mel.length; const m = mel[st.n++]; if (m > 0) { tone(o, t, 0.5, { type: 'triangle', f: mtof(m), gain: 0.09, a: 0.003 }); tone(o, t, 0.25, { type: 'sine', f: mtof(m + 12), gain: 0.03, a: 0.003 }); } } },
     bell: { every: () => 4.2, play: (o, t) => bell(o, t, 196, 4.5, 0.2, 0.4) },
     chime: { every: () => rnd(1.4, 3.2), play: (o, t) => { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) bell(o, t + i * rnd(0.08, 0.25), mtof(pick([79, 81, 84, 86, 88, 91])), 2.0, 0.07, 0.6); } }
   };
-  const ID2SOUND = { 'pickle-lounge': 'chime', 'phone-box': 'phone', 'hotdog-cart': 'jingle', 'grand-piano': 'piano', 'knitting-granny': 'hum', 'vending-air': 'chime', 'arcade-cabinet': 'arcade', 'snowman-dj': 'beat', 'snow-lighthouse': 'bell', 'goldfish-bowl': 'chime', 'front-door': 'hum', 'whisper-wisp': 'voices', 'lost-radio': 'radio', 'false-summit-flag': 'chime' };
+  const ID2SOUND = { 'pickle-lounge': 'chime', 'pickle-deckchair': 'chime', 'phone-box': 'phone', 'hotdog-cart': 'jingle', 'grand-piano': 'piano', 'knitting-granny': 'hum', 'vending-air': 'chime', 'arcade-cabinet': 'arcade', 'snowman-dj': 'beat', 'snow-lighthouse': 'bell', 'goldfish-bowl': 'chime', 'front-door': 'hum', 'whisper-wisp': 'voices', 'lost-radio': 'radio', 'false-summit-flag': 'chime' };
   EV.hallucination = (d, t) => {
     const key = d.id || d.sound || 'x', name = d.sound || ID2SOUND[d.id];
     if (d.on === false) { const h = hall.get(key); if (h) { h.g.gain.setTargetAtTime(0, t, 0.25); h.dead = t + 1.5; } return; }
@@ -328,13 +353,17 @@ export function createAudio(opts = {}) {
   }
 
   // ------------------------------------------------------------------ public update / events
+  const _fwd = new THREE.Vector3();
   function setListener(l) {
     if (!l || !ctx || !ctx.listener) return;
     const pos = l.pos || l.position || l; const x = pos.x != null ? pos.x : pos[0] || 0, y = pos.y != null ? pos.y : pos[1] || 0, z = pos.z != null ? pos.z : pos[2] || 0;
-    let fx = 0, fz = -1; if (l.forward) { fx = l.forward.x; fz = l.forward.z; } else if (l.yaw != null) { fx = -Math.sin(l.yaw); fz = -Math.cos(l.yaw); }
+    let fx = 0, fy = 0, fz = -1;
+    if (typeof l.getWorldDirection === 'function') { l.getWorldDirection(_fwd); fx = _fwd.x; fy = _fwd.y; fz = _fwd.z; }
+    else if (l.forward) { fx = l.forward.x; fy = l.forward.y || 0; fz = l.forward.z; }
+    else if (l.yaw != null) { fx = -Math.sin(l.yaw); fz = -Math.cos(l.yaw); }
     const L = ctx.listener, t = T();
-    if (L.positionX) { L.positionX.setValueAtTime(x, t); L.positionY.setValueAtTime(y, t); L.positionZ.setValueAtTime(z, t); L.forwardX.setValueAtTime(fx, t); L.forwardY.setValueAtTime(0, t); L.forwardZ.setValueAtTime(fz, t); L.upX.setValueAtTime(0, t); L.upY.setValueAtTime(1, t); L.upZ.setValueAtTime(0, t); }
-    else { L.setPosition(x, y, z); L.setOrientation(fx, 0, fz, 0, 1, 0); }
+    if (L.positionX) { L.positionX.setValueAtTime(x, t); L.positionY.setValueAtTime(y, t); L.positionZ.setValueAtTime(z, t); L.forwardX.setValueAtTime(fx, t); L.forwardY.setValueAtTime(fy, t); L.forwardZ.setValueAtTime(fz, t); L.upX.setValueAtTime(0, t); L.upY.setValueAtTime(1, t); L.upZ.setValueAtTime(0, t); }
+    else { L.setPosition(x, y, z); L.setOrientation(fx, fy, fz, 0, 1, 0); }
     N.lis = true;
   }
 
@@ -390,6 +419,7 @@ export function createAudio(opts = {}) {
     },
     mute(b) { muted = !!b; if (N.master) N.master.gain.setTargetAtTime(muted ? 0 : volume, T(), 0.05); },
     setVolume(v) { volume = clamp(v, 0, 1); if (N.master && !muted) N.master.gain.setTargetAtTime(volume, T(), 0.05); },
+    setMusicVolume(v) { const mv = clamp(v, 0, 1); if (N.music) N.music.gain.setTargetAtTime(0.42 * mv, T(), 0.08); },
     stopAll() { for (const [k, h] of hall) { h.g.gain.setTargetAtTime(0, T(), 0.1); h.dead = T() + 0.6; } },
     stats() { return { voices, hallucinations: hall.size }; },
     events: Object.keys(EV), hallucinationSounds: Object.keys(SOUNDS)

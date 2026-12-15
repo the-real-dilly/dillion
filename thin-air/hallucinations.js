@@ -11,36 +11,36 @@
 // 'sound' values (audio.js plays them spatially at the hallucination's position): phone, piano, beat, hum, voices, radio,
 //         arcade, jingle, bell, chime, null.
 import * as THREE from 'three';
-import { GeoBuilder, vcMaterial, PALETTE, shadeHex, rng, presetLook } from './look.js?v=20261211164850';
-import { makeProp, glowSprite, clothMaterial } from './props.js?v=20261211164850';
-import { makeClimber, updateClimber } from './climbers.js?v=20261211164850';
+import { GeoBuilder, vcMaterial, PALETTE, shadeHex, rng, presetLook } from './look.js?v=20261215021846';
+import { makeProp, glowSprite, clothMaterial } from './props.js?v=20261215021846';
+import { makeClimber, updateClimber } from './climbers.js?v=20261215021846';
 
 export const HALLUCINATIONS = [
-  { id: 'pickle-lounge', kind: 'gag', minHypoxia: 0.30, scale: 1.0, sound: 'chime', desc: 'A giant pickle lounging in a deckchair under a beach umbrella, sipping cocoa.' },
-  { id: 'phone-box', kind: 'gag', minHypoxia: 0.35, scale: 1.0, sound: 'phone', desc: 'A ringing red phone box, standing in the snow as if nothing is odd.' },
-  { id: 'hotdog-cart', kind: 'gag', minHypoxia: 0.40, scale: 1.0, sound: 'jingle', desc: 'A steaming hot-dog cart with no vendor in sight.' },
-  { id: 'flamingo-float', kind: 'gag', minHypoxia: 0.30, scale: 1.0, sound: null, desc: 'An inflatable flamingo pool float, bobbing on a sea of snow.' },
-  { id: 'grand-piano', kind: 'gag', minHypoxia: 0.45, scale: 1.0, sound: 'piano', desc: 'A grand piano playing itself, very seriously.' },
-  { id: 'knitting-granny', kind: 'gag', minHypoxia: 0.40, scale: 1.0, sound: 'hum', desc: 'A granny knitting in a rocking chair who waves at you as you pass.' },
-  { id: 'vending-air', kind: 'gag', minHypoxia: 0.45, scale: 1.0, sound: 'chime', desc: 'A vending machine selling nothing but tins of AIR.' },
-  { id: 'arcade-cabinet', kind: 'gag', minHypoxia: 0.50, scale: 1.0, sound: 'arcade', desc: 'A glowing arcade cabinet with a game that has no end.' },
-  { id: 'snowman-dj', kind: 'gag', minHypoxia: 0.55, scale: 1.0, sound: 'beat', desc: 'A snowman DJ booth with a very good light show.' },
-  { id: 'penguin-waiter', kind: 'gag', minHypoxia: 0.35, scale: 1.0, sound: null, desc: 'A penguin waiter with a tray of cocoa, standing perfectly at attention.' },
-  { id: 'snow-lighthouse', kind: 'gag', minHypoxia: 0.50, scale: 1.0, sound: 'bell', desc: 'A striped lighthouse, miles from any sea, sweeping its beam over the drifts.' },
-  { id: 'picnic-blanket', kind: 'gag', minHypoxia: 0.30, scale: 1.0, sound: null, desc: 'A sunlit picnic blanket with a basket, laid out and waiting.' },
-  { id: 'goldfish-bowl', kind: 'gag', minHypoxia: 0.40, scale: 1.0, sound: 'chime', desc: 'A goldfish bowl floating at head height, its fish quite unbothered.' },
-  { id: 'camel', kind: 'gag', minHypoxia: 0.45, scale: 1.0, sound: null, desc: 'A camel in a woolly scarf, politely chewing.' },
-  { id: 'front-door', kind: 'gag', minHypoxia: 0.55, scale: 1.0, sound: 'hum', desc: 'A front door standing alone, ajar, with warm light behind it.' },
-  { id: 'duck-bathtub', kind: 'gag', minHypoxia: 0.50, scale: 1.0, sound: null, desc: 'A giant rubber duck in a claw-foot bathtub, bubbling gently.' },
-  { id: 'tethered-balloon', kind: 'gag', minHypoxia: 0.60, scale: 1.0, sound: null, desc: 'A striped hot-air balloon tied to a rock, waiting for passengers.' },
-  { id: 'whisper-wisp', kind: 'voice', minHypoxia: 0.40, scale: 1.0, sound: 'voices', desc: 'A drifting wisp of glitter that whispers your name.' },
-  { id: 'lost-radio', kind: 'voice', minHypoxia: 0.45, scale: 1.0, sound: 'radio', desc: 'A small orange radio crackling with a voice calling you by name.' },
-  { id: 'fake-ladder', kind: 'trap', minHypoxia: 0.55, scale: 1.0, sound: null, desc: 'A ladder bridging a crevasse that is not really there.' },
-  { id: 'fake-fixed-rope', kind: 'trap', minHypoxia: 0.60, scale: 1.0, sound: null, desc: 'A fixed rope up the wall that leads nowhere.' },
-  { id: 'fake-o2-cache', kind: 'lure', minHypoxia: 0.55, scale: 1.0, sound: null, desc: 'A cache of oxygen bottles, flags flying, that is not quite there.' },
-  { id: 'phantom-teammate', kind: 'lure', minHypoxia: 0.60, scale: 1.0, sound: null, desc: 'A teammate waving from a ledge off-route; the real ones are behind you.' },
-  { id: 'false-summit-flag', kind: 'trap', minHypoxia: 0.65, scale: 1.0, sound: 'chime', desc: 'A summit flag on a ridge that is not the summit.' },
-  { id: 'fake-tent-lights', kind: 'lure', minHypoxia: 0.55, scale: 1.0, sound: null, desc: 'Camp tents glowing warmly in a place where no camp stands.' }
+  { id: 'pickle-lounge', kind: 'gag', minHypoxia: 0.18, scale: 1.0, sound: 'chime', desc: 'A giant pickle lounging in a deckchair under a beach umbrella, sipping cocoa.' },
+  { id: 'phone-box', kind: 'gag', minHypoxia: 0.22, scale: 1.0, sound: 'phone', desc: 'A ringing red phone box, standing in the snow as if nothing is odd.' },
+  { id: 'hotdog-cart', kind: 'gag', minHypoxia: 0.28, scale: 1.0, sound: 'jingle', desc: 'A steaming hot-dog cart with no vendor in sight.' },
+  { id: 'flamingo-float', kind: 'gag', minHypoxia: 0.18, scale: 1.0, sound: null, desc: 'An inflatable flamingo pool float, bobbing on a sea of snow.' },
+  { id: 'grand-piano', kind: 'gag', minHypoxia: 0.34, scale: 1.0, sound: 'piano', desc: 'A grand piano playing itself, very seriously.' },
+  { id: 'knitting-granny', kind: 'gag', minHypoxia: 0.30, scale: 1.0, sound: 'hum', desc: 'A granny knitting in a rocking chair who waves at you as you pass.' },
+  { id: 'vending-air', kind: 'gag', minHypoxia: 0.32, scale: 1.0, sound: 'chime', desc: 'A vending machine selling nothing but tins of AIR.' },
+  { id: 'arcade-cabinet', kind: 'gag', minHypoxia: 0.36, scale: 1.0, sound: 'arcade', desc: 'A glowing arcade cabinet with a game that has no end.' },
+  { id: 'snowman-dj', kind: 'gag', minHypoxia: 0.40, scale: 1.0, sound: 'beat', desc: 'A snowman DJ booth with a very good light show.' },
+  { id: 'penguin-waiter', kind: 'gag', minHypoxia: 0.24, scale: 1.0, sound: null, desc: 'A penguin waiter with a tray of cocoa, standing perfectly at attention.' },
+  { id: 'snow-lighthouse', kind: 'gag', minHypoxia: 0.38, scale: 1.0, sound: 'bell', desc: 'A striped lighthouse, miles from any sea, sweeping its beam over the drifts.' },
+  { id: 'picnic-blanket', kind: 'gag', minHypoxia: 0.20, scale: 1.0, sound: null, desc: 'A sunlit picnic blanket with a basket, laid out and waiting.' },
+  { id: 'goldfish-bowl', kind: 'gag', minHypoxia: 0.28, scale: 1.0, sound: 'chime', desc: 'A goldfish bowl floating at head height, its fish quite unbothered.' },
+  { id: 'camel', kind: 'gag', minHypoxia: 0.34, scale: 1.0, sound: null, desc: 'A camel in a woolly scarf, politely chewing.' },
+  { id: 'front-door', kind: 'gag', minHypoxia: 0.42, scale: 1.0, sound: 'hum', desc: 'A front door standing alone, ajar, with warm light behind it.' },
+  { id: 'duck-bathtub', kind: 'gag', minHypoxia: 0.36, scale: 1.0, sound: null, desc: 'A giant rubber duck in a claw-foot bathtub, bubbling gently.' },
+  { id: 'tethered-balloon', kind: 'gag', minHypoxia: 0.44, scale: 1.0, sound: null, desc: 'A striped hot-air balloon tied to a rock, waiting for passengers.' },
+  { id: 'whisper-wisp', kind: 'voice', minHypoxia: 0.30, scale: 1.0, sound: 'voices', desc: 'A drifting wisp of glitter that whispers your name.' },
+  { id: 'lost-radio', kind: 'voice', minHypoxia: 0.34, scale: 1.0, sound: 'radio', desc: 'A small orange radio crackling with a voice calling you by name.' },
+  { id: 'fake-ladder', kind: 'trap', minHypoxia: 0.18, scale: 1.0, sound: null, desc: 'A ladder bridging a crevasse that is not really there.' },
+  { id: 'fake-fixed-rope', kind: 'trap', minHypoxia: 0.26, scale: 1.0, sound: null, desc: 'A fixed rope up the wall that leads nowhere.' },
+  { id: 'fake-o2-cache', kind: 'lure', minHypoxia: 0.28, scale: 1.0, sound: null, desc: 'A cache of oxygen bottles, flags flying, that is not quite there.' },
+  { id: 'phantom-teammate', kind: 'lure', minHypoxia: 0.32, scale: 1.0, sound: null, desc: 'A teammate waving from a ledge off-route; the real ones are behind you.' },
+  { id: 'false-summit-flag', kind: 'trap', minHypoxia: 0.42, scale: 1.0, sound: 'chime', desc: 'A summit flag on a ridge that is not the summit.' },
+  { id: 'fake-tent-lights', kind: 'lure', minHypoxia: 0.34, scale: 1.0, sound: null, desc: 'Camp tents glowing warmly in a place where no camp stands.' }
 ];
 export const HALLUCINATION_BY_ID = Object.fromEntries(HALLUCINATIONS.map((h) => [h.id, h]));
 
@@ -65,10 +65,10 @@ function ghostFrom(mat, amt) {
         vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uGT; uniform float uAmt; uniform float uFade; varying vec3 vGw;')
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      .replace('#include <output_fragment>', `#include <output_fragment>
         float gRim = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
         float gSh = sin(vGw.y*22.0 - uGT*2.6 + vGw.x*1.5) * 0.5 + 0.5;
-        gl_FragColor.rgb += (vec3(0.04,0.10,0.20) * gSh + vec3(0.10,0.22,0.40) * gRim) * uAmt * 0.7;
+        gl_FragColor.rgb += (vec3(0.04,0.10,0.22) * gSh + vec3(0.10,0.24,0.46) * gRim) * uAmt * 0.7;
         gl_FragColor.a *= uFade * mix(1.0, 0.35 + 0.65*(1.0 - smoothstep(0.35, 1.0, gRim)), clamp(uAmt, 0.0, 1.0)) * mix(1.0, 0.82 + 0.18*gSh, uAmt);`);
   };
   m.customProgramCacheKey = () => 'ta-ghost-' + baseKey;
@@ -77,13 +77,17 @@ function ghostFrom(mat, amt) {
 
 export function ghostify(root, amt = 1) {
   const mats = root.userData.ghostMats || (root.userData.ghostMats = []);
+  const fades = root.userData.fadeMats || (root.userData.fadeMats = []);
   root.traverse((c) => {
-    if (!c.isMesh && !c.isPoints) return;
-    if (c.userData.userMat) return;
+    if (!c.isMesh && !c.isPoints && !c.isSprite) return;
     const base = c.material;
-    if (base === vcMaterial() || base === clothMaterial() || (base && base.isMeshStandardMaterial && base.vertexColors)) {
-      const g = ghostFrom(base, amt); c.material = g; mats.push(g);
-    } else if (base && base.isMeshStandardMaterial) { // glass, own materials
+    if (!base) return;
+    if (c.isSprite || c.userData.userMat) {
+      base.transparent = true;
+      fades.push({ mat: base, baseOp: base.opacity != null ? base.opacity : 1 });
+      return;
+    }
+    if (base === vcMaterial() || base === clothMaterial() || (base && base.isMeshStandardMaterial)) {
       const g = ghostFrom(base, amt); c.material = g; mats.push(g);
     }
   });
@@ -443,29 +447,44 @@ BUILD['phantom-teammate'] = (o) => {
 };
 
 const TELL = { 'fake-ladder': 0.12, 'fake-fixed-rope': 0.12, 'fake-o2-cache': 0.12, 'phantom-teammate': 0.12, 'false-summit-flag': 0.12, 'fake-tent-lights': 0.12 };
+const ID_ALIAS = {
+  'pickle-deckchair': 'pickle-lounge',
+  'self-piano': 'grand-piano',
+  'air-vending': 'vending-air',
+  'floating-goldfish': 'goldfish-bowl',
+  'lonely-door': 'front-door',
+  'voices-calling': 'whisper-wisp',
+};
 
 export function makeHallucination(id, opts = {}) {
-  const meta = HALLUCINATION_BY_ID[id]; if (!meta || !BUILD[id]) throw new Error('unknown hallucination: ' + id);
-  const inner = BUILD[id](opts);
-  const root = new THREE.Group(); root.name = 'hallucination-' + id; root.add(inner);
-  const amt = TELL[id] != null ? TELL[id] : 1;
+  const realId = ID_ALIAS[id] || id;
+  const meta = HALLUCINATION_BY_ID[realId]; if (!meta || !BUILD[realId]) throw new Error('unknown hallucination: ' + id);
+  const inner = BUILD[realId](opts);
+  const root = new THREE.Group(); root.name = 'hallucination-' + realId; root.add(inner);
+  const amt = TELL[realId] != null ? TELL[realId] : 1;
   ghostify(root, amt);
   const sc = meta.scale * (opts.scale || 1); root.scale.setScalar(sc);
-  const u = root.userData; u.id = id; u.kind = meta.kind; u.meta = meta; u.fade = 1; u.isHallucination = true; u.ghost = amt; u._t = Math.random() * 20;
+  const u = root.userData; u.id = realId; u.kind = meta.kind; u.meta = meta; u.fade = 1; u.alpha = 1; u.isHallucination = true; u.ghost = amt; u._t = Math.random() * 20;
   const innerUpdate = inner.userData.update; const wp = new THREE.Vector3();
   u.update = (dt, t, viewerPos) => {
     GT.value = t != null ? t : (u._t += dt);
     if (innerUpdate) innerUpdate(dt, t != null ? t : u._t, viewerPos);
     let near = 1;
     if (viewerPos && (meta.kind === 'gag' || meta.kind === 'voice')) { root.getWorldPosition(wp); const d = Math.hypot(viewerPos.x - wp.x, viewerPos.z - wp.z); near = THREE.MathUtils.smoothstep(d, 1.8, 5.5); near = 0.25 + 0.75 * near; }
-    const f = u.fade * near;
+    const baseFade = u.alpha != null ? u.alpha : u.fade;
+    const f = baseFade * near;
     for (const m of u.ghostMats) { m.userData.ghostU.uFade.value = f; }
+    if (u.fadeMats) for (const fm of u.fadeMats) { fm.mat.opacity = fm.baseOp * f; }
     root.visible = f > 0.01;
   };
   return root;
 }
 
 export function disposeHallucination(obj) {
-  obj.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material && c.material.dispose && c.material !== vcMaterial() && c.material !== clothMaterial()) c.material.dispose(); });
+  obj.traverse((c) => {
+    if (c.userData && c.userData.skel) c.userData.skel.dispose();
+    if (c.geometry && !(c.userData && c.userData.sharedGeo)) c.geometry.dispose();
+    if (c.material && !(c.userData && c.userData.sharedMat) && c.material.dispose && c.material !== vcMaterial() && c.material !== clothMaterial()) c.material.dispose();
+  });
   if (obj.parent) obj.parent.remove(obj);
 }

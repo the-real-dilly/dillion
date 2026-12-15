@@ -3,17 +3,17 @@
 // the team rope, hazards, the clock/weather, falls and arrests, camps and stats.
 // The local viewer's hallucination director lives in sim.local (never shared, never read by AI).
 
-import { clamp, lerp, smoothstep, makeRng, len2, len3, yawOf, fmtClock, hashStr } from "./util.js?v=20261211164850";
-import { ROPE, createRope, resetRope, stepRope, climberTension, constrainTeam } from "./rope.js?v=20261211164850";
-import { createClimber, placeClimber, stepClimber, stepFallBody, knockDown, getUp } from "./climber.js?v=20261211164850";
-import { stepOxygen, setFlow, hypoxiaTarget, O2 } from "./oxygen.js?v=20261211164850";
-import { createBrain, think, brainSay, LINES } from "./ai.js?v=20261211164850";
-import { createDirector, PLACEHOLDER_HALLUCINATIONS, trapKind } from "./hallucinate.js?v=20261211164850";
+import { clamp, lerp, smoothstep, makeRng, len2, len3, yawOf, fmtClock, hashStr } from "./util.js?v=20261215021846";
+import { ROPE, createRope, resetRope, stepRope, climberTension, constrainTeam } from "./rope.js?v=20261215021846";
+import { createClimber, placeClimber, stepClimber, stepFallBody, knockDown, getUp, enterLadder, KICK } from "./climber.js?v=20261215021846";
+import { stepOxygen, setFlow, hypoxiaTarget, O2 } from "./oxygen.js?v=20261215021846";
+import { createBrain, think, brainSay, LINES } from "./ai.js?v=20261215021846";
+import { createDirector, PLACEHOLDER_HALLUCINATIONS, trapKind } from "./hallucinate.js?v=20261215021846";
 
 export const DIFFS = {
   easy: { id: "easy", name: "Easy", speed: 1.08, win: 1.4, hyp: 0.82, o2: 0.85, shockDelay: 1.0, aiReact: [0.22, 0.38], aiMiss: 0.01, aiSlip: 0.25, hazard: 0.7, ladder: 0.72, iceTell: 2.4, iceR: 2.0, cap: 1.12, reclip: 0.8, knock: 0.7 },
-  normal: { id: "normal", name: "Normal", speed: 1.0, win: 1.0, hyp: 1.0, o2: 1.0, shockDelay: 0.82, aiReact: [0.3, 0.55], aiMiss: 0.04, aiSlip: 0.55, hazard: 1.0, ladder: 1.0, iceTell: 2.0, iceR: 2.3, cap: 1.0, reclip: 1.1, knock: 1.0 },
-  fever: { id: "fever", name: "Summit Fever", speed: 0.96, win: 0.75, hyp: 1.18, o2: 1.15, shockDelay: 0.7, aiReact: [0.4, 0.75], aiMiss: 0.1, aiSlip: 1.1, hazard: 1.35, ladder: 1.25, iceTell: 1.6, iceR: 2.6, cap: 0.95, reclip: 1.3, knock: 1.3 },
+  normal: { id: "normal", name: "Normal", speed: 1.0, win: 1.0, hyp: 1.0, o2: 1.0, shockDelay: 0.82, aiReact: [0.3, 0.55], aiMiss: 0.04, aiSlip: 0.55, hazard: 1.0, ladder: 1.0, iceTell: 2.0, iceR: 2.3, cap: 1.0, reclip: 1.0, knock: 1.0 },
+  fever: { id: "fever", name: "Summit Fever", speed: 0.96, win: 0.75, hyp: 1.18, o2: 1.15, shockDelay: 0.7, aiReact: [0.4, 0.75], aiMiss: 0.1, aiSlip: 1.1, hazard: 1.35, ladder: 1.25, iceTell: 1.6, iceR: 2.6, cap: 0.95, reclip: 1.25, knock: 1.3 },
 };
 
 // Placeholder teammates until art SUIT_PRESETS land. INTEGRATION: look.SUIT_PRESETS (names + looks)
@@ -30,11 +30,11 @@ export const PLACEHOLDER_SUITS = [
 
 // Compressed day: start clock (s of day), clock seconds per real second, turnaround clock.
 export const CLOCK = [
-  { start: 6.0 * 3600, rate: 32, turn: 10.0 * 3600 },
-  { start: 9.5 * 3600, rate: 32, turn: 13.4 * 3600 },
-  { start: 12.75 * 3600, rate: 30, turn: 16.6 * 3600 },
-  { start: 15.5 * 3600, rate: 32, turn: 19.0 * 3600 },
-  { start: 23.0 * 3600, rate: 62, turn: (24 + 6.5) * 3600 }, // summit push: night start, dawn near the top
+  { start: 6.0 * 3600, rate: 62, turn: 10.0 * 3600 },
+  { start: 9.5 * 3600, rate: 62, turn: 13.4 * 3600 },
+  { start: 12.75 * 3600, rate: 60, turn: 16.6 * 3600 },
+  { start: 15.5 * 3600, rate: 62, turn: 19.0 * 3600 },
+  { start: 23.0 * 3600, rate: 120, turn: (24 + 6.5) * 3600 }, // summit push: night start, dawn near the top
 ];
 const STORM_BASE = [0.06, 0.14, 0.3, 0.2, 0.38];
 const FLOW_DEFAULT = [0, 0, 1, 2, 2];
@@ -108,6 +108,7 @@ export function createSim(opts) {
     get rng() { return sim.rng; },
     get ladders() { return M.ladders; },
     get localLadders() { return sim.local.director.ladders; },
+    get inFall() { return !!(sim.fallState && !sim.fallState.resolved); },
     gustPush: 0,
     event: (type, data) => sim.event(type, data),
     toast: (text, kind) => sim.toast(text, kind),
@@ -125,6 +126,7 @@ export function createSim(opts) {
     },
     floor: (x, z) => floorAt(x, z),
     inShadow: (c) => sim.hazards.ice.some((s) => !s.done && Math.hypot(s.x - c.x, s.z - c.z) < s.r + 0.6),
+    inFixedZone: (c) => !!sim.fixedRopeNear(c, 3.2),
   };
   sim.W = W;
 
@@ -184,9 +186,9 @@ export function createSim(opts) {
     sim.phase = "climb";
     sim.phaseT = 0;
     sim.fallState = null;
-    sim.hazards = { gust: null, gustNext: 12 + sim.rng.next() * 10, slough: null, sloughNext: 25 + sim.rng.next() * 15, ice: [], iceNext: 4 };
+    sim.hazards = { gust: null, gustNext: 10 + sim.rng.next() * 8, slough: null, sloughNext: 18 + sim.rng.next() * 12, ice: [], iceNext: 4 };
     const camp = M.camps[idx];
-    const spacing = ROPE.SEG * 0.72;
+    const spacing = ROPE.SEG * 0.68;
     const n = sim.climbers.length;
     const lead = camp.s + 3 + (n - 1) * 0.5;
     for (const c of sim.climbers) {
@@ -214,7 +216,7 @@ export function createSim(opts) {
       c.asked = false;
       c.slipRisk = 0;
     }
-    for (const b of sim.brains.values()) { b.braceAt = null; b.probing = null; b.nextLineT = 30 + sim.rng.next() * 40; }
+    for (const b of sim.brains.values()) { b.braceAt = null; b.probing = null; b.nextLineT = 22 + sim.rng.next() * 35; }
     resetRope(sim.rope, sim.climbers, floorAt);
     sim.local.director.reset(idx);
     const C = CLOCK[idx];
@@ -246,7 +248,7 @@ export function createSim(opts) {
     W2.gust = g && g.phase === "active" ? g.str : 0;
     W2.wind = clamp(0.15 + W2.storm * 0.7 + W2.gust * 0.6);
     const slough = sim.hazards.slough;
-    W2.whiteout = clamp((sim.section === 4 ? W2.storm * 1.1 : W2.storm * 0.35) + (slough && slough.phase === "active" && sim.inSloughZone(sim.player) ? 0.5 : 0) + W2.gust * 0.25);
+    W2.whiteout = clamp((sim.section === 4 ? W2.storm * 0.45 : W2.storm * 0.16) + (slough && slough.phase === "active" && sim.inSloughZone(sim.player) ? 0.42 : 0) + W2.gust * 0.24);
     W2.turnaround = fmtClock(C.turn);
   }
 
@@ -271,19 +273,27 @@ export function createSim(opts) {
     sim.event("reveal", { cv: cv.id, by: by && by.id, x: cv.x, y: cv.y, z: cv.z });
   };
   sim.anyHanging = () => sim.climbers.some((c) => c.mode === "down" && c.down && c.down.kind === "hang");
-  sim.fixedRopeNear = (c, r = 2) => {
+  sim.fixedRopeNear = (c, r = 2.6) => {
     for (const fr of M.fixedRopes) {
       if (c.routeS < fr.s0 - 4 || c.routeS > fr.s1 + 2) continue;
       for (const p of fr.points) if (Math.hypot(p[0] - c.x, p[2] - c.z) < r) return fr;
     }
     return null;
   };
-  sim.cacheNear = (c, r = 2.5) => sim.caches.find((k) => !k.taken && Math.hypot(k.x - c.x, k.z - c.z) < r) || null;
+  sim.ladderNear = (c, r = 2.5) => {
+    const list = c.isLocal ? M.ladders.concat(sim.local.director.ladders) : M.ladders;
+    for (const L of list) {
+      const dA = Math.hypot(c.x - L.a[0], c.z - L.a[2]), dB = Math.hypot(c.x - L.b[0], c.z - L.b[2]);
+      if (Math.min(dA, dB) <= r) return { L, fromA: dA <= dB };
+    }
+    return null;
+  };
+  sim.cacheNear = (c, r = 2.8) => sim.caches.find((k) => !k.taken && Math.hypot(k.x - c.x, k.z - c.z) < r) || null;
   sim.clipIn = (c, fr) => {
     // the anchor at or below the climber
     let k = 0;
     for (let i = 0; i < fr.anchors.length; i++) if (fr.anchors[i].s <= c.routeS + 0.3) k = i;
-    c.busy = 0.7 * diff.reclip; c.busyKind = "clip";
+    c.busy = 0.55 * diff.reclip; c.busyKind = "clip";
     c.busyCb = () => {
       c.clip = { rope: fr.id, fr, k };
       sim.event("clip", { id: c.id, rope: fr.id });
@@ -307,7 +317,7 @@ export function createSim(opts) {
   // ---------------------------------------------------------------- interactions
   sim.interact = (c) => {
     const D = sim.local.director;
-    const cache = sim.cacheNear(c, 2.6);
+    const cache = sim.cacheNear(c, 2.8);
     if (cache) {
       cache.taken = true;
       c.bottles = Math.min(O2.MAX_SPARES, c.bottles + cache.bottles);
@@ -319,16 +329,20 @@ export function createSim(opts) {
       const fc = D.nearFakeCache(c.x, c.z);
       if (fc) { D.fooled(fc, hctx(), "The cache is empty. It was never there."); return "fake-cache"; }
     }
+    if (c.mode !== "ladder" && c.gait === "walk") {
+      const nearL = sim.ladderNear(c, 2.5);
+      if (nearL) { enterLadder(c, nearL.L, nearL.fromA, W); return "ladder"; }
+    }
     if (c.clip) {
       c.clip = null;
       sim.event("unclip", { id: c.id });
-      if (c.isLocal) sim.toast("Unclipped — moving faster, but unprotected", "warn");
+      if (c.isLocal) sim.toast("Unclipped — +14% speed, unprotected", "warn");
       return "unclip";
     }
-    const fr = sim.fixedRopeNear(c, 2.1);
+    const fr = sim.fixedRopeNear(c, 3.0);
     if (fr) { sim.clipIn(c, fr); return "clip"; }
     if (c.isLocal) {
-      const fake = D.nearFakeRope(c.x, c.z, 2.6);
+      const fake = D.nearFakeRope(c.x, c.z, 3.0);
       if (fake) {
         D.fooled(fake, hctx(), "Your clip closes on nothing.");
         sim.event("fakeClip", { id: c.id });
@@ -339,10 +353,10 @@ export function createSim(opts) {
     return null;
   };
   sim.giveO2 = (c) => {
-    const needy = sim.climbers.filter((o) => o !== c && o.mode !== "fall" && len3(o.x - c.x, o.y - c.y, o.z - c.z) < 20).sort((a, b) => a.o2 - b.o2)[0];
-    if (!needy || needy.o2 > 0.4) { if (c.isLocal) sim.toast("Nobody needs a bottle right now", "info"); return false; }
+    const needy = sim.climbers.filter((o) => o !== c && o.mode !== "fall" && len3(o.x - c.x, o.y - c.y, o.z - c.z) < 22).sort((a, b) => a.o2 - b.o2)[0];
+    if (!needy || needy.o2 > 0.45) { if (c.isLocal) sim.toast("Nobody needs a bottle right now", "info"); return false; }
     if (c.bottles <= 0) { if (c.isLocal) sim.toast("You have no spare bottles", "warn"); return false; }
-    c.busy = 1.2; c.busyKind = "give";
+    c.busy = 0.85; c.busyKind = "give";
     c.busyCb = () => {
       c.bottles -= 1;
       needy.o2 = 1; needy.asked = false;
@@ -361,15 +375,16 @@ export function createSim(opts) {
     const slope = M.slopeDeg(c.x, c.z);
     const soft = ["slip", "axes", "gust", "ice", "slough"].includes(kind);
     if (soft && slope < 24 && c.mode !== "ladder") {
-      knockDown(c, W, kind === "ice" ? 1.8 : 1.3, kind);
+      knockDown(c, W, kind === "ice" ? 1.2 : 0.9, kind);
       sim.stats.stumbles++;
       if (c.isLocal) sim.toast(kind === "ice" ? "Hit by falling ice — knocked flat" : kind === "gust" ? "Knocked down by the gust" : "You stumble", "warn");
       return;
     }
     const wasLadder = c.mode === "ladder" ? c.ladder && c.ladder.L : null;
     c.ladder = null; c.jump = null; c.busy = 0; c.busyCb = null; c.slipping = false;
-    c.kick.pend = 0; c.front.pend = 0; c.axeL = c.axeR = 0;
-    const F = { kind: "slide", why: kind, t: 0, vx: c.vx * 0.5, vz: c.vz * 0.5, vy: 0, callT: sim.t, spinDir: sim.rng.sign(), canSelfArrest: kind === "slip" || kind === "slough", sx: c.x, sz: c.z };
+    c.kick.pend = 0; c.kick.bufSide = 0; c.front.pend = 0; c.axeL = c.axeR = 0;
+    const selfOk = kind === "slip" || kind === "slough" || kind === "gust" || kind === "gust-edge" || kind === "axes" || kind === "ice";
+    const F = { kind: "slide", why: kind, t: 0, vx: c.vx * 0.5, vz: c.vz * 0.5, vy: 0, callT: sim.t, spinDir: sim.rng.sign(), canSelfArrest: selfOk, sx: c.x, sz: c.z };
     let cvId = info.crevasse || (wasLadder && wasLadder.crevasse);
     if (kind === "crevasse" || kind === "ladder" || cvId) {
       const cv = M.crevasses.find((k) => k.id === cvId) || M.crevasseAt(c.x, c.z, true, 1);
@@ -408,7 +423,7 @@ export function createSim(opts) {
     if (c.isLocal) sim.stats.playerFalls++;
     sim.event("fall", { id: c.id, why: kind, x: c.x, y: c.y, z: c.z, clip: !!F.clip });
     // the call
-    if (!c.isLocal) botSay(c, kind === "pulled" ? "falling" : "falling", true);
+    if (!c.isLocal) botSay(c, "falling", true);
     else if (!sim.soloTeam) { const nb = nearestBot(c); nb && sim.callout(nb, kind === "crevasse" ? "Crevasse! FALLING!" : "FALLING!", "falling"); }
     if (F.clip) return;
     if (!sim.rope) { sim.fallState = sim.fallState || { callT: sim.t, callT0: sim.t, resolved: false, solo: true }; return; }
@@ -456,9 +471,9 @@ export function createSim(opts) {
         }
       }
       if (F.clip) {
-        const trav = Math.hypot(c.x - F.sx, c.z - F.sz) + (F.kind === "drop" ? 0 : 0);
-        if (trav >= F.clipDist || F.t > 0.7 || (F.t > 0.25 && (F.speed || 0) < 0.3)) { // the fixed rope (and the team rope) take the load
-          c.mode = "down"; c.down = { kind: "clip", t: 0, dur: 1.6 }; c.fall = null;
+        const trav = Math.hypot(c.x - F.sx, c.z - F.sz);
+        if (trav >= F.clipDist || F.t > 0.6 || (F.t > 0.22 && (F.speed || 0) < 0.3)) { // the fixed rope (and the team rope) take the load
+          c.mode = "down"; c.down = { kind: "clip", t: 0, dur: 0.75 }; c.fall = null;
           sim.stats.catches++; sim.stats.clipCatches++;
           sim.event("catch", { id: c.id, kind: "clip", x: c.x, y: c.y, z: c.z });
           sim.event("arrest", { id: c.id, kind: "clip" });
@@ -466,8 +481,8 @@ export function createSim(opts) {
         }
         continue;
       }
-      if (F.selfArrest && (F.speed || 0) < 0.4 && F.kind === "slide") {
-        c.mode = "down"; c.down = { kind: "knock", t: 0, dur: 1.1 }; c.fall = null;
+      if (F.selfArrest && F.selfArrest > 0.14 && (F.speed || 0) < 0.85 && F.kind === "slide") {
+        c.mode = "down"; c.down = { kind: "knock", t: 0, dur: 0.65 }; c.fall = null;
         sim.stats.selfArrests++; sim.stats.catches++;
         sim.event("catch", { id: c.id, kind: "self", x: c.x, y: c.y, z: c.z });
         sim.event("arrest", { id: c.id, kind: "self" });
@@ -607,13 +622,13 @@ export function createSim(opts) {
     if (h.isLocal && !sim.autopilotOn) {
       const inp = sim._lastPlayerInput || {};
       const fwd = Math.max(inp.ay || 0, Math.hypot(inp.mx || 0, inp.mz || 0) > 0.3 ? 1 : 0);
-      v = 0.62 * fwd;
-      if (h.down.t > 3 && v === 0) v = 0.22; // teammates haul you if you wait
-    } else v = h.isLocal ? 0.7 : 0.5 + 0.2 * (h.skill || 0.8);
+      v = 1.45 * fwd;
+      if (h.down.t > 1.8 && v === 0) v = 0.55; // teammates haul you if you wait
+    } else v = h.isLocal ? 1.5 : 1.05 + 0.35 * (h.skill || 0.8);
     // haul: holders pulling (the player holds R)
     for (const o of cands) {
-      if (o.isLocal && sim._lastPlayerInput && sim._lastPlayerInput.haul) { v += 0.75; o.hauling = true; }
-      else if (!o.isLocal && h.down.t > 1.5) v += 0.15;
+      if (o.isLocal && sim._lastPlayerInput && sim._lastPlayerInput.haul) { v += 1.25; o.hauling = true; }
+      else if (!o.isLocal && h.down.t > 0.8) v += 0.3;
     }
     h.recoverV = v;
     const g = M.height(h.x, h.z);
@@ -630,8 +645,8 @@ export function createSim(opts) {
     }
     const dx = gx - h.x, dz = gz - h.z, dl = Math.hypot(dx, dz) || 1;
     if (h.y < g - 0.4) {
-      h.y = Math.min(g, h.y + v * dt * 1.1);
-      if (g - h.y < 1.5) { h.x += (dx / dl) * v * dt * 0.8; h.z += (dz / dl) * v * dt * 0.8; }
+      h.y = Math.min(g, h.y + v * dt * 1.15);
+      if (g - h.y < 1.5) { h.x += (dx / dl) * v * dt * 0.85; h.z += (dz / dl) * v * dt * 0.85; }
     } else {
       const step = Math.min(dl - (cvIn ? 0 : 0.5), v * dt);
       if (step > 0) {
@@ -688,7 +703,7 @@ export function createSim(opts) {
     }
     // keep the rope bunched
     if (sim.rope) constrainTeam(sim.climbers, () => ROPE.SEG * 0.8, () => 1, 2);
-    if (sim.phaseT > 3.6 && sim.phase === "slide") {
+    if (sim.phaseT > 2.4 && sim.phase === "slide") {
       sim.phase = "fell";
       sim.phaseT = 0;
       sim.event("fell", { section: sim.section, camp: M.camps[sim.section].name });
@@ -745,31 +760,31 @@ export function createSim(opts) {
           }
         }
         if (peak) G.peakDone = true;
-        if (G.activeLeft <= 0) { G.phase = "done"; H.gust = null; H.gustNext = 16 + sim.rng.next() * 16; }
+        if (G.activeLeft <= 0) { G.phase = "done"; H.gust = null; H.gustNext = 14 + sim.rng.next() * 14; }
       }
     }
     // --- slough / spindrift (couloir)
     if (sec === 1 && team.some((c) => sim.inSloughZone(c))) {
       if (!H.slough) {
         H.sloughNext -= dt * diff.hazard;
-        if (H.sloughNext <= 0) { H.slough = { phase: "tell", tellLeft: 2.3, activeLeft: 3.2, str: 0.8 + 0.4 * sim.rng.next() }; sim.event("avalanche", { dist: 60, tell: true }); }
+        if (H.sloughNext <= 0) { H.slough = { phase: "tell", tellLeft: 2.1, activeLeft: 2.8, str: 0.8 + 0.4 * sim.rng.next() }; sim.event("avalanche", { dist: 60, tell: true }); }
       }
     }
     const S = H.slough;
     if (S) {
       if (S.phase === "tell") {
         S.tellLeft -= dt;
-        if (S.tellLeft < 1.9 && !S.called) { S.called = true; const b = sim.climbers.find((c) => !c.isLocal); if (b && sim.inSloughZone(b)) botSay(b, "slough", true); }
+        if (S.tellLeft < 1.8 && !S.called) { S.called = true; const b = sim.climbers.find((c) => !c.isLocal); if (b && sim.inSloughZone(b)) botSay(b, "slough", true); }
         if (S.tellLeft <= 0) { S.phase = "active"; sim.event("avalanche", { dist: 15, slough: true }); }
       } else {
         S.activeLeft -= dt;
         for (const c of team) {
           if (!sim.inSloughZone(c) || c.brace || c.mode === "fall" || c.mode === "down" || c.mode === "arrest") continue;
-          c.slipRisk += dt * (c.clip ? 0.3 : 0.62) * S.str * diff.hazard;
+          c.slipRisk += dt * (c.clip ? 0.28 : 0.62) * S.str * diff.hazard;
           if (c.gait === "walk") c.slipRisk = Math.min(c.slipRisk, 0.6);
-          if (c.slipRisk >= 1 && !c.slipping) { c.slipRisk = 0; c.slipping = true; c.slipT = 0.42 * diff.win; sim.event("slip", { id: c.id }); if (c.isLocal) sim.toast("The slough knocks your feet — BRACE!", "warn"); }
+          if (c.slipRisk >= 1 && !c.slipping) { c.slipRisk = 0; c.slipping = true; c.slipT = KICK.SLIP_WINDOW * diff.win; sim.event("slip", { id: c.id }); if (c.isLocal) sim.toast("The slough knocks your feet — BRACE!", "warn"); }
         }
-        if (S.activeLeft <= 0) { H.slough = null; H.sloughNext = 32 + sim.rng.next() * 28; }
+        if (S.activeLeft <= 0) { H.slough = null; H.sloughNext = 24 + sim.rng.next() * 20; }
       }
     }
     // --- falling ice (serac gate)
@@ -778,7 +793,7 @@ export function createSim(opts) {
     if (sec === 3 && inIce.length) {
       H.iceNext -= dt * diff.hazard;
       if (H.iceNext <= 0) {
-        H.iceNext = 8 + sim.rng.next() * 6;
+        H.iceNext = 6.5 + sim.rng.next() * 5;
         // mostly the gate ahead of the team (wait, then dash); sometimes right on someone
         const lead = inIce.reduce((a, c) => (c.routeS > a.routeS ? c : a), inIce[0]);
         const onSomeone = sim.rng.chance(0.18);
@@ -825,21 +840,22 @@ export function createSim(opts) {
   }
   sim.hctx = hctx;
 
-  // ---------------------------------------------------------------- local input (hypoxia sway/lag)
+  // ---------------------------------------------------------------- local input (subtle hypoxia sway, razor-sharp response)
   function processLocalInput(inp, dt) {
     const P = sim.player;
     const h = P.hypoxia * sim.fxIntensity;
     sim.localInputHist.push({ t: sim.t, mx: inp.mx || 0, mz: inp.mz || 0 });
-    if (sim.localInputHist.length > 40) sim.localInputHist.shift();
-    const lag = h * 0.16;
+    if (sim.localInputHist.length > 20) sim.localInputHist.shift();
+    const lag = h * 0.025;
     let mx = inp.mx || 0, mz = inp.mz || 0;
-    if (lag > 0.01) {
+    if (lag > 0.015) {
       for (let i = sim.localInputHist.length - 1; i >= 0; i--) {
         const e = sim.localInputHist[i];
         if (sim.t - e.t >= lag) { mx = e.mx; mz = e.mz; break; }
       }
     }
-    const sway = Math.sin(sim.t * 0.83) * 0.22 * h + Math.sin(sim.t * 2.1) * 0.06 * h;
+    const suppressSway = P.mode === "ladder" || M.isCornice(P.x, P.z);
+    const sway = suppressSway ? 0 : (Math.sin(sim.t * 0.83) * 0.06 * h + Math.sin(sim.t * 2.1) * 0.02 * h);
     const cs = Math.cos(sway), sn = Math.sin(sway);
     return { ...inp, mx: mx * cs - mz * sn, mz: mx * sn + mz * cs };
   }
@@ -884,7 +900,7 @@ export function createSim(opts) {
     stepHazards(dt);
     stepFalls(dt);
     if (sim.phase !== "climb") return;
-    // re-clip at anchors / leave fixed ropes
+    // re-clip at anchors / leave fixed ropes (snappy transfer without killing stride momentum)
     for (const c of sim.climbers) {
       if (c.mode === "fall" || c.mode === "down" || c.mode === "arrest") continue;
       c.routeS = M.routeQuery(c.x, c.z, c.routeS).s;
@@ -892,11 +908,10 @@ export function createSim(opts) {
         const fr = c.clip.fr;
         const next = fr.anchors[c.clip.k + 1];
         if (!next) { if (c.routeS > fr.s1 + 0.6) { c.clip = null; sim.event("unclip", { id: c.id }); if (c.isLocal) sim.toast("End of the fixed rope — unclipped", "info"); } }
-        else if (len3(next.x - c.x, next.y - 0.5 - c.y, next.z - c.z) < 1.0 || c.routeS > next.s + 0.5) {
-          c.busy = diff.reclip; c.busyKind = "reclip";
+        else if (len3(next.x - c.x, next.y - 0.5 - c.y, next.z - c.z) < 1.1 || c.routeS > next.s + 0.5) {
+          c.busy = 0.28 * diff.reclip; c.busyKind = "reclip";
           const k = c.clip.k + 1;
           c.busyCb = () => { if (c.clip) { c.clip.k = k; sim.event("reclip", { id: c.id }); } };
-          c.kick.pend = 0; c.front.pend = 0;
         }
         if (c.clip && Math.abs(M.routeQuery(c.x, c.z, c.routeS).d) > 5) { c.clip = null; if (c.isLocal) sim.toast("Too far from the fixed rope — unclipped", "warn"); }
       }
@@ -920,25 +935,32 @@ export function createSim(opts) {
         return L * (R.length[s] > ROPE.SEG * 0.98 ? wrap(s) : 1);
       };
       const weight = (a, b) => {
-        if (isFaller(a)) return isFaller(b) ? 1 : 1;
+        if (isFaller(a)) return 1;
         if (isFaller(b)) return 0;
         if (isHanging(a)) return 1;
         if (isHanging(b)) return 0;
         if (a.mode === "arrest" || a.brace || a.mode === "ladder") return 0;
-        if (a.gait === "front" && a.axeL === 2 && a.axeR === 2) return 0.05;
-        if (a.clip) return 0.1;
+        if (a.gait === "front" && a.axeL === 2 && a.axeR === 2) return 0.08;
+        if (a.clip) return 0.15;
         if (a.mode === "down") return 0.5;
-        // the climber walking away pulls; the other is only tugged
+        // During normal climbing, gently urge lagging followers forward instead of wall-blocking the player
         const dx = a.x - b.x, dz = a.z - b.z, dl = Math.hypot(dx, dz) || 1;
         const away = (a.vx * dx + a.vz * dz) / dl;
-        return away > 0.05 ? 1 : 0.12;
+        if (a.isLocal && !b.isLocal) return away > 0.05 ? 0.38 : 0.25;
+        if (!a.isLocal && b.isLocal) return away > 0.05 ? 0.72 : 0.62;
+        return away > 0.05 ? 0.65 : 0.35;
       };
-      const over = constrainTeam(team, maxLen, weight, 3);
-      for (const c of team) {
-        if (c.mode === "fall" && c.fall && c.fall.kind === "drop") continue;
-        if (isHanging(c) && c.y < M.height(c.x, c.z) - 0.4) continue;
-        if (c.mode !== "ladder" && !c.jump) c.y = c.mode === "fall" ? floorAt(c.x, c.z) : M.height(c.x, c.z);
-      }
+      const snapY = () => {
+        for (const c of team) {
+          if (c.mode === "fall" && c.fall && c.fall.kind === "drop") continue;
+          if (isHanging(c) && c.y < M.height(c.x, c.z) - 0.4) continue;
+          if (c.mode !== "ladder" && !c.jump) c.y = c.mode === "fall" ? floorAt(c.x, c.z) : M.height(c.x, c.z);
+        }
+      };
+      constrainTeam(team, maxLen, weight, 4);
+      snapY();
+      constrainTeam(team, maxLen, weight, 2);
+      snapY();
       stepRope(sim.rope, team, dt, floorAt);
       for (const c of team) {
         const prev = c.ropeTension;
@@ -993,8 +1015,11 @@ export function createSim(opts) {
     const real = nearestRealTarget(origin, dir);
     if (h && (!real || h._d < real.dist || h._ang < real.ang)) {
       D.spot(h);
+      P.stamina = Math.min(1, P.stamina + 0.18);
+      if (P.hypoxiaLock == null) P.hypoxia = Math.max(0, P.hypoxia - 0.05);
       P.ping = { kind: "nothing", x: h.x, y: h.y, z: h.z, t: sim.t };
       say("nothing", sim.rng.pick(LINES.nothing));
+      sim.toast("Reality check — cleared your head (+stamina)", "good");
       sim.stats.halluSpotted = D.stats.spotted;
       return { kind: "hallucination", id: h.id };
     }
@@ -1006,7 +1031,12 @@ export function createSim(opts) {
       } else say("see", `${sim.rng.pick(LINES.see)}${real.label ? " " + real.label : ""}`);
       return { kind: "real", target: real.kind };
     }
-    if (D.voice && !D.voice.gone) { say("hear", sim.rng.pick(LINES.hear)); D.spot(D.voice); return { kind: "voice" }; }
+    if (D.voice && !D.voice.gone) {
+      say("hear", sim.rng.pick(LINES.hear));
+      D.spot(D.voice);
+      P.stamina = Math.min(1, P.stamina + 0.12);
+      return { kind: "voice" };
+    }
     const hit = raycastTerrain(origin, dir, 150);
     if (hit) P.ping = { kind: "spot", x: hit[0], y: hit[1], z: hit[2], t: sim.t };
     say("what", sim.rng.pick(LINES.what));
@@ -1086,7 +1116,7 @@ export function createSim(opts) {
   };
   /** Move the whole team to route arc length s (keeping rope order). */
   sim.teleportS = (s) => {
-    const spacing = ROPE.SEG * 0.72;
+    const spacing = ROPE.SEG * 0.68;
     for (const c of sim.climbers) {
       const p = routePoint(s - c.idx * spacing);
       placeClimber(c, p.x, p.z, M, yawOf(p.tx, p.tz));
@@ -1117,15 +1147,17 @@ export function createSim(opts) {
     if (H.slough && sim.inSloughZone(P)) { warnings.push("SLOUGH!"); prompts.push({ key: "SHIFT", text: "Brace — snow from above", urgent: true }); }
     if (H.ice.some((s) => !s.done && Math.hypot(s.x - P.x, s.z - P.z) < s.r + 6)) warnings.push("ICE!");
     if (M.isCornice(P.x, P.z)) warnings.push("CORNICE — STEP BACK!");
-    if (P.mode === "ladder") prompts.push({ key: "A / D", text: "Balance on the ladder" });
-    else if (P.gait === "kick" && P.mode === "climb") prompts.push({ key: "LMB / RMB", text: "Kick-step — alternate in rhythm (or hold W)" });
-    else if (P.gait === "front" && P.mode === "climb") prompts.push({ key: "LMB / RMB", text: "Swing one axe at a time" });
-    const fr = sim.fixedRopeNear(P, 2.1);
-    if (P.clip) prompts.push({ key: "E", text: P.busyKind === "reclip" ? "Re-clipping past the anchor..." : "Unclip (faster, unprotected)" });
+    if (P.mode === "ladder") prompts.push({ key: "A / D", text: "Balance centered for speed boost" });
+    else if (P.gait === "kick" && P.mode === "climb") prompts.push({ key: "LMB/RMB · J/K", text: "Alternate kick-steps in rhythm (or hold W)" });
+    else if (P.gait === "front" && P.mode === "climb") prompts.push({ key: "LMB/RMB · J/K", text: "Alternate axe swings" });
+    const fr = sim.fixedRopeNear(P, 3.0);
+    const nearLad = P.mode !== "ladder" && P.gait === "walk" ? sim.ladderNear(P, 2.5) : null;
+    if (nearLad) prompts.push({ key: "E", text: "Step onto the ladder" });
+    else if (P.clip) prompts.push({ key: "E", text: P.busyKind === "reclip" ? "Re-clipping past anchor..." : "Unclip (+14% speed, unprotected)" });
     else if (fr && P.routeS < fr.s1 - 1) prompts.push({ key: "E", text: "Clip in to the fixed rope" });
-    else if (sim.local.director.nearFakeRope(P.x, P.z, 2.6)) prompts.push({ key: "E", text: "Clip in to the fixed rope" });
-    if (sim.cacheNear(P, 2.6) || sim.local.director.nearFakeCache(P.x, P.z)) prompts.push({ key: "E", text: "Take the O2 bottle" });
-    const needy = sim.climbers.find((o) => o !== P && o.asked && o.o2 < 0.4 && len3(o.x - P.x, o.y - P.y, o.z - P.z) < 20);
+    else if (sim.local.director.nearFakeRope(P.x, P.z, 3.0)) prompts.push({ key: "E", text: "Clip in to the fixed rope" });
+    if (sim.cacheNear(P, 2.8) || sim.local.director.nearFakeCache(P.x, P.z)) prompts.push({ key: "E", text: "Take the O2 bottle" });
+    const needy = sim.climbers.find((o) => o !== P && o.asked && o.o2 < 0.45 && len3(o.x - P.x, o.y - P.y, o.z - P.z) < 22);
     if (needy) prompts.push({ key: "G", text: P.bottles > 0 ? `Give ${needy.name} a bottle` : `${needy.name} needs O2 — you have none spare` });
     if (P.o2 <= 0.12 && P.flowSet > 0) warnings.push("LOW O2");
     if (P.stamina < 0.15) warnings.push("EXHAUSTED");
@@ -1150,9 +1182,19 @@ export function createSim(opts) {
       timer: { clock: fmtClock(sim.clock), turnaround: sim.weather.turnaround, late: sim.weather.late > 0, elapsed: sim.sectionT, total: sim.stats.time },
       // extras (core)
       mode: P.mode, gait: P.gait, slipRisk: clamp(P.slipRisk), slipping: P.slipping,
+      momentum: P.momentum || 0, speed: P.speed || 0,
+      o2Boost: P.o2 > 0 && P.flowSet >= 3 ? P.flowSet : 0,
+      unclippedBoost: !P.clip && W.inFixedZone(P),
       balance: P.mode === "ladder" && P.ladder ? P.ladder.bal : null,
-      rhythm: P.gait === "kick" ? { since: sim.t - P.kick.last, target: 0.55 + 0.25 * P.hypoxia, window: 0.17 * (1 - 0.45 * P.hypoxia) * diff.win, last: sim.t - P.kick.lastQT < 0.8 ? P.kick.lastQ : null, combo: P.kick.combo } : null,
-      axes: P.gait === "front" ? { L: P.axeL, R: P.axeR } : null,
+      rhythm: P.gait === "kick" ? {
+        since: sim.t - P.kick.last,
+        target: (KICK.T + KICK.T_HYP * P.hypoxia) / Math.sqrt(diff.speed),
+        window: KICK.WIN * (1 - 0.35 * P.hypoxia) * diff.win,
+        last: sim.t - P.kick.lastQT < 0.8 ? P.kick.lastQ : null,
+        combo: P.kick.combo,
+        nextSide: P.kick.side <= 0 ? "R" : "L",
+      } : null,
+      axes: P.gait === "front" ? { L: P.axeL, R: P.axeR, combo: P.front.combo || 0 } : null,
       clip: !!P.clip, busy: P.busy > 0 ? { kind: P.busyKind, left: P.busy } : null,
       falling: FS && !FS.resolved ? { t: sim.t - FS.callT, window: diff.shockDelay, braced: P.brace } : null,
       storm: sim.weather.storm, night: sim.night, whiteout: sim.weather.whiteout,

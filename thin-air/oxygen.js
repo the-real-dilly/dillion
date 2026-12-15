@@ -4,17 +4,17 @@
 // Hypoxia (0..1) is a function of altitude, flow, exertion and time spent high.
 // At high hypoxia the HUD gauge lies: c.o2Shown drifts away from the true c.o2.
 
-import { clamp, lerp, smoothstep } from "./util.js?v=20261211164850";
+import { clamp, lerp, smoothstep } from "./util.js?v=20261215021846";
 
 export const O2 = {
-  RATE: 0.00105, // tank fraction per second per flow step at rest-ish exertion
-  FLOW_BENEFIT: 500, // displayed metres of "effective altitude" removed per flow step
-  HYP_START: 5800, // effective altitude where hypoxia begins
-  HYP_SPAN: 2600, // ... and reaches 1
-  UP: 0.05, // hypoxia rise rate /s
-  DOWN: 0.035, // hypoxia recovery rate /s
-  LIE_FROM: 0.55, // hypoxia above which the gauge starts to lie
-  SWAP_TIME: 2.2, // seconds to swap a bottle
+  RATE: 0.0019, // tank fraction per second per flow step (tuned for brisk 11-15 min climb)
+  FLOW_BENEFIT: 520, // displayed metres of "effective altitude" removed per flow step
+  HYP_START: 5300, // effective altitude where hypoxia begins (upper Icefall reaches ~0.22)
+  HYP_SPAN: 2500, // ... and reaches 1
+  UP: 0.11, // hypoxia rise rate /s
+  DOWN: 0.095, // hypoxia recovery rate /s (crisp response when turning up O2)
+  LIE_FROM: 0.52, // hypoxia above which the gauge starts to lie
+  SWAP_TIME: 1.25, // seconds to swap a bottle
   MAX_SPARES: 3,
 };
 

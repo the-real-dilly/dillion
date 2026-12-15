@@ -71,14 +71,15 @@ void main(){
   vig = clamp(vig + h * 0.12 * (0.5 + breathe * 0.5 * uMotion), 0.0, 1.0) * clamp(h * 6.0, 0.0, 1.0);
   col = mix(col, vec3(0.01, 0.018, 0.05), vig * 0.94);
   col *= 1.0 + uPulse * 0.1 * h * uMotion * (1.0 - vig);                                // beat throb
-  // ---- whiteout / spindrift
+  // ---- whiteout / spindrift (atmospheric blowing streaks, edge-weighted so climbers stay crisp)
   if (uWhite > 0.001) {
-    vec2 q = uv * vec2(3.0, 5.0) + vec2(-uTime * 1.6, uTime * 0.18);
-    float n = vnoise(q * 1.6) * 0.55 + vnoise(q * 3.7 + 7.0) * 0.3 + vnoise(vec2(q.x * 0.5, q.y * 9.0) + uTime * 0.7) * 0.25;
-    float streak = smoothstep(0.35, 0.95, n);
-    vec3 fogc = vec3(1.18, 1.24, 1.36) * (0.86 + 0.14 * streak);
-    float k = clamp(uWhite * (0.8 + 0.35 * streak), 0.0, 1.0);
-    col = mix(col, fogc, k * 0.94);
+    vec2 q = uv * vec2(3.2, 5.2) + vec2(-uTime * 1.9, uTime * 0.22);
+    float n = vnoise(q * 1.6) * 0.55 + vnoise(q * 3.7 + 7.0) * 0.3 + vnoise(vec2(q.x * 0.5, q.y * 9.0) + uTime * 0.8) * 0.25;
+    float streak = smoothstep(0.32, 0.92, n);
+    vec3 fogc = vec3(0.95, 1.02, 1.15) * (0.88 + 0.12 * streak);
+    float edgeW = 0.28 + 0.72 * smoothstep(0.18, 0.92, r);
+    float k = clamp(uWhite * (0.20 + 0.36 * streak) * edgeW, 0.0, 0.36);
+    col = mix(col, fogc, k);
   }
   // ---- flash
   col = mix(col, uFlash.rgb, uFlash.a);
@@ -92,14 +93,25 @@ void main(){
 export function createFX(renderer, scene, camera) {
   const st = { h: 0, pulse: 0, white: 0, flashAmt: 0, flashColor: new THREE.Color(1, 1, 1), flashDecay: 1.7, intensity: 1, reduced: false, mobile: false, prs: 1, time: 0 };
   const size = new THREE.Vector2(); renderer.getDrawingBufferSize(size);
-  let rtType = THREE.HalfFloatType;
-  try { if (!renderer.capabilities.isWebGL2) rtType = THREE.UnsignedByteType; } catch (e) { rtType = THREE.UnsignedByteType; }
+  let rtType = THREE.UnsignedByteType;
+  try {
+    if (renderer.capabilities.isWebGL2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'))) {
+      rtType = THREE.HalfFloatType;
+    }
+  } catch (e) { rtType = THREE.UnsignedByteType; }
+  let isSoftGL = false;
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    const rName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    isSoftGL = /swiftshader|llvmpipe|software|mesa offscreen/i.test(rName);
+  } catch (e) { isSoftGL = false; }
   let rt = null;
   function makeRT() {
     if (rt) rt.dispose();
     const scale = (st.mobile ? 0.7 : 1) * st.prs;
     const w = Math.max(2, Math.floor(size.x * scale)), hh = Math.max(2, Math.floor(size.y * scale));
-    rt = new THREE.WebGLRenderTarget(w, hh, { type: rtType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, samples: (st.mobile || !renderer.capabilities.isWebGL2) ? 0 : 4 });
+    rt = new THREE.WebGLRenderTarget(w, hh, { type: rtType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: true, samples: (st.mobile || isSoftGL || !renderer.capabilities.isWebGL2) ? 0 : 4 });
     rt.texture.generateMipmaps = false;
     mat.uniforms.tScene.value = rt.texture;
   }
@@ -129,15 +141,18 @@ export function createFX(renderer, scene, camera) {
       u.uTime.value = st.time; u.uH.value = h; u.uPulse.value = clamp(st.pulse, 0, 1) * k; u.uWhite.value = st.white; u.uMobile.value = st.mobile ? 1 : 0;
       u.uMotion.value = motion; u.uFlash.value.set(st.flashColor.r, st.flashColor.g, st.flashColor.b, flash);
       const prevAuto = renderer.autoClear;
-      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
+      const prevTM = renderer.toneMapping;
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.setRenderTarget(rt); renderer.clear(true, true, true); renderer.render(scene, camera);
+      renderer.toneMapping = prevTM;
       renderer.setRenderTarget(null); renderer.autoClear = true; renderer.render(fxScene, fxCam); renderer.autoClear = prevAuto;
     },
     setHypoxia(h, pulse) { st.h = h || 0; st.pulse = pulse || 0; },
     setWhiteout(w) { st.white = clamp(w || 0, 0, 1); },
-    setFlash(c) {
+    setFlash(c, amount, decay) {
       if (c == null) { st.flashAmt = 0; return; }
       if (typeof c === 'object' && !c.isColor) { st.flashColor.set(c.color != null ? c.color : 0xffffff); st.flashAmt = c.amount != null ? c.amount : 1; if (c.decay) st.flashDecay = c.decay; }
-      else { st.flashColor.set(c); st.flashAmt = 1; st.flashDecay = 1.7; }
+      else { st.flashColor.set(c); st.flashAmt = amount != null ? amount : 1; st.flashDecay = decay || 2.2; }
     },
     resize(w, h) {
       renderer.getDrawingBufferSize(size);
@@ -199,7 +214,7 @@ export function createSnow(scene, opts = {}) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4)); g.setAttribute('aBurst', new THREE.BufferAttribute(burst, 4)); g.setAttribute('aVel', new THREE.BufferAttribute(vel, 4)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
-  const U = { uTime: { value: 0 }, uScale: { value: 600 }, uInt: { value: 0.5 }, uSize: { value: 0.045 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() } };
+  const U = { uTime: { value: 0 }, uScale: { value: 600 }, uInt: { value: 0.5 }, uSize: { value: 0.055 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() } };
   const m = new THREE.ShaderMaterial({ vertexShader: SNOW_VS, fragmentShader: SNOW_FS, uniforms: U, transparent: true, depthWrite: false, fog: false });
   const points = new THREE.Points(g, m); points.frustumCulled = false; points.renderOrder = 5; points.name = 'snow'; scene.add(points);
   const sz = new THREE.Vector2();
@@ -209,7 +224,13 @@ export function createSnow(scene, opts = {}) {
     points,
     update(dt, wind, camPos, intensity = 0.5) {
       time += dt; U.uTime.value = time; U.uInt.value = clamp(intensity, 0, 1);
-      if (wind) { if (typeof wind === 'number') U.uWind.value.set(wind, 0, wind * 0.3); else U.uWind.value.set(wind.x || 0, wind.y || 0, wind.z || 0); }
+      if (wind != null) {
+        if (typeof wind === 'number') U.uWind.value.set(wind, 0, wind * 0.3);
+        else if (Array.isArray(wind)) {
+          const sp = 6 + clamp(intensity, 0, 1) * 18;
+          U.uWind.value.set((wind[0] || 0) * sp, 0, (wind[1] || 0) * sp);
+        } else U.uWind.value.set(wind.x || 0, wind.y || 0, wind.z || 0);
+      }
       if (camPos) U.uCam.value.copy(camPos);
     },
     burst(p, count = 24, power = 1, color = 0xffffff) {

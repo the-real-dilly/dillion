@@ -4,7 +4,7 @@
 // The material is swappable: INTEGRATION: look.makeTerrainMaterial (reads aSurf/aSlope).
 
 import * as THREE from "three";
-import { hash2 } from "./util.js?v=20261211164850";
+import { hash2 } from "./util.js?v=20261215021846";
 
 const CH = 64; // cells per chunk side
 const LODS = [1, 2, 4, 8];
@@ -122,7 +122,7 @@ export function createTerrain(M, scene, opts = {}) {
       group.add(ch.mesh);
     } else ch.mesh.geometry = ch.geos[lod];
     ch.lod = lod;
-    ch.mesh.castShadow = lod <= 1;
+    ch.mesh.castShadow = false;
   }
 
   /** Choose LODs around the camera; builds at most `budget` new geometries per call. */

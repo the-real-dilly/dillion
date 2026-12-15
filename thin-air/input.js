@@ -1,10 +1,13 @@
 // THIN AIR — local input: keyboard + mouse (pointer lock), gamepad, touch. Produces one sample per
 // sim step; edges (presses) are latched until consumed so nothing is lost between frames.
 //
-// Bindings: WASD move · mouse look · LMB/RMB kick-step / axes · Shift brace (hold) · Space jump/step-up
-// E clip/interact · Q ping · G give O2 · R haul (hold) · 1-4 (0/`) O2 flow, wheel +/- · V view · Esc/P pause
+// // Bindings: WASD move · mouse look · LMB/RMB (or J/K, Z/X) kick-step / axes · Shift brace (hold) · Ctrl/C push-sprint · Space vault/jump
+// E clip/interact/ladder · Q ping · G give O2 · R haul (hold) · 1-4 (0/`) O2 flow, wheel +/- · V view · Esc/P pause
 
-const EDGE_KEYS = { KeyE: "clip", KeyQ: "ping", KeyG: "give", Space: "jump", KeyV: "view", Escape: "pause", KeyP: "pause", KeyF: "flowCycle" };
+const EDGE_KEYS = {
+  KeyE: "clip", KeyQ: "ping", KeyG: "give", Space: "jump", KeyV: "view", Escape: "pause", KeyP: "pause", KeyF: "flowCycle",
+  KeyJ: "stepL", KeyZ: "stepL", KeyK: "stepR", KeyX: "stepR",
+};
 
 export function createInput(target, opts = {}) {
   const keys = new Set();
@@ -42,9 +45,22 @@ export function createInput(target, opts = {}) {
   window.addEventListener("keyup", (e) => onKey(e, false));
   window.addEventListener("blur", () => { keys.clear(); I.mouseL = I.mouseR = false; });
   target.addEventListener("contextmenu", (e) => e.preventDefault());
+  let lockTried = false;
+  document.addEventListener("pointerlockerror", () => { lockTried = true; });
   target.addEventListener("mousedown", (e) => {
     if (!I.enabled) return;
-    if (!I.locked && opts.pointerLock !== false && !I.touch) { try { target.requestPointerLock && target.requestPointerLock(); } catch (er) { /* ignore */ } }
+    if (!I.locked && opts.pointerLock !== false && !I.touch) {
+      let requested = false;
+      try {
+        if (target.requestPointerLock) {
+          const res = target.requestPointerLock();
+          requested = true;
+          if (res && typeof res.catch === "function") res.catch(() => { lockTried = true; });
+        }
+      } catch (er) { lockTried = true; }
+      // Swallow only the initial pointer-lock acquisition click so it doesn't accidentally fire an axe swing
+      if (requested && !lockTried) { lockTried = true; I.lastDevice = "kbm"; return; }
+    }
     if (e.button === 0) { I.mouseL = true; edge("stepL"); }
     if (e.button === 2) { I.mouseR = true; edge("stepR"); }
     I.lastDevice = "kbm";
@@ -56,9 +72,13 @@ export function createInput(target, opts = {}) {
     I.look.dy += e.movementY * 0.0024 * I.sens * (I.invert ? -1 : 1);
   });
   target.addEventListener("wheel", (e) => { if (!I.enabled) return; I.flowDelta += e.deltaY > 0 ? -1 : 1; e.preventDefault(); }, { passive: false });
-  document.addEventListener("pointerlockchange", () => { I.locked = document.pointerLockElement === target; if (!I.locked && opts.onUnlock) opts.onUnlock(); });
+  document.addEventListener("pointerlockchange", () => {
+    const was = I.locked;
+    I.locked = document.pointerLockElement === target;
+    if (was && !I.locked) { lockTried = false; if (opts.onUnlock) opts.onUnlock(); }
+  });
 
-  // ---------------------------------------------------------------- touch UI
+  // ---------------------------------------------------------------- touch UI (zero-overlap layout for 390x844+)
   let touchUI = null;
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
   const lookT = { id: null, x: 0, y: 0 };
@@ -67,37 +87,42 @@ export function createInput(target, opts = {}) {
     if (touchUI) return;
     const css = document.createElement("style");
     css.textContent = `
-      #ta-touch{position:fixed;inset:0;z-index:6;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none}
-      #ta-touch .tb{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(8,16,40,.45);border:2px solid rgba(255,255,255,.55);color:#fff;font:900 12px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none}
-      #ta-touch .tb.on{background:rgba(108,192,74,.55)}
-      #ta-touch .stk{position:absolute;left:18px;bottom:22px;width:128px;height:128px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(8,16,40,.25);pointer-events:none}
-      #ta-touch .nub{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}`;
+      #ta-touch{position:fixed;inset:0;z-index:8;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none}
+      #ta-touch .tb{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(7,16,43,.72);border:2px solid rgba(190,215,255,.55);color:#f4f8ff;font:800 11px/1.05 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.38);backdrop-filter:blur(4px);letter-spacing:.03em}
+      #ta-touch .tb.pri{background:rgba(255,138,61,.84);border-color:#fff;color:#1a0b00}
+      #ta-touch .tb.sub{border-radius:14px;background:rgba(7,16,43,.68);border-width:1.5px;font-size:10px}
+      #ta-touch .tb.on{background:rgba(123,232,255,.78);color:#07102b;border-color:#fff;transform:scale(.95)}
+      #ta-touch .stk{position:absolute;left:14px;bottom:18px;width:112px;height:112px;border-radius:50%;border:2px solid rgba(190,215,255,.42);background:rgba(7,16,43,.32);pointer-events:none;backdrop-filter:blur(2px)}
+      #ta-touch .nub{position:absolute;left:33px;top:33px;width:46px;height:46px;border-radius:50%;background:rgba(244,248,255,.72);box-shadow:0 2px 8px rgba(0,0,0,.4)}`;
     document.head.appendChild(css);
     touchUI = document.createElement("div");
     touchUI.id = "ta-touch";
     touchUI.innerHTML = `<div class="stk"><div class="nub"></div></div>`;
-    const B = (id, label, r, b, size = 62, hold = false) => {
+    const B = (id, label, style, hold = false, cls = "") => {
       const e = document.createElement("div");
-      e.className = "tb"; e.dataset.b = id; e.textContent = label;
-      Object.assign(e.style, { right: r + "px", bottom: b + "px", width: size + "px", height: size + "px" });
+      e.className = "tb" + (cls ? " " + cls : "");
+      e.dataset.b = id; e.textContent = label;
+      Object.assign(e.style, style);
       e.addEventListener("touchstart", (ev) => { ev.preventDefault(); ev.stopPropagation(); e.classList.add("on"); if (!hold) edge(id); held[id] = true; }, { passive: false });
       const up = (ev) => { ev.preventDefault(); e.classList.remove("on"); held[id] = false; };
       e.addEventListener("touchend", up, { passive: false });
       e.addEventListener("touchcancel", up, { passive: false });
       touchUI.appendChild(e);
     };
-    B("stepL", "L AXE", 150, 24, 72);
-    B("stepR", "R AXE", 66, 92, 72);
-    B("brace", "BRACE", 16, 16, 64, true);
-    B("jump", "JUMP", 236, 22, 54);
-    B("clip", "CLIP", 18, 186, 52);
-    B("ping", "PING", 78, 236, 52);
-    B("give", "GIVE", 140, 186, 52);
-    B("haul", "HAUL", 200, 110, 52, true);
-    B("flowCycle", "O2+", 18, 252, 52);
-    B("pause", "II", 16, window.innerHeight - 70, 46);
+    // Right thumb arc — clear of left stick (ends at x=126) and HUD top panels
+    B("brace", "BRACE", { right: "14px", bottom: "18px", width: "64px", height: "64px" }, true, "pri");
+    B("stepR", "R AXE", { right: "86px", bottom: "20px", width: "58px", height: "58px" });
+    B("stepL", "L AXE", { right: "152px", bottom: "20px", width: "58px", height: "58px" });
+    B("jump", "JUMP", { right: "16px", bottom: "90px", width: "56px", height: "56px" });
+    B("sprint", "PUSH", { right: "82px", bottom: "88px", width: "52px", height: "52px" }, true);
+    // Compact action pills above thumb cluster (no overlap on 390px screens)
+    B("clip", "CLIP", { right: "14px", bottom: "156px", width: "50px", height: "34px" }, false, "sub");
+    B("ping", "PING", { right: "70px", bottom: "156px", width: "50px", height: "34px" }, false, "sub");
+    B("flowCycle", "O2+", { right: "126px", bottom: "156px", width: "48px", height: "34px" }, false, "sub");
+    B("haul", "HAUL", { right: "14px", bottom: "198px", width: "50px", height: "32px" }, true, "sub");
+    B("give", "GIVE", { right: "70px", bottom: "198px", width: "50px", height: "32px" }, false, "sub");
+    B("pause", "II", { top: "10px", right: "10px", width: "40px", height: "40px" });
     document.body.appendChild(touchUI);
-    Object.assign(touchUI.querySelector('[data-b="pause"]').style, { bottom: "", top: "92px", right: "12px" });
   }
   const nub = () => touchUI && touchUI.querySelector(".nub");
   target.addEventListener("touchstart", (e) => {
@@ -111,9 +136,9 @@ export function createInput(target, opts = {}) {
   target.addEventListener("touchmove", (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier === stick.id) {
-        const dx = t.clientX - stick.x0, dy = t.clientY - stick.y0, l = Math.hypot(dx, dy), m = Math.min(1, l / 55);
+        const dx = t.clientX - stick.x0, dy = t.clientY - stick.y0, l = Math.hypot(dx, dy), m = Math.min(1, l / 48);
         stick.x = l > 0 ? (dx / l) * m : 0; stick.y = l > 0 ? (dy / l) * m : 0;
-        const n = nub(); if (n) n.style.transform = `translate(${stick.x * 38}px,${stick.y * 38}px)`;
+        const n = nub(); if (n) n.style.transform = `translate(${stick.x * 32}px,${stick.y * 32}px)`;
       } else if (t.identifier === lookT.id) {
         I.look.dx += (t.clientX - lookT.x) * 0.006 * I.sens;
         I.look.dy += (t.clientY - lookT.y) * 0.006 * I.sens * (I.invert ? -1 : 1);
@@ -145,7 +170,7 @@ export function createInput(target, opts = {}) {
     press(6, "stepL"); press(7, "stepR"); press(9, "pause"); press(8, "view");
     if (press(12, "flowUp")) I.flowDelta += 1;
     if (press(13, "flowDown")) I.flowDelta -= 1;
-    out.brace = b(4); out.haul = b(5); out.L = b(6); out.R = b(7);
+    out.brace = b(4); out.haul = b(5); out.sprint = b(10); out.L = b(6); out.R = b(7);
     if (Math.abs(out.mx) + Math.abs(out.my) + Math.abs(out.lx) + Math.abs(out.ly) > 0 || p.buttons.some((x) => x.pressed)) { I.gamepad = true; I.lastDevice = "pad"; }
     return out;
   }
@@ -164,6 +189,7 @@ export function createInput(target, opts = {}) {
       ax, ay,
       stepL: take("stepL"), stepR: take("stepR"),
       brace: keys.has("ShiftLeft") || keys.has("ShiftRight") || !!held.brace || !!(pad && pad.brace),
+      sprint: keys.has("ControlLeft") || keys.has("ControlRight") || keys.has("KeyC") || !!held.sprint || !!(pad && pad.sprint),
       haul: keys.has("KeyR") || !!held.haul || !!(pad && pad.haul),
       jump: take("jump"), clip: take("clip"), give: take("give"), ping: take("ping"),
       view: take("view"), pause: take("pause"),
@@ -173,7 +199,7 @@ export function createInput(target, opts = {}) {
     I.flowSet = null; I.flowDelta = 0; I.look.dx = 0; I.look.dy = 0;
     return s;
   };
-  I.clearEdges = () => { for (const k in edges) edges[k] = false; I.flowSet = null; I.flowDelta = 0; I.look.dx = I.look.dy = 0; };
+  I.clearEdges = () => { for (const k in edges) edges[k] = false; I.flowSet = null; I.flowDelta = 0; I.look.dx = 0; I.look.dy = 0; };
   I.showTouch = (on) => { if (on) buildTouch(); if (touchUI) touchUI.style.display = on ? "" : "none"; };
   I.unlock = () => { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ } };
   I.keys = keys;

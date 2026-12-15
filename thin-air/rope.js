@@ -4,17 +4,17 @@
 // collision and damping. The gameplay layer bounds climber separation (constrainTeam), so the
 // rope can never be asked to stretch more than ROPE.MAX_STRETCH: no explosions.
 
-import { clamp } from "./util.js?v=20261211164850";
+import { clamp } from "./util.js?v=20261215021846";
 
 export const ROPE = {
   SEG: 8, // metres of rope between two climbers (7-9 m)
   SUB: 4, // sub-segments per climber segment (3 intermediate nodes)
-  ITER: 14,
+  ITER: 16,
   DAMP: 0.965,
   GRAV: 9.8,
   R: 0.06, // rope radius for ground collision
   HARNESS: 0.95, // tie-in height above the feet
-  MAX_STRETCH: 0.2, // fraction of SEG allowed during a shock (dynamic rope stretch)
+  MAX_STRETCH: 0.15, // fraction of SEG allowed during a shock (dynamic rope stretch)
 };
 
 /** Create a rope through `n` climbers in order (index 0 = lead). Returns null for n < 2. */
