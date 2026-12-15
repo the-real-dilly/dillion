@@ -3,8 +3,8 @@
 // the autopilot and later remote players all drive climbers the same way.
 // The AI never reads the hallucination director: it cannot see or react to hallucinations.
 
-import { clamp, lerp, len2 } from "./util.js?v=20261215021846";
-import { ROPE } from "./rope.js?v=20261215021846";
+import { clamp, lerp, len2 } from "./util.js?v=20261215172834";
+import { ROPE } from "./rope.js?v=20261215172834";
 
 export const LINES = {
   falling: ["Falling!", "FALLING!", "I'm off!"],

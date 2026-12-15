@@ -149,6 +149,21 @@ views.home = () => {
 
     <div class="dg-grid">
       <article class="dg-game">
+        <a class="dg-shot" href="john-pork.html">
+          <img src="img/cards/john-pork.jpg" width="1280" height="714" loading="lazy" alt="The Hunt for John Pork 3D open-world detective adventure across Porksville featuring John Pork, Tim Cheese, and The Flopper">
+          <span class="dg-badge">NEW · 3D OPEN-WORLD MYSTERY · 15 MISSIONS</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">Porksville Open World · Interactive Smartphone · Tim Cheese &amp; The Flopper · 5 Vehicles · 3 Endings</div>
+          <h3>THE HUNT FOR JOHN PORK</h3>
+          <p>“He called. You declined. Now he’s missing.” Explore Porksville, Tim Cheese’s Hideout, the Free John Pork Protest Zone &amp; The Pork Underground. Drive the Ham-Borghini and Floppermobile, toss live Floppers, decode secret transmissions, and unravel a 15-mission internet conspiracy.</p>
+          <div class="dg-actions">
+            <a class="btn" href="john-pork.html">🐷 Start the Hunt</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game">
         <a class="dg-shot" href="dilly-motorsport.html">
           <img src="img/cards/dilly-motorsport.jpg" width="1280" height="714" loading="lazy" alt="Dilly Motorsport Formula Brine open-wheel and Pickle Cup V8 stock car 3D racing sim">
           <span class="dg-badge">NEW · 3D RACING SIM · F1 &amp; STOCK</span>

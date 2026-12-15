@@ -1,19 +1,19 @@
 // THIN AIR — entry point: boot, game flow, fixed-step loop, events -> audio/HUD/camera, test API.
 
-import { buildMountain } from "./mountain.js?v=20261215021846";
-import { createSim, drain } from "./sim.js?v=20261215021846";
-import { createFlow, DEFAULT_CFG } from "./flow.js?v=20261215021846";
-import { createRender, pickQuality } from "./render.js?v=20261215021846";
-import { createCameraRig } from "./camera.js?v=20261215021846";
-import { createInput } from "./input.js?v=20261215021846";
-import * as look from "./look.js?v=20261215021846";
-import * as climbers from "./climbers.js?v=20261215021846";
-import * as props from "./props.js?v=20261215021846";
-import * as hallucinations from "./hallucinations.js?v=20261215021846";
-import * as sky from "./sky.js?v=20261215021846";
-import * as fx from "./fx.js?v=20261215021846";
-import * as audioMod from "./audio.js?v=20261215021846";
-import { createHud } from "./hud.js?v=20261215021846";
+import { buildMountain } from "./mountain.js?v=20261215172834";
+import { createSim, drain } from "./sim.js?v=20261215172834";
+import { createFlow, DEFAULT_CFG } from "./flow.js?v=20261215172834";
+import { createRender, pickQuality } from "./render.js?v=20261215172834";
+import { createCameraRig } from "./camera.js?v=20261215172834";
+import { createInput } from "./input.js?v=20261215172834";
+import * as look from "./look.js?v=20261215172834";
+import * as climbers from "./climbers.js?v=20261215172834";
+import * as props from "./props.js?v=20261215172834";
+import * as hallucinations from "./hallucinations.js?v=20261215172834";
+import * as sky from "./sky.js?v=20261215172834";
+import * as fx from "./fx.js?v=20261215172834";
+import * as audioMod from "./audio.js?v=20261215172834";
+import { createHud } from "./hud.js?v=20261215172834";
 
 const art = { look, climbers, props, hallucinations, sky, fx };
 

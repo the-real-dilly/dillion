@@ -11,9 +11,9 @@
 // 'sound' values (audio.js plays them spatially at the hallucination's position): phone, piano, beat, hum, voices, radio,
 //         arcade, jingle, bell, chime, null.
 import * as THREE from 'three';
-import { GeoBuilder, vcMaterial, PALETTE, shadeHex, rng, presetLook } from './look.js?v=20261215021846';
-import { makeProp, glowSprite, clothMaterial } from './props.js?v=20261215021846';
-import { makeClimber, updateClimber } from './climbers.js?v=20261215021846';
+import { GeoBuilder, vcMaterial, PALETTE, shadeHex, rng, presetLook } from './look.js?v=20261215172834';
+import { makeProp, glowSprite, clothMaterial } from './props.js?v=20261215172834';
+import { makeClimber, updateClimber } from './climbers.js?v=20261215172834';
 
 export const HALLUCINATIONS = [
   { id: 'pickle-lounge', kind: 'gag', minHypoxia: 0.18, scale: 1.0, sound: 'chime', desc: 'A giant pickle lounging in a deckchair under a beach umbrella, sipping cocoa.' },

@@ -4,7 +4,7 @@
 // Hypoxia (0..1) is a function of altitude, flow, exertion and time spent high.
 // At high hypoxia the HUD gauge lies: c.o2Shown drifts away from the true c.o2.
 
-import { clamp, lerp, smoothstep } from "./util.js?v=20261215021846";
+import { clamp, lerp, smoothstep } from "./util.js?v=20261215172834";
 
 export const O2 = {
   RATE: 0.0019, // tank fraction per second per flow step (tuned for brisk 11-15 min climb)
