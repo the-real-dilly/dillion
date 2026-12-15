@@ -6,10 +6,10 @@
 //   advanceRace(R, sec)    // many steps
 //   raceState(R)           // HUD contract object
 //   results(R)             // classification
-import { clamp, lerp, mulberry32, fmtLap } from "./util.js?v=20261215172834";
-import { getTrack, trackDef, wrapS, dS, inRange, pitLaneLat, mapPoints, sampleArr } from "./tracks.js?v=20261215172834";
-import { DT, SERIES, makeCar, placeCar, createWorld, stepWorld, resetToTrack, gearRatios } from "./physics.js?v=20261215172834";
-import { makeDriverAI, aiDrive, aiEnterPit, aiLeavePit, aiResetMode, lineLat, speedProfile, DIFFICULTY } from "./ai.js?v=20261215172834";
+import { clamp, lerp, mulberry32, fmtLap } from "./util.js?v=20261215223905";
+import { getTrack, trackDef, wrapS, dS, inRange, pitLaneLat, mapPoints, sampleArr } from "./tracks.js?v=20261215223905";
+import { DT, SERIES, makeCar, placeCar, createWorld, stepWorld, resetToTrack, gearRatios } from "./physics.js?v=20261215223905";
+import { makeDriverAI, aiDrive, aiEnterPit, aiLeavePit, aiResetMode, lineLat, speedProfile, DIFFICULTY } from "./ai.js?v=20261215223905";
 
 void gearRatios; void SERIES;
 

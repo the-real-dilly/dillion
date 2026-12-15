@@ -5,8 +5,9 @@ Runs automatically in the Pages workflow with the commit SHA."""
 import re, sys, json, time, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 v = sys.argv[1] if len(sys.argv) > 1 else time.strftime("%Y%m%d%H%M%S", time.gmtime())
-files = ["index.html", "app.js", "games.js", "dilly-gone-mad.html", "dilly-goes-wild.html", "last-zone-preview.html", "last-zone.html", "dilly-nite.html", "dilly-nite-trailer.html", "dilly-motorsport.html", "thin-air.html", "john-pork.html"]
+files = ["index.html", "app.js", "games.js", "dilly-gone-mad.html", "dilly-goes-wild.html", "last-zone-preview.html", "last-zone.html", "dilly-nite.html", "dilly-nite-trailer.html", "dilly-motorsport.html", "thin-air.html", "john-pork.html", "missing-floppa.html"]
 files += sorted(str(f.relative_to(root)) for f in (root / "dilly-nite").glob("*.js"))
+files += sorted(str(f.relative_to(root)) for f in (root / "missing-floppa").glob("*.js"))
 files += sorted(str(f.relative_to(root)) for f in (root / "dilly-motorsport").glob("*.js"))
 files += sorted(str(f.relative_to(root)) for f in (root / "thin-air").glob("*.js"))
 files += sorted(str(f.relative_to(root)) for f in (root / "john-pork").glob("*.js"))

@@ -149,6 +149,21 @@ views.home = () => {
 
     <div class="dg-grid">
       <article class="dg-game">
+        <a class="dg-shot" href="missing-floppa.html">
+          <img src="img/cards/missing-floppa.jpg" width="1280" height="714" loading="lazy" alt="The Case of the Missing Floppa noir point-and-click detective adventure featuring Big Floppa, John Pork, Bingus and Tim Cheese">
+          <span class="dg-badge">NEW · POINT-AND-CLICK MYSTERY · 6 CHAPTERS</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">Illustrated Noir Scenes · 20 Puzzles · Evidence Board · John Pork's Phone · 3 Endings</div>
+          <h3>THE CASE OF THE MISSING FLOPPA</h3>
+          <p>“Find Floppa. Trust nobody.” A LucasArts-style detective adventure: search Floppa's apartment, interrogate Bingus, crack Tim Cheese's lab, connect red-string clues on your Evidence Board, and descend into the Floppa Underground to uncover The Great Floppenning.</p>
+          <div class="dg-actions">
+            <a class="btn" href="missing-floppa.html">🐈 Open the Case</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game">
         <a class="dg-shot" href="john-pork.html">
           <img src="img/cards/john-pork.jpg" width="1280" height="714" loading="lazy" alt="The Hunt for John Pork 3D open-world detective adventure across Porksville featuring John Pork, Tim Cheese, and The Flopper">
           <span class="dg-badge">NEW · 3D OPEN-WORLD MYSTERY · 15 MISSIONS</span>

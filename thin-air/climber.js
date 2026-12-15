@@ -11,9 +11,9 @@
 // Modes (contract): walk | climb | ladder | fall | arrest | brace | down | rest | summit | emote
 // c.gait: 'walk' | 'kick' | 'front' (mode 'climb' = kick or front)
 
-import { clamp, lerp, damp, wrapAngle, yawOf, DEG } from "./util.js?v=20261215172834";
-import { altOf } from "./mountain.js?v=20261215172834";
-import { initOxygen } from "./oxygen.js?v=20261215172834";
+import { clamp, lerp, damp, wrapAngle, yawOf, DEG } from "./util.js?v=20261215223905";
+import { altOf } from "./mountain.js?v=20261215223905";
+import { initOxygen } from "./oxygen.js?v=20261215223905";
 
 export const GAIT = { KICK_FROM: 36, FRONT_FROM: 61, HYST: 3 };
 export const KICK = { T: 0.40, T_HYP: 0.14, WIN: 0.17, RUSH: 0.18, BAD: 0.24, DECAY: 0.42, SLIP_WINDOW: 0.52 };

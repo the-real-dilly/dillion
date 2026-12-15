@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script>window.DILLION_V="20261215223905";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>THE CASE OF THE MISSING FLOPPA · A John Pork &amp; Big Floppa Mystery Adventure</title>
+<meta name="description" content="A classic LucasArts-style 2D point-and-click detective mystery starring Big Floppa, John Pork, Bingus, and Tim Cheese. 6 Chapters, 20 Puzzles, Evidence Board & 3 Endings." />
+<meta name="theme-color" content="#120c18" />
+<link rel="icon" href="img/dilly-gaming-logo.png" />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #0c0812; color: #f7f1e3;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #mf-stage {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 40%, #1d1428, #09060e 75%);
+  }
+  #mf-canvas {
+    width: 100%; height: 100%; object-fit: contain; display: block; cursor: crosshair;
+  }
+  #mf-boot, #mf-fatal {
+    position: fixed; inset: 0; z-index: 90;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px;
+    background: radial-gradient(ellipse at 50% 30%, #2e1d36, #110b18 62%, #07040b);
+  }
+  #mf-boot .eyebrow {
+    font-size: 12px; letter-spacing: 0.32em; text-transform: uppercase;
+    color: #f4b952; font-weight: 800; margin-bottom: 10px;
+  }
+  #mf-boot .w {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 900; font-size: clamp(32px, 6.8vw, 76px); line-height: 1.02;
+    background: linear-gradient(180deg, #fff6df 0%, #f5c36c 55%, #d97a32 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 24px rgba(244, 185, 82, 0.35));
+  }
+  #mf-boot .sub { margin-top: 12px; font-size: 15px; color: #d8c8eb; font-style: italic; }
+  #mf-boot .m { margin-top: 22px; font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: #7be8ff; }
+  #mf-fatal { font-size: 16px; color: #ff9ab8; font-weight: 700; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="mf-stage"><canvas id="mf-canvas" width="1280" height="720"></canvas></div>
+<div id="mf-boot">
+  <div class="eyebrow">DILLY GAMING · NOIR POINT-AND-CLICK ADVENTURE</div>
+  <div class="w">THE CASE OF THE<br>MISSING FLOPPA</div>
+  <div class="sub">A John Pork &amp; Big Floppa Mystery Adventure</div>
+  <div class="m" id="mf-boot-msg">Opening Case File #404…</div>
+</div>
+<div id="mf-fatal" class="hidden"></div>
+<script type="module">
+import("./missing-floppa/main.js?v=20261215223905").catch((e) => {
+  const f = document.getElementById("mf-fatal");
+  const b = document.getElementById("mf-boot");
+  if (b) b.classList.add("hidden");
+  if (f) {
+    f.classList.remove("hidden");
+    f.textContent = "THE CASE OF THE MISSING FLOPPA could not start: " + (e && e.message ? e.message : e);
+  }
+  console.error(e);
+});
+</script>
+</body>
+</html>
