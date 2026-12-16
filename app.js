@@ -151,6 +151,21 @@ views.home = () => {
 
     <div class="dg-grid">
       <article class="dg-game">
+        <a class="dg-shot" href="saltbound/">
+          <img src="img/cards/saltbound.jpg" width="1280" height="720" loading="lazy" alt="Saltbound’s red-sailed ship approaching the stone arch on Gull Cay at sunset">
+          <span class="dg-badge">NEW · 3D PIRATE ADVENTURE</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">Single player · 4 islands · Treasure hunt</div>
+          <h3>SALTBOUND — THE HOLLOW CROWN</h3>
+          <p>Captain the Red Finch through the Cinder Keys. Ring the spirit bell to drive off ghost ships, then head ashore to find the three seals that unlock the crown vault.</p>
+          <div class="dg-actions">
+            <a class="btn" href="saltbound/">Play Saltbound →</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="dg-game">
         <a class="dg-shot" href="missing-floppa.html">
           <img src="img/cards/missing-floppa.jpg" width="1280" height="714" loading="lazy" alt="The Case of the Missing Floppa noir point-and-click detective adventure featuring Big Floppa, John Pork, Bingus and Tim Cheese">
           <span class="dg-badge">NEW · POINT-AND-CLICK MYSTERY · 6 CHAPTERS</span>
