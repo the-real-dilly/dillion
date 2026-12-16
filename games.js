@@ -30,7 +30,7 @@ V.games = H => {
     ["hilo", "Higher or Lower", "Which world is bigger? Which sits farther from the Sun?", "⚖"],
     ["party", "Rocket Relay", "Name answers fast — don't let the rocket blow up.", "🚀"]
   ];
-  H.app.innerHTML = `<h1>Games</h1><p class="sub">Flagships: Dilly Exchange (Stock Market) &amp; Dilly Gone Mad · plus the full Dilly Gaming arcade</p>${g.map(([id, n, d, ic, href, badge]) => `<a class="card pack link" href="${href || "#/" + id}"><div><h3><span class="ic">${ic}</span> ${n}${badge ? ` <span class="tag">${badge}</span>` : ""}</h3><p>${d}</p></div><b class="t-dillion">${bestOf(H, id) != null ? "best " + bestOf(H, id) : "play"}</b></a>`).join("")}`;
+  H.app.innerHTML = `<h1>Games</h1><p class="sub">Flagships: Dilly Exchange (Stock Market) &amp; Dilly Gone Mad · plus the full Dilly Gaming arcade</p><a class="card pack link" href="dilly-studios.html"><div><h3>🎬 Dilly Studios</h3><p>A Very Dilly Christmas · Animated short · 1:36</p></div><b class="t-dillion">watch</b></a>${g.map(([id, n, d, ic, href, badge]) => `<a class="card pack link" href="${href || "#/" + id}"><div><h3><span class="ic">${ic}</span> ${n}${badge ? ` <span class="tag">${badge}</span>` : ""}</h3><p>${d}</p></div><b class="t-dillion">${bestOf(H, id) != null ? "best " + bestOf(H, id) : "play"}</b></a>`).join("")}`;
 };
 
 /* ---------- crossword ---------- */
