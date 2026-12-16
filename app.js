@@ -66,6 +66,7 @@ views.home = () => {
       <a class="btn big" style="background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border-color:#a5b4fc" href="thin-air.html">🏔️ Play THIN AIR</a>
       <a class="btn big" href="dilly-exchange/index.html">📈 Play Dilly Exchange (Stock Market)</a>
       <a class="btn big" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#090c12;border-color:#fca5a5" href="dilly-gone-mad.html#play">🎬 Play Dilly Gone Mad</a>
+      <a class="btn big" href="saltbound/">🏴‍☠️ Play Saltbound</a>
       <a class="btn big" href="high-peaks/">🏂 Play High Peaks</a>
       <a class="btn ghost" href="#dg-catalog">▼ More Games</a>
     </div>
