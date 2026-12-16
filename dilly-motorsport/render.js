@@ -1,8 +1,8 @@
 // Dilly Motorsport - renderer: scene, lighting, sky, cameras, car meshes (cars.js or built-in placeholders), effects.
 import * as THREE from "three";
-import { clamp, lerp, mulberry32 } from "./util.js?v=20261215223905";
-import { posAt, wrapS } from "./tracks.js?v=20261215223905";
-import { buildTrackScene, makeSky } from "./trackmesh.js?v=20261215223905";
+import { clamp, lerp, mulberry32 } from "./util.js?v=20261216133009";
+import { posAt, wrapS } from "./tracks.js?v=20261216133009";
+import { buildTrackScene, makeSky } from "./trackmesh.js?v=20261216133009";
 
 export const QUALITY = {
   low: { pr: 0.75, shadows: false, shadowSize: 1024, far: 1600, aa: false },

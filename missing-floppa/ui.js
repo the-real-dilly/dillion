@@ -124,12 +124,20 @@ const UI_CSS = `
 .mfu .map-btn b{display:block;font-size:13.5px;color:var(--gold)}
 .mfu .map-btn small{display:block;font-size:11px;color:#c2b6d8;margin-top:3px}
 
+.mfu .cred{display:inline-flex;align-items:center;gap:2px;padding:6px 10px;border-radius:11px;border:1.5px solid rgba(245,195,108,.45);
+  background:rgba(16,11,26,.9);font-size:12.5px;color:#ffd21f;letter-spacing:1px;pointer-events:auto;transition:border-color .2s,background .2s}
+.mfu .cred.hit{border-color:#ff4b6b;background:rgba(140,20,45,.85);color:#ffb3c1}
+.mfu .cred .dim{opacity:.25;color:#aaa}
+.mfu .cork-wrap{position:relative}
+.mfu .cork-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+
 /* Mobile Responsive */
 @media (max-width:740px){
   .mfu .top{top:6px;left:6px;right:6px;gap:4px}
   .mfu .loc{padding:5px 8px;max-width:44vw}
   .mfu .loc .nm{font-size:13px}
   .mfu .nbtn{padding:6px 8px;font-size:11px}
+  .mfu .cred{padding:5px 7px;font-size:10.5px}
   .mfu .dlg{bottom:78px;padding:12px;gap:10px}
   .mfu .dlg-port{width:64px;height:64px;flex-basis:64px}
   .mfu .dlg-txt{font-size:13px}
@@ -157,6 +165,7 @@ export function createUI(root, { getPortraitSVG, callbacks = {} }) {
           <span class="nm" id="mf-loc">Detective Office</span>
         </div>
         <div class="nav">
+          <div class="cred" id="mf-cred" title="Detective Credibility">★★★★★</div>
           <button class="nbtn" id="mf-btn-map">🗺️ Map</button>
           <button class="nbtn" id="mf-btn-board">📌 Board <i class="dot" id="mf-bdot"></i></button>
           <button class="nbtn" id="mf-btn-phone">📱 Phone <i class="dot" id="mf-pdot"></i></button>
@@ -386,12 +395,23 @@ export function createUI(root, { getPortraitSVG, callbacks = {} }) {
       titleEl.classList.toggle('hidden', !on);
       playUI.style.display = on ? 'none' : '';
     },
-    updateHeader({ chapter, sceneName, pct, hasBoardHint, hasPhoneUnread }) {
+    flashCredibility() {
+      const c = el.querySelector('#mf-cred');
+      if (!c) return;
+      c.classList.add('hit');
+      setTimeout(() => c.classList.remove('hit'), 550);
+    },
+    updateHeader({ chapter, sceneName, pct, hasBoardHint, hasPhoneUnread, credibility = 5, maxCredibility = 5 }) {
       chEl.textContent = `CHAPTER ${chapter.num} · ${chapter.title.toUpperCase()}`;
       locEl.textContent = sceneName;
       el.querySelector('#mf-pct').textContent = `${pct}%`;
       el.querySelector('#mf-bdot').classList.toggle('on', !!hasBoardHint);
       el.querySelector('#mf-pdot').classList.toggle('on', !!hasPhoneUnread);
+      const c = el.querySelector('#mf-cred');
+      if (c) {
+        c.innerHTML = Array.from({ length: maxCredibility }, (_, i) => i < credibility ? '★' : '<span class="dim">★</span>').join('');
+        c.title = `Detective Credibility: ${credibility}/${maxCredibility}`;
+      }
     },
   };
 }

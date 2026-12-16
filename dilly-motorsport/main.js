@@ -1,13 +1,13 @@
 // Dilly Motorsport - game shell: menus, input (keyboard / gamepad / touch), loop, HUD + audio glue, window.DMS test API.
 import * as THREE from "three";
-import { clamp, lerp, fmtLap, ordinal } from "./util.js?v=20261215223905";
-import { TRACK_DEFS, TRACK_IDS, trackDef, getTrack, mapPoints, posAt, sampleArr } from "./tracks.js?v=20261215223905";
-import { DT, placeCar } from "./physics.js?v=20261215223905";
-import { racingLine, speedProfile, makeDriverAI } from "./ai.js?v=20261215223905";
-import { createRace, stepRace, raceState, requestPit, forcePit } from "./race.js?v=20261215223905";
-import { createRenderer, loadTrack, syncCars, updateCamera, render, resize, setQuality, setStartLights, CAMERAS } from "./render.js?v=20261215223905";
+import { clamp, lerp, fmtLap, ordinal } from "./util.js?v=20261216133009";
+import { TRACK_DEFS, TRACK_IDS, trackDef, getTrack, mapPoints, posAt, sampleArr } from "./tracks.js?v=20261216133009";
+import { DT, placeCar } from "./physics.js?v=20261216133009";
+import { racingLine, speedProfile, makeDriverAI } from "./ai.js?v=20261216133009";
+import { createRace, stepRace, raceState, requestPit, forcePit } from "./race.js?v=20261216133009";
+import { createRenderer, loadTrack, syncCars, updateCamera, render, resize, setQuality, setStartLights, CAMERAS } from "./render.js?v=20261216133009";
 
-const V = "20261215223905";
+const V = "20261216133009";
 // INTEGRATION: cars.js / audio.js / hud.js are built in parallel; loaded when present, else built-in fallbacks.
 const [carsMod, audioMod, hudMod] = await Promise.all([
   import(`./cars.js?v=${V}`).catch(() => null),

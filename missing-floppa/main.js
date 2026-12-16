@@ -7,11 +7,11 @@ import {
   GAME_META, CHARACTERS, CHAPTERS, SCENES, ITEMS, COMBINATIONS, PUZZLES,
   EVIDENCE_CLUES, BOARD_LINKS, DIALOGUES, PHONE_CALLS, JOHN_VOICEMAILS,
   FRIDGE_JOKES, ACHIEVEMENTS, ENDINGS,
-} from './data.js?v=20261215223905';
-import { createAudio } from './audio.js?v=20261215223905';
-import { getPortraitSVG, renderScene } from './art.js?v=20261215223905';
-import { createPuzzleModal } from './puzzles.js?v=20261215223905';
-import { createUI } from './ui.js?v=20261215223905';
+} from './data.js?v=20261216133009';
+import { createAudio } from './audio.js?v=20261216133009';
+import { getPortraitSVG, renderScene } from './art.js?v=20261216133009';
+import { createPuzzleModal } from './puzzles.js?v=20261216133009';
+import { createUI } from './ui.js?v=20261216133009';
 
 const SAVE_KEY = 'dillion:missingfloppa:save:v1';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,7 +21,9 @@ function init() {
   const canvas = document.getElementById('mf-canvas');
   const ctx = canvas.getContext('2d');
   const audio = createAudio();
-  const puzzles = createPuzzleModal(document.body, (name, opts) => audio.sfx(name, opts));
+  const puzzles = createPuzzleModal(document.body, (name, opts) => audio.sfx(name, opts), {
+    onHint: () => { state.hintsUsed++; saveGame(true); },
+  });
 
   const settings = { volume: 0.85, music: 0.55, muted: false };
 
@@ -44,6 +46,12 @@ function init() {
     bathtubExamined: false,
     ended: false,
     boardSel: null,
+    credibility: 5,
+    maxCredibility: 5,
+    mistakes: 0,
+    hintsUsed: 0,
+    reprimands: 0,
+    boardWrongStreak: 0,
   };
 
   let hoverHotspot = null;
@@ -52,6 +60,37 @@ function init() {
   // ------------------------------------------------------------------ Helpers
   function currentScene() { return SCENES[state.sceneId] || SCENES.office; }
   function currentChapter() { return CHAPTERS[Math.min(CHAPTERS.length - 1, state.chapterIdx)] || CHAPTERS[0]; }
+
+  function detectiveRank() {
+    const score = state.solvedPuzzles.length * 5 + state.linkedBoards.length * 6 - state.mistakes * 4 - state.hintsUsed * 3 - state.reprimands * 12;
+    if (state.reprimands === 0 && state.hintsUsed === 0 && state.mistakes <= 1 && state.solvedPuzzles.length >= 10) return 'S+ (NOIR LEGEND)';
+    if (score >= 45 && state.reprimands === 0) return 'S (MASTER SLEUTH)';
+    if (score >= 25) return 'A (SHARP DETECTIVE)';
+    if (score >= 10) return 'B (GUMSHOE)';
+    return 'C (ROOKIE PIG)';
+  }
+
+  function loseCredibility(reason = 'Careless detective work!') {
+    state.mistakes++;
+    state.credibility = Math.max(0, state.credibility - 1);
+    ui.flashCredibility();
+    if (state.credibility <= 0) {
+      state.reprimands++;
+      state.credibility = 3;
+      ui.toast(`🚨 CHIEF'S REPRIMAND #${state.reprimands}: "${reason}" — Credibility reset to 3★ (affects Final Rank!)`);
+    } else {
+      ui.toast(`⚠️ -1 Credibility (${state.credibility}/${state.maxCredibility}★): ${reason}`);
+    }
+    saveGame(true);
+    syncUI();
+  }
+
+  function gainCredibility() {
+    if (state.credibility < state.maxCredibility) {
+      state.credibility++;
+      syncUI();
+    }
+  }
 
   function visibleHotspots(scene = currentScene()) {
     return (scene.hotspots || []).filter((hs) => {
@@ -80,6 +119,8 @@ function init() {
       pct: completionPct(),
       hasBoardHint: canLink,
       hasPhoneUnread: state.messages.some((m) => m.unread),
+      credibility: state.credibility,
+      maxCredibility: state.maxCredibility,
     });
     const invObjs = state.inventory.map((id) => ITEMS[id]).filter(Boolean);
     ui.renderInventory(invObjs, state.selectedItem, (id) => {
@@ -152,6 +193,7 @@ function init() {
       if (p.rewardFlag) state.flags[p.rewardFlag] = true;
       if (p.rewardItem) addItem(p.rewardItem);
       if (p.rewardClue) addClue(p.rewardClue);
+      gainCredibility();
       ui.toast(`✅ Puzzle Solved (${state.solvedPuzzles.length}/20): ${p.title}`);
     }
     if (state.solvedPuzzles.length >= 20) unlockAchievement('master_detective');
@@ -189,6 +231,10 @@ function init() {
   function triggerPhoneCall(callId) {
     const c = PHONE_CALLS[callId];
     if (!c || ui.isCallOpen()) return;
+    if (callId !== 'opening_call' && (puzzles.isOpen() || ui.isModalOpen() || ui.isDialogueOpen())) {
+      setTimeout(() => { if (state.screen === 'play') triggerPhoneCall(callId); }, 3500);
+      return;
+    }
     audio.playRingtone(true);
     const acceptScript = (c.lines || []).map((l) => `${(CHARACTERS[l.speaker]?.name || l.speaker)}: ${l.text}`).join(' ');
     ui.showIncomingCall({
@@ -233,6 +279,72 @@ function init() {
     syncUI();
   }
 
+  // ------------------------------------------------------------------ Ace-Attorney Cross-Examinations
+  function launchCrossExam(suspectId) {
+    const pinned = state.clues.map((id) => EVIDENCE_CLUES[id]).filter(Boolean);
+    if (!pinned.length) {
+      ui.say('You have no Evidence Clues pinned yet! Gather clues around Meme City before cross-examining suspects.', 4500);
+      return;
+    }
+    if (suspectId === 'bingus') {
+      puzzles.openCrossExam({
+        title: 'Cross-Examination: Bingus’s Alibi',
+        charId: 'bingus',
+        charName: 'Bingus',
+        role: 'Proprietor of The Hairless Lounge',
+        getPortraitSVG,
+        clues: pinned,
+        statements: [
+          { text: 'I was right here at The Hairless Lounge all night polishing my velvet chaise.' },
+          { text: 'Yes, Floppa and I had a famous internet rivalry—everybody loves good drama for the timeline.' },
+          {
+            text: 'I have NEVER once set foot inside Apartment #404, and my paparazzi photo proves I was at a gala on FEB 30!',
+            weakness: ['clue_hairless_paw', 'clue_doctored_photo'],
+            breakText: 'BINGUS: “GASP! Fine—I snuck into #404 to warn Floppa! And I faked the gala photo so the Syndicate wouldn’t trace me! Check my Velvet Diary—the code is our secret Truce date on my photo under UV light!”',
+          },
+          { text: 'Ask my bouncer Sphynx Steve if you don’t believe me. I demand my lawyer!' },
+        ],
+        onSolve: () => {
+          state.flags.bingus_cracked = true;
+          solvePuzzle('p6');
+          addClue('clue_bingus_ally');
+          unlockScene('cheese_lab');
+          ui.say('OBJECTION! Bingus cracked under pressure and admitted he was trying to WARN Floppa! Cheddar Tech Lab unlocked!', 6000);
+        },
+        onFail: (reason) => loseCredibility(reason),
+      });
+      return;
+    }
+    if (suspectId === 'tim_cheese') {
+      puzzles.openCrossExam({
+        title: 'Cross-Examination: Tim Cheese’s Servers',
+        charId: 'tim_cheese',
+        charName: 'Tim Cheese',
+        role: 'Cheddar Tech Chief Architect',
+        getPortraitSVG,
+        clues: pinned,
+        statements: [
+          { text: 'Look, detective, I just run artisanal dairy cloud infrastructure. I’m a mouse of science!' },
+          { text: 'Those rumors blaming me for John Pork’s disappearance are total tabloid garbage!' },
+          {
+            text: 'My Cheddar Tech routers have NEVER routed a single “John Pork Is Calling” signal, and I never delivered anything near #404!',
+            weakness: ['clue_spoofed_calls', 'clue_torn_receipt'],
+            breakText: 'TIM CHEESE: “EEK! Okay, okay!! The Viral Engagement Syndicate hijacked my routers to spoof John Pork’s calls AND frame me! I shredded a warning memo—reconstruct it and head to Rainy Meme Alley!”',
+          },
+          { text: 'Wait—did you touch my laser grid?! Do you know how much Swiss-grade optics cost?!' },
+        ],
+        onSolve: () => {
+          state.flags.tim_cracked = true;
+          solvePuzzle('p16');
+          addClue('clue_syndicate_contract');
+          unlockScene('underground_entry');
+          ui.say('OBJECTION! Tim Cheese confessed the Viral Engagement Syndicate hijacked his routers! Rainy Meme Alley unlocked!', 6000);
+        },
+        onFail: (reason) => loseCredibility(reason),
+      });
+    }
+  }
+
   // ------------------------------------------------------------------ Branching Dialogue Runner
   function startDialogue(charId) {
     const tree = DIALOGUES[charId];
@@ -266,6 +378,13 @@ function init() {
           else ui.showDialogue(null);
         },
       }));
+      if (nodeId === (tree.startNode || 'root') && (charId === 'bingus' && !state.flags.bingus_cracked || charId === 'tim_cheese' && !state.flags.tim_cracked)) {
+        uiChoices.unshift({
+          label: `⚖️ CROSS-EXAMINE ${chInfo.name.toUpperCase()} (Expose Lie with Evidence!)`,
+          evidence: true,
+          onPick: () => { ui.showDialogue(null); launchCrossExam(charId); },
+        });
+      }
       if (!uiChoices.length) uiChoices.push({ label: 'End Conversation', primary: true, onPick: () => ui.showDialogue(null) });
 
       ui.showDialogue({
@@ -314,10 +433,12 @@ function init() {
           <div class="end-port" style="width:76px;height:76px;border-radius:50%;overflow:hidden;border:2px solid #ff6ab0">${getPortraitSVG('john_pork')}</div>
         </div>
         ${(E.epilogue || []).map((p) => `<p style="font-size:13.5px;color:#eee6fa;line-height:1.5;margin:8px auto;max-width:580px">${esc(p)}</p>`).join('')}
-        <div style="display:flex;justify-content:center;gap:16px;margin:14px 0;font-size:12.5px;color:#9fc0f5">
+        <div style="display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(245,195,108,.16);border:1.5px solid #f5c36c;color:#ffd21f;font-size:13px;font-weight:900;margin:6px 0 10px">🏅 DETECTIVE RANK: ${esc(detectiveRank())}</div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:8px 0 14px;font-size:12.5px;color:#9fc0f5">
           <span>Puzzles: <b style="color:#5ef2a4">${state.solvedPuzzles.length}/20</b></span>
           <span>Clues: <b style="color:#f5c36c">${state.clues.length}/${Object.keys(EVIDENCE_CLUES).length}</b></span>
-          <span>Achievements: <b style="color:#ffd21f">${state.achievements.length}/${ACHIEVEMENTS.length}</b></span>
+          <span>Mistakes: <b style="color:#ff80c0">${state.mistakes}</b></span>
+          <span>Hints Used: <b style="color:#7be8ff">${state.hintsUsed}</b></span>
           <span>Completion: <b style="color:#fff">${completionPct()}%</b></span>
         </div>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:16px">
@@ -450,14 +571,15 @@ function init() {
         } else {
           puzzles.openKeypad({
             title: 'Apartment #404 Keypad',
-            subtitle: 'Enter the 4-digit access code for Big Floppa’s apartment (or use the key under the doormat).',
-            hint: 'Check the apartment number / mailbox bill: 0404.',
+            subtitle: 'Enter the 4-digit security PIN for Big Floppa’s apartment (or find a spare key in the hallway).',
+            hint: 'Inspect the brass mailboxes on the right wall—or check under the "NO BINGUS" doormat.',
             code: '0404',
             onSolve: () => {
               solvePuzzle('p1');
               unlockScene('floppa_living'); unlockScene('floppa_kitchen'); unlockScene('floppa_bath');
               goToScene('floppa_living');
             },
+            onFail: (r) => loseCredibility(r),
           });
         }
         return;
@@ -465,9 +587,9 @@ function init() {
         puzzles.openTerminal({
           title: 'Big Floppa’s Desktop PC',
           subtitle: 'Recover deleted photographs from Floppa’s encrypted desktop.',
-          promptText: 'FLOPPA_OS v4.04 — HINT: REAL NAME OF THE ORIGINAL CARACAL MEME (6 LETTERS)',
-          hint: 'Gregory is also famously known as GOSHA (or FLOPPA).',
-          answers: ['GOSHA', 'GREGORY', 'FLOPPA'],
+          promptText: 'FLOPPA_OS v4.04 — LOGIN CHALLENGE: ENTER THE REAL NAME OF THE FAMOUS CARACAL BEHIND BIG FLOPPA',
+          hint: 'Examine the framed portrait in this room or recall the real caracal’s famous Russian nickname.',
+          answers: ['GOSHA', 'GREGORY'],
           onSolve: () => {
             solvePuzzle('p3');
             addItem('bingus_photo');
@@ -475,6 +597,7 @@ function init() {
             unlockScene('bingus_hideout');
             ui.say('Recovered deleted photos showing Bingus outside #404! Bingus’s Hideout is now on your Map!', 5200);
           },
+          onFail: (r) => loseCredibility(r),
         });
         return;
       case 'gosha_portrait':
@@ -484,8 +607,8 @@ function init() {
         } else {
           puzzles.openKeypad({
             title: 'Hidden Wall Safe Behind Portrait',
-            subtitle: 'Enter the 4-digit code hidden in Floppa’s apartment.',
-            hint: 'Examine Floppa’s bathtub to see the steam cipher on the mirror: 1221.',
+            subtitle: 'Enter the 4-digit combination hidden somewhere inside Floppa’s apartment.',
+            hint: 'Run the steam in Floppa’s bathroom and read the glowing condensation on the mirror!',
             code: '1221',
             onSolve: () => {
               state.flags.safeOpen = true;
@@ -496,6 +619,7 @@ function init() {
               addItem('usb_drive');
               ui.say('CLICK! The safe swings open—AND a hidden latch unlocks Floppa’s Secret Storage Room!', 5500);
             },
+            onFail: (r) => loseCredibility(r),
           });
         }
         return;
@@ -521,19 +645,20 @@ function init() {
       case 'bingus_photos':
         puzzles.openPhotoInspector({
           title: 'Bingus’s Rivalry Photo Wall',
-          subtitle: 'Inspect the paparazzi photograph closely for tampering.',
+          subtitle: 'Use your forensic magnifying glass to spot all 3 signs of tampering.',
           onSolve: () => {
             solvePuzzle('p9');
             addClue('clue_doctored_photo');
             ui.say('AHA! The photo is a total fake—someone taped cardboard caracal ears on a stand-in and faked “FEB 30”!', 5500);
           },
+          onFail: (r) => loseCredibility(r),
         });
         return;
       case 'velvet_diary':
         puzzles.openKeypad({
           title: 'Bingus’s Locked Velvet Diary',
-          subtitle: 'Enter the 4-digit truce lock code.',
-          hint: 'Combine your UV Flashlight + Bingus Photo in inventory (or look closely: 0707).',
+          subtitle: 'Enter the 4-digit secret Truce date.',
+          hint: 'Combine your UV Blacklight Flashlight with the Recovered Bingus Photo in your inventory to reveal invisible ink!',
           code: '0707',
           onSolve: () => {
             solvePuzzle('p13');
@@ -542,15 +667,33 @@ function init() {
             unlockScene('cheese_lab');
             ui.say('SHOCKING TWIST: Bingus and Floppa signed a secret Truce! Bingus was helping Floppa hide from the Syndicate!', 5500);
           },
+          onFail: (r) => loseCredibility(r),
+        });
+        return;
+      case 'laser_grid':
+        if (state.flags.labLaserOff) {
+          ui.say('The security laser grid is already disabled. The Cheddar Vault is wide open!', 3800);
+          return;
+        }
+        puzzles.openLaserBypass({
+          title: 'Cheddar Tech Optical Laser Grid',
+          subtitle: 'Breach all 3 rotating security rings before the lab alarm sounds (or short-circuit it with a certain cement-like drink).',
+          timeLimit: 22,
+          onSolve: () => {
+            state.flags.labLaserOff = true;
+            solvePuzzle('p10');
+            ui.say('BZZT—CLICK! All 3 laser rings neutralized! Tim Cheese’s Vault is now open!', 5200);
+          },
+          onFail: (r) => loseCredibility(r),
         });
         return;
       case 'cheese_terminal':
         puzzles.openTerminal({
           title: 'Tim Cheese’s Cheddar Tech Mainframe',
           subtitle: 'Bypass Tim Cheese’s dairy-grade firewall.',
-          promptText: 'CHEDDAR_OS — SECURITY QUESTION: WHAT DAY OF THE WEEK DO CARACALS CELEBRATE?',
-          hint: 'Floppa ______! (6 letters: FRIDAY)',
-          answers: ['FRIDAY', 'CHEDDAR', 'FLOPPA'],
+          promptText: 'CHEDDAR_OS — SECURITY QUESTION: WHICH DAY OF THE WEEK IS SACRED TO CARACALS WORLDWIDE?',
+          hint: 'Check the wall calendar inside Floppa’s Secret Room or the neon sign in Rainy Meme Alley!',
+          answers: ['FRIDAY', 'CHEDDAR'],
           onSolve: () => {
             state.flags.labLaserOff = true;
             solvePuzzle('p7');
@@ -559,17 +702,19 @@ function init() {
             unlockScene('underground_entry');
             ui.say('Firewall breached! Lasers disabled, Spoofer Chip extracted, and Underground Alley unlocked on your Map!', 5500);
           },
+          onFail: (r) => loseCredibility(r),
         });
         return;
       case 'shredded_bin':
         puzzles.openShredder({
           title: 'Reconstruct Shredded Cheddar Memo',
-          subtitle: 'Assemble Tim Cheese’s shredded note in logical order.',
+          subtitle: 'No line numbers! Read Tim Cheese’s shredded warning carefully and restore its true chronological order.',
           strips: [
-            '1. To: John Pork & Big Floppa — URGENT WARNING',
-            '2. The Viral Engagement Syndicate hijacked my Cheddar routers',
-            '3. to spoof your “John Pork Is Calling” alerts and frame Bingus.',
-            '4. Meet Big Sahnr in the Floppa Underground immediately!',
+            'URGENT ENCRYPTED WARNING — TO: JOHN PORK & BIG FLOPPA',
+            'Someone from the Viral Engagement Syndicate just breached my Cheddar Tech servers',
+            'and installed a hardware Caller-ID spoofer to fake “John Pork Is Calling” alerts.',
+            'They also planted a doctored photo to pin your disappearance on Bingus and me!',
+            'Do NOT trust the phones—meet Big Sahnr in the Floppa Underground immediately!',
           ],
           onSolve: () => {
             solvePuzzle('p11');
@@ -577,17 +722,27 @@ function init() {
             unlockScene('underground_entry');
             ui.say('Memo reconstructed! Tim Cheese was trying to WARN Floppa & John Pork about the Underground rendezvous!', 5500);
           },
+          onFail: (r) => loseCredibility(r),
         });
         return;
       case 'spoofer_rig':
-        solvePuzzle('p17');
-        addItem('spoofer_chip');
-        addClue('clue_spoofed_calls');
-        ui.say('You trace the spoofed “JOHN PORK IS CALLING” packets—combine the Spoofer Chip with John Pork’s Phone in your inventory!', 5500);
+        puzzles.openDecoder({
+          title: 'Trace the Caller-ID Spoofer Rig',
+          subtitle: 'The Syndicate is actively jamming the routing table! Lock onto the drifting carrier wave to extract the Spoofer Chip.',
+          target: { f: 4.5, a: 0.68, p: 3.2 },
+          difficulty: 2,
+          decodedText: 'SPOOF ORIGIN TRACED: VIRAL ENGAGEMENT SYNDICATE RELAY #09!',
+          onSolve: () => {
+            solvePuzzle('p17');
+            addItem('spoofer_chip');
+            addClue('clue_spoofed_calls');
+            ui.say('Spoofer Chip extracted! Combine it with John Pork’s Phone in your inventory for a hidden lead!', 5500);
+          },
+        });
         return;
       case 'cheese_vault':
         if (!state.flags.labLaserOff) {
-          ui.say('Red security lasers block the vault! Disable them via Tim Cheese’s Terminal or splash them with Floppa’s Mysterious Drink!', 4800);
+          ui.say('Red security lasers block the vault! Click the Laser Grid to hack the 3-ring bypass, breach Tim’s Terminal, or splash it with Floppa Fuel!', 5200);
           return;
         }
         addItem('golden_medallion');
@@ -599,10 +754,10 @@ function init() {
         } else {
           puzzles.openTerminal({
             title: 'Floppa Underground Acoustic Vault',
-            subtitle: 'Speak the secret password of the Floppa Underground.',
-            promptText: 'VOICE GATE: “NAME THE TRUE CARACAL WHO STARTED IT ALL”',
-            hint: 'Ask the Suspicious Meme Historian or shine UV light on the graffiti: GOSHA.',
-            answers: ['GOSHA', 'FLOPPA', 'GREGORY'],
+            subtitle: 'Speak the sacred caracal password of the Floppa Underground.',
+            promptText: 'VOICE GATE: “NAME THE ORIGINAL CARACAL WHO STARTED THE LEGEND”',
+            hint: 'Interrogate the Suspicious Meme Historian in this alley or shine your UV Flashlight on the neon brick graffiti!',
+            answers: ['GOSHA', 'GREGORY'],
             onSolve: () => {
               state.flags.undergroundOpen = true;
               solvePuzzle('p8');
@@ -610,24 +765,31 @@ function init() {
               unlockScene('underground_vault');
               goToScene('underground_vault');
             },
+            onFail: (r) => loseCredibility(r),
           });
         }
         return;
       case 'final_console':
         puzzles.openDecoder({
-          title: 'Decode the Final Broadcast Transmission',
-          subtitle: 'Lock onto the Viral Engagement Syndicate’s master signal to open the VIP Chamber!',
+          title: 'Override the Final Broadcast Transmission',
+          subtitle: 'HEAVY SYNDICATE JAMMING! Track the fast-drifting pink carrier signal and hold lock to shatter the VIP Chamber seal!',
           target: { f: 5.1, a: 0.84, p: 4.1 },
-          decodedText: '“ALL CHAMBERS UNLOCKED — BIG FLOPPA & JOHN PORK ARE FREE!”',
+          difficulty: 3,
+          decodedText: '“CHAMBER UNLOCKED — BIG FLOPPA & JOHN PORK ARE FREE!”',
           onSolve: () => {
             state.flags.floppaFound = true;
             solvePuzzle('p19');
             setChapter(5);
-            ui.say('The VIP Glass Chamber unlocks! Click Big Floppa & John Pork to reveal the truth!', 5500);
+            ui.say('The VIP Glass Chamber unlocks! Click Big Floppa & John Pork to make your final accusation!', 5500);
           },
         });
         return;
       case 'vip_chamber':
+        if (!state.flags.floppaFound) {
+          audio.sfx('error');
+          ui.say('Reinforced Syndicate glass seals Big Floppa & John Pork inside! Override the Final Transmission Console below first!', 5200);
+          return;
+        }
         openFinalConfrontation();
         return;
       default:
@@ -648,13 +810,16 @@ function init() {
       }
       ui.openModal(`
         <div class="mhd"><h2>📌 Detective Evidence Board (${state.linkedBoards.length}/${BOARD_LINKS.length} Deductions)</h2><button class="mx">×</button></div>
-        <p style="font-size:13px;color:#d6c8eb;margin:0 0 12px">Click two related clues to tie red string, expose contradictions, and unlock new locations!</p>
-        ${pinned.length ? `<div class="cork">
-          ${pinned.map((c) => `
-            <button class="clue-pin ${state.boardSel === c.id ? 'sel' : ''} ${linkedSet.has(c.id) ? 'linked' : ''}" data-cid="${esc(c.id)}">
-              <b>${esc(c.title)}</b>
-              <small>${esc(c.summary || c.text || '')}</small>
-            </button>`).join('')}
+        <p style="font-size:13px;color:#d6c8eb;margin:0 0 12px">Read each clue carefully and link two contradicting or connected clues to tie red string! (2 wrong guesses in a row = -1 Credibility)</p>
+        ${pinned.length ? `<div class="cork-wrap" id="mf-cork-wrap">
+          <svg class="cork-svg" id="mf-cork-svg"></svg>
+          <div class="cork">
+            ${pinned.map((c) => `
+              <button class="clue-pin ${state.boardSel === c.id ? 'sel' : ''} ${linkedSet.has(c.id) ? 'linked' : ''}" data-cid="${esc(c.id)}">
+                <b>${esc(c.title)}</b>
+                <small>${esc(c.summary || c.text || '')}</small>
+              </button>`).join('')}
+          </div>
         </div>` : `<div style="padding:20px;text-align:center;color:#9b8eb5">No clues pinned yet. Examine objects &amp; talk to witnesses!</div>`}
         <div style="margin-top:12px">
           ${state.linkedBoards.map((lid) => {
@@ -662,6 +827,27 @@ function init() {
             return L ? `<div style="padding:8px 11px;border-radius:10px;background:rgba(94,242,164,.12);border:1px solid rgba(94,242,164,.4);margin-bottom:6px;font-size:12.5px"><b style="color:#5ef2a4">✓ ${esc(L.title)}:</b> ${esc(L.deduction)}</div>` : '';
           }).join('')}
         </div>`, (m) => {
+        // Draw glowing red SVG yarn between linked pins
+        requestAnimationFrame(() => {
+          const wrap = m.querySelector('#mf-cork-wrap');
+          const svg = m.querySelector('#mf-cork-svg');
+          if (wrap && svg) {
+            const wr = wrap.getBoundingClientRect();
+            const lines = [];
+            for (const lid of state.linkedBoards) {
+              const L = BOARD_LINKS.find((x) => x.id === lid);
+              if (!L) continue;
+              const elA = wrap.querySelector(`[data-cid="${L.a}"]`);
+              const elB = wrap.querySelector(`[data-cid="${L.b}"]`);
+              if (!elA || !elB) continue;
+              const ra = elA.getBoundingClientRect(), rb = elB.getBoundingClientRect();
+              const x1 = ra.left - wr.left + ra.width / 2, y1 = ra.top - wr.top + 10;
+              const x2 = rb.left - wr.left + rb.width / 2, y2 = rb.top - wr.top + 10;
+              lines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#ff4b6b" stroke-width="2.6" stroke-linecap="round" opacity="0.88" />`);
+            }
+            svg.innerHTML = lines.join('');
+          }
+        });
         m.querySelectorAll('[data-cid]').forEach((b) => {
           b.onclick = () => {
             const id = b.dataset.cid;
@@ -670,18 +856,30 @@ function init() {
             const match = BOARD_LINKS.find((L) => !state.linkedBoards.includes(L.id) && ((L.a === state.boardSel && L.b === id) || (L.b === state.boardSel && L.a === id)));
             state.boardSel = null;
             if (match) {
+              state.boardWrongStreak = 0;
               state.linkedBoards.push(match.id);
               audio.sfx('unlock');
+              gainCredibility();
               if (match.puzzleId) solvePuzzle(match.puzzleId);
               if (match.unlockFlag) state.flags[match.unlockFlag] = true;
               if (match.unlockFlag === 'bingus_hideout_unlocked') unlockScene('bingus_hideout');
               if (match.unlockFlag === 'cheese_lab_unlocked') unlockScene('cheese_lab');
               if (match.unlockFlag === 'underground_unlocked') unlockScene('underground_entry');
+              if (state.linkedBoards.length >= BOARD_LINKS.length) {
+                solvePuzzle('p18');
+                unlockAchievement('red_string_genius');
+              }
               ui.toast(`🧵 DEDUCTION: ${match.title}`, 'ach');
               saveGame(true);
             } else {
               audio.sfx('error');
-              ui.toast('Those two clues don’t directly connect—try another pair!');
+              state.boardWrongStreak++;
+              if (state.boardWrongStreak >= 2) {
+                state.boardWrongStreak = 0;
+                loseCredibility('Wild conspiracy theory on the Evidence Board!');
+              } else {
+                ui.toast('Those two clues don’t connect—read carefully! (1 more miss = -1 Credibility)');
+              }
             }
             renderBoard();
           };
@@ -807,6 +1005,7 @@ function init() {
         clues: state.clues, linkedBoards: state.linkedBoards, solvedPuzzles: state.solvedPuzzles,
         flags: state.flags, unlockedScenes: state.unlockedScenes, achievements: state.achievements,
         fridgeClicks: state.fridgeClicks, johnCalls: state.johnCalls, ended: state.ended,
+        credibility: state.credibility, mistakes: state.mistakes, hintsUsed: state.hintsUsed, reprimands: state.reprimands,
       }));
       ui.setHasSave(true);
       if (!silent) ui.toast('💾 Case File Saved!');
@@ -818,7 +1017,7 @@ function init() {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const d = JSON.parse(raw);
-      Object.assign(state, d, { screen: 'play', selectedItem: null, boardSel: null });
+      Object.assign(state, d, { screen: 'play', selectedItem: null, boardSel: null, boardWrongStreak: 0 });
       return true;
     } catch { return false; }
   }
@@ -832,6 +1031,7 @@ function init() {
       unlockedScenes: ['office', 'hallway'], achievements: [],
       messages: [], voicemails: [], fridgeClicks: 0, johnCalls: 0,
       bathtubExamined: false, ended: false, boardSel: null,
+      credibility: 5, maxCredibility: 5, mistakes: 0, hintsUsed: 0, reprimands: 0, boardWrongStreak: 0,
     });
     ui.showTitle(false);
     audio.setMusicMode('office');
@@ -985,6 +1185,8 @@ function init() {
     showEnding,
     triggerPhoneCall,
     startDialogue,
+    launchCrossExam,
+    puzzles,
     frame: (n = 1) => { for (let i = 0; i < n; i++) drawOnce(1 / 60); },
     info: () => ({
       screen: state.screen,
@@ -994,6 +1196,8 @@ function init() {
       clues: state.clues.length,
       puzzles: state.solvedPuzzles.length,
       achievements: state.achievements.length,
+      credibility: state.credibility,
+      rank: detectiveRank(),
       pct: completionPct(),
     }),
   };

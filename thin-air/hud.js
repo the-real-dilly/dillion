@@ -3,7 +3,7 @@
 // vertical rope-team tether, kick-step rhythm meter with L/R indicator & combo badge, dual axe gauges,
 // ladder balance meter, teammate radio callout feed, and zero-overlap mobile layout.
 
-import { SUIT_PRESETS } from './look.js?v=20261215223905';
+import { SUIT_PRESETS } from './look.js?v=20261216133009';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const hex = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');

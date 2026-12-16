@@ -14,8 +14,8 @@
 //
 // Car state fields used by the CONTRACT (see CONTRACT.md) are kept up to date every step.
 
-import { clamp, lerp, sat, approach, smoothstep, DEG } from "./util.js?v=20261215223905";
-import { trackQuery, groundNear, wrapS, dS, inRange, S_KERB, S_GRASS, S_GRAVEL } from "./tracks.js?v=20261215223905";
+import { clamp, lerp, sat, approach, smoothstep, DEG } from "./util.js?v=20261216133009";
+import { trackQuery, groundNear, wrapS, dS, inRange, S_KERB, S_GRASS, S_GRAVEL } from "./tracks.js?v=20261216133009";
 
 export const DT = 1 / 120;
 export const SUBSTEPS = 2;
