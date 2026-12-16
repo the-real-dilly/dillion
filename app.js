@@ -152,7 +152,7 @@ views.home = () => {
     <div class="dg-grid">
       <article class="dg-game">
         <a class="dg-shot" href="saltbound/">
-          <img src="img/cards/saltbound.jpg" width="1280" height="720" loading="lazy" alt="Saltbound’s red-sailed ship approaching the stone arch on Gull Cay at sunset">
+          <img src="img/cards/saltbound.jpg?v=2" width="1280" height="720" loading="lazy" alt="Saltbound’s red-sailed ship approaching the palms of Gull Cay at sunset">
           <span class="dg-badge">NEW · 3D PIRATE ADVENTURE</span>
         </a>
         <div class="dg-body">

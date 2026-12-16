@@ -8,61 +8,103 @@
     />
     <title>Saltbound • Dilly Gaming</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css" />
+    <link
+      rel="preload"
+      href="art/cinzel.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css?v=2" />
   </head>
   <body>
+    <div id="grade"></div>
     <div id="shade"></div>
     <header>
-      <a href="../index.html#/games">‹ &nbsp; DILLY GAMING</a>
+      <a href="../index.html#/games"
+        ><span aria-hidden="true">‹</span> Dilly Gaming</a
+      >
       <div>
         <button id="sound">Sound on</button>
+        <button
+          id="lens"
+          title="Toggle cinematic view (V)"
+          aria-label="Toggle cinematic view"
+          hidden
+        >
+          <svg
+            width="19"
+            height="16"
+            viewBox="0 0 24 18"
+            stroke="currentColor"
+            stroke-width="1.5"
+            fill="none"
+          >
+            <path d="M1 6V1H7M17 1H23V6M23 12V17H17M7 17H1V12" />
+            <path d="M4 9Q12 0 20 9Q12 18 4 9Z" />
+            <circle cx="12" cy="9" r="2" />
+          </svg>
+        </button>
         <button id="chart" hidden>Chart</button>
         <button id="pause" hidden>Pause</button>
       </div>
     </header>
+    <button id="exitLens" hidden>Exit cinema</button>
     <section id="panel">
-      <div class="crest">
-        <svg
-          viewBox="0 0 100 100"
-          width="74"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <circle cx="50" cy="50" r="34" />
-          <circle
-            cx="50"
-            cy="50"
-            r="28"
-            stroke-dasharray="1 6.33"
-            stroke-width="5"
-          />
+      <svg
+        class="crest"
+        viewBox="0 0 340 87"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+      >
+        <g transform="translate(170 43)">
+          <circle r="31" stroke-dasharray="1.5 4.59" stroke-width="4" />
+          <circle r="28" />
+          <circle r="35" opacity=".6" />
+          <path d="M0-42L7-7L42 0L7 7L0 42L-7 7L-42 0L-7-7Z" fill="#112330" />
           <path
-            d="M50 1L58 42L99 50L58 58L50 99L42 58L1 50L42 42Z"
-            fill="#092638"
-          />
-          <path
+            d="M0-42V0L-7-7ZM42 0H0L7-7ZM0 42V0L7 7ZM-42 0H0L-7 7Z"
             fill="currentColor"
-            d="M50 1V50L42 42ZM99 50H50L58 42ZM50 99V50L58 58ZM1 50H50L42 58Z"
           />
-        </svg>
-      </div>
-      <small id="eyebrow">A DILLY GAMING ORIGINAL</small>
+          <circle r="4" fill="#13212a" />
+          <g id="wing">
+            <path
+              d="M39-7Q66-6 93-15Q77 0 43-4M47 2Q68 6 82-2Q70 10 48 5M45 9L64 13Q54 18 42 12"
+              fill="currentColor"
+            />
+            <path
+              d="M95-8L165-8M91-5L127-5M16-16L25-25M16 16L25 25"
+              opacity=".75"
+            />
+          </g>
+          <use href="#wing" transform="scale(-1 1)" />
+        </g>
+      </svg>
       <h1>Saltbound</h1>
       <h2 id="subtitle">The Hollow Crown</h2>
       <p id="story"></p>
-      <button id="play" class="primary">Set sail</button>
-      <button id="fresh" hidden>New voyage</button>
-      <div id="instructions">
-        W / S &nbsp; Sails &nbsp; · &nbsp; A / D &nbsp; Helm &nbsp; · &nbsp; E
-        &nbsp; Interact<br />Space &nbsp; Spirit bell &nbsp; · &nbsp; M &nbsp;
-        Chart &nbsp; · &nbsp; P &nbsp; Pause
+      <div class="choices">
+        <button id="play" class="primary">Set sail</button>
+        <button id="fresh" hidden>New voyage</button>
       </div>
     </section>
+    <footer id="instructions">
+      <span><kbd>W</kbd><kbd>S</kbd> Sails</span
+      ><span><kbd>A</kbd><kbd>D</kbd> Helm</span
+      ><span><kbd>E</kbd> Interact</span>
+      <span><kbd>Space</kbd> Spirit bell</span><span><kbd>M</kbd> Chart</span
+      ><span><kbd>P</kbd> Pause</span> <span><kbd>V</kbd> Cinema</span
+      ><span>Drag to look</span>
+    </footer>
     <div id="hud" hidden>
       <div id="guide">
         <small id="objective"></small>
         <div id="target"></div>
+        <div id="bearing" aria-hidden="true">
+          <div></div>
+          <b>◆</b>
+        </div>
       </div>
       <div id="vitals">
         <small id="place"></small>
@@ -73,7 +115,7 @@
       <div id="toast" role="status"></div>
       <div id="touch">
         <div>
-          <button data-key="a">◀</button><button data-key="d">▶</button>
+          <button data-key="a">◀︎</button><button data-key="d">▶︎</button>
         </div>
         <div>
           <button data-key="s">▼</button><button data-key="w">▲</button>
@@ -95,7 +137,11 @@
       <button id="close">Return</button>
     </dialog>
     <script src="../vendor/three.min.js"></script>
-    <script src="sea.js"></script>
-    <script src="game.js"></script>
+    <script src="sea.js?v=2"></script>
+    <script src="ship.js"></script>
+    <script src="islands.js"></script>
+    <script src="camera.js"></script>
+    <script src="chart.js?v=2"></script>
+    <script src="game.js?v=2"></script>
   </body>
 </html>

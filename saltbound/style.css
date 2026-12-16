@@ -1,15 +1,24 @@
+@font-face {
+  font-family: Cinzel;
+  src: url(art/cinzel.ttf) format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
 * {
   box-sizing: border-box;
 }
 :root {
-  --gold: #ffda8b;
-  --dark: #061d29;
-  --line: #f2cc864d;
+  --gold: #f9d48a;
+  --line: #eac68985;
+  --ink: #061521;
+}
+[hidden] {
+  display: none !important;
 }
 body {
   margin: 0;
   overflow: hidden;
-  background: #0a3344;
+  background: #061521;
   color: #fff4d4;
   font:
     16px Georgia,
@@ -18,6 +27,7 @@ body {
   user-select: none;
 }
 body > canvas,
+#grade,
 #shade,
 #hud {
   position: fixed;
@@ -26,24 +36,57 @@ body > canvas,
   height: 100%;
   pointer-events: none;
 }
+body > canvas {
+  pointer-events: auto;
+  filter: contrast(1.08) saturate(1.08);
+}
+body[data-mode="play"] > canvas {
+  cursor: grab;
+}
+body[data-mode="play"] > canvas:active {
+  cursor: grabbing;
+}
+#grade {
+  background: radial-gradient(
+    ellipse 78% 79% at 52% 47%,
+    transparent 51%,
+    #020b1d6e 100%
+  );
+}
 #shade {
   background:
-    linear-gradient(90deg, #03151dfc 0%, #061e2bd6 26%, transparent 69%),
-    linear-gradient(0deg, #00122380, transparent 30%);
+    linear-gradient(90deg, #030e1aeb, #031325ac 33%, transparent 67%),
+    linear-gradient(0deg, #020e1adb, transparent 33%);
 }
-[hidden] {
-  display: none !important;
+header {
+  position: fixed;
+  top: 4%;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 3;
+  pointer-events: none;
 }
-button,
+header div,
+.choices,
+#actions {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+}
 a,
+button,
 small,
 #instructions,
 #loot {
   font:
-    700 11px/1.4 Arial,
+    700 11px/1.3 Arial,
     sans-serif;
   text-transform: uppercase;
-  letter-spacing: 1.6px;
+  letter-spacing: 1.9px;
 }
 a,
 button {
@@ -53,113 +96,161 @@ button {
   text-decoration: none;
 }
 button {
-  background: #051c29df;
   border: 1px solid var(--line);
-  padding: 12px 16px;
-  border-radius: 3px;
+  padding: 13px 17px;
+  background: #051725c9;
   touch-action: none;
+  transition:
+    color 0.2s,
+    background 0.2s;
 }
 button:hover,
 button:active {
-  border-color: var(--gold);
   color: var(--gold);
-}
-.primary {
-  background: linear-gradient(110deg, #f5bd60, #ffdf98);
-  color: #172630;
-  border: 1px solid #ffe9b2;
-  box-shadow: 0 4px 18px #0003;
-}
-.primary:hover {
-  background: #fff1c5;
-  color: #123;
-}
-header {
-  position: fixed;
-  top: 4%;
-  left: 4%;
-  right: 4%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  z-index: 3;
+  border-color: var(--gold);
+  background: #082133;
 }
 a {
-  text-shadow: 0 1px 5px #000;
-  background: #061d29aa;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-shadow: 0 1px 4px #000;
+}
+a span {
+  font: 27px Georgia;
+  color: var(--gold);
+}
+#lens {
+  height: 42px;
   padding: 11px 13px;
-  border-radius: 3px;
 }
 #panel {
   position: absolute;
-  top: 51%;
+  top: 48%;
   transform: translateY(-50%);
-  left: 4%;
-  width: 49%;
+  left: 3.8%;
+  width: 47%;
   text-align: center;
 }
-small,
 .crest {
   color: var(--gold);
-  letter-spacing: 3px;
+  width: clamp(174px, 23vw, 370px);
+  filter: drop-shadow(0 3px 7px #120d02);
 }
-.crest {
+h1 {
+  font:
+    700 7.28vw/1.13 Cinzel,
+    Georgia;
+  letter-spacing: -0.048em;
+  margin: 7px 0 3px;
+  text-transform: uppercase;
+  background: linear-gradient(
+    #fff6d9 20%,
+    #f5dfb2 48%,
+    #dea45b 75%,
+    #ffd991 90%
+  );
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #764325) drop-shadow(0 5px 10px #0009);
+}
+h2 {
+  font:
+    700 clamp(16px, 1.6vw, 28px)/1.4 Cinzel,
+    Georgia;
+  letter-spacing: 0.18em;
+  margin: 0;
+  color: var(--gold);
+  text-transform: uppercase;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  margin-bottom: 14px;
+  gap: 16px;
 }
-.crest:before,
-.crest:after {
+h2:before,
+h2:after,
+#guide:before,
+#guide:after {
   content: "";
   height: 1px;
-  width: 18%;
-  background: linear-gradient(90deg, transparent, #deb670);
+  width: 13%;
+  background: linear-gradient(90deg, transparent, var(--gold));
 }
-.crest:after {
+h2:after,
+#guide:after {
   transform: rotate(180deg);
 }
-h1 {
-  font: normal 8.25vw/0.93 Georgia;
-  letter-spacing: -0.065em;
-  text-shadow: 0 4px 20px #00121f;
-  margin: 15px 0;
-  text-transform: uppercase;
-  transform: scaleX(0.91);
-}
-h2 {
-  font: italic 27px Georgia;
-  margin: 0;
-  color: var(--gold);
-}
 p {
-  max-width: 365px;
-  margin: 22px auto;
-  font: 17px/1.5 Georgia;
-  color: #f2ebdc;
+  max-width: min(92%, 407px);
+  margin: clamp(16px, 3.3vh, 38px) auto;
+  font: clamp(16px, 1.3vw, 21px)/1.55 Georgia;
+  color: #f3ebdc;
+  text-shadow: 0 2px 6px #020c18;
+}
+.primary {
+  color: #23180d;
+  background: linear-gradient(118deg, #bc803e, #ffe8ac 47%, #d7984d);
+  box-shadow:
+    inset 0 0 0 3px #eabb72,
+    inset 0 0 0 4px #3e27088a,
+    0 5px 20px #0005;
+}
+.primary:hover {
+  background: #ffe3a8;
+  color: #211309;
 }
 #play {
-  min-width: 205px;
-  padding: 16px;
-  font-size: 14px;
-  letter-spacing: 3px;
+  min-width: 226px;
+  padding: 15px 28px;
+  font: 700 18px Cinzel;
+  letter-spacing: 0.14em;
+}
+#play:before,
+#play:after {
+  content: "◆";
+  font: 12px Georgia;
+  vertical-align: 3px;
+  margin: 0 11px;
+}
+#fresh {
+  height: 56px;
 }
 #instructions {
-  margin-top: 24px;
+  position: fixed;
+  bottom: 4%;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2.1vw;
+  letter-spacing: 0.95px;
   font-size: 10px;
-  letter-spacing: 1px;
-  line-height: 2;
-  color: #c3d6dc;
+  color: #faf1d6;
+  text-shadow: 0 2px 4px #000;
+}
+kbd {
+  display: inline-block;
+  font:
+    700 10px/1 Arial,
+    sans-serif;
+  letter-spacing: 0.5px;
+  border: 1px solid #ecce9285;
+  background: #05162595;
+  min-width: 21px;
+  margin-right: 3px;
+  padding: 5px;
+  color: var(--gold);
+  border-radius: 3px;
+  text-align: center;
 }
 #hud {
   background: linear-gradient(
-    #00182669,
-    transparent 22%,
-    transparent 76%,
-    #00162475
+    #020b18d9,
+    transparent 23%,
+    transparent 71%,
+    #011221d6
   );
-  text-shadow: 0 2px 5px #001624;
+  text-shadow: 0 2px 6px #001624;
 }
 #guide,
 #vitals,
@@ -167,14 +258,6 @@ p {
 #toast,
 #actions {
   position: absolute;
-}
-#guide,
-#vitals,
-#loot {
-  background: #061d29dc;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 13px 20px;
 }
 #guide,
 #toast,
@@ -186,39 +269,91 @@ p {
 }
 #guide {
   top: 3%;
-  min-width: 260px;
+  min-width: 245px;
+}
+#guide:before,
+#guide:after {
+  position: absolute;
+  top: 10px;
+  width: 50px;
+  left: -27px;
+}
+#guide:after {
+  left: auto;
+  right: -27px;
+}
+#bearing {
+  margin: 10px auto;
+  width: 190px;
+  position: relative;
+}
+#bearing div {
+  height: 7px;
+  border-top: 1px solid var(--line);
+  background: repeating-linear-gradient(
+    to right,
+    var(--line) 0 1px,
+    transparent 1px 9px
+  );
+  mask-image: linear-gradient(90deg, transparent, #000 35% 65%, transparent);
+}
+#bearing b {
+  color: var(--gold);
+  position: absolute;
+  font-size: 14px;
+  top: -8px;
+  transform: translateX(-50%);
+  left: 50%;
+}
+small {
+  color: var(--gold);
+  letter-spacing: 2px;
+}
+#objective,
+#place {
+  font:
+    700 16px Cinzel,
+    Georgia;
 }
 #target,
 #speed {
-  font-size: 20px;
+  font: 17px Georgia;
   margin-top: 4px;
 }
 #vitals,
 #loot {
   bottom: 5%;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 4px;
 }
 #vitals {
   left: 4%;
 }
 #hearts {
-  color: #ff9077;
-  letter-spacing: 4px;
-  margin-top: 5px;
+  color: #ff9c7d;
+  letter-spacing: 5px;
+  margin-top: 6px;
 }
 #loot {
   right: 4%;
   color: var(--gold);
-  line-height: 2;
+  line-height: 2.1;
+  text-align: right;
 }
 #actions {
-  bottom: 6%;
+  bottom: 5%;
 }
 #toast {
-  top: 21%;
-  font-size: 22px;
-  padding: 10px 20px;
-  background: #051b29de;
-  border-radius: 4px;
+  bottom: 18%;
+  font: italic 20px/1.45 Georgia;
+  color: #ffe1a2;
+  padding: 8px 40px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #031523d9 17% 83%,
+    transparent
+  );
 }
 #toast:empty {
   display: none;
@@ -232,30 +367,71 @@ p {
   justify-content: space-between;
 }
 #touch button {
-  font-size: 20px;
+  font-size: 19px;
   margin: 2px;
   padding: 14px 17px;
+  border-radius: 50%;
+  width: 55px;
+  height: 55px;
+}
+#exitLens {
+  position: fixed;
+  bottom: 2%;
+  right: 2%;
+  opacity: 0;
+  transition: opacity 0.25s;
+  z-index: 5;
+  padding: 7px 12px;
+}
+#exitLens:hover,
+#exitLens:focus-visible,
+body.reveal #exitLens {
+  opacity: 1;
+}
+body.cinema #hud,
+body.cinema header {
+  display: none;
+}
+body.cinema #grade {
+  border-block: 6vh solid #000;
 }
 dialog {
-  background: #092833;
+  background: #09212c;
   color: #fff1d7;
   border: 1px solid #bd9357;
-  padding: 20px;
+  padding: 24px;
   text-align: center;
-  width: min(90vw, 65vh, 530px);
+  width: min(94vw, 68vh, 585px);
+  box-shadow:
+    inset 0 0 0 4px #09212c,
+    inset 0 0 0 5px #d5b16f45;
 }
 dialog::backdrop {
   background: #00121eba;
+  backdrop-filter: blur(5px);
 }
 dialog canvas {
   display: block;
   width: 100%;
   cursor: crosshair;
-  margin-top: 10px;
+  margin: 14px auto 0;
 }
 dialog p {
-  font-size: 14px;
-  margin: 12px auto;
+  font-size: 15px;
+  margin: 14px auto;
+}
+@media (max-width: 1050px) {
+  #instructions {
+    gap: 1.3vw;
+    font-size: 9px;
+  }
+  #instructions span:last-child {
+    display: none;
+  }
+  #play {
+    min-width: 165px;
+    padding: 14px 12px;
+  }
 }
 @media (pointer: coarse), (max-width: 900px) {
   #touch {
@@ -265,14 +441,14 @@ dialog p {
     display: none;
   }
   #actions {
-    bottom: 15%;
+    bottom: 14%;
   }
   #guide {
-    top: 13%;
+    top: 10%;
   }
   #loot,
   #vitals {
-    bottom: 24%;
+    bottom: 23%;
     padding: 7px;
     font-size: 10px;
   }
@@ -284,16 +460,17 @@ dialog p {
     font-size: 15px;
   }
   #toast {
-    top: 28%;
-    font-size: 15px;
+    top: 24%;
+    bottom: auto;
+    font-size: 16px;
     max-width: 95%;
     white-space: normal;
     width: max-content;
   }
   header {
     top: 2%;
-    left: 2%;
-    right: 2%;
+    left: 3%;
+    right: 3%;
   }
   header button,
   a {
@@ -301,58 +478,97 @@ dialog p {
     letter-spacing: 0.5px;
     padding: 10px 7px;
   }
+  header div {
+    gap: 5px;
+  }
+  #lens {
+    padding: 9px;
+    height: 35px;
+  }
+  #hud {
+    background: linear-gradient(
+      #020b18da,
+      transparent 26%,
+      transparent 60%,
+      #001325c9
+    );
+  }
+  #exitLens {
+    opacity: 0.82;
+  }
 }
 @media (max-aspect-ratio: 1/1) {
   #panel {
     top: auto;
-    bottom: 4%;
+    bottom: 6%;
     width: 94%;
     left: 3%;
     transform: none;
   }
   #shade {
-    background: linear-gradient(transparent 17%, #03182790 43%, #031827 82%);
+    background: linear-gradient(transparent 20%, #0318277a 43%, #02111e 85%);
   }
   h1 {
-    font-size: 15.8vw;
+    font-size: min(14.3vw, 11vh);
   }
   h2 {
-    font-size: 22px;
+    font-size: 16px;
   }
   p {
     font-size: 16px;
-    max-width: 320px;
-    margin: 16px auto;
+    max-width: 330px;
+    margin: 17px auto;
   }
-  .crest svg {
-    width: 51px;
+  .crest {
+    width: 170px;
   }
   #fresh {
-    margin-top: 7px;
+    padding: 9px;
+  }
+  #play {
+    font-size: 16px;
   }
 }
-@media (max-height: 570px) {
-  .crest,
-  #eyebrow,
-  #instructions {
+@media (max-height: 700px) {
+  .crest {
     display: none;
   }
+  #panel p {
+    font-size: 15px;
+  }
   #panel {
-    top: 55%;
+    bottom: 5%;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 700px) {
+  #panel {
+    bottom: auto;
   }
   h1 {
-    font-size: 7vw;
+    font-size: min(7.3vw, 13vh);
+  }
+}
+@media (max-height: 540px) {
+  #panel {
+    top: 54%;
   }
   p {
     font-size: 14px;
-    margin: 10px auto;
+    margin: 9px auto;
   }
   h2 {
-    font-size: 18px;
+    font-size: 16px;
   }
   #guide {
     top: 2%;
-    padding: 5px;
+    min-width: 155px;
+  }
+  #guide:after,
+  #guide:before {
+    display: none;
+  }
+  #objective {
+    font-size: 13px;
   }
   #actions {
     bottom: 4%;
@@ -362,13 +578,27 @@ dialog p {
     bottom: 24%;
   }
   #map {
-    width: min(90vw, 440px);
+    width: min(90vw, 480px);
+    padding: 12px;
   }
   dialog canvas {
-    width: 46vh;
-    margin: auto;
+    width: 48vh;
+    margin: 6px auto;
   }
   dialog p {
-    margin: 3px auto;
+    font-size: 13px;
+    margin: 6px auto;
+  }
+  #instructions {
+    display: none;
+  }
+  #toast {
+    top: auto;
+    bottom: 21%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

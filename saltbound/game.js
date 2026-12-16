@@ -82,6 +82,11 @@ function say(msg) {
 }
 function display(next) {
   mode = next;
+  resetView();
+  cinema(false);
+  $("lens").hidden = mode !== "play";
+  $("instructions").hidden = mode === "play";
+  document.body.dataset.mode = mode;
   keys.clear();
   const live = mode === "play";
   for (const id of ["hud", "chart", "pause"]) $(id).hidden = !live;
@@ -107,8 +112,8 @@ function display(next) {
         coins +
         " gold."
       : mode === "pause"
-        ? "Follow the gold light ashore. Ring your spirit bell to repel ghost ships. Use ▲ and ▼ to adjust sail or walk. ◀ and ▶ turn. Progress saves at landings."
-        : "Three lost seals. One cursed crown. Captain the Red Finch across the Cinder Keys and outrun the ghosts that guard their shores.";
+        ? "Follow the golden beacon ashore. Ring the spirit bell to repel ghosts. Drag to look around. Your progress saves at each landing."
+        : "Sail the Red Finch across the Cinder Keys. Outrun the ghost fleet and claim the three seals that unlock the crown.";
 }
 function start(save) {
   x = save?.x ?? 0;
@@ -133,15 +138,17 @@ function start(save) {
   $("toast").textContent = "";
 }
 function play(resume) {
+  const intro = mode === "title" && !saved && camera.position.z > 0;
   listen();
   if (mode !== "pause") {
     start(resume ? saved : null);
     checkpoint();
     sails = 1;
-    say("Follow the bearing to " + islands[goal].name);
+    say("Bound for " + islands[goal].name);
     chime(196);
   }
   display("play");
+  if (intro) castOff();
 }
 function interact() {
   if (mode !== "play" || !action) return;
@@ -209,48 +216,11 @@ function chart() {
     return;
   }
   if (mode !== "play") return;
+  cinema(false);
   mode = "map";
   keys.clear();
   map.showModal();
-  const ctx = map.querySelector("canvas").getContext("2d");
-  ctx.fillStyle = "#113c49";
-  ctx.fillRect(0, 0, 640, 530);
-  ctx.strokeStyle = "#91bbb533";
-  for (let a = 0; a < 640; a += 40) {
-    ctx.beginPath();
-    ctx.moveTo(a, 0);
-    ctx.lineTo(a, 530);
-    ctx.moveTo(0, a);
-    ctx.lineTo(640, a);
-    ctx.stroke();
-  }
-  ctx.textAlign = "center";
-  ctx.font = "bold 19px Georgia";
-  islands.forEach((i, k) => {
-    const u = i.x + 320,
-      v = i.z + 423;
-    ctx.fillStyle =
-      mask & (1 << k) ? "#7da089" : goal === k ? "#ffc853" : "#ebd49d";
-    ctx.beginPath();
-    ctx.arc(u, v, i.r, 0, 2 * PI);
-    ctx.fill();
-    ctx.fillStyle = "#fff5d8";
-    ctx.fillText(i.name, u, v + i.r + 24);
-    ctx.fillStyle = "#0c3342";
-    ctx.fillText(mask & (1 << k) ? "✓" : k === 3 ? "♛" : "✦", u, v + 6);
-  });
-  ctx.fillStyle = "#ffd48a";
-  ctx.fillText("↑ N", 587, 42);
-  ctx.save();
-  ctx.translate(x + 320, z + 423);
-  ctx.rotate(-heading);
-  ctx.fillStyle = "#ff6f52";
-  ctx.beginPath();
-  ctx.moveTo(0, -14);
-  ctx.lineTo(-10, 11);
-  ctx.lineTo(10, 11);
-  ctx.fill();
-  ctx.restore();
+  drawChart(map.querySelector("canvas").getContext("2d"));
 }
 map.querySelector("canvas").onclick = (e) => {
   const b = e.target.getBoundingClientRect(),
@@ -284,6 +254,13 @@ $("sound").onclick = () => {
   if (!muted) listen();
 };
 function press(k) {
+  if (
+    k === "v" ||
+    (k === "escape" && document.body.classList.contains("cinema"))
+  ) {
+    cinema(!document.body.classList.contains("cinema"));
+    return;
+  }
   if (k === "m") {
     chart();
     return;
@@ -322,7 +299,7 @@ for (let b of document.querySelectorAll("[data-key]")) {
     b.onpointerup =
       () => keys.delete(b.dataset.key);
 }
-function move(dt) {
+function move(dt, updateHUD = true) {
   notice -= dt;
   cool -= dt;
   immune -= dt;
@@ -405,6 +382,7 @@ function move(dt) {
       }
     }
   }
+  if (!updateHUD) return;
   $("bell").hidden = !!shore;
   $("bell").textContent =
     cool > 0
@@ -440,6 +418,7 @@ function move(dt) {
         ? "Seek the beacon"
         : "Return to ship"
     : "Sail to " + i.name;
+  $("bearing").lastElementChild.style.left = 50 + (delta / PI) * 50 + "%";
   $("target").textContent =
     (abs(delta) < 0.11
       ? "↑ Ahead"
@@ -463,27 +442,25 @@ function move(dt) {
     coins +
     " gold";
 }
-function render() {
+function render(dt = 0) {
   const p = ship.position;
   clock.value = t;
   p.y = swell(p.x, p.z, t);
-  ship.rotation.x = 0.033 * sin(t * 1.27);
-  ship.rotation.z = 0.054 * cos(t * 1.4);
+  const hx = sin(ship.rotation.y),
+    hz = cos(ship.rotation.y);
+  const sample = (a, b) =>
+    swell(p.x + a * hx + b * hz, p.z + a * hz - b * hx, t);
+  ship.rotation.order = "YXZ";
+  ship.rotation.x = (sample(-3, 0) - sample(3, 0)) * 0.082;
+  ship.rotation.z = (sample(0, 2) - sample(0, -2)) * 0.112 + lens.bank * 1.6;
   for (const g of ghosts)
-    g.position.y = 0.7 + swell(g.position.x, g.position.z, t);
-  ship.visible = !(shore && dist(p.x, p.z) < 15);
-  shadow.visible = captain.visible = !!shore;
-  if (shore)
-    shadow.position.set(
-      x,
-      dist(shore.x, shore.z) < shore.r * 0.64 ? 2.14 : 2.016,
-      z,
-    );
-  captain.position.set(x, 2.2, z);
-  captain.rotation.y = heading;
-  boots.forEach(
-    (b, j) => (b.rotation.x = sin(t * 11 + j * PI) * speed * 0.075),
-  );
+    g.position.y = 0.68 + swell(g.position.x, g.position.z, t);
+  ship.visible = !(shore && mode === "play" && dist(p.x, p.z) < 15);
+  shadow.visible = captain.visible = !!shore && mode !== "won";
+  if (shore) walk(dt);
+  const focus = shore || p;
+  sun.position.set(focus.x - 42, 43, focus.z - 81);
+  sun.target.position.set(focus.x, 0, focus.z);
   ring.visible = cool > 7.4 && !shore;
   if (ring.visible) {
     let a = (9 - cool) / 1.6;
@@ -503,28 +480,12 @@ function render() {
     }
     foamGeo.attributes.position.needsUpdate = true;
   }
-  if (mode === "play") {
-    let d = shore ? 6.6 : camera.aspect < 1 ? 29 : 23;
-    camera.position.set(
-      x + sin(heading) * d,
-      shore ? 6.45 : 13.7,
-      z + cos(heading) * d,
-    );
-    camera.lookAt(x - sin(heading) * 4, shore ? 2.6 : 5, z - cos(heading) * 4);
-  } else if (mode === "title" || mode === "won") {
-    const mobile = camera.aspect < 1;
-    camera.position.set(
-      15 + sin(t * 0.13) * 1.6,
-      mobile ? 8 : 6.4,
-      mobile ? 25 : 14,
-    );
-    camera.lookAt(mobile ? 0 : -7.7, mobile ? -0.8 : 5.4, mobile ? 0 : 4);
-  } else if (mode === "pause") {
-    camera.position.set(p.x + 15, 9, p.z + 17);
-    camera.lookAt(p.x - 7, 5, p.z + 4);
-  }
-  sky.position.copy(camera.position);
-  renderer.render(scene, camera);
+  sailView(dt);
+  life(t);
+  flutter(ship);
+  keel.set(p.x, p.z, hx, hz);
+  wind.x = shore ? 0 : min(1, speed / 9);
+  drawSea();
 }
 saved = read();
 start(null);
@@ -533,16 +494,17 @@ let last = performance.now();
 function frame(now) {
   const dt = min(0.15, (now - last) / 1000);
   last = now;
+  adaptResolution(dt);
   if (mode === "play" || mode === "title" || mode === "won") t += dt;
   if (mode === "play") {
-    for (let n = 0; n < 3 && mode === "play"; n++) move(dt / 3);
+    for (let n = 0; n < 3 && mode === "play"; n++) move(dt / 3, n === 2);
   }
   if (seaGain)
     seaGain.gain.value =
       muted || mode !== "play"
         ? 0
         : 0.045 + 0.012 * sin(t * 1.4) + abs(speed) * 0.003;
-  render();
+  if (mode !== "map") render(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
