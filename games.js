@@ -9,6 +9,7 @@ const bestOf = (H, k) => H.store.get("games", {})[k];
 /* ---------- hub ---------- */
 V.games = H => {
   const g = [
+    ["saltbound", "Saltbound", "Pirate adventure · Sail the Cinder Keys, evade ghost ships and uncover the Hollow Crown.", "🏴‍☠️", "saltbound/", "NEW"],
     ["highpeaks", "High Peaks", "3D Adirondack snowboarding · Carve three courses and land spins.", "🏂", "high-peaks/", "NEW"],
     ["thinair", "THIN AIR", "FLAGSHIP · 3D roped mountaineering on the Brinehorn (8,540 m) — climb with AI rope-mates, manage your oxygen, self-arrest falls & don't trust everything you see.", "🏔️", "thin-air.html", "FLAGSHIP"],
     ["dillyexchange", "Dilly Exchange (DX) — Stock Market", "FLAGSHIP · Live Global Stock Exchange & DillyCast Prediction Arena — Trade #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) & #3 Dilly Deli ($DELI), watch DX-TV Fake Press Conferences, bet YES/NO contracts & buy shares in live Empire Tycoon players.", "📈", "dilly-exchange/index.html", "FLAGSHIP"],

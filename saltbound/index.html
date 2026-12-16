@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Saltbound • Dilly Gaming</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="shade"></div>
+    <header>
+      <a href="../index.html#/games">‹ &nbsp; DILLY GAMING</a>
+      <div>
+        <button id="sound">Sound on</button>
+        <button id="chart" hidden>Chart</button>
+        <button id="pause" hidden>Pause</button>
+      </div>
+    </header>
+    <section id="panel">
+      <div class="crest">
+        <svg
+          viewBox="0 0 100 100"
+          width="74"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="50" cy="50" r="34" />
+          <circle
+            cx="50"
+            cy="50"
+            r="28"
+            stroke-dasharray="1 6.33"
+            stroke-width="5"
+          />
+          <path
+            d="M50 1L58 42L99 50L58 58L50 99L42 58L1 50L42 42Z"
+            fill="#092638"
+          />
+          <path
+            fill="currentColor"
+            d="M50 1V50L42 42ZM99 50H50L58 42ZM50 99V50L58 58ZM1 50H50L42 58Z"
+          />
+        </svg>
+      </div>
+      <small id="eyebrow">A DILLY GAMING ORIGINAL</small>
+      <h1>Saltbound</h1>
+      <h2 id="subtitle">The Hollow Crown</h2>
+      <p id="story"></p>
+      <button id="play" class="primary">Set sail</button>
+      <button id="fresh" hidden>New voyage</button>
+      <div id="instructions">
+        W / S &nbsp; Sails &nbsp; · &nbsp; A / D &nbsp; Helm &nbsp; · &nbsp; E
+        &nbsp; Interact<br />Space &nbsp; Spirit bell &nbsp; · &nbsp; M &nbsp;
+        Chart &nbsp; · &nbsp; P &nbsp; Pause
+      </div>
+    </section>
+    <div id="hud" hidden>
+      <div id="guide">
+        <small id="objective"></small>
+        <div id="target"></div>
+      </div>
+      <div id="vitals">
+        <small id="place"></small>
+        <div id="speed"></div>
+        <div id="hearts"></div>
+      </div>
+      <div id="loot"></div>
+      <div id="toast" role="status"></div>
+      <div id="touch">
+        <div>
+          <button data-key="a">◀</button><button data-key="d">▶</button>
+        </div>
+        <div>
+          <button data-key="s">▼</button><button data-key="w">▲</button>
+        </div>
+      </div>
+      <div id="actions">
+        <button id="bell">Spirit bell</button>
+        <button id="use" class="primary" hidden></button>
+      </div>
+    </div>
+    <dialog id="map">
+      <small>THE CINDER KEYS</small>
+      <h2>Captain’s chart</h2>
+      <canvas width="640" height="530"></canvas>
+      <p>
+        Choose a destination to set your bearing. Ring the bell near a ghost
+        ship to drive it away.
+      </p>
+      <button id="close">Return</button>
+    </dialog>
+    <script src="../vendor/three.min.js"></script>
+    <script src="sea.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

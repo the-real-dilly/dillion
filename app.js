@@ -66,6 +66,7 @@ views.home = () => {
       <a class="btn big" style="background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border-color:#a5b4fc" href="thin-air.html">🏔️ Play THIN AIR</a>
       <a class="btn big" href="dilly-exchange/index.html">📈 Play Dilly Exchange (Stock Market)</a>
       <a class="btn big" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#090c12;border-color:#fca5a5" href="dilly-gone-mad.html#play">🎬 Play Dilly Gone Mad</a>
+      <a class="btn big" href="saltbound/">🏴‍☠️ Play Saltbound</a>
       <a class="btn big" href="high-peaks/">🏂 Play High Peaks</a>
       <a class="btn ghost" href="#dg-catalog">▼ More Games</a>
     </div>
@@ -149,6 +150,21 @@ views.home = () => {
     </div>
 
     <div class="dg-grid">
+      <article class="dg-game">
+        <a class="dg-shot" href="saltbound/">
+          <img src="img/cards/saltbound.jpg" width="1280" height="720" loading="lazy" alt="Saltbound’s red-sailed ship approaching the stone arch on Gull Cay at sunset">
+          <span class="dg-badge">NEW · 3D PIRATE ADVENTURE</span>
+        </a>
+        <div class="dg-body">
+          <div class="dg-meta">Single player · 4 islands · Treasure hunt</div>
+          <h3>SALTBOUND — THE HOLLOW CROWN</h3>
+          <p>Captain the Red Finch through the Cinder Keys. Ring the spirit bell to drive off ghost ships, then head ashore to find the three seals that unlock the crown vault.</p>
+          <div class="dg-actions">
+            <a class="btn" href="saltbound/">Play Saltbound →</a>
+          </div>
+        </div>
+      </article>
+
       <article class="dg-game">
         <a class="dg-shot" href="missing-floppa.html">
           <img src="img/cards/missing-floppa.jpg" width="1280" height="714" loading="lazy" alt="The Case of the Missing Floppa noir point-and-click detective adventure featuring Big Floppa, John Pork, Bingus and Tim Cheese">
