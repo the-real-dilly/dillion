@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+  />
+  <link rel="icon" href="data:," />
+  <title>High Peaks • Dilly Gaming</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #76b4cf;
+      color: white;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      font:
+        700 14px Arial,
+        sans-serif;
+    }
+    canvas,
+    #shade {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #shade {
+      background: linear-gradient(
+        90deg,
+        #05182cf5,
+        #071a3188 35%,
+        transparent 70%
+      );
+    }
+    header,
+    footer,
+    #hud,
+    #touch {
+      position: absolute;
+      left: 4%;
+      right: 4%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      top: 4%;
+      text-shadow: 0 1px 6px #183555;
+    }
+    a,
+    button {
+      color: white;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button {
+      border: 0;
+      background: #0b2039d9;
+      padding: 13px 17px;
+      font: 800 13px Arial;
+      border-radius: 5px;
+      letter-spacing: 1px;
+    }
+    button:hover,
+    button:active {
+      background: #284866;
+    }
+    main {
+      position: absolute;
+      left: 7%;
+      top: 50%;
+      transform: translateY(-48%);
+      width: min(455px, 88%);
+    }
+    small,
+    header {
+      letter-spacing: 2px;
+      font-size: 12px;
+    }
+    small {
+      color: #caff45;
+    }
+    h1 {
+      font: italic 1000 clamp(66px, 8.8vw, 155px)/0.8 Arial;
+      letter-spacing: -0.075em;
+      margin: 24px 0;
+      text-shadow: 0 5px 40px #132b4460;
+    }
+    h1 span {
+      color: #caff45;
+    }
+    p {
+      font: 500 16px/1.5 Arial;
+      max-width: 354px;
+    }
+    #go {
+      background: #caff45;
+      color: #08192d;
+      min-width: 200px;
+      padding: 18px;
+      font-size: 16px;
+      transform: skew(-7deg);
+    }
+    #go:hover {
+      background: white;
+    }
+    #route {
+      margin: 10px 0 16px;
+      display: flex;
+      gap: 5px;
+    }
+    [aria-pressed="true"] {
+      box-shadow: inset 0 -3px #caff45;
+    }
+    footer {
+      bottom: 4%;
+      text-shadow: 0 2px 5px #071a31;
+    }
+    #hud {
+      top: 14%;
+      text-shadow: 0 2px 9px #132a4e;
+      font-size: 18px;
+      align-items: start;
+    }
+    #stats,
+    #score {
+      background: #061b32cc;
+      padding: 9px 12px;
+      border-radius: 6px;
+      border-left: 3px solid #caff45;
+    }
+    #score {
+      font-size: 30px;
+      font-style: italic;
+    }
+    #bar {
+      position: absolute;
+      top: 0;
+      height: 6px;
+      background: #caff45;
+    }
+    #flash {
+      position: absolute;
+      top: 27%;
+      text-align: center;
+      width: 100%;
+      font: italic 1000 26px Arial;
+      text-shadow: 0 2px 5px #122846;
+    }
+    #touch {
+      bottom: 5%;
+      display: none;
+    }
+    #touch button {
+      font-size: 21px;
+      min-height: 60px;
+      min-width: 60px;
+      touch-action: none;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (pointer: coarse), (max-width: 790px) {
+      #touch {
+        display: flex;
+      }
+      footer {
+        display: none;
+      }
+      #shade {
+        background: linear-gradient(90deg, #041831da, transparent);
+      }
+      main {
+        left: 5%;
+      }
+      p {
+        font-size: 14px;
+        text-shadow: 0 1px 3px #000;
+      }
+      header {
+        font-size: 10px;
+      }
+      button {
+        padding: 12px 10px;
+      }
+    }
+    @media (max-height: 580px) {
+      h1 {
+        font-size: 52px;
+        margin: 8px 0;
+      }
+      h1 br {
+        display: none;
+      }
+      main {
+        top: 56%;
+      }
+      p {
+        margin: 6px 0;
+      }
+      #route {
+        margin: 6px 0;
+      }
+      footer {
+        display: none;
+      }
+    }
+  </style>
+  <div id="shade"></div>
+  <header>
+    <a href="../index.html#/games">◀ &nbsp; DILLY GAMING</a>
+    <div>
+      <button id="sound">SOUND ON</button> <button id="pause" hidden>Ⅱ</button>
+    </div>
+  </header>
+  <main>
+    <small id="region">ADIRONDACKS &nbsp; / &nbsp; NEW YORK</small>
+    <h1>
+      HIGH<br />
+      <span>PEAKS</span>
+    </h1>
+    <p id="intro">
+      Carve through the gates. Launch off orange jumps and steer in the air to
+      spin. Dodge the rocks.
+    </p>
+    <div id="route">
+      <button>01 &nbsp; GLADES</button><button>02 &nbsp; RIDGE</button
+      ><button>03 &nbsp; CHUTE</button>
+    </div>
+    <p id="best"></p>
+    <button id="go">DROP IN &nbsp; →</button>
+    <button id="reset" hidden>RESTART</button>
+  </main>
+  <footer>
+    ← → &nbsp; Carve &nbsp; / &nbsp; ↓ &nbsp; Brake &nbsp; / &nbsp; Space &nbsp;
+    Jump &nbsp; / &nbsp; P &nbsp; Pause
+  </footer>
+  <div id="hud" hidden>
+    <div id="stats"></div>
+    <div id="score"></div>
+  </div>
+  <div id="flash"></div>
+  <div id="bar"></div>
+  <div id="touch" hidden>
+    <div>
+      <button data-key="ArrowLeft">◀</button>
+      <button data-key="ArrowRight">▶</button>
+    </div>
+    <div>
+      <button data-key="ArrowDown">↓</button>
+      <button data-key="Space">↑</button>
+    </div>
+  </div>
+  <script src="../vendor/three.min.js"></script>
+  <script src="ride.js"></script>
+</html>
