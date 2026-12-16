@@ -1,118 +1,317 @@
-// World coordinates are metres. The camera and ships share the same swell field.
+// Scene units are metres. Forward is -Z. Navigation shares the swell and the shoreline radii.
 const T = THREE,
-  { sin, cos, PI, atan2, hypot, abs, min, max } = Math;
-const $ = (id) => document.getElementById(id);
-const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(54, 1, 0.08, 1050);
-const renderer = new T.WebGLRenderer({
-  antialias: true,
-  powerPreference: "high-performance",
-});
-document.body.prepend(renderer.domElement);
-function size() {
-  renderer.setPixelRatio(min(1.55, devicePixelRatio));
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-}
-size();
-addEventListener("resize", size);
-scene.fog = new T.FogExp2(0xffdfbc, 0.0041);
-scene.add(new T.HemisphereLight(0xfff2da, 0x8099ae, 0.85));
-const sun = new T.DirectionalLight(0xffd392, 1.07);
-sun.position.set(-38, 45, -33);
-scene.add(sun);
+  { sin, cos, PI, atan2, hypot, abs, min, max } = Math,
+  $ = (id) => document.getElementById(id);
 const islands = [
   { name: "Gull Cay", x: 0, z: -105, r: 24, angle: 0.9 },
   { name: "Ember Watch", x: 162, z: -172, r: 29, angle: 3.7 },
   { name: "Widow’s Rest", x: -144, z: -201, r: 31, angle: 4.9 },
   { name: "Crown Keep", x: 36, z: -334, r: 34, angle: 2.5 },
 ];
-const swell = (x, z, t) =>
-  0.34 * sin(x * 0.28 + z * 0.2 + t * 1.5) +
-  0.22 * sin(z * 0.46 - t * 1.3) +
-  0.102 * cos(x * 0.85 + z * 0.42 + t * 2);
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(53, 1, 0.1, 1100);
+const renderer = new T.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance",
+});
+document.body.prepend(renderer.domElement);
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.setClearColor(0x000000, 0);
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+const mirror = new T.PerspectiveCamera(),
+  reflection = new T.WebGLRenderTarget(1, 1);
+let quality = 1;
+const compact = matchMedia("(pointer:coarse)").matches;
+function size() {
+  const scale = min(
+    1.5,
+    devicePixelRatio,
+    Math.sqrt((compact ? 930000 : 2200000) / (innerWidth * innerHeight)),
+  );
+  renderer.setPixelRatio(scale * quality);
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  reflection.setSize(
+    Math.ceil(innerWidth * 0.4 * quality),
+    Math.ceil(innerHeight * 0.4 * quality),
+  );
+}
+size();
+addEventListener("resize", size);
+scene.fog = new T.FogExp2(0xe6b893, 0.0048);
+scene.add(new T.HemisphereLight(0xabbfda, 0x51392e, 0.82));
+const sun = new T.DirectionalLight(0xffd594, 1.44);
+sun.position.set(-42, 43, -81);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(compact ? 1024 : 2048);
+Object.assign(sun.shadow.camera, {
+  near: 1,
+  far: 175,
+  left: -42,
+  right: 42,
+  top: 42,
+  bottom: -42,
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = 0.045;
+sun.shadow.bias = -0.00035;
+scene.add(sun, sun.target);
+const fill = new T.DirectionalLight(0xffc297, 0.34);
+fill.position.set(26, 14, 30);
+scene.add(fill);
+const loader = new T.TextureLoader();
+function texture(name, repeat = 1) {
+  const map = loader.load("art/" + name + ".webp");
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.setScalar(repeat);
+  map.anisotropy = 4;
+  map.encoding = T.sRGBEncoding;
+  return map;
+}
+const skyMap = loader.load("art/sky.webp");
+skyMap.wrapS = T.RepeatWrapping;
 const clock = { value: 0 },
-  lightDir = { value: new T.Vector3(-0.51, 0.29, -1).normalize() };
+  lightDir = { value: new T.Vector3(-0.51, 0.166, -1).normalize() };
 const atmosphere = `
+ uniform sampler2D panorama;
  uniform vec3 lightDir;
  uniform float time;
  varying vec3 w;
- float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.54);}
- float noise(vec2 p){
- vec2 f=fract(p),i=floor(p);
- f=f*f*(3.-2.*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
- }
- vec3 sky(vec3 d){
- float h=max(0.,d.y);
- float a=max(0.,dot(d,lightDir));
- vec3 col=mix(vec3(1.,.76,.56),vec3(.12,.51,.70),smoothstep(0.,.55,h));
- col=mix(col,vec3(.04,.25,.49),smoothstep(.45,1.,h));
- vec2 p=d.xz/(.06+h)*1.7+vec2(time*.009,0.);
- float n=noise(p)*.56+noise(p*2.3)*.25+noise(p*5.3)*.13+noise(p*11.)*.06;
- col=mix(col,mix(vec3(.94,.65,.57),vec3(1.,.94,.81),smoothstep(.52,.74,n)),smoothstep(.49,.62,n)*smoothstep(.01,.13,h)*.88);
- return col+vec3(1.,.63,.27)*(.34*pow(a,8.)+.58*pow(a,96.)+1.8*smoothstep(.9978,.9982,a));
+ vec3 skyColor(vec3 d){
+   float h=clamp(d.y,0.,.999);
+   float angle=atan(d.x,-d.z)-atan(lightDir.x,-lightDir.z);
+   vec2 uv=vec2(.646+angle*.159155,.5+asin(h)*.31831);
+   vec3 raw=texture2D(panorama,uv).rgb;
+   float s=max(0.,dot(d,lightDir));
+   float haze=pow(1.-h,9.);
+   vec3 col=mix(vec3(.015,.079,.126),vec3(.92,.72,.6),smoothstep(.28,1.02,raw.r));
+   col+=vec3(-.12,.03,.11)*smoothstep(.15,.8,h);
+   col+=vec3(.16,.044,-.04)*haze;
+   col+=vec3(.92,.34,.086)*(.36*pow(s,6.)+.46*pow(s,70.)+.8*pow(s,480.));
+   return col+vec3(1.,.96,.7)*smoothstep(.99912,.99925,s);
  }`;
-const uniforms = {
-  time: clock,
-  lightDir,
-  shores: { value: islands.map((i) => new T.Vector3(i.x, i.z, i.r)) },
-};
+// Three ridgelines, sampled by longitude to avoid a repeating seam at the horizon.
+const horizon = `
+ float ridge(vec2 p,float s){
+    return .046+.018*sin(p.x*14.+s)+.026*cos(p.y*17.+s)+.013*cos(p.x*37.+p.y*28.+s)+.007*sin(96.*p.y+s)+.0035*sin(197.*p.x+173.*p.y)+.0017*cos(623.*p.x-321.*p.y);
+ }
+ vec3 coast(vec3 d){
+  vec3 col=skyColor(d);
+  if(d.y>.14)return col;
+  vec2 p=normalize(d.xz);
+  float s=pow(max(dot(d,lightDir),0.),4.);
+  vec3 tint=mix(vec3(.09,.135,.186),vec3(.53,.325,.245),s);
+  vec3 mist=mix(vec3(.65,.55,.54),vec3(.99,.73,.48),s);
+  for(int i=0;i<3;i++){
+    float layer=float(i);
+    float edge=ridge(p,layer*35.7)+.014-.028*layer;
+    float band=1.-smoothstep(edge-.002,edge+.002,d.y);
+    float haze=.35+.48*pow(1.-clamp(d.y*8.,0.,1.),2.);
+    col=mix(col,mix(tint,mist,haze-.085*layer),band*(.48+layer*.21));
+  }
+  return col;
+ }
+`;
 const sky = new T.Mesh(
-  new T.SphereGeometry(800, 32, 16),
+  new T.SphereGeometry(850, 48, 28),
   new T.ShaderMaterial({
-    uniforms,
+    uniforms: { time: clock, lightDir, panorama: { value: skyMap } },
     side: T.BackSide,
     depthWrite: false,
     vertexShader:
-      "varying vec3 w;void main(){w=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.);}",
+      "varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.);}",
     fragmentShader:
-      atmosphere + "void main(){gl_FragColor=vec4(sky(normalize(w)),1.);}",
+      atmosphere +
+      horizon +
+      "void main(){gl_FragColor=vec4(coast(normalize(w)),1.);}",
   }),
 );
 sky.renderOrder = -2;
 scene.add(sky);
+// Parallel wave trains define both the geometry and its analytic surface normal.
+const waveTrains = [
+  [0.29, 0.21, 0.34, 1.37],
+  [-0.16, 0.42, 0.215, -1.2],
+  [0.84, 0.48, 0.085, 2.06],
+  [0.11, -0.12, 0.32, 0.8],
+];
+function swell(x, z, t) {
+  let y = 0;
+  for (const [a, b, h, s] of waveTrains) y += h * sin(a * x + b * z + s * t);
+  return y;
+}
+const waveSource = waveTrains
+  .map(
+    ([x, z, h, f]) =>
+      "wave(vec2(" + x + "," + z + ")," + h + "," + f + ",p,time,y,grad);",
+  )
+  .join("\n");
+// Repeatable, filtered noise for short ripples and bubbly foam.
+function turbulence() {
+  const n = 256,
+    data = new Uint8Array(n * n * 4);
+  let state = 23;
+  for (let j = 0; j < data.length; j++) {
+    state = (state * 16807) % 2147483647;
+    data[j] = state % 256;
+  }
+  const tex = new T.DataTexture(data, n, n);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.magFilter = T.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+const mirrorVP = new T.Matrix4(),
+  keel = new T.Vector4(),
+  wind = new T.Vector2();
 const water = new T.Mesh(
-  new T.PlaneGeometry(1000, 1000, 170, 170).rotateX(-PI / 2),
+  new T.PlaneGeometry(2, 2, compact ? 164 : 222, compact ? 164 : 222).rotateX(
+    -PI / 2,
+  ),
   new T.ShaderMaterial({
-    uniforms,
+    uniforms: {
+      time: clock,
+      lightDir,
+      panorama: { value: skyMap },
+      seaNoise: { value: turbulence() },
+      reflected: { value: reflection.texture },
+      reflectionsOn: { value: 1 },
+      mirrorVP: { value: mirrorVP },
+      keel: { value: keel },
+      wind: { value: wind },
+      shores: { value: islands.map((i) => new T.Vector3(i.x, i.z, i.r)) },
+    },
     side: T.DoubleSide,
-    vertexShader: `uniform float time; varying vec3 w;void main(){
- vec2 q=position.xz/500.;
- w=vec3(q.x,0.,q.y)*(60.+440.*length(q))+vec3(cameraPosition.x,0.,cameraPosition.z);
- w.y=.34*sin(w.x*.28+w.z*.2+time*1.5)+.22*sin(w.z*.46-time*1.3)+.102*cos(w.x*.85+w.z*.42+time*2.);
+    vertexShader: `
+ uniform float time;
+ varying vec3 w;
+ varying vec2 slope;
+ void wave(vec2 k,float h,float f,vec2 p,float t,inout float y,inout vec2 grad){
+ float a=dot(k,p)+t*f;
+ y+=h*sin(a);grad+=k*h*cos(a);
+ }
+ void main(){
+ vec2 q=position.xz;
+ vec2 p=cameraPosition.xz+q*(32.+94.*length(q)+540.*dot(q,q));
+ vec2 grad=vec2(0.);float y=0.;
+ ${waveSource}
+ slope=grad;w=vec3(p.x,y,p.y);
  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
  }`,
     fragmentShader:
       atmosphere +
       `
  uniform vec3 shores[4];
+ uniform sampler2D seaNoise,reflected;
+ uniform float reflectionsOn;
+ uniform mat4 mirrorVP;
+ uniform vec4 keel;
+ uniform vec2 wind;
+ varying vec2 slope;
  void main(){
  vec2 p=w.xz;
  vec3 v=normalize(cameraPosition-w);
- float D=distance(cameraPosition,w);
- float a=cos(p.x*.28+p.y*.2+time*1.5),b=sin(p.x*.85+p.y*.42+time*2.);
- vec2 chop=vec2(noise(p*1.9+time),noise(p*2.3-time))-.5;
- vec3 n=normalize(vec3(-.095*a+.087*b,1.,-.068*a-.101*cos(p.y*.46-time*1.3)+.043*b)+vec3(chop.x,0.,chop.y)*.19);
- float shore=1000.;
- for(int i=0;i<4;i++)shore=min(shore,distance(p,shores[i].xy)-shores[i].z);
- float shallows=1.-smoothstep(-1.,18.,shore);
- vec3 deep=mix(vec3(.005,.16,.26),vec3(.01,.51,.60),clamp(.38+w.y*.72+n.z,.0,1.));
- vec3 c=mix(deep,vec3(.06,.78,.72),shallows*.89);
+ float dist=length(cameraPosition-w);
+ vec4 a=texture2D(seaNoise,p*vec2(.006,.017)+time*.003);
+ vec4 b=texture2D(seaNoise,p*vec2(.037,.025)-time*.004);
+ vec4 c=texture2D(seaNoise,p*.11+vec2(time*.013,0.));
+ vec2 nudge=(a.xy-.5)*.08+(b.yz-.5)*.11+(c.zw-.5)*.054;
+ vec3 n=normalize(vec3(-slope.x+nudge.x,1.,-slope.y+nudge.y));
  vec3 r=reflect(-v,n);
- float fres=pow(1.-max(0.,dot(n,v)),3.);
- c=mix(c,mix(vec3(.98,.74,.56),vec3(.16,.60,.85),smoothstep(.0,.65,r.y)),fres*.72);
- c+=vec3(1.,.78,.42)*pow(max(dot(r,lightDir),0.),195.)*1.65;
- float foam=1.-smoothstep(-.7,.5,shore+w.y*3.+chop.x*2.);
- c=mix(c,vec3(.85,1.,.97),max(foam,smoothstep(.5,.78,w.y+chop.x*.18))*.8);
- c=mix(c,vec3(.98,.81,.67),smoothstep(65.,450.,D)*.97);
- gl_FragColor=vec4(c,1.);
+ float edge=1000.;
+ for(int i=0;i<4;i++)edge=min(edge,length(p-shores[i].xy)-shores[i].z);
+ float shallows=1.-smoothstep(.0,22.,edge);
+ float fres=pow(1.-clamp(dot(n,v),0.,1.),3.);
+ float spec=max(dot(r,lightDir),0.);
+ float glow=max(dot(-v,lightDir),0.);
+ vec3 col=mix(vec3(.006,.075,.118),vec3(.005,.38,.413),smoothstep(-1.,1.,w.y+.34*n.z));
+ col=mix(col,vec3(.046,.675,.62),shallows*.87);
+ vec3 env=skyColor(normalize(vec3(r.x,abs(r.y),r.z)));
+ vec4 coord=mirrorVP*vec4(w.x,0.,w.z,1.);
+ vec2 uv=coord.xy/coord.w*.5+.5;
+ vec4 objects=texture2D(reflected,clamp(uv+n.xz*vec2(.071,.168),.002,.998));
+ objects.a*=reflectionsOn;
+ vec3 reflectColor=mix(env,sqrt(max(objects.rgb,vec3(.0))),objects.a);
+ col=mix(col,reflectColor,.115+.62*fres);
+ col+=vec3(1.,.63,.24)*(.085*pow(glow,9.)+(.35*pow(spec,62.)+1.9*pow(spec,630.))*(1.-objects.a));
+ vec2 offset=p-keel.xy;
+ float back=dot(offset,keel.zw),side=abs(dot(offset,vec2(keel.w,-keel.z)));
+ float hull=length(vec2(back*.38,side));
+ col*=mix(.35,1.,smoothstep(1.8,4.7,hull));
+ float froth=a.w*.44+b.x*.34+c.x*.22;
+ float surf=1.-smoothstep(-.5,1.3,edge+w.y*2.+sin(p.x*.44+p.y*.29)*.75);
+ float wakeWidth=max(0.,back*.27+1.75);
+ float path=abs(side-wakeWidth+froth*1.6-.8);
+ float wake=(1.-smoothstep(.12,1.65,path))+.38*(1.-smoothstep(.2,wakeWidth+.5,side));
+ wake*=wind.x*smoothstep(-5.,-.4,back)*(1.-smoothstep(3.,30.,back));
+ float foam=max(surf,max(wake,.6*smoothstep(.52,.96,w.y)));
+ col=mix(col,vec3(.74,.93,.91),smoothstep(.32,.95,foam*.86+froth-.4)*min(1.,foam*3.));
+ col=mix(col,vec3(.69,.54,.49),smoothstep(66.,440.,dist));
+ gl_FragColor=vec4(col,1.);
  }`,
   }),
 );
 water.frustumCulled = false;
 scene.add(water);
+// Project a reduced-resolution reflection of nearby geometry onto the moving water.
+const look = new T.Vector3();
+let frames = 0,
+  frameWindow = 0,
+  lowPower = false;
+// Lower pixel cost on slower displays without changing the CSS or controls.
+function adaptResolution(dt) {
+  if (document.hidden || mode === "map" || mode === "pause") {
+    frames = 0;
+    frameWindow = 0;
+    return;
+  }
+  frameWindow += dt;
+  frames++;
+  if (frameWindow < 3 && (frames < 7 || frameWindow < 0.72)) return;
+  const fps = frames / frameWindow,
+    previous = quality;
+  if (fps < 12) {
+    quality = 0.6;
+    lowPower = true;
+  } else if (fps < 28) quality = max(0.65, quality - 0.175);
+  else if (fps > 53) {
+    quality = min(1, quality + 0.175);
+    if (quality >= 1) lowPower = false;
+  }
+  if (Math.abs(previous - quality) > 0.01) size();
+  frames = 0;
+  frameWindow = 0;
+}
+function drawSea() {
+  sky.position.copy(camera.position);
+  water.material.uniforms.reflectionsOn.value = lowPower ? 0 : 1;
+  if (lowPower) {
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+    return;
+  }
+  camera.getWorldDirection(look);
+  mirror.position.copy(camera.position);
+  mirror.position.y *= -1;
+  look.y *= -1;
+  mirror.lookAt(look.add(mirror.position));
+  mirror.projectionMatrix.copy(camera.projectionMatrix);
+  mirror.updateMatrixWorld();
+  mirrorVP.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
+  sky.visible = water.visible = false;
+  renderer.setRenderTarget(reflection);
+  renderer.shadowMap.needsUpdate = true;
+  renderer.render(scene, mirror);
+  renderer.setRenderTarget(null);
+  sky.visible = water.visible = true;
+  renderer.shadowMap.needsUpdate = false;
+  renderer.render(scene, camera);
+}
 let seed = 122;
 function rand() {
   seed = (seed * 16807) % 2147483647;
@@ -178,360 +377,87 @@ function batch(root) {
     if (!m.isMesh) return;
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    if (!sets.has(m.material)) sets.set(m.material, []);
-    const list = sets.get(m.material);
-    for (const f of g.attributes.position.array) list.push(f);
+    if (!sets.has(m.material))
+      sets.set(m.material, { position: [], normal: [], uv: [] });
+    const attrs = sets.get(m.material);
+    for (const key of Object.keys(attrs)) {
+      const source = g.attributes[key];
+      if (source) {
+        for (const f of source.array) attrs[key].push(f);
+      } else if (key === "uv")
+        for (let i = 0; i < g.attributes.position.count; i++)
+          attrs.uv.push(0, 0);
+    }
     g.dispose();
   });
   root.clear();
-  for (const [material, vertices] of sets) {
+  for (const [material, attrs] of sets) {
     const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-    g.computeVertexNormals();
-    shape(root, g, material, 0, 0, 0);
-  }
-}
-const gold = 0xf5ac35,
-  wood = 0x643428,
-  ink = 0x182037,
-  red = 0xad1931,
-  cream = 0xffe9af;
-const glow = new T.MeshBasicMaterial({ color: 0xffdf68, side: T.DoubleSide });
-function chest(parent) {
-  const o = group(parent);
-  shape(o, cube, wood, 0, 0.45, 0, 1.65, 0.88, 1);
-  shape(o, pole, red, 0, 0.86, 0, 0.53, 1.62, 0.53).rotation.z = PI / 2;
-  for (let x of [-0.64, 0.64])
-    shape(o, cube, gold, x, 0.67, 0, 0.13, 1.32, 1.08);
-  shape(o, cube, glow, 0, 0.72, 0.55, 0.32, 0.32, 0.1);
-  return o;
-}
-function palm(root, x, y, z) {
-  const o = group(root, x, y, z);
-  o.rotation.y = rand() * 6.28;
-  o.scale.setScalar(0.58 + rand() * 0.64);
-  for (let j = 0; j < 7; j++)
-    beam(
-      o,
-      j % 2 ? wood : 0x935538,
-      [j * j * 0.035, j, 0],
-      [(j + 1) ** 2 * 0.035, j + 1.1, 0],
-      0.32 - j * 0.023,
-    );
-  for (let i = 0; i < 10; i++) {
-    const c = [0x387746, 0x5d9b35, 0x206146][i % 3];
-    const leaf = surface(
-      o,
-      c,
-      [
-        [0, 0, 0],
-        [2, 1, 0],
-        [2, 0.53, 0.84],
-        [2, 0.53, -0.84],
-        [4, 0.15, 0.55],
-        [4, 0.15, -0.55],
-        [4, 0.48, 0],
-        [5.6, -1.2, 0],
-      ],
-      [0, 1, 2, 0, 3, 1, 2, 1, 4, 3, 5, 1, 1, 6, 4, 1, 5, 6, 4, 6, 7, 6, 5, 7],
-    );
-    leaf.position.set(1.7, 7, 0);
-    leaf.rotation.y = i * 2.4;
-    leaf.rotation.z = rand() * 0.58 - 0.15;
-  }
-}
-function land(i, k) {
-  const root = group(scene, i.x, 0, i.z);
-  shape(
-    root,
-    new T.CylinderGeometry(i.r - 4, i.r + 4, 5, 56),
-    0xf4c170,
-    0,
-    -0.5,
-    0,
-  );
-  shape(
-    root,
-    new T.CylinderGeometry(1, 1, 1, 52),
-    0x72a035,
-    0,
-    1.85,
-    0,
-    i.r * 0.64,
-    0.55,
-    i.r * 0.64,
-  );
-  for (let j = 0; j < 25; j++) {
-    let a = rand() * 6.28,
-      d = i.r * (0.4 + rand() * 0.35);
-    if (abs(sin((a - i.angle) / 2)) < 0.22) continue;
-    let x = sin(a) * d,
-      z = cos(a) * d;
-    if (j % 2) palm(root, x, 2, z);
-    else
-      shape(
-        root,
-        rock,
-        0x645665,
-        x,
-        1.86,
-        z,
-        1 + rand() * 2,
-        1 + rand() * 3,
-        2,
+    for (const [key, array] of Object.entries(attrs))
+      g.setAttribute(
+        key,
+        new T.Float32BufferAttribute(array, key === "uv" ? 2 : 3),
       );
+    const part = shape(root, g, material, 0, 0, 0);
+    part.receiveShadow = true;
+    part.castShadow = !material.isMeshBasicMaterial;
   }
-  const tower = group(root, 0, 2, 0);
-  for (let j = 0; j < 6; j++) {
-    const a = (j * PI) / 3;
-    shape(
-      tower,
-      rock,
-      0x584957,
-      4 * sin(a),
-      1,
-      4 * cos(a),
-      3,
-      3 + rand() * 4,
-      3,
-    );
-  }
-  if (k === 1 || k === 3) {
-    shape(tower, pole, 0xb38360, 0, 8, 0, 3.4, 15, 3.4);
-    shape(tower, pole, ink, 0, 15, 0, 4, 0.7, 4);
-    shape(tower, pole, glow, 0, 17, 0, 2, 3, 2);
-    shape(tower, new T.ConeGeometry(3.3, 4, 8), red, 0, 20, 0);
-  } else {
-    for (let s of [-1, 1]) shape(tower, rock, 0x544655, 4 * s, 6, 0, 2.7, 8, 3);
-    shape(tower, rock, 0x625461, 0, 13, 0, 7, 2, 3);
-  }
-  // Keep the chase camera clear of tall scenery by fading nearby occluders.
-  batch(root);
-  i.land = root;
-  for (const m of root.children) {
-    m.material = m.material.clone();
-    m.material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <clipping_planes_fragment>",
-        "#include <clipping_planes_fragment>\nif(gl_FragCoord.w>0.244)discard;",
-      );
-    };
-  }
-
-  i.tx = i.x + sin(i.angle) * i.r * 0.61;
-  i.tz = i.z + cos(i.angle) * i.r * 0.61;
-  i.box = chest(scene);
-  i.box.position.set(i.tx, 2.2, i.tz);
-  i.beacon = group(scene, i.tx, 2, i.tz);
-  shape(
-    i.beacon,
-    pole,
-    new T.MeshBasicMaterial({
-      color: 0xffcc59,
-      transparent: true,
-      opacity: 0.21,
-      depthWrite: false,
-    }),
-    0,
-    12,
-    0,
-    0.63,
-    24,
-    0.63,
-  );
-  shape(i.beacon, new T.OctahedronGeometry(1), glow, 0, 4, 0, 0.5, 1, 0.5);
 }
-islands.forEach(land);
-function vessel(ghost = false) {
-  const ship = group(scene),
-    trim = ghost ? 0x56ffce : gold,
-    cloth = ghost ? 0x195e66 : red;
-  const sections = [
-    [-6, 0.04, 2.55],
-    [-4, 1.53, 1.88],
-    [-2, 2, 1.7],
-    [1.8, 2.03, 1.7],
-    [3.6, 1.92, 2.12],
-    [5, 1.65, 2.43],
-  ];
-  for (let j = 1; j < sections.length; j++) {
-    let [z, r, h] = sections[j - 1],
-      [Z, R, H] = sections[j];
-    for (let s of [-1, 1]) {
-      const a = s * r,
-        b = s * R;
-      surface(
-        ship,
-        wood,
-        [
-          [a, h, z],
-          [b, H, Z],
-          [a * 0.58, -0.97, z],
-          [b * 0.58, -0.97, Z],
-        ],
-        [0, 1, 2, 2, 1, 3],
-      );
-      for (let t of [0, 0.22, 0.44, 0.66])
-        beam(
-          ship,
-          t === 0 ? trim : ink,
-          [a * (1 - t * 0.42), h - (h + 0.97) * t, z],
-          [b * (1 - t * 0.42), H - (H + 0.97) * t, Z],
-          t === 0 ? 0.092 : 0.048,
-        );
-      beam(ship, wood, [a, h + 0.43, z], [b, H + 0.43, Z], 0.065);
-      beam(ship, ink, [a, h, z], [a, h + 0.45, z], 0.077);
-    }
-    surface(
-      ship,
-      0xbb7845,
-      [
-        [-r, h, z],
-        [r, h, z],
-        [-R, H, Z],
-        [R, H, Z],
-      ],
-      [0, 1, 2, 2, 1, 3],
-    );
-  }
-  shape(ship, cube, wood, 0, 1.12, 4.94, 3.25, 2.6, 0.22);
-  for (let y of [0.57, 1.78, 2.41])
-    shape(ship, cube, trim, 0, y, 5.1, 3.32, 0.1, 0.1);
-  for (let x of [-1.2, -0.6, 0, 0.6, 1.2])
-    shape(ship, cube, glow, x, 1.24, 5.085, 0.38, 0.67, 0.09);
-  beam(ship, wood, [0, 1.8, -4], [0, 3.55, -8], 0.13);
-  for (let s of [-1, 1]) {
-    beam(ship, ink, [0, 12, 0], [s * 1.95, 2, 2], 0.032);
-    beam(ship, ink, [0, 10, 0], [s * 1.92, 2, -2], 0.034);
-    shape(ship, pole, ink, s * 1.43, 2.9, 4.65, 0.09, 1.32, 0.09);
-    shape(ship, rock, glow, s * 1.43, 3.56, 4.65, 0.21, 0.32, 0.21);
-  }
-  beam(ship, ink, [0, 3.55, -8], [0, 11, 0], 0.032);
-  surface(
-    ship,
-    cream,
-    [
-      [0, 3.55, -7.9],
-      [0, 10, -0.5],
-      [0, 4, -1],
-    ],
-    [0, 1, 2],
-  );
-  shape(ship, pole, wood, 0, 7, 0, 0.165, 11.5, 0.165);
-  function sail(base, h, w, c) {
-    beam(ship, wood, [-w - 0.32, base + h, 0], [w + 0.32, base + h, 0], 0.103);
-    for (let j = 0; j < 9; j++) {
-      const strip = (t) => {
-        let r = w * (1 + 0.13 * sin(t * PI)),
-          y = base + h * t,
-          z = -0.92 * sin(PI * t);
-        return [
-          [-r, y, z],
-          [r, y, z],
-        ];
-      };
-      surface(
-        ship,
-        j === 0 || j === 8 ? trim : c,
-        [...strip(j / 9), ...strip((j + 1) / 9)],
-        [0, 1, 2, 2, 1, 3],
-      );
-    }
-  }
-  sail(3.35, 4.85, 3.18, cloth);
-  sail(8.45, 2.95, 2.25, cream);
-  // Compass rose sewn on the mainsail
-  for (let i = 0; i < 8; i++) {
-    let a = (PI * i) / 4,
-      r = i % 2 ? 0.82 : 1.52;
-    surface(
-      ship,
-      cream,
-      [
-        [-0.24 * cos(a), 5.78 + 0.24 * sin(a), -0.77],
-        [0.24 * cos(a), 5.78 - 0.24 * sin(a), -0.77],
-        [sin(a) * r, 5.78 + cos(a) * r, -0.41],
-      ],
-      [0, 1, 2],
-    );
-  }
-  shape(ship, rock, trim, 0, 5.78, -0.64, 0.34, 0.34, 0.16);
-  surface(
-    ship,
-    ink,
-    [
-      [0, 12.7, 0],
-      [0, 11.61, 0],
-      [2.65, 12.19, 0.22],
-    ],
-    [0, 1, 2],
-  );
-  shape(ship, pole, trim, 0, 11.6, 0, 0.62, 0.4, 0.62);
-  batch(ship);
-  if (ghost)
-    ship.traverse((o) => {
-      if (o.isMesh)
-        o.material = new T.MeshBasicMaterial({
-          color: 0x59f4d5,
-          transparent: true,
-          opacity: 0.25,
-          depthWrite: false,
-        });
-    });
-  return ship;
+const wood = 0x532f21,
+  ink = 0x121824,
+  red = 0x8d1225,
+  cream = 0xffe2ae;
+const gold = new T.MeshStandardMaterial({
+  color: 0xf1b45e,
+  metalness: 0.4,
+  roughness: 0.4,
+  emissive: 0x351807,
+  side: T.DoubleSide,
+});
+const timber = new T.MeshStandardMaterial({
+  color: 0xdba282,
+  map: texture("oak_wood_planks", 2),
+  side: T.DoubleSide,
+});
+const glow = new T.MeshBasicMaterial({ color: 0xffce78, side: T.DoubleSide });
+function canvasMap(width, height, draw) {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = height;
+  draw(c.getContext("2d"), width, height);
+  const map = new T.CanvasTexture(c);
+  map.encoding = T.sRGBEncoding;
+  map.anisotropy = 4;
+  return map;
 }
-const ship = vessel(),
-  ghosts = [vessel(true), vessel(true)];
-const captain = group(scene);
-shape(captain, rock, red, 0, 1, 0, 0.43, 0.59, 0.34);
-shape(captain, ball, 0xb97545, 0, 1.69, 0, 0.32, 0.35, 0.32);
-shape(captain, pole, ink, 0, 1.9, 0, 0.63, 0.1, 0.54);
-shape(captain, rock, ink, 0, 2, 0, 0.48, 0.3, 0.42);
-shape(captain, pole, gold, 0, 1.94, 0, 0.5, 0.09, 0.42);
-shape(captain, pole, wood, 0, 0.91, 0, 0.45, 0.14, 0.34);
-const boots = [];
-for (let s of [-1, 1]) {
-  boots.push(shape(captain, pole, ink, s * 0.18, 0.36, 0, 0.16, 0.7, 0.16));
-  beam(captain, red, [s * 0.29, 1.32, 0], [s * 0.55, 0.86, 0], 0.14);
-  shape(captain, ball, 0xb97545, s * 0.57, 0.8, 0, 0.16, 0.19, 0.16);
+const flare = canvasMap(128, 128, (ctx) => {
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [p, a] of [
+    [0, 1],
+    [0.14, 0.53],
+    [0.5, 0.12],
+    [1, 0],
+  ])
+    g.addColorStop(p, "rgba(255,255,255," + a + ")");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+});
+function ember(parent, x, y, z, width, color = 0xff8725, strength = 0.76) {
+  const sprite = put(
+    parent,
+    new T.Sprite(
+      new T.SpriteMaterial({
+        map: flare,
+        color,
+        opacity: strength,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    ),
+    x,
+    y,
+    z,
+  );
+  sprite.scale.setScalar(width);
+  return sprite;
 }
-const shadow = shape(
-  scene,
-  new T.CircleGeometry(0.56, 30),
-  new T.MeshBasicMaterial({
-    color: 0x352315,
-    transparent: true,
-    opacity: 0.36,
-  }),
-  0,
-  0,
-  0,
-);
-shadow.rotation.x = -PI / 2;
-const foamGeo = new T.BufferGeometry(),
-  foamPos = new Float32Array(450);
-foamGeo.setAttribute("position", new T.BufferAttribute(foamPos, 3));
-const wake = new T.Points(
-  foamGeo,
-  new T.PointsMaterial({
-    color: 0xecffff,
-    transparent: true,
-    opacity: 0.68,
-    size: 0.19,
-  }),
-);
-scene.add(wake);
-wake.frustumCulled = false;
-const ring = shape(
-  scene,
-  new T.RingGeometry(0.96, 1, 90),
-  new T.MeshBasicMaterial({
-    color: 0x83fff2,
-    side: T.DoubleSide,
-    transparent: true,
-  }),
-  0,
-  0,
-  0,
-);
-ring.rotation.x = -PI / 2;
