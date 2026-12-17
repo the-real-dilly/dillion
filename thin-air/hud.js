@@ -3,7 +3,7 @@
 // vertical rope-team tether, kick-step rhythm meter with L/R indicator & combo badge, dual axe gauges,
 // ladder balance meter, teammate radio callout feed, and zero-overlap mobile layout.
 
-import { SUIT_PRESETS } from './look.js?v=20261216133009';
+import { SUIT_PRESETS } from './look.js?v=20261217115000';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const hex = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
@@ -13,11 +13,17 @@ const fmtTime = (s) => { s = Math.max(0, Math.round(s || 0)); const m = Math.flo
 
 const CSS = `
 .tah{position:fixed;inset:0;z-index:5;overflow:hidden;font:600 14px/1.28 "Segoe UI",system-ui,-apple-system,sans-serif;color:#f4f8ff;pointer-events:none;user-select:none;-webkit-user-select:none;
-  --ink:#07102b;--panel:rgba(7,16,43,.80);--panel2:rgba(12,26,64,.88);--edge:rgba(186,214,255,.32);--accent:#ff8a3d;--ice:#7be8ff;--warn:#ffd21f;--bad:#ff5d5d;--ok:#7ff298;--hyp:#b983ff}
+  --ink:#07102b;--panel:rgba(6,20,34,.8);--panel2:rgba(9,30,48,.9);--edge:rgba(206,232,255,.23);--accent:#ff823e;--ice:#92e5ff;--warn:#ffd21f;--bad:#ff5d5d;--ok:#7ff298;--hyp:#b983ff}
 .tah *{box-sizing:border-box}
-.tah .p{background:var(--panel);border:1px solid var(--edge);border-radius:14px;box-shadow:0 2px 0 rgba(0,0,0,.35),0 10px 26px rgba(0,0,0,.30);backdrop-filter:blur(6px)}
+.tah .p{background:linear-gradient(120deg,#0b2438ec,var(--panel));border:1px solid var(--edge);border-radius:7px;box-shadow:0 6px 20px #0311232b;backdrop-filter:blur(10px)}
+.tah .alt,.tah .team,.tah .o2{border-top:2px solid #a5e6ff99}
+.tah .p.alt{border-top-color:var(--accent)}
+.tah .goal.p{border-radius:3px;border-block:0;border-inline:2px solid var(--accent)}
+.tah .goal .chips:empty{display:none}
+.tah .alt .sec:before{content:"";display:inline-block;width:12px;height:10px;margin-right:7px;background:var(--accent);clip-path:polygon(0 100%,45% 0,69% 60%,78% 40%,100% 100%)}
+.tah [data-l="hud"]{background:linear-gradient(#0013283d,transparent 25%,transparent 74%,#00132833);position:absolute;inset:0}
 .tah .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
-.tah .lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#9ebae8;font-weight:800}
+.tah .lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#a8daf5;font-weight:800}
 
 /* Top-left: Altitude, Section, Camp Progress & Clock */
 .tah .alt{position:absolute;left:16px;top:14px;padding:10px 14px 10px;width:248px}
@@ -79,7 +85,7 @@ const CSS = `
 .tah .stack{position:absolute;left:50%;top:74px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;max-width:56vw}
 .tah .warns,.tah .toasts{display:flex;flex-direction:column;gap:5px;align-items:center}
 .tah .warns .warn{padding:6px 16px;border-radius:10px;background:rgba(165,20,24,.90);border:1.5px solid #ff9494;color:#fff;font-size:16px;font-weight:900;letter-spacing:.08em;box-shadow:0 4px 16px rgba(0,0,0,.45);animation:tah-blink .75s ease-in-out infinite alternate}
-.tah .toast{padding:7px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font-size:13px;font-weight:700;text-align:center;transition:opacity .35s;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.tah .toast{padding:7px 14px;border-radius:5px;background:var(--panel);border:1px solid var(--edge);font-size:13px;font-weight:700;text-align:center;transition:opacity .35s;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .tah .toast.good{border-color:var(--ok);background:rgba(14,52,32,.88)}
 .tah .toast.bad{border-color:var(--bad);background:rgba(72,14,18,.90)}
 .tah .toast.warn{border-color:var(--warn);background:rgba(68,46,6,.90)}
@@ -109,37 +115,57 @@ const CSS = `
 
 /* Action Prompts */
 .tah .prompts{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:54vw}
-.tah .prompt{padding:6px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.tah .prompt{padding:6px 12px;border-radius:5px;background:var(--panel);border:1px solid var(--edge);font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .tah .prompt.urgent{background:rgba(205,94,10,.94);border-color:#fff;color:#fff;font-size:15px;font-weight:900}
 .tah kbd{display:inline-block;min-width:22px;padding:1px 6px;margin-right:7px;text-align:center;border-radius:5px;background:#f4f8ff;color:#07102b;font:900 12px system-ui;box-shadow:0 2px 0 #7f93c4}
 
 /* Modal / Fullscreen Menus */
-.tah .scr{position:absolute;inset:0;display:flex;align-items:safe center;justify-content:center;background:radial-gradient(ellipse at 50% 28%,rgba(16,42,108,.52),rgba(4,9,26,.88));pointer-events:auto;overflow:auto;padding:14px}
-.tah .scr.title{background:linear-gradient(180deg,rgba(6,16,42,.22),rgba(4,9,26,.68))}
+.tah .scr{position:absolute;inset:0;display:flex;align-items:safe center;justify-content:center;background:linear-gradient(#02132750,#031125cf);pointer-events:auto;overflow:auto;touch-action:pan-y;padding:14px}
+
 .tah .card{width:min(760px,100%);padding:20px 24px;text-align:center}
 .tah .scr.setup .card{width:min(880px,100%);padding:16px 22px}
-.tah .card h2{margin:0 0 4px;font-size:26px;font-weight:900;letter-spacing:.01em}
-.tah .card h3{margin:10px 0 5px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#9ebae8;font-weight:800}
+.tah .card h2{margin:0 0 4px;font-size:26px;font-weight:900;letter-spacing:-.035em}
+.tah .card h3{margin:10px 0 5px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#a8daf5;font-weight:800}
 .tah .card p{margin:4px 0;color:#d6e4ff}
-.tah .title-wrap{background:transparent;border:0;box-shadow:none;backdrop-filter:none;max-width:680px}
-.tah .title-wrap svg{width:min(540px,86vw);height:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,.55))}
-.tah .tag{font-size:15px;letter-spacing:.32em;text-transform:uppercase;color:var(--ice);margin:6px 0 22px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.6)}
-.tah .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px}
-.tah .btn{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;min-width:142px;padding:10px 22px;border-radius:12px;border:2px solid #fff;background:var(--accent);color:#1a0b00;font:900 15px system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 4px 0 #8d3b00;transition:transform .08s,filter .12s}
-.tah .btn:hover{filter:brightness(1.08)}
-.tah .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8d3b00}
-.tah .btn.sec{background:#e9f1ff;color:#07102b;box-shadow:0 4px 0 #6f84b8}
-.tah .btn.ghost{background:rgba(7,16,43,.65);color:#e6f0ff;border-color:rgba(190,215,255,.5);box-shadow:0 3px 0 rgba(0,0,0,.4)}
-.tah .btn:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+.tah .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:18px}
+.tah .btn{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;min-width:132px;padding:10px 20px;border-radius:4px;border:1px solid transparent;background:var(--accent);color:#1b1008;font:850 13px system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;transition:transform .17s,background .17s}
+.tah .btn:hover{background:#ff9f62;transform:translateY(-2px)}
+.tah .btn:active{transform:translateY(1px)}
+.tah .btn.sec,.tah .btn.ghost{background:#102638a8;border-color:#d4edff66;color:#fff}
+.tah .btn.ghost{background:transparent}
+.tah .btn.sec:hover,.tah .btn.ghost:hover{background:#254562}
+.tah :is(button,a,input):focus-visible{outline:3px solid var(--ice);outline-offset:3px}
+.tah .scr.title{--inset:7vw;overflow:hidden;justify-content:flex-start;padding:0 var(--inset);background:linear-gradient(90deg,#021126df,rgba(2,17,38,.70) 22%,transparent 57%),linear-gradient(#0610205e,transparent 23%,transparent 69%,#06142a91)}
+.tah .mast,.tah .record,.tah .tag{display:flex;align-items:center;font-size:clamp(10px,.86vw,14px);font-weight:780;letter-spacing:.2em;text-transform:uppercase}
+.tah .mast,.tah .record{position:absolute;left:var(--inset);right:var(--inset)}
+.tah .mast{top:5.2%;justify-content:space-between}
+.tah .mast span{display:flex;align-items:center;gap:10px}
+.tah .mast svg{color:var(--accent)}
+.tah .mast a{display:flex;align-items:center;color:white;text-decoration:none;letter-spacing:.13em;min-height:44px;padding:0 14px;background:#01162760;border:1px solid #fff4;border-radius:4px}
+.tah .mast a:hover{background:#071729a6}
+.tah .title-wrap{width:min(42vw,82vh);color:#fff}
+.tah .wordmark{display:block;width:100%;filter:drop-shadow(0 5px 15px #07111f3d)}
+.tah .tag{font-size:clamp(11px,1vw,18px);gap:1.1em;letter-spacing:.26em;margin-bottom:1.35em}
+.tah .tag:before{content:"";width:2.9em;height:3px;background:var(--accent)}
+.tah .tag i{width:5px;height:5px;background:var(--accent);transform:rotate(45deg)}
+.tah .title-wrap p{font-size:clamp(14px,1.22vw,22px);font-weight:500;color:#e1edfb;margin:1.25em 0 1.9em;text-wrap:balance;line-height:1.5}
+.tah .title-wrap .actions{justify-content:start;gap:14px;flex-wrap:nowrap}
+.tah .title-wrap .btn{font-size:clamp(12px,1vw,16px);min-height:clamp(48px,4.2vw,66px);min-width:11em;letter-spacing:.13em}
+.tah .title-wrap .btn:first-child{min-width:13em;gap:2.6em}
+.tah .title-wrap .btn:first-child:after{content:"";width:.55em;height:.55em;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.tah .record{bottom:6.8%;gap:1.6em;letter-spacing:.14em;color:#e3edf8}
+.tah .record span{display:flex;align-items:center;gap:.8em}
+.tah .record span+span{border-left:1px solid #fff6;padding-left:1.6em}
+.tah .record b{font-size:1.52em;color:var(--accent)}
 .tah .seg{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:2px 0}
-.tah .opt{pointer-events:auto;cursor:pointer;padding:6px 12px;border-radius:9px;border:2px solid rgba(190,215,255,.35);background:rgba(255,255,255,.07);color:#f4f8ff;font:800 12px system-ui,sans-serif;transition:border-color .12s,background .12s}
+.tah .opt{pointer-events:auto;cursor:pointer;padding:8px 10px;border-radius:4px;border:1px solid #cee4ff4d;background:rgba(255,255,255,.07);color:#f4f8ff;font:800 12px system-ui,sans-serif;transition:border-color .12s,background .12s}
 .tah .opt:hover:not([disabled]){border-color:rgba(123,232,255,.75)}
-.tah .opt.on{border-color:var(--accent);background:rgba(255,138,61,.26);color:#fff;box-shadow:0 0 0 1px rgba(255,138,61,.4)}
+.tah .opt.on{border-color:var(--accent);background:rgba(255,138,61,.18);color:#fff;box-shadow:0 0 0 1px rgba(255,138,61,.4)}
 .tah .opt[disabled]{opacity:.35;cursor:default}
 .tah .suit-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:6px 0 4px;text-align:left}
-.tah .suit{display:flex;flex-direction:column;gap:4px;padding:6px;min-width:0;overflow:hidden}
-.tah .suit .sw{display:flex;height:13px;border-radius:4px;overflow:hidden;border:1px solid rgba(0,0,0,.45)}
-.tah .suit .sw i{flex:1}
+.tah .suit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px;min-width:0;overflow:hidden}
+.tah .suit svg{filter:drop-shadow(0 3px 4px #0005)}
+.tah .card.p{background:linear-gradient(145deg,#0b2237f7,#061526eb);border-radius:9px;border-top:2px solid var(--accent)}
 .tah .suit b{font-size:11px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tah .suit-bio{font-size:12px;color:#cfe2ff;margin:4px 0 6px;min-height:16px}
 .tah .suit-bio b{color:var(--ice);margin-right:6px}
@@ -188,31 +214,88 @@ const CSS = `
 .tah.mobile .call{font-size:11px;padding:4px 7px}
 .tah.mobile .card,.tah.mobile .scr.setup .card{padding:14px 12px}
 .tah.mobile .card h2{font-size:21px}
-.tah.mobile .suit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tah.mobile .suit-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tah.mobile .suit{gap:3px;padding:5px 2px}
+.tah.mobile .suit svg{height:30px}
+.tah.mobile .opt{min-height:40px}
 .tah.mobile .setup-row{grid-template-columns:1fr}
 .tah.mobile .stats{grid-template-columns:1fr}
 .tah.mobile .set-row{flex-wrap:wrap;gap:6px}
 .tah.mobile .set-row input[type=range]{width:100%}
 .tah.mobile .btn{min-height:44px;min-width:120px;padding:9px 14px;font-size:13px}
 
+@media (max-width:950px) and (min-aspect-ratio:1/1){
+  .tah .title-wrap{width:46vw}
+  .tah .title-wrap .btn,.tah.mobile .title-wrap .btn{min-width:0;padding:10px 18px;font-size:12px}
+  .tah .title-wrap .btn:first-child{gap:1.5em;min-width:0}
+  .tah .title-wrap p{font-size:13px}
+}
+@media (max-height:500px) and (min-aspect-ratio:1/1){
+  .tah .mast{top:2%}.tah .record{bottom:4%}
+  .tah .title-wrap{width:min(44vw,80vh)}
+  .tah .title-wrap p{display:none}
+  .tah .tag{margin-bottom:10px;font-size:10px}
+  .tah .title-wrap .btn{min-height:44px}
+}
+@media (max-aspect-ratio:1/1){
+  .tah .scr.title{--inset:6vw;justify-content:center;align-items:flex-start;background:linear-gradient(#03152ae6,rgba(3,21,43,.58) 24%,transparent 43%,transparent 65%,#03152ae8 94%)}
+  .tah .mast{top:3%;letter-spacing:.14em}
+  .tah .mast a{padding:0 9px}
+  .tah .mast svg{width:32px}
+  .tah .title-wrap{width:min(84vw,57vh);margin-top:14vh}
+  .tah .tag{justify-content:center;margin-bottom:1em;font-size:clamp(10px,2.4vw,15px)}
+  .tah .tag:before{display:none}
+  .tah .title-wrap p{display:none}
+  .tah .title-wrap .actions{position:absolute;bottom:11%;left:var(--inset);right:var(--inset);justify-content:center;gap:10px}
+  .tah .title-wrap .btn,.tah .title-wrap .btn:first-child{min-width:0;min-height:48px;padding:10px 15px;flex:1;max-width:190px;gap:1.1em}
+  .tah .record{bottom:4%;justify-content:center;letter-spacing:.08em}
+}
+@media(max-width:760px){
+  .tah .suit-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tah .setup-row{grid-template-columns:1fr}
+}
+@media(max-width:384px){
+  .tah.mobile .team{width:calc(100vw - 225px)}
+  .tah.mobile .alt{width:150px}
+  .tah.mobile .mate{grid-template-columns:10px 1fr}
+  .tah.mobile .mate .num{display:none}
+}
+@media(min-width:760px) and (pointer:coarse){
+  .tah.mobile .suit-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .tah.mobile .setup-row{grid-template-columns:1fr 1fr}
+}
 @keyframes tah-ping{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.65);opacity:0}}
 @keyframes tah-blink{from{opacity:1}to{opacity:.65}}
 @keyframes tah-glitch{0%{transform:translate(0,0)}20%{transform:translate(2px,-1px);opacity:.72}40%{transform:translate(-2px,1px)}60%{opacity:1}80%{transform:translate(1px,2px);opacity:.8}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.tah *{animation-duration:.01s!important}}
 `;
 
-const WORDMARK = (() => {
-  const L = {
-    T: 'M6 12H54M30 12V92', H: 'M8 12V92M52 12V92M8 52H52', I: 'M30 12V92', N: 'M8 92V12L52 92V12',
-    A: 'M6 92L30 14L54 92', R: 'M8 92V12H36Q54 12 54 31Q54 50 36 52H8M34 52L54 92'
-  };
-  const word = 'THINAIR'; let x = 0, out = '';
-  [...word].forEach((ch, i) => { if (i === 4) x += 22; out += `<path d="${L[ch]}" transform="translate(${x} 0)"/>`; x += 66; });
-  return `<svg viewBox="0 -8 ${x + 6} 126" role="img" aria-label="THIN AIR"><defs><linearGradient id="taw" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="98"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#7be8ff"/></linearGradient></defs>
-    <g fill="none" stroke="url(#taw)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">${out}</g>
-    <path d="M${3 + 66 * 4 + 22} 108H${x - 6}" stroke="#ff8a3d" stroke-width="7" stroke-linecap="round"/>
-    <path d="M${66 * 4 + 22 + 30} 4l7 12h-14z" fill="#ffd21f"/></svg>`;
-})();
+// Hand-lettered summit mark. The broken crossbar of the A follows the ridge.
+const WORDMARK = `<svg class="wordmark" viewBox="0 0 517 122" role="img" aria-label="Thin Air">
+  <g fill="currentColor" transform="translate(14 1) skewX(-6)" fill-rule="evenodd">
+    <path d="M0 0H69V23H47V120H22V23H0Z"/>
+    <path d="M76 0H101V47H122V0H147V120H122V70H101V120H76Z"/>
+    <path d="M159 0H184V120H159Z"/>
+    <path d="M196 0H220L246 64V0H269V120H245L219 56V120H196Z"/>
+    <path d="M297 120L328 0H356L385 120H359L351 80L323 120ZM331 84L348 66L342 31Z"/>
+    <path d="M392 0H417V120H392Z"/>
+    <path d="M429 0H465Q498 0 498 32V45Q498 65 482 72L502 120H475L459 78H454V120H429ZM454 22V56H463Q473 56 473 45V33Q473 22 463 22Z"/>
+  </g>
+</svg>`;
+
+const RIDGE = `<svg width="40" height="30" viewBox="0 0 40 30" fill="currentColor" aria-hidden="true">
+  <path d="M0 27L16 1L27 19H21L16 11L6 27ZM13 27L17 20L21 27ZM22 8L26 2L40 27H27L24 22H31Z"/>
+</svg>`;
+
+function parka(look) {
+  return `<svg aria-hidden="true" width="48" height="42" viewBox="0 0 48 42">
+    <path fill="${hex(look.suit)}" d="M15 8L18 3H30L33 8L40 11L47 34L40 37L34 22L35 40H13L14 22L8 37L1 34L8 11Z"/>
+    <path fill="${hex(look.accent)}" d="M6 18L8 11L16 7L24 13L32 7L40 11L42 18L36 20L32 15L24 20L16 15L12 20Z"/>
+    <path fill="#091424" opacity=".64" d="M17 5H31L24 13Z"/>
+    <path fill="none" stroke="#081325" stroke-opacity=".32" d="M14 22H34M14 27H34M14 32H34M14 37H34M5 23L12 25M4 28L10 30M43 23L36 25M44 28L38 30"/>
+    <path stroke="${hex(look.helmet)}" d="M24 12V40M16 28L15 33M32 28L33 33"/>
+  </svg>`;
+}
 
 export function createHud(root = document.body) {
   if (!document.getElementById('ta-hud-style')) {
@@ -413,6 +496,9 @@ export function createHud(root = document.body) {
       const warns = (h.warnings || []).map((x) => (typeof x === 'string' ? x : x.text));
       setHTML('warns', K.warns, warns.slice(0, 2).map((w) => `<div class="warn">${esc(w)}</div>`).join(''));
       const prompts = (h.prompts || []).slice(0, api.isMobile ? 2 : 4);
+      if (h.showControls && !api.isMobile && !prompts.length && window.innerWidth >= 970) {
+        prompts.push({key:'WASD', text:'Move'}, {key:'Shift', text:'Brace'}, {key:'V', text:'Camera'}, {key:'Esc', text:'Pause'});
+      }
       setHTML('prompts', K.prompts, prompts.map((p) => `<div class="prompt ${p.urgent ? 'urgent' : ''}"><kbd>${esc(p.key)}</kbd>${esc(p.text)}</div>`).join(''));
 
       // Action meters
@@ -528,24 +614,29 @@ export function createHud(root = document.body) {
     scrLayer.appendChild(s);
     screens.set(name, s);
     const f = s.querySelector('.btn');
-    if (f && !api.isMobile) setTimeout(() => f.focus({ preventScroll: true }), 0);
+    if (f && !api.isMobile && name !== "title") setTimeout(() => f.focus({ preventScroll: true }), 0);
     return s;
   }
 
   const SCREENS = {
     title(d) {
-      const best = d.best ? `Best summit ${fmtTime(d.best.time)} (${d.best.difficulty})` : 'Unclimbed peak · 5 camps to summit';
-      return mount('title', `<div class="card title-wrap">
-        ${WORDMARK}
-        <div class="tag">The Brinehorn · 8,540 m</div>
-        <div class="actions">
-          ${btn('play', 'Climb')}
-          ${btn('settings', 'Settings', 'sec')}
-          <a class="btn ghost" href="index.html">← Studio</a>
+      const best = d.best ? `Best time ${fmtTime(d.best.time)} · ${esc(d.best.difficulty)}` : '3,440 m ascent';
+      return mount('title', `
+        <div class="mast"><span>${RIDGE} Dilly Gaming</span><a href="index.html">← All games</a></div>
+        <div class="title-wrap">
+          <div class="tag">The Brinehorn <i></i> 8,540 m</div>
+          ${WORDMARK}
+          <p>Lead your rope team to the summit. Bring everyone home.</p>
+          <div class="actions">
+            ${btn('play', 'Climb')}
+            ${btn('settings', 'Settings', 'sec')}
+          </div>
         </div>
-        <div class="note">${esc(best)} · Summits: ${d.summits || 0}</div>
-        <div class="note">Rope up. Find the rhythm. Don't trust everything the thin air shows you.</div>
-      </div>`, d);
+        <div class="record">
+          <span><b>${d.summits || 0}</b> Summits</span>
+          <span>${best}</span>
+        </div>
+      `, d);
     },
 
     setup(d) {
@@ -565,18 +656,18 @@ export function createHud(root = document.body) {
         },
       });
       const render = () => {
-        const opt = (k, v, label, dis = false) => `<button type="button" class="opt ${cfg[k] === v ? 'on' : ''}" data-k="${k}" data-v="${esc(JSON.stringify(v))}" ${dis ? 'disabled' : ''}>${esc(label)}</button>`;
+        const opt = (k, v, label, dis = false) => `<button type="button" aria-pressed="${cfg[k] === v}" class="opt ${cfg[k] === v ? 'on' : ''}" data-k="${k}" data-v="${esc(JSON.stringify(v))}" ${dis ? 'disabled' : ''}>${esc(label)}</button>`;
         const n = cfg.team + 1;
         const curSec = sections.find((x) => x.idx === cfg.section) || sections[0];
         s.querySelector('.card').innerHTML = `
-          <h2>Pack Your Rope Team</h2>
-          <p style="font-size:13px">Lead the ascent, dial your O2 for speed or safety, and catch every fall.</p>
-          <h3>Down Suit</h3>
+          <h2>Rope team</h2>
+          <p style="font-size:13px">Choose your gear and who climbs with you.</p>
+          <h3>Choose a climber</h3>
           <div class="suit-grid">${suits.map((su, i) => {
             const lk = su.look || su;
-            return `<button type="button" class="opt suit ${cfg.suit === i ? 'on' : ''}" data-k="suit" data-v="${i}" title="${esc(su.personality || '')}">
-              <span class="sw"><i style="background:${hex(lk.suit)}"></i><i style="background:${hex(lk.accent)}"></i><i style="background:${hex(lk.helmet)}"></i><i style="background:${hex(lk.pack)}"></i></span>
-              <b>${esc(su.name)}</b>
+            return `<button type="button" class="opt suit ${cfg.suit === i ? 'on' : ''}" data-k="suit" data-v="${i}" aria-pressed="${cfg.suit === i}" aria-label="${esc(su.name)}" title="${esc(su.name)}">
+              ${parka(lk)}
+              <b>${esc(su.name.split(' ')[0])}</b>
             </button>`;
           }).join('')}</div>
           <div class="suit-bio"><b>${esc((suits[cfg.suit] || suits[0]).name)}</b>${esc((suits[cfg.suit] || suits[0]).personality || 'Alpine expedition down suit')}</div>
@@ -610,8 +701,11 @@ export function createHud(root = document.body) {
         const n = cfg.team + 1;
         if (n < 3 && cfg.position === 'middle') cfg.position = 'lead';
         if (n < 2 && cfg.position === 'last') cfg.position = 'lead';
+        const keyboard = ev.detail === 0;
+        const { k, v } = o.dataset;
         d.onChange && d.onChange({ ...cfg });
         render();
+        if (keyboard) [...s.querySelectorAll('.opt')].find(b => b.dataset.k === k && b.dataset.v === v)?.focus();
       });
       render();
       return s;

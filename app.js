@@ -93,11 +93,11 @@ views.home = () => {
     <div class="dg-flagship-grid">
       <article class="dg-game featured">
         <a class="dg-shot" href="thin-air.html">
-          <img src="img/cards/thin-air.jpg" width="1280" height="714" alt="THIN AIR flagship low-poly mountaineering game: the Brinehorn under a dark blue sky">
+          <img src="img/cards/thin-air.jpg?v=2" width="1280" height="714" alt="THIN AIR — a climber looks up at the Brinehorn at sunrise">
           <span class="dg-badge gold">★ FLAGSHIP #1 · NEW · 3D MOUNTAINEERING · ROPE TEAM</span>
         </a>
         <div class="dg-body">
-          <div class="dg-meta">FLAGSHIP CLIMB · The Brinehorn, 8,540 m · 6 Sections &amp; 4 Camps · AI Rope-Mates · Oxygen &amp; Hallucinations</div>
+          <div class="dg-meta">FLAGSHIP CLIMB · The Brinehorn, 8,540 m · 5 Sections &amp; 4 High Camps · AI Rope-Mates · Oxygen &amp; Hallucinations</div>
           <h3>THIN AIR</h3>
           <p>Our new flagship: rope up with your AI teammates and climb the Brinehorn from Base Camp to the summit. Kick-step up icy couloirs, balance on ladders over crevasses, clip into fixed ropes and brace in time when someone slips — or the whole team slides. The higher you go, the thinner the air: your oxygen gauge starts to lie and you see things nobody else can. Ping it to ask the team… if they say "there's nothing there", don't step on that ladder.</p>
           <div class="dg-actions">

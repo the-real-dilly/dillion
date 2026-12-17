@@ -40,7 +40,8 @@ void main(){
 const DOME_FS = `
 varying vec3 vDir;
 uniform vec3 uH, uZ, uSun, uSunCol, uWarm, uMag;
-uniform float uTime, uStars, uSunAmt, uDawn, uStorm, uAlt;
+uniform float uTime, uStars, uSunAmt, uDawn, uStorm, uAlt, uCloudMapReady;
+uniform sampler2D uCloudMap;
 float hash(vec3 p){ p = fract(p*0.3183099+vec3(.1,.2,.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 void main(){
@@ -54,10 +55,26 @@ void main(){
   // warm dawn band hugging the horizon around the sun, magenta higher up
   float band = exp(-abs(h) * 9.0) * pow(sd, 2.0) * uDawn;
   col += uWarm * band * 0.85 + uMag * exp(-abs(h-0.12)*7.0) * pow(sd, 3.0) * uDawn * 0.5;
-  // sun disc + glare
-  float disc = smoothstep(0.99935, 0.99965, sd) * uSunAmt;
-  float glare = (pow(sd, 48.0)*0.7 + pow(sd, 8.0)*0.22 + pow(sd, 2.0)*0.05) * uSunAmt;
-  col += uSunCol * (disc*2.2 + glare);
+  // Rotate the panorama with the solar azimuth. The texture supplies cloud
+  // detail, while the simulated sun, elevation and storm control the light.
+  float az = atan(d.x, -d.z) - atan(uSun.x, -uSun.z);
+  float lat = asin(clamp(h, -1.0, 1.0));
+  vec2 uv = vec2(0.525 + az * 0.159155 + 0.003*sin(uTime * 0.031), 0.5 + lat * 0.31831);
+  vec3 sky = texture2D(uCloudMap, uv).rgb;
+  float cloud = smoothstep(0.15,0.92,sky.r);
+  float sunset = 1.0 - smoothstep(0.32,0.66,uSun.y);
+  float height = clamp((uAlt-5100.0)/3440.0, 0.0, 1.0);
+  vec3 high = vec3(0.055,0.20,0.44) * (1.0 - height*0.67);
+  vec3 dusk = mix(high, vec3(0.96,0.22,0.039), sunset*pow(sd,18.0));
+  vec3 cloudCol = mix(vec3(0.94,1.09,1.23),vec3(1.06,0.33,0.085),sunset*sd*sd);
+  vec3 skyLit = mix(dusk * sky.b, cloudCol, cloud*cloud*0.62);
+  skyLit = mix(skyLit, uH, 1.0 - smoothstep(-0.05,0.14,h));
+  col = mix(col, skyLit, uCloudMapReady * (0.95*uSunAmt + 0.025) * (1.0 - uStorm));
+  col += vec3(0.018,0.033,0.07) * cloud * (1.0-uSunAmt) * uCloudMapReady;
+  float disc = smoothstep(0.99977, 0.99987, sd);
+  float glare = pow(sd, 680.0)*1.9 + pow(sd, 82.0)*0.85 + pow(sd, 9.0)*0.18;
+  vec3 sunlight = mix(uSunCol, vec3(1.0,0.42,0.12), sunset);
+  col += (vec3(1.0,0.91,0.62)*disc*11.0 + sunlight*glare) * uSunAmt;
   // stars: cells on the direction sphere, twinkle, a few big ones, faint band
   vec3 sp = d * 110.0;
   vec3 cell = floor(sp); vec3 f = fract(sp) - 0.5;
@@ -67,7 +84,7 @@ void main(){
   vec3 sp2 = d * 38.0; vec3 c2 = floor(sp2); float r2 = hash(c2+7.0);
   float big = step(0.992, r2) * smoothstep(0.35, 0.0, length(fract(sp2)-0.5));
   float band2 = smoothstep(0.35, 0.0, abs(dot(d, normalize(vec3(0.3,0.5,0.8)))));
-  float starMask = smoothstep(-0.05, 0.25, h) * uStars * (1.0 - uStorm*0.9);
+  float starMask = smoothstep(-0.05, 0.25, h) * uStars * (1.0 - cloud * 0.65 * uCloudMapReady) * (1.0 - uStorm*0.9);
   vec3 starCol = mix(vec3(0.75,0.85,1.0), vec3(1.0,0.9,0.7), hash(cell+3.0));
   col += starCol * (star*tw*0.9 + big*1.3) * starMask * (1.0 - clamp(sd*sd*1.5,0.0,0.9));
   col += vec3(0.05,0.07,0.14) * band2 * uStars * smoothstep(0.0,0.4,h) * (0.55 + 0.45*sin(d.x*23.0+d.z*17.0)*sin(d.y*29.0+d.x*11.0));
@@ -121,53 +138,71 @@ void main(){
 }`;
 
 const PEAK_VS = `
-varying vec3 vW; attribute float aDist; varying float vD; attribute vec3 color; varying vec3 vC;
-void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; vD = aDist; vC = color; vec4 p = projectionMatrix * viewMatrix * wp; p.z = min(p.z, p.w*0.99998); gl_Position = p; }`;
+varying vec3 vW;
+attribute float aHaze;
+varying float vHaze;
+void main(){
+  vec4 wp = modelMatrix * vec4(position,1.0);
+  vW = wp.xyz;
+  vHaze = aHaze;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
 const PEAK_FS = `
 uniform vec3 uSun, uSunCol, uHaze, uAmb;
-varying vec3 vW; varying float vD; varying vec3 vC;
+varying vec3 vW;
+varying float vHaze;
 void main(){
-  vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (n.y < -0.2 && dot(n, normalize(vW)) > 0.0) n = -n;
-  float l = clamp(dot(n, normalize(uSun)), 0.0, 1.0);
-  vec3 col = vC * (uAmb + uSunCol * l * 0.9);
-  float rim = pow(clamp(1.0 - abs(n.y), 0.0, 1.0), 2.0) * 0.14; col += uSunCol * rim;
-  col = mix(col, uHaze, clamp(vD, 0.0, 1.0));
-  gl_FragColor = vec4(col, 1.0);
+  vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+  float l = max(dot(n,uSun), 0.0);
+  float snow = smoothstep(0.27, 0.78, n.y);
+  vec3 col = mix(vec3(0.095,0.124,0.19), vec3(0.86,0.92,1.0), snow);
+  col *= uAmb * 0.38 + uSunCol * l * 1.6;
+  float haze = clamp(vHaze + (1.0 - smoothstep(20.0, 820.0, vW.y)) * 0.42, 0.0, 1.0);
+  float backlight = pow(max(0.0, dot(normalize(vW - cameraPosition), uSun)), 11.0);
+  vec3 air = uHaze + uSunCol * backlight * vec3(0.65,0.29,0.11);
+  gl_FragColor = vec4(mix(col, air, haze), 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }`;
 
-function buildPeaks(R) {
-  const P = [], C = [], D = [];
-  let s = 1234567;
-  const rnd = () => { s = (s * 1664525 + 1013904223) | 0; return ((s >>> 0) % 100000) / 100000; };
-  const rock = new THREE.Color(0x5a6aa6), snow = new THREE.Color(0xf2f6ff), tmp = new THREE.Color();
-  const N = 34;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2 + rnd() * 0.18, dist = 3600 + rnd() * 6400, hgt = 360 + rnd() * 760, w = hgt * (1.1 + rnd() * 0.7);
-    const cx = Math.cos(a) * dist, cz = Math.sin(a) * dist, seg = 6 + Math.floor(rnd() * 2);
-    const ring = []; const top = new THREE.Vector3(cx + (rnd() - 0.5) * w * 0.2, hgt, cz + (rnd() - 0.5) * w * 0.2);
-    const mid = [];
-    for (let k = 0; k < seg; k++) {
-      const b = (k / seg) * Math.PI * 2 + rnd() * 0.3, r = w * (0.8 + rnd() * 0.5);
-      ring.push(new THREE.Vector3(cx + Math.cos(b) * r, -60, cz + Math.sin(b) * r));
-      const r2 = r * 0.55;
-      mid.push(new THREE.Vector3(cx + Math.cos(b + 0.2) * r2, hgt * (0.45 + rnd() * 0.2), cz + Math.sin(b + 0.2) * r2));
+// Two continuous ridgelines. Subdivide each skyline with periodic midpoint
+// displacement, then sweep its spurs toward the cloud deck in a single mesh.
+function buildPeaks() {
+  const vertices = [], haze = [], indices = [];
+  let seed = 1234567;
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
+  const N = 768, rows = 7;
+  for (let layer = 0; layer < 2; layer++) {
+    const base = vertices.length / 3;
+    const crest = new Float32Array(N);
+    const distance = layer ? 5100 : 3050;
+    for (let i = 0; i < N; i += 32) crest[i] = 0.17 + rand() * 0.24;
+    for (let half = 16; half >= 1; half /= 2) {
+      for (let i = half; i < N; i += 2 * half) {
+        crest[i] = (crest[i-half] + crest[(i+half)%N]) / 2 + (rand()-0.5) * 0.018 * Math.pow(half, 0.83);
+      }
     }
-    const hz = clamp((dist - 3600) / 6400, 0, 1);
-    const push = (p, col) => { P.push(p.x, p.y, p.z); C.push(col.r, col.g, col.b); D.push(0.45 + hz * 0.42); };
-    const colFor = (y) => { tmp.copy(rock).lerp(snow, sstep(0.42 * hgt, 0.72 * hgt, y)); return tmp.clone(); };
-    for (let k = 0; k < seg; k++) {
-      const k2 = (k + 1) % seg;
-      const tri = (a1, b1, c1) => { for (const p of [a1, b1, c1]) push(p, colFor(p.y)); };
-      tri(ring[k], ring[k2], mid[k2]); tri(ring[k], mid[k2], mid[k]);
-      tri(mid[k], mid[k2], top);
+    for (let i = 0; i < N; i++) {
+      const slope = 0.22 + 0.05 * Math.sin(i * 0.32) + rand() * 0.023;
+      for (let j = 0; j <= rows; j++) {
+        const t = j / rows;
+        const a = Math.PI * 2 * (i + (rand() - 0.5) * t * 0.64) / N;
+        const r = distance * (1.0 - slope * t + (rand() - 0.5) * 0.029);
+        const y = distance * (crest[i] * (1 - t) - t * 0.055 + (rand()-0.5)*0.016);
+        const k = vertices.length / 3;
+        vertices.push(Math.cos(a) * r, y, Math.sin(a) * r);
+        haze.push(0.16 + layer * 0.28 + t * 0.22);
+        if (j < rows) {
+          const next = base + ((i + 1) % N) * (rows + 1) + j;
+          indices.push(k, next, k+1, k+1, next, next+1);
+        }
+      }
     }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  g.setAttribute('aDist', new THREE.Float32BufferAttribute(D, 1));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  g.setAttribute('aHaze', new THREE.Float32BufferAttribute(haze, 1));
+  g.setIndex(indices);
   return g;
 }
 
@@ -182,7 +217,12 @@ export function createSky(scene, renderer, opts = {}) {
   const root = new THREE.Group(); root.name = 'sky'; scene.add(root);
 
   // ---- dome
+  const loaded = { value: 0 };
+  const clouds = new THREE.TextureLoader().load(new URL('./assets/cirrus.webp', import.meta.url).href,
+    () => { loaded.value = 1; });
+  clouds.wrapS = THREE.RepeatWrapping;
   const domeU = {
+    uCloudMap: { value: clouds }, uCloudMapReady: loaded,
     uH: { value: new THREE.Color() }, uZ: { value: new THREE.Color() }, uSun: { value: state.sunDir }, uSunCol: { value: new THREE.Color(0xffc088) },
     uWarm: { value: WARM }, uMag: { value: MAGENTA }, uTime: { value: 0 }, uStars: { value: 0 }, uSunAmt: { value: 1 }, uDawn: { value: 0 }, uStorm: { value: 0 }, uAlt: { value: 5100 }
   };
@@ -263,6 +303,9 @@ export function createSky(scene, renderer, opts = {}) {
     state.skyColor.copy(state.horizon).lerp(new THREE.Color(0x9ac0ff), 0.48 + 0.1 * tt).multiplyScalar(0.85 + moon);
     state.groundColor.copy(_c2.setRGB(0.28, 0.34, 0.62)).lerp(state.horizon, 0.38);
     state.starAmt = clamp((0.22 + 0.92 * a + (1 - tt) * 0.95) * (1 - storm * 0.9), 0, 1);
+    state.horizon.lerp(_c.setRGB(0.44, 0.63, 0.93), sunUp * (1 - storm*0.48) * 0.84);
+    state.horizon.lerp(_c.setRGB(0.79, 0.46, 0.32), lowSun * sunUp * (1 - storm) * 0.55);
+    state.starAmt *= 1 - sunUp * 0.94;
     state.fogColor.copy(state.horizon);
     // dome uniforms
     domeU.uH.value.copy(state.horizon); domeU.uZ.value.copy(state.zenith); domeU.uSunCol.value.copy(state.sunColor);
@@ -280,7 +323,7 @@ export function createSky(scene, renderer, opts = {}) {
     // snap the cloud grid to whole cells so the facets stay put while the camera moves
     cloud.position.set(cam ? Math.round(cam.x / cell) * cell - root.position.x : 0, cloudY, cam ? Math.round(cam.z / cell) * cell - root.position.z : 0);
     peakU.uSunCol.value.copy(state.sunColor).multiplyScalar(sunUp); peakU.uHaze.value.copy(state.horizon);
-    peakU.uAmb.value.copy(state.horizon).lerp(_c.setRGB(0.45, 0.56, 0.96), 0.62).multiplyScalar(1.45 + tt * 0.55);
+    peakU.uAmb.value.copy(state.horizon).lerp(_c.setRGB(0.45, 0.56, 0.96), 0.62).multiplyScalar(0.27 + sunUp * 0.82);
     peaks.position.y = cloudY - 35; peaks.position.x = 0; peaks.position.z = 0;
     // fog
     fog.color.copy(state.fogColor);
@@ -301,6 +344,7 @@ export function createSky(scene, renderer, opts = {}) {
     target.add(sun, sun.target, hemi); lights = { sun, hemi }; return lights;
   }
   function dispose() {
+    clouds.dispose();
     root.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); });
     scene.remove(root);
   }

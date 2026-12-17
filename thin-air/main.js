@@ -3,17 +3,17 @@
 import { buildMountain } from "./mountain.js?v=20261216133009";
 import { createSim, drain } from "./sim.js?v=20261216133009";
 import { createFlow, DEFAULT_CFG } from "./flow.js?v=20261216133009";
-import { createRender, pickQuality } from "./render.js?v=20261216133009";
-import { createCameraRig } from "./camera.js?v=20261216133009";
-import { createInput } from "./input.js?v=20261216133009";
-import * as look from "./look.js?v=20261216133009";
-import * as climbers from "./climbers.js?v=20261216133009";
-import * as props from "./props.js?v=20261216133009";
-import * as hallucinations from "./hallucinations.js?v=20261216133009";
-import * as sky from "./sky.js?v=20261216133009";
+import { createRender, pickQuality } from "./render.js?v=20261217115000";
+import { createCameraRig } from "./camera.js?v=20261217115000";
+import { createInput } from "./input.js?v=20261217115000";
+import * as look from "./look.js?v=20261217115000";
+import * as climbers from "./climbers.js?v=20261217115000";
+import * as props from "./props.js?v=20261217115000";
+import * as hallucinations from "./hallucinations.js?v=20261217115000";
+import * as sky from "./sky.js?v=20261217115000";
 import * as fx from "./fx.js?v=20261216133009";
 import * as audioMod from "./audio.js?v=20261216133009";
-import { createHud } from "./hud.js?v=20261216133009";
+import { createHud } from "./hud.js?v=20261217115000";
 
 const art = { look, climbers, props, hallucinations, sky, fx };
 
@@ -61,15 +61,32 @@ async function main() {
     phaseSeen: null, phaseT: 0, t: 0, fps: 60, fpsAcc: 0, fpsN: 0, lowFpsT: 0, frames: 0, settingsFrom: "title",
     seed: (qs.get("seed") | 0) || ((Date.now() / 1000) | 0),
   };
-  // a scenery sim for the title screen (never stepped)
-  G.sim = createSim({ M, section: 2, team: 2, difficulty: "normal", seed: 7, suits: look.SUIT_PRESETS, halluList: hallucinations.HALLUCINATIONS });
+  // A static expedition at first light. The pose, breeze and camera still
+  // animate, but the simulation clock and the player's save never advance.
+  function titleScene() {
+    const sim = createSim({ M, section: 4, team: 0, seed: 7, suits: look.SUIT_PRESETS, halluList: hallucinations.HALLUCINATIONS });
+    sim.teleport({ x: 123, z: 174 });
+    Object.assign(sim.player, { yaw: 1.48, mode: "rest", hypoxia: 0 });
+    sim.sun = { elev: 8, dir: [-0.79, 0.365, -0.615] };
+    sim.night = 0;
+    sim.weather.storm = 0;
+    sim.weather.whiteout = 0;
+    return sim;
+  }
+  const scenery = titleScene();
+  G.sim = scenery;
+  cam.update(0, scenery);
   R.warm(R.camera.position);
-  cam.update(0, null);
-  R.update(G.sim, 0, 0, { firstPerson: false, dir: cam.dir });
+  R.update(scenery, 0, 0, { firstPerson: false, dir: cam.dir });
 
   // ---------------------------------------------------------------- screens
   const sectionsForSetup = () => M.sections.map((s, i) => ({ idx: i, name: s.name, camp: M.camps[i].name, alt: M.camps[i].alt, locked: i > flow.save.unlocked && !qs.has("unlockall") }));
   function showTitle() {
+    if (G.sim !== scenery) {
+      R.clearActors();
+      R.fx.setFlash(null);
+      G.sim = scenery;
+    }
     flow.go("title");
     audio.stopAll && audio.stopAll();
     hud.hide(); hud.showPlay(false);
@@ -117,7 +134,7 @@ async function main() {
         audio.event("ui", { kind: "click" });
         if (a === "resume") pause(false);
         else if (a === "settings") showSettings("pause");
-        else if (a === "restart") { audio.stopAll && audio.stopAll(); pause(false); G.sim.startSection(G.sim.section); cam.snapBehind(G.sim.player.yaw); }
+        else if (a === "restart") { audio.stopAll && audio.stopAll(); pause(false); R.tracks.clear(); G.sim.startSection(G.sim.section); cam.snapBehind(G.sim.player.yaw); }
         else if (a === "quit") { G.paused = false; hud.hide(); showTitle(); }
       } });
     } else {
@@ -171,7 +188,7 @@ async function main() {
         team: sim.climbers.map((c) => ({ name: c.name, o2: c.o2, color: c.look.suit })),
         onAction: (a) => {
           audio.event("ui", { kind: "click" });
-          if (a === "continue") { audio.stopAll && audio.stopAll(); hud.hide("camp"); hud.clearFeed && hud.clearFeed(); sim.startSection(idx + 1, true); G.phaseSeen = "climb"; cam.snapBehind(sim.player.yaw); flow.go("climb"); hud.showPlay(true); hud.toast(`${next.name} — ${next.blurb}`, "info"); }
+          if (a === "continue") { audio.stopAll && audio.stopAll(); hud.hide("camp"); hud.clearFeed && hud.clearFeed(); R.tracks.clear(); sim.startSection(idx + 1, true); G.phaseSeen = "climb"; cam.snapBehind(sim.player.yaw); flow.go("climb"); hud.showPlay(true); hud.toast(`${next.name} — ${next.blurb}`, "info"); }
           else { hud.hide(); showTitle(); }
         },
       });
@@ -183,7 +200,7 @@ async function main() {
         camp: M.camps[sim.section],
         onAction: (a) => {
           audio.event("ui", { kind: "click" });
-          if (a === "retry") { audio.stopAll && audio.stopAll(); hud.hide("fell"); sim.startSection(sim.section, true); G.phaseSeen = "climb"; cam.snapBehind(sim.player.yaw); flow.go("climb"); hud.showPlay(true); }
+          if (a === "retry") { audio.stopAll && audio.stopAll(); hud.hide("fell"); R.tracks.clear(); sim.startSection(sim.section, true); G.phaseSeen = "climb"; cam.snapBehind(sim.player.yaw); flow.go("climb"); hud.showPlay(true); }
           else { hud.hide(); showTitle(); }
         },
       });
@@ -204,6 +221,7 @@ async function main() {
       const isP = e.id === P.id;
       switch (e.type) {
         case "step":
+          R.tracks.step(sim.climbers.find(c => c.id === e.id));
           if (isP) audio.event("step", { surface: e.surface });
           if (e.q === "good" && e.x != null) R.puff(e.x, e.y, e.z, 10, 1.8);
           break;
@@ -296,8 +314,9 @@ async function main() {
     const sim = G.sim;
     const playing = flow.screen !== "title" && flow.screen !== "setup" && !(flow.screen === "settings" && G.settingsFrom === "title");
     cam.mode = playing ? "chase" : "orbit";
-    cam.update(dt, playing ? sim : null, { hypoxia: sim.player.hypoxia, fx: flow.settings.hypoFx, shake: flow.settings.shake !== false });
-    R.update(sim, dt, G.t, { firstPerson: cam.firstPerson, dir: cam.dir });
+    if (mobile) input.showTouch(flow.screen === "climb" && !G.paused);
+    cam.update(dt, sim, { hypoxia: sim.player.hypoxia, fx: flow.settings.hypoFx, shake: flow.settings.shake !== false });
+    R.update(sim, dt, G.t, { firstPerson: playing && cam.firstPerson, dir: cam.dir });
     if (!render) return;
     const hyp = playing ? sim.player.hypoxia * flow.settings.hypoFx : 0;
     const slough = sim.hazards.slough && sim.hazards.slough.phase === "active" && sim.inSloughZone(sim.player) ? 0.45 : 0;
@@ -311,6 +330,7 @@ async function main() {
         if (p) pings.push({ sx: p.sx, sy: p.sy, kind: c.ping.kind, who: c.name, label: c.ping.kind === "nothing" ? "nothing there?" : c.ping.kind === "spot" ? "here" : c.ping.kind.replace("-hidden", "") });
       }
       h.pings = pings;
+      h.showControls = sim.sectionT < 10 && !G.paused && input.lastDevice === "kbm";
       hud.update(h, dt);
     }
     audio.update(dt, R.camera, {
