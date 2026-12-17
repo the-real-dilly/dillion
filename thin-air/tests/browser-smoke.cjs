@@ -155,8 +155,8 @@ async function measureFps(page, ms = 3000) {
     const saved = await page.evaluate(() => window.TA.flow.save.unlocked);
     check("camp unlock saved", saved >= 1, `unlocked ${saved}`);
 
-    // team slide -> fell screen
-    await page.evaluate(() => { const TA = window.TA; TA.start({ section: 2, team: 1, seed: 8, position: "lead" }); TA.teleportS(TA.M.sections[2].s0 + 150); });
+    // Simultaneous slips at +100 reach the slide screen. At +150 the team catches both falls.
+    await page.evaluate(() => { const TA = window.TA; TA.start({ section: 2, team: 1, seed: 8, position: "lead" }); TA.teleportS(TA.M.sections[2].s0 + 100); });
     await frames(page, 30);
     await page.evaluate(() => { const s = window.TA.state(); for (const c of s.climbers) window.TA.forceSlip(c.id); });
     let fellSeen = false;

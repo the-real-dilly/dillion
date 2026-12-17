@@ -12,7 +12,7 @@
 //             For 'arrest' the body lies face-down with the head toward the facing direction (yaw should face uphill).
 //             Hand/foot IK targets (state.hands/feet) are not used; poses come from axe phases and stepPhase.
 import * as THREE from 'three';
-import { vcMaterial } from './look.js?v=20261216133009';
+import { vcMaterial } from './look.js?v=20261217115000';
 import { mergeBufferGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 
 export const POSE_MODES = ['walk', 'climb', 'ladder', 'fall', 'arrest', 'brace', 'down', 'rest', 'summit', 'emote'];
@@ -571,9 +571,16 @@ function computePose(p, st, ud, t) {
       p.xL = -0.2; p.xR = -0.2; p.hdZ = Math.sin(t * 0.8) * 0.1;
     }
   } else if (mode === 'rest') {
-    p.hipsY = -0.74; p.tLX = 1.8; p.tRX = 1.8; p.kL = -1.55; p.kR = -1.55; p.tLZ = -0.3; p.tRZ = 0.3; p.fL = 0.6; p.fR = 0.6;
-    p.spX = 0.18 + brs * 1.5; p.hdX = -0.05 + Math.sin(t * 0.4) * 0.1; p.hdY = Math.sin(t * 0.3) * 0.3;
-    p.aLX = 1.15; p.aRX = 1.15; p.eL = 1.0; p.eR = 1.0; p.aLZ = -0.2; p.aRZ = 0.2; p.xL = -0.3; p.xR = -0.3;
+    // Catch breath on both feet, weight on the downhill boot. Keep the harness
+    // at rope height so the tie-in doesn't float when the player stops.
+    p.tLX = 0.24; p.tRX = -0.04; p.kL = -0.28; p.kR = -0.10;
+    p.tLZ = -0.145; p.tRZ = 0.12;
+    p.hipsY = groundHip(p.tLX, p.kL, p.tRX, p.kR);
+    p.hipsRZ = Math.sin(t * 0.86) * 0.023;
+    p.spX = -0.12 + brs * 1.7 - tired * 0.16;
+    p.hdX = 0.13 + Math.sin(t * 0.47) * 0.075; p.hdY = Math.sin(t * 0.58) * 0.35;
+    p.aLX = -0.15; p.aRX = 0.13; p.eL = 0.29; p.eR = 0.5;
+    p.aLZ = -0.19; p.aRZ = 0.18; p.xL = -0.38; p.xR = -0.52;
     if (emote === 'wave') { p.aRX = 2.9; p.aRZ = 0.3; p.eR = 0.5 + Math.sin(t * 9) * 0.45; p.xR = 0.1; }
   } else if (mode === 'summit') {
     const hop = Math.abs(Math.sin(t * 4.5));

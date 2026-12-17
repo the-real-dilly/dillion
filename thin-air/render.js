@@ -17,6 +17,48 @@ export function pickQuality(setting, mobile) {
   return mobile ? "low" : "high";
 }
 
+// A fixed pool of boot impressions. Sample the actual slope under each foot
+// so the prints follow the glacier without modifying collision or route data.
+function createTracks(scene, M) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 48; canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#435572";
+  for (let y = 8; y <= 88; y += 8) {
+    if (y === 56) continue;
+    const inset = y === 8 || y === 88 ? 11 : y < 44 ? 4 : 8;
+    ctx.fillRect(inset, y, 48 - inset * 2, 6);
+  }
+  const mat = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(canvas), transparent: true, opacity: 0.38,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const capacity = 96;
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.19, 0.39), mat, capacity);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  scene.add(mesh);
+  const stamp = new THREE.Object3D(), normal = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
+  let cursor = 0;
+  function step(c) {
+    if (!c || !c.grounded || c.mode === "ladder" || c.surface !== "snow") return;
+    const side = c.stepPhase < 0.5 ? -0.13 : 0.13;
+    const x = c.x + Math.cos(c.yaw) * side, z = c.z - Math.sin(c.yaw) * side;
+    const h = M.height(x, z);
+    if (Math.abs(h - c.y) > 0.35) return;
+    normal.set(M.height(x-0.1,z) - M.height(x+0.1,z), 0.2, M.height(x,z-0.1) - M.height(x,z+0.1)).normalize();
+    stamp.position.set(x, h + 0.012, z);
+    stamp.quaternion.setFromUnitVectors(up, normal);
+    stamp.rotateZ(c.yaw);
+    stamp.updateMatrix();
+    mesh.setMatrixAt(cursor, stamp.matrix);
+    mesh.instanceMatrix.needsUpdate = true;
+    cursor = (cursor + 1) % capacity;
+    mesh.count = Math.min(mesh.count + 1, capacity);
+  }
+  return { step, clear() { mesh.count = cursor = 0; } };
+}
+
 export function createRender(M, opts) {
   const art = opts.art;
   let qName = opts.quality || "high";
@@ -68,7 +110,9 @@ export function createRender(M, opts) {
   const snow = art.fx.createSnow(scene);
 
   // ---------------------------------------------------------------- terrain
-  const terrain = createTerrain(M, scene, { material: art.look.makeTerrainMaterial(), quality: Q.lod });
+  const contacts = Array.from({ length: 4 }, () => new THREE.Vector3());
+  const terrain = createTerrain(M, scene, { material: art.look.makeTerrainMaterial(contacts), quality: Q.lod });
+  const tracks = createTracks(scene, M);
 
   // ---------------------------------------------------------------- static features
   const world = new THREE.Group(); world.name = "features"; scene.add(world);
@@ -501,6 +545,12 @@ export function createRender(M, opts) {
     if (art.look.setSparkleTime) art.look.setSparkleTime(t);
     if (art.props.setPropWindTime) art.props.setPropWindTime(t);
 
+    // Ground the whole rope team even on phones with shadow maps disabled.
+    for (let i = 0; i < contacts.length; i++) {
+      const c = sim.climbers[i];
+      if (c) contacts[i].set(c.x, c.y, c.z);
+      else contacts[i].set(0, -2000, 0);
+    }
     syncClimbers(sim);
     // climbers
     for (const c of sim.climbers) {
@@ -526,8 +576,8 @@ export function createRender(M, opts) {
     // sun / alpine rim light / hemisphere / fog
     sunDir.set(sim.sun.dir[0], sim.sun.dir[1], sim.sun.dir[2]).normalize();
     const sunUp = clamp(sim.sun.elev / 12, 0, 1);
-    sun.intensity = lerp(0.08, 1.48, sunUp) * (1 - storm * 0.5);
-    sun.color.setRGB(1, lerp(0.68, 0.96, sunUp), lerp(0.46, 0.90, sunUp));
+    sun.intensity = lerp(0.07, 1.26, sunUp) * (1 - storm * 0.5);
+    sun.color.setRGB(1, lerp(0.49, 0.90, sunUp), lerp(0.28, 0.75, sunUp));
     sun.position.set(PL.x + sunDir.x * 160, PL.y + Math.max(0.18, sunDir.y) * 160, PL.z + sunDir.z * 160);
     sun.target.position.set(PL.x, PL.y, PL.z);
     // cool alpine rim light opposite sun for crisp faceted silhouettes
@@ -535,8 +585,8 @@ export function createRender(M, opts) {
     rim.position.set(PL.x - sunDir.x * 120, PL.y + 70, PL.z - sunDir.z * 120);
     rim.target.position.set(PL.x, PL.y, PL.z);
 
-    hemi.intensity = lerp(0.62, 0.24, night) + storm * 0.12;
-    hemi.color.setRGB(lerp(0.84, 0.25, night), lerp(0.91, 0.34, night), lerp(1.0, 0.58, night));
+    hemi.intensity = lerp(0.54, 0.26, night) + storm * 0.12;
+    hemi.color.setRGB(lerp(0.52, 0.20, night), lerp(0.72, 0.34, night), lerp(1.0, 0.58, night));
     hemi.groundColor.setRGB(lerp(0.24, 0.06, night), lerp(0.31, 0.08, night), lerp(0.45, 0.16, night));
 
     // headlamp at night (player)
@@ -612,11 +662,12 @@ export function createRender(M, opts) {
 
   return {
     renderer, scene, camera, terrain, sky, fx, snow, world, batchedMeshes,
-    update, render, resize, setQuality, project, puff,
+    update, render, resize, setQuality, project, puff, tracks,
     get quality() { return qName; },
     warm(pos) { terrain.warm(pos); },
     info() { const i = renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, terrainTris: terrain.stats.tris }; },
     clearActors() {
+      tracks.clear();
       // per-sim crevasse state (wands on revealed bridges, collapsed bridges)
       for (const H of hiddenObjs.values()) {
         if (H.wands) { world.remove(H.wands); H.wands = null; }
