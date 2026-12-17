@@ -35,6 +35,8 @@ header .round[aria-current],.brand:hover,.gaming:hover,footer a:hover{color:var(
 .overline:before{content:"";width:26px;height:2px;background:currentColor}
 #spotlight h1{margin:.18em 0 .23em;font:italic 800 clamp(80px,7.8vw,144px)/.86 Barlow,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.025em;transform:skew(-3deg);width:fit-content}
 #spotlight h1 span{display:block;color:var(--aqua)}
+#spotlight .winter{font-size:clamp(44px,6.2vw,110px);line-height:.95}
+#spotlight .winter span{display:block;color:#a4e3ff}
 #spotlight .christmas{font:normal clamp(48px,5.4vw,90px)/1 Georgia,serif;letter-spacing:-.06em;text-transform:none;transform:none;margin:.32em 0}
 #spotlight .christmas span{font-style:italic;color:#ffda9e}
 #spotlight .nite span{color:#ffda48}
@@ -128,6 +130,7 @@ video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(90dvh - 136px);
   .copy{width:100%}
   #spotlight h1{font-size:clamp(47px,12vw,75px);margin:10px 0 14px}
   #spotlight h1 span{display:inline}
+  #spotlight .winter{font-size:clamp(39px,11vw,58px)}
   #spotlight .christmas{font-size:clamp(31px,7vw,48px)}
   .copy p{font-size:15px;margin-top:10px}
   .actions{gap:10px;margin-top:20px}
@@ -157,8 +160,8 @@ video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(90dvh - 136px);
   .card-title button:first-child{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(min-width:1150px){.grid{grid-template-columns:repeat(var(--count),minmax(0,1fr))}}
-@media(min-width:701px) and (max-width:1149px){.grid{grid-template-columns:repeat(min(3,var(--count)),minmax(0,1fr))}}
+@media(min-width:1360px){.grid{grid-template-columns:repeat(var(--count),minmax(0,1fr))}}
+@media(min-width:701px) and (max-width:1359px){.grid{grid-template-columns:repeat(min(3,var(--count)),minmax(0,1fr))}}
 #spotlight .basket,#spotlight .bigfoot,#spotlight .lodge{font-size:clamp(42px,4.9vw,88px);line-height:.98;margin:.32em 0}
 #spotlight .lodge{font-size:clamp(36px,4.25vw,84px);font-style:normal;transform:none}
 #spotlight .lodge span{color:#ffd9a5}

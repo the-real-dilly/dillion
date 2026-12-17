@@ -2,6 +2,13 @@
 
 const films = [
   {
+    id: 'winter', title: 'The Brothers · Winter 46ers', logo: 'The Brothers <span>Winter 46ers</span>',
+    genre: 'Mountain adventure', type: 'Short film', seconds: 44, premiere: true,
+    src: 'films/winter-46ers.mp4', poster: 'films/winter-46ers.jpg', thumb: 'films/winter-46ers-thumb.jpg',
+    description: 'The brothers strap on snowshoes and set out for the Adirondack High Peaks. When the wind picks up on the final climb, one reaches back for the other.',
+    game: ['Play Thin Air', 'thin-air.html']
+  },
+  {
     id: 'summit', title: 'Summit Fever', logo: 'Summit <span>Fever</span>',
     genre: 'Adventure comedy', type: 'Short film', seconds: 28, premiere: true,
     src: 'media/summit-fever.mp4', poster: 'media/summit-fever.jpg', thumb: 'media/summit-fever-thumb.jpg',
@@ -103,7 +110,7 @@ function feature(index) {
 
 function shelf(title, collection) {
   if (!collection.length) return '';
-  return `<section class="shelf"><h2>${title}</h2><div class="grid" style="--count:${Math.min(collection.length, 5)}">${collection.map(film => {
+  return `<section class="shelf"><h2>${title}</h2><div class="grid" style="--count:${Math.min(collection.length, 6)}">${collection.map(film => {
     const {position} = state[film.id];
     return `<article class="card" data-film="${film.id}">
       <button class="tile" data-action="play" aria-label="${position ? 'Resume' : 'Play'} ${film.title}">
