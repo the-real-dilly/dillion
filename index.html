@@ -5,12 +5,10 @@
 <script>window.DILLION_V="20261216133009";fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.DILLION_V){var u=new URL(location.href);if(u.searchParams.get("v")!==j.v){u.searchParams.set("v",j.v);location.replace(u.href)}}}).catch(function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#07090e">
-<title>Dilly Gaming · Flagship Stock Market &amp; Dilly Gone Mad</title>
-<meta name="description" content="Dilly Gaming — Home of our two flagship browser games: Dilly Exchange (DX) Stock Market &amp; Dilly Gone Mad 3D Open World. Instant play, zero downloads.">
+<title>Dilly Gaming · Play browser games</title>
+<meta name="description" content="Play Thin Air, Saltbound, High Peaks and the Dilly Gaming arcade in your browser. Discover Dilly Studios and try Dilly AI 2.0.">
 <link rel="icon" href="img/dilly-gaming-logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="font" href="media/barlow.woff" type="font/woff" crossorigin>
 <link rel="stylesheet" href="style.css?v=20261220-ai">
 </head>
 <body>
@@ -21,24 +19,23 @@
     <div class="top-left">
       <button class="icon-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">☰</button>
       <a class="brand" href="#/">
-        <img src="img/dilly-gaming-logo.png" alt="Dilly Gaming logo" class="brand-img">
+        <img src="img/dilly-gaming-logo.png" alt="" class="brand-img">
         <span class="brand-word">DILLY <b>GAMING</b></span>
       </a>
     </div>
     <nav class="top-nav" aria-label="Primary">
       <a href="#/">Home</a>
-      <a href="dilly-exchange/index.html">📈 Dilly Exchange</a>
-      <a href="dilly-gone-mad.html#play">🎬 Dilly Gone Mad</a>
-      <a href="empire-tycoon/index.html">Empire Tycoon</a>
       <a href="#/games">All Games</a>
       <a href="dilly-studios.html">Dilly Studios</a>
-      <a href="#dilly-online-hub">🌐 Online &amp; RP</a>
+      <a href="dilly-ai/">Dilly AI <b>2.0</b></a>
     </nav>
-    <a class="btn small nav-cta" href="dilly-exchange/index.html">Trade Now</a>
+    <a class="nav-cta" href="#dilly-online-hub">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1q0-5 7-5t7 5v1m0-15q6 3 0 6m2 3q4 1 4 6"/></svg>Online Hub
+    </a>
   </div>
 </header>
 
-<aside class="drawer" id="drawer" aria-hidden="true">
+<aside class="drawer" id="drawer" aria-hidden="true" inert>
   <div class="drawer-head">
     <img src="img/dilly-gaming-logo.png" alt="Dilly Gaming" class="drawer-logo">
     <h2>DILLY GAMING</h2>
@@ -57,6 +54,9 @@
   <nav><a href="dilly-studios.html">🎬 Dilly Studios <span class="tag">NEW</span></a></nav>
   <p class="eyebrow" style="margin-top:14px">More Studio Worlds</p>
   <nav>
+    <a href="saltbound/">Saltbound</a>
+    <a href="high-peaks/">High Peaks</a>
+    <a href="#dilly-online-hub">Online &amp; RP</a>
     <a href="missing-floppa.html">🐈 The Case of the Missing Floppa <span class="tag">NEW</span></a>
     <a href="john-pork.html">🐷 The Hunt for John Pork <span class="tag">NEW</span></a>
     <a href="dilly-motorsport.html">🏎️ Dilly Motorsport <span class="tag">NEW</span></a>

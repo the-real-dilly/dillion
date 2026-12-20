@@ -52,7 +52,7 @@
     [
       "command",
       "Dilly Command Line",
-      "Run the whole show from one prompt.",
+      "Ask Dilly a question or try a slash command.",
       "assets/gate.webp",
     ],
     [
@@ -177,7 +177,11 @@
     light: paint,
   };
   let dispose = () => {};
-  const openRoute = (route) => {
+  let showCommands = false;
+  // Pass user artwork titles in memory without putting private prompts in the URL.
+  let artworkName;
+  const openRoute = (route, name) => {
+    artworkName = name;
     location.hash = route;
   };
   function exit() {
@@ -214,13 +218,22 @@
     lab
       .querySelectorAll("a")
       .forEach((a) => a.classList.toggle("active", a.hash === "#" + page));
-    dispose = renderers[page](param) || (() => {});
+    dispose = renderers[page](param, artworkName) || (() => {});
+    artworkName = undefined;
     panel.scrollTop = 0;
     if (page !== "command") $("#demo-heading").focus({ preventScroll: true });
   }
   window.addEventListener("hashchange", route);
   window.addEventListener("keydown", (e) => {
-    if (e.key === "/" && !playing && !trailer.open && !lab.open) {
+    if (
+      e.key === "/" &&
+      !playing &&
+      !trailer.open &&
+      !lab.open &&
+      !e.ctrlKey &&
+      !e.metaKey
+    ) {
+      showCommands = true;
       e.preventDefault();
       openRoute("command");
     }
@@ -237,96 +250,19 @@
         : `<div class="labcards">${demos.map(([key, name, info, src]) => `<a href="#${key}" class="card card-${key}"><img src="${src}" alt=""><b>${name} <i><svg aria-hidden="true" class="arrow-up" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></i></b><span>${info}</span></a>`).join("")}</div>`);
   }
   function terminal() {
-    panel.innerHTML =
-      title("Interactive demo", "Dilly Command Line") +
-      `
-   <div class="console"><div id="log" role="log" aria-live="polite"></div>
-   <form id="terminal"><label for="prompt">dilly ❯</label><input id="prompt" aria-label="Command" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="120" placeholder="Type help to begin"><button>Run ↵</button></form></div>
-   <div class="chips">${["help", "scene gateway", "play winter", "cut winter lodge bigfoot", "beats", "surprise"].map((c) => `<button>${c}</button>`).join("")}</div>`;
-    const log = $("#log"),
-      input = $("#prompt"),
-      historyList = [];
-    let pos = 0;
-    function write(line, user = false) {
-      const div = document.createElement("div");
-      div.textContent = (user ? "❯ " : "") + line;
-      if (user) div.className = "entered";
-      log.append(div);
-      if (log.childElementCount > 150) log.firstElementChild.remove();
-      log.scrollTop = log.scrollHeight;
-    }
-    write(
-      "DILLY / 2.0  •  LOCAL DEMO\nControl scenes, launch tools or direct a film.\nTry a command below or type help.",
-    );
-    function run(raw) {
-      const text = raw.trim().toLowerCase();
-      if (!text) return;
-      historyList.push(text);
-      pos = historyList.length;
-      write(text, true);
-      input.value = "";
-      const [cmd, ...args] = text.split(/\s+/),
-        key = args[0];
-      if (cmd === "help")
-        write(
-          "scene eclipse | gateway | singularity\nsound on | off    •    intro\nfilms    •    play <film>    •    cut <3 films>\n" +
-            demos
-              .slice(1)
-              .map((d) => d[0])
-              .join("  ") +
-            "\nconcepts   surprise   clear   exit",
-        );
-      else if (cmd === "films")
-        write(films.map((f) => f.key.padEnd(10) + f.title).join("\n"));
-      else if (cmd === "scene") {
-        const index = thumbs.findIndex((t) => t.title.toLowerCase() === key);
-        if (index < 0) return write("Choose eclipse, gateway or singularity.");
-        choose(index, true);
-        exit();
-      } else if (cmd === "play" && getFilm(key)) play(getFilm(key));
-      else if (cmd === "play")
-        write("Type films to list titles. Try play summit.");
-      else if (cmd === "cut" && validCut(args))
-        openRoute("director=" + args.join(","));
-      else if (cmd === "cut")
-        write(
-          "Choose three different clips from winter, summit, basket, lodge and bigfoot.",
-        );
-      else if (cmd === "sound" && ["on", "off"].includes(key)) {
-        audible = key === "on";
-        exit();
-      } else if (cmd === "intro") {
-        exit();
-        start();
-      } else if (cmd === "surprise")
-        openRoute(demos[1 + Math.floor(Math.random() * (demos.length - 1))][0]);
-      else if (cmd === "clear") log.replaceChildren();
-      else if (cmd === "exit") exit();
-      else if (Object.hasOwn(renderers, cmd) && cmd !== "command")
-        openRoute(cmd);
-      else write("Unknown command. Type help for the available commands.");
-    }
-    $("#terminal").onsubmit = (e) => {
-      e.preventDefault();
-      run(input.value);
-    };
-    input.onkeydown = (e) => {
-      if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
-      e.preventDefault();
-      pos = Math.max(
-        0,
-        Math.min(historyList.length, pos + (e.key === "ArrowUp" ? -1 : 1)),
-      );
-      input.value = historyList[pos] || "";
-    };
-    panel.querySelectorAll(".chips button").forEach(
-      (btn) =>
-        (btn.onclick = () => {
-          input.focus();
-          run(btn.textContent);
-        }),
-    );
-    input.focus({ preventScroll: true });
+    const browse = showCommands;
+    showCommands = false;
+    return commandLine({
+      panel,
+      films,
+      demos,
+      concepts,
+      validCut,
+      exit,
+      play,
+      openRoute,
+      browse,
+    });
   }
   function cinema() {
     panel.innerHTML =
@@ -525,7 +461,7 @@
     const c = $("#artboard");
     return [c, c.getContext("2d")];
   }
-  function landscape() {
+  function landscape(_, name) {
     panel.innerHTML =
       title(
         "Generative demo",
@@ -537,6 +473,7 @@
    <div class="row"><input id="world-name" value="New Rome" aria-label="World name" maxlength="50"><button id="random">New seed</button><button class="bright" id="save">Save wallpaper</button></div>`;
     const [c, g] = drawing(),
       input = $("#world-name");
+    if (name) input.value = name.slice(0, input.maxLength);
     function generate() {
       let h = 709;
       for (const char of input.value)
@@ -652,7 +589,7 @@
     $("#save").onclick = () => exportCanvas(c, "dilly-world");
     generate();
   }
-  function poster() {
+  function poster(_, name) {
     panel.innerHTML =
       title(
         "Artwork demo",
@@ -664,6 +601,7 @@
   <div class="row"><input aria-label="Poster title" id="poster-title" value="Dilly AI 2.0" maxlength="38"><button id="swap">Next scene</button><button class="bright" id="save">Save poster</button></div>`;
     const [c, g] = drawing(),
       input = $("#poster-title");
+    if (name) input.value = name.slice(0, input.maxLength);
     let n = scene;
     async function draw() {
       const img = worlds[n].querySelector("img");

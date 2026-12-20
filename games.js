@@ -9,22 +9,6 @@ const bestOf = (H, k) => H.store.get("games", {})[k];
 /* ---------- hub ---------- */
 V.games = H => {
   const g = [
-    ["saltbound", "Saltbound", "Pirate adventure · Sail the Cinder Keys, evade ghost ships and uncover the Hollow Crown.", "🏴‍☠️", "saltbound/", "NEW"],
-    ["highpeaks", "High Peaks", "3D Adirondack snowboarding · Carve three courses and land spins.", "🏂", "high-peaks/", "NEW"],
-    ["thinair", "THIN AIR", "FLAGSHIP · 3D roped mountaineering on the Brinehorn (8,540 m) — climb with AI rope-mates, manage your oxygen, self-arrest falls & don't trust everything you see.", "🏔️", "thin-air.html", "FLAGSHIP"],
-    ["dillyexchange", "Dilly Exchange (DX) — Stock Market", "FLAGSHIP · Live Global Stock Exchange & DillyCast Prediction Arena — Trade #1 Dilly AI ($DLAI), #2 Dilly Gaming ($DLYG) & #3 Dilly Deli ($DELI), watch DX-TV Fake Press Conferences, bet YES/NO contracts & buy shares in live Empire Tycoon players.", "📈", "dilly-exchange/index.html", "FLAGSHIP"],
-    ["dgm", "Dilly Gone Mad", "FLAGSHIP · Cinematic 3D open-world action across Los Pepinos & Tomato Island — supercars, jets, aircraft carrier, war train, submarine, story campaign & Dilly Cloud multiplayer.", "🎬", "dilly-gone-mad.html#play", "FLAGSHIP"],
-    ["missingfloppa", "The Case of the Missing Floppa", "NEW · Noir point-and-click detective mystery — answer John Pork's call, search Floppa's apartment, interrogate Bingus & Tim Cheese, solve 20 puzzles and reach 3 endings.", "🐈", "missing-floppa.html", "NEW"],
-    ["johnpork", "The Hunt for John Pork", "NEW · 3D open-world detective adventure across Porksville — answer or decline the call, interrogate Tim Cheese, wield The Flopper, drive 5 cars & solve all 15 missions + 3 endings.", "🐷", "john-pork.html", "NEW"],
-    ["dillymotorsport", "Dilly Motorsport", "3D Open-Wheel & Stock Car Racing Sim — Formula Brine & 30-car Pickle Cup V8 packs across 4 circuits with slipstream drafting, pit strategy, cautions, and cockpit view.", "🏎️", "dilly-motorsport.html", "NEW"],
-    ["dillynite", "Dilly Nite", "3D Build-and-Fight Battle Royale — jump from the Brine Blimp, build forts mid-fight, outrun the Brine Storm & be the Last Dill Standing.", "🏗️", "dilly-nite.html"],
-    ["empiretycoon", "Empire Tycoon", "Ultimate Idle Business Simulator — $10 Lemonade Stand to 3D metropolis, expanded EP Vault (Gilding, Suits, Warps), & Live Dilly Cloud Multiplayer Syndicates + Dilly Exchange IPO bridge.", "🏛️", "empire-tycoon/index.html", "CLOUD"],
-    ["imperiumroyale", "Imperium Royale", "Roman arena card battler — 18 illustrated Face Cards, Bronze Colossus mega unit, Evolutions, a Champion, 3 arenas, tactical AI Legates & live 1v1 PvP on Dilly Cloud.", "⚔️", "rome-royale/index.html"],
-    ["lastzone", "Dillion: Last Zone", "3D Battle Royale (Solo & Trios) — 12 guns, vehicles, Buy Stations, Contracts, UAVs, Airstrikes & The Pit 1v1.", "🪂", "last-zone.html"],
-    ["dillystrike", "Dilly Strike", "CS:GO + Valorant-style 3D tactical FPS with buy menu, abilities, tactical bots & live Dilly Cloud multiplayer.", "🎯", "dilly-strike/index.html"],
-    ["dillyverse", "DillyVerse", "Build. Explore. Survive. — 3D voxel sandbox survival, crafting, biomes, caves, creatures & multiplayer.", "🧊", "dillyverse/index.html"],
-    ["dillyfortress", "Dilly Fortress", "Tactical tower defense — 3 maps, 6 upgradeable turrets, commander abilities, boss waves & endless mode.", "🏰", "dilly-fortress/index.html"],
-    ["dilly", "Dilly Goes Wild", "Steal cars, bonk for cash, outrun the cops. A top-down city romp starring Dilly the pickle.", "🥒", "dilly-goes-wild.html#play"],
     ["crossword", "Mini Crossword", "A 5×5 cosmic crossword. A new grid each day.", "✚"],
     ["scramble", "Orbit Scramble", "Unjumble five space words before the clock runs out.", "🌀"],
     ["rescue", "Rover Rescue", "Guess the word before the rover runs out of oxygen.", "🤖"],
@@ -32,7 +16,21 @@ V.games = H => {
     ["hilo", "Higher or Lower", "Which world is bigger? Which sits farther from the Sun?", "⚖"],
     ["party", "Rocket Relay", "Name answers fast — don't let the rocket blow up.", "🚀"]
   ];
-  H.app.innerHTML = `<h1>Games</h1><p class="sub">Flagships: Dilly Exchange (Stock Market) &amp; Dilly Gone Mad · plus the full Dilly Gaming arcade</p><a class="card pack link" href="dilly-studios.html"><div><h3>🎬 Dilly Studios</h3><p>Stream The Brothers · Winter 46ers, Summit Fever and more</p></div><b class="t-dillion">watch</b></a>${g.map(([id, n, d, ic, href, badge]) => `<a class="card pack link" href="${href || "#/" + id}"><div><h3><span class="ic">${ic}</span> ${n}${badge ? ` <span class="tag">${badge}</span>` : ""}</h3><p>${d}</p></div><b class="t-dillion">${bestOf(H, id) != null ? "best " + bestOf(H, id) : "play"}</b></a>`).join("")}`;
+  H.app.innerHTML = `${H.gameShelf(true)}
+    <section class="dg-section">
+      <div class="dg-sec-head"><h2>Quick-play arcade</h2></div>
+      <div class="dg-mini">
+        ${g.map(([id, name, description, icon]) => {
+          const best = bestOf(H, id);
+          return `<a class="card pack link" href="#/${id}">
+            <div><h3><span class="ic">${icon}</span> ${name}</h3><p>${description}</p></div>
+            <b class="t-dillion">${best == null ? "Play" : "Best " + best}</b></a>`;
+        }).join("")}
+      </div>
+    </section>
+    ${H.promos}
+    ${H.credit}`;
+  H.filterGames();
 };
 
 /* ---------- crossword ---------- */

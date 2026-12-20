@@ -150,6 +150,10 @@ sound.onclick = () => {
   audible = !audible;
   syncAudio();
 };
+function playDemo() {
+  playFilm("Dilly AI 2.0 · Demo reel", "assets/demo.mp4", "assets/eclipse.webp");
+}
+$("#demoBtn").onclick = playDemo;
 $("#trailerBtn").onclick = () => playFilm();
 function playFilm(
   title = "Dilly: The AI Master",

@@ -21,6 +21,10 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Stage site files
         run: python3 scripts/stamp.py "${GITHUB_SHA::10}" && mkdir _site && cp version.json index.html style.css app.js data.js games.js dilly-goes-wild.html dilly-gone-mad.html dgm-military.js dgm-locations.js last-zone-preview.html last-zone.html dilly-nite.html dilly-nite-trailer.html dilly-motorsport.html thin-air.html _site/ && cp -r img vendor assets last-zone dilly-nite dilly-motorsport thin-air media _site/ && for f in hub-online.js dgm-*.js; do [ ! -f "$f" ] || cp "$f" _site/; done && for d in dilly-strike dillyverse dilly-fortress pinecrest-tycoon empire-tycoon rome-royale dilly-exchange; do [ ! -d "$d" ] || { cp -r "$d" _site/ && rm -rf "_site/$d/server" "_site/$d/app"; }; done && { [ ! -f CNAME ] || cp CNAME _site/; }
+      - name: Stage additional game library titles
+        run: |
+          cp missing-floppa.html john-pork.html _site/
+          cp -r high-peaks saltbound missing-floppa john-pork _site/
       - name: Stage Dilly Studios and Dilly AI
         run: |
           cp dilly-studios.html studios.css studios.js "dilly-mystery-basket-champion 2.mp4" _site/
