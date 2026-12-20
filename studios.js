@@ -34,6 +34,18 @@ const films = [
     description: 'The brothers head into the woods of upstate New York with a camera and a wild theory. By nightfall, something is following them.'
   },
   {
+    id: 'reacts', title: 'Super Dilly Intelligence · The World Reacts', logo: 'Super Dilly Intelligence <span>The World Reacts</span>',
+    genre: 'News parody', type: 'Dilly AI', seconds: 69, premiere: true,
+    src: 'dilly-ai/assets/reacts.mp4', poster: 'dilly-ai/assets/reacts.webp',
+    description: 'A fictional news broadcast follows the launch of Super Dilly Intelligence from the boardroom to the workshop.'
+  },
+  {
+    id: 'frontier', title: 'Dilly AI · The Next Frontier (Draft)', logo: 'Dilly AI <span>The Next Frontier</span>',
+    genre: 'Draft cut', type: 'Dilly AI', seconds: 48, premiere: true,
+    src: 'dilly-ai/assets/frontier.mp4', poster: 'dilly-ai/assets/frontier.webp',
+    description: 'One developer, a rack of servers and a big idea. This draft follows Dillon May behind the scenes of Dilly AI.'
+  },
+  {
     id: 'christmas', title: 'A Very Dilly Christmas', logo: 'A Very Dilly <span>Christmas</span>',
     genre: 'Holiday romance', type: 'Short film', seconds: 96,
     src: 'films/christmas.mp4?v=voices', poster: 'films/christmas.jpg',
@@ -140,6 +152,7 @@ function shelves() {
       <a href="#home">Browse all titles</a></div>`;
   } else {
     $('#shelves').innerHTML = shelf('Continue watching', films.filter(f => state[f.id].position)) +
+      shelf('Dilly AI', films.filter(f => f.type === 'Dilly AI' && !state[f.id].position)) +
       shelf('Now streaming', films.filter(f => f.type === 'Short film' && !state[f.id].position)) +
       shelf('Game trailers', films.filter(f => f.type === 'Game trailer' && !state[f.id].position));
   }

@@ -162,13 +162,13 @@ video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(90dvh - 136px);
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(min-width:1360px){.grid{grid-template-columns:repeat(var(--count),minmax(0,1fr))}}
 @media(min-width:701px) and (max-width:1359px){.grid{grid-template-columns:repeat(min(3,var(--count)),minmax(0,1fr))}}
-#spotlight .basket,#spotlight .bigfoot,#spotlight .lodge{font-size:clamp(42px,4.9vw,88px);line-height:.98;margin:.32em 0}
+#spotlight .reacts,#spotlight .frontier,#spotlight .basket,#spotlight .bigfoot,#spotlight .lodge{font-size:clamp(42px,4.9vw,88px);line-height:.98;margin:.32em 0}
 #spotlight .lodge{font-size:clamp(36px,4.25vw,84px);font-style:normal;transform:none}
 #spotlight .lodge span{color:#ffd9a5}
 #spotlight .basket span{color:#ffce5e}
 #spotlight .bigfoot span{color:#d2f699}
 @media(max-width:700px){
-  #spotlight .basket,#spotlight .bigfoot,#spotlight .lodge{font-size:clamp(33px,8vw,48px)}
+  #spotlight .reacts,#spotlight .frontier,#spotlight .basket,#spotlight .bigfoot,#spotlight .lodge{font-size:clamp(33px,8vw,48px)}
   #spotlight .basket span,#spotlight .bigfoot span,#spotlight .lodge span{display:block}
 }
 @media(min-width:701px){

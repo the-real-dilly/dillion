@@ -854,26 +854,54 @@ video {
   }
 }
 
-#trailerBtn {
+.film-links {
   position: absolute;
   top: calc(100% + 10px);
-  min-height: 38px;
-  font-size: 11px;
+  display: flex;
+  gap: clamp(10px, 1.5vw, 22px);
+  align-items: center;
+  font-size: clamp(9px, 1.1vw, 11px);
   font-weight: 650;
-  gap: 10px;
+  white-space: nowrap;
   text-shadow: 0 2px 6px #000;
+}
+.film-links a,
+#trailerBtn {
+  min-height: 38px;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  color: white;
+}
+.film-links a:before {
+  content: "";
+  height: 14px;
+  width: 1px;
+  margin-right: clamp(2px, 0.9vw, 14px);
+  background: #ffffff55;
+}
+.film-links b {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--light);
+  color: #160b0e;
+  text-shadow: none;
+  letter-spacing: 0;
 }
 #trailerBtn span {
   color: #ddd;
   letter-spacing: 0.08em;
 }
+.film-links a:is(:hover, :focus-visible),
 #trailerBtn:hover {
   color: var(--light);
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  #trailerBtn {
+  .film-links {
     top: 100%;
-    min-height: 32px;
   }
 }
 .teaser {
@@ -945,9 +973,8 @@ body[data-scene="0"]:not(.playing) .date:after {
   body[data-scene="0"]:not(.playing) .headline {
     top: 60%;
   }
-  #trailerBtn {
+  .film-links {
     top: 100%;
-    min-height: 34px;
   }
 }
 @media (max-height: 580px) and (orientation: portrait) {

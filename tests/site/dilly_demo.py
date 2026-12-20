@@ -37,6 +37,34 @@ def gaming(page):
     page.wait_for_selector("#demoBtn")
 
 
+def check_playback(page, key):
+    player = page.locator("#theater video")
+    page.wait_for_function("document.querySelector('#theater video').currentTime > 0.1")
+    assert player.get_attribute("src").endswith("/" + key + ".mp4")
+    expected = 69 if key == "reacts" else 48
+    assert abs(player.evaluate("v => v.duration") - expected) < 0.5
+
+
+def new_movies(page):
+    page.click('.film-links a[href="#movies"]')
+    for key, badge in [("reacts", "Parody"), ("frontier", "Draft")]:
+        card = page.locator(f'.film[data-film="{key}"]')
+        assert card.locator("small").text_content() == badge
+        card.click()
+        check_playback(page, key)
+        page.click("#close")
+    page.click('.row a[href="#director"]')
+    for index, key in enumerate(("reacts", "frontier")):
+        page.click(f'[data-src="{key}"]')
+        assert page.locator(".timeline button").nth(index).inner_text().lower().endswith(key)
+    page.click("#exit")
+    page.goto(BASE + "dilly-studios.html")
+    for key in ("reacts", "frontier"):
+        page.click(f'[data-film="{key}"] .tile')
+        check_playback(page, key)
+        page.click('[data-action="close"]')
+
+
 def demo(page, reduced):
     page.click("#demoBtn")
     page.wait_for_function('document.querySelector("#theater video").currentTime > 0.1')
@@ -85,6 +113,10 @@ def demo(page, reduced):
     assert page.is_visible("#greeting") and not page.inner_text("#log")
     send(page, "films")
     assert "Summit Fever" in page.inner_text("#log")
+    for key in ("reacts", "frontier"):
+        send(page, "/play " + key)
+        check_playback(page, key)
+        page.click("#close")
     send(page, "/remix")
     page.wait_for_selector(".timeline")
     assert len(set(page.url.split("=")[-1].split(","))) == 3
@@ -92,7 +124,7 @@ def demo(page, reduced):
     send(page, "When is the launch?")
     page.click('.labbar a[href="#movies"]')
     page.wait_for_selector(".film")
-    assert page.locator(".film").count() == 6
+    assert page.locator(".film").count() == 8
     assert page.evaluate("document.querySelector('#panel').scrollWidth <= document.querySelector('#panel').clientWidth")
     page.click("#exit")
 
@@ -108,6 +140,7 @@ if __name__ == "__main__":
             page.set_default_timeout(12000)
             gaming(page)
             demo(page, reduced)
+            new_movies(page)
             assert not errors, errors
             print(f"Passed at {width} × {height}", flush=True)
             page.close()

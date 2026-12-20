@@ -164,6 +164,7 @@ function playFilm(
   film.setAttribute("aria-label", title);
   $("#close").setAttribute("aria-label", "Close player");
   film.poster = poster;
+  film.preload = "metadata";
   film.src = src;
   trailer.showModal();
   syncAudio();
@@ -175,6 +176,9 @@ trailer.onclick = (e) => {
   if (e.target === trailer) trailer.close();
 };
 trailer.onclose = () => {
+  if (trailer.open) return;
+  if (location.hash.startsWith("#movies="))
+    history.replaceState(null, "", "#movies");
   film.pause();
   film.removeAttribute("src");
   film.load();

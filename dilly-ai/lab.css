@@ -293,6 +293,34 @@
   margin-top: 22px;
   gap: 18px;
 }
+.films.premieres {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.premieres .film {
+  font-size: clamp(13px, 1.8vw, 18px);
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+.cover small {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: #08070ee0;
+  padding: 5px 9px;
+  border-radius: 5px;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+#lab .library-heading {
+  margin: 28px 0 -6px;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.cover span svg {
+  width: 15px;
+  height: 15px;
+}
 .film {
   flex-direction: column;
   align-items: start;
@@ -357,7 +385,7 @@
     0 0 0 4px var(--light);
 }
 .sources {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   margin-top: 24px;
 }
 .sources button {
@@ -522,6 +550,7 @@
     text-transform: capitalize;
   }
   .sources {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
   .sources img {
@@ -548,6 +577,20 @@
   }
 }
 @media (max-width: 510px) {
+  .films.premieres {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .premieres .film {
+    font-size: 16px;
+  }
+  .film:not(.premieres .film) .cover span {
+    width: 26px;
+    height: 26px;
+    top: calc(50% - 13px);
+    left: calc(50% - 13px);
+  }
+
   .ideas {
     grid-template-columns: 1fr;
   }

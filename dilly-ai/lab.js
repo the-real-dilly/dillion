@@ -44,8 +44,31 @@
       "../media/bigfoot-thumb.jpg",
       "../media/the-brothers-hunt-for-bigfoot.mp4",
     ],
-  ].map(([key, title, time, image, src]) => ({ key, title, time, image, src }));
-  const clips = films.slice(1);
+    [
+      "reacts",
+      "Super Dilly Intelligence · The World Reacts",
+      "1:09",
+      "assets/reacts.webp",
+      "assets/reacts.mp4",
+      "Parody",
+    ],
+    [
+      "frontier",
+      "Dilly AI · The Next Frontier (Draft)",
+      "0:48",
+      "assets/frontier.webp",
+      "assets/frontier.mp4",
+      "Draft",
+    ],
+  ].map(([key, title, time, image, src, badge]) => ({
+    key,
+    title,
+    time,
+    image,
+    src,
+    badge,
+  }));
+  const clips = films.filter((f) => f.key !== "trailer");
   const getFilm = (key) => films.find((f) => f.key === key);
   const play = (f) => playFilm(f.title, f.src, f.image);
   const demos = [
@@ -58,14 +81,14 @@
     [
       "movies",
       "Dilly Movies",
-      "Watch five shorts and a trailer.",
-      films[0].image,
+      "Watch the new Dilly AI films, shorts and trailer.",
+      getFilm("frontier").image,
     ],
     [
       "director",
       "Director mode",
       "Cut three scenes into a 15-second trailer.",
-      films[4].image,
+      getFilm("lodge").image,
     ],
     [
       "worlds",
@@ -89,7 +112,7 @@
       "poster",
       "Poster studio",
       "Design your own movie artwork.",
-      films[1].image,
+      getFilm("winter").image,
     ],
     [
       "light",
@@ -222,6 +245,13 @@
     artworkName = undefined;
     panel.scrollTop = 0;
     if (page !== "command") $("#demo-heading").focus({ preventScroll: true });
+    if (page === "movies" && getFilm(param)) {
+      const selected = getFilm(param);
+      panel
+        .querySelector('[data-film="' + selected.key + '"]')
+        .focus({ preventScroll: true });
+      play(selected);
+    }
   }
   window.addEventListener("hashchange", route);
   window.addEventListener("keydown", (e) => {
@@ -255,6 +285,7 @@
     return commandLine({
       panel,
       films,
+      clips,
       demos,
       concepts,
       validCut,
@@ -264,14 +295,30 @@
       browse,
     });
   }
+  function filmCard(f) {
+    return `<button class="film" data-film="${f.key}">
+      <span class="cover">
+        <img src="${f.image}" alt="">
+        ${f.badge ? `<small>${f.badge}</small>` : ""}
+        <time>${f.time}</time>
+        <span><svg aria-hidden="true" viewBox="0 0 16 16"><path fill="white" stroke="none" d="M3 1v14l12-7z"/></svg></span>
+      </span>
+      <b>${f.title}</b>
+    </button>`;
+  }
   function cinema() {
     panel.innerHTML =
       title("The screening room", "Dilly Movies") +
-      `<div class="films">${films
-        .map(
-          (f) => `
-   <button class="film" data-film="${f.key}"><span class="cover"><img src="${f.image}" alt=""><time>${f.time}</time><span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="white"><path d="M3 1v14l12-7z"/></svg></span></span><b>${f.title}</b></button>`,
-        )
+      `<div class="films premieres" aria-label="New Dilly AI films">
+        ${films
+          .filter((f) => f.badge)
+          .map(filmCard)
+          .join("")}
+      </div>
+      <h3 class="library-heading">More from Dilly Studios</h3>
+      <div class="films">${films
+        .filter((f) => !f.badge)
+        .map(filmCard)
         .join("")}</div>
    <div class="row"><a class="bright" href="#director">Create your own cut <svg aria-hidden="true" class="arrow-up" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../dilly-studios.html">Visit Dilly Studios <svg aria-hidden="true" class="arrow-up" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>`;
     panel

@@ -4,6 +4,7 @@
 function commandLine({
   panel,
   films,
+  clips,
   demos,
   concepts,
   validCut,
@@ -37,7 +38,7 @@ function commandLine({
     ["light", "Paint with mirrored light"],
     ["demo", "Watch the Dilly AI 2.0 reel"],
     ["movies", "Open the screening room"],
-    ["play", "Play a short film", "summit"],
+    ["play", "Play a short film", "reacts"],
     ["films", "List film names and runtimes"],
     ["director", "Edit a 15-second trailer"],
     ["cut", "Choose three different clips", "winter lodge bigfoot"],
@@ -251,12 +252,12 @@ function commandLine({
         "Open Director mode",
       ];
     if (
-      /\b(movie|movies|film|films|studios?|watch|summit|bigfoot|lodge)\b/.test(
+      /\b(movie|movies|film|films|studios?|watch|summit|bigfoot|lodge|reacts|frontier)\b/.test(
         q,
       )
     )
       return [
-        "Try Summit Fever for a mountain adventure, or The Brothers and the Haunted Lodge for a scare. There are five shorts and a trailer in Dilly Movies.",
+        "The World Reacts is a fictional news parody. The Next Frontier is a draft about the making of Dilly AI. Try /play reacts or /play frontier.",
         "#movies",
         "Browse movies",
       ];
@@ -362,10 +363,12 @@ function commandLine({
       return validCut(args)
         ? openRoute("director=" + args.join(","))
         : write(
-            "Pick three different clips from winter, summit, basket, lodge and bigfoot.",
+            "Pick three different clips from " +
+              clips.map((f) => f.key).join(", ") +
+              ".",
           );
     if (cmd === "remix") {
-      const pool = films.slice(1);
+      const pool = [...clips];
       const picks = Array.from(
         { length: 3 },
         () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0].key,
