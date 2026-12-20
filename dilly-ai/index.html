@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#050405" />
+    <meta
+      name="description"
+      content="Dilly AI 2.0. Coming soon in 2027. Watch the cinematic reveal and explore three worlds."
+    />
+    <title>Dilly AI 2.0 — Coming Soon in 2027</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="preload" as="image" href="assets/eclipse.webp" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="assets/space.woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="lab.css" />
+  </head>
+  <body data-scene="0">
+    <main id="stage">
+      <div id="worlds" aria-hidden="true">
+        <div class="world active">
+          <img src="assets/eclipse.webp" alt="" fetchpriority="high" />
+          <div class="flare"></div>
+        </div>
+        <div class="world">
+          <img src="assets/gate.webp" alt="" />
+          <div class="flare"></div>
+        </div>
+        <div class="world">
+          <img src="assets/singularity.webp" alt="" />
+          <div class="flare"></div>
+        </div>
+      </div>
+      <div class="vignette"></div>
+      <canvas id="atmosphere" aria-hidden="true"></canvas>
+      <header>
+        <div class="brand" aria-label="Dilly AI">
+          <svg viewBox="0 0 50 36" fill="currentColor" aria-hidden="true">
+            <path
+              d="M8 0h25c12 0 18 7 16 18S38 35 26 35H0l13-17H7l6-7h17L18 27h10q10 0 12-9C42 12 38 8 31 8H2Z"
+            />
+          </svg>
+          <svg viewBox="0 0 835 100" fill="white" aria-hidden="true">
+            <use href="#letters" />
+          </svg>
+        </div>
+        <div class="portals" aria-label="Dilly AI demos">
+          <a href="#command"
+            ><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7" /></svg
+            >Command Line</a
+          >
+          <a href="#movies"
+            ><svg viewBox="0 0 24 24">
+              <path
+                d="M3 10h18v10H3zM3 10 2 5l18-3 1 5zM7 4l4 4m2-5 4 4"
+              /></svg
+            >Dilly Movies</a
+          >
+          <a href="#lab"
+            ><svg viewBox="0 0 24 24">
+              <path
+                d="M10 3h4m-3 0v6l-7 10q-1 2 2 2h12q3 0 2-2L13 9V3M8 14h8"
+              /></svg
+            >AI Lab</a
+          >
+        </div>
+        <div class="header-tools">
+          <button
+            id="sound"
+            aria-pressed="false"
+            aria-label="Sound"
+            title="Sound (M)"
+          >
+            <span class="equalizer" aria-hidden="true"
+              ><i></i><i></i><i></i><i></i><i></i
+            ></span>
+            <span>Sound <b id="sound-state">off</b></span>
+          </button>
+          <button
+            id="screen"
+            aria-label="Enter fullscreen"
+            title="Fullscreen (F)"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div class="burst" aria-hidden="true"></div>
+      <section class="headline">
+        <h1 aria-label="Dilly AI 2.0">
+          <svg class="title" viewBox="-5 -6 1236 119" aria-hidden="true">
+            <defs>
+              <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#fff" />
+                <stop offset=".23" stop-color="#f8f9fb" />
+                <stop offset=".49" stop-color="#e6e6e8" />
+                <stop offset=".62" stop-color="#bbbabe" />
+                <stop offset=".84" stop-color="#ececee" />
+                <stop offset="1" stop-color="#adadb1" />
+              </linearGradient>
+              <linearGradient id="edge" x1="0" y1="0" x2=".02" y2="1">
+                <stop stop-color="#fff" />
+                <stop offset=".42" stop-color="#eee" />
+                <stop offset=".67" stop-color="#75767c" />
+                <stop offset=".98" stop-color="#fff" />
+              </linearGradient>
+              <linearGradient id="lacquer" x1="0" y1="0" x2=".1" y2="1">
+                <stop class="tint" stop-opacity="1" />
+                <stop offset=".55" class="hue" />
+                <stop offset="1" class="shade" />
+              </linearGradient>
+              <linearGradient id="shine">
+                <stop stop-color="white" stop-opacity="0" />
+                <stop offset=".55" stop-color="white" stop-opacity=".6" />
+                <stop offset=".65" stop-color="white" stop-opacity=".08" />
+                <stop offset="1" stop-color="white" stop-opacity="0" />
+              </linearGradient>
+              <g id="letters" fill-rule="evenodd">
+                <path
+                  d="M0 0h85q55 0 55 49v2q0 49-55 49H0V36h29v40h53q28 0 28-25v-2q0-25-28-25H0Z"
+                />
+                <path
+                  d="M160 0h30v100h-30zM215 0h30v75h84l-15 25h-99zM345 0h30v75h84l-15 25h-99z"
+                />
+                <path d="M426 0h39l36 40 36-40h38l-59 64v36h-30V64Z" />
+                <path
+                  d="M614 100 676 0h36l62 100h-34l-11-19h-52l13-22h26l-22-36-46 77Z"
+                />
+                <path d="M794 0h30v100h-30z" />
+              </g>
+              <g id="version" fill-rule="evenodd">
+                <path
+                  d="M889 33q1-33 37-33h62q35 0 35 30 0 26-29 29l-68 8q-8 1-8 10h105v23H888V78q0-28 29-32l67-8q10-1 10-8 0-7-11-7h-54q-11 0-11 10z"
+                />
+                <path d="M1040 73h29v27h-29Z" />
+                <path
+                  d="M1085 39q0-39 42-39h56q42 0 42 39v22q0 39-42 39h-56q-42 0-42-39zm30 2v18q0 17 18 17h44q18 0 18-17V41q0-17-18-17h-44q-18 0-18 17Z"
+                />
+              </g>
+              <clipPath id="mask">
+                <use href="#letters" />
+                <use href="#version" />
+              </clipPath>
+            </defs>
+            <use href="#letters" y="3" fill="#4b4849" />
+            <use
+              href="#letters"
+              fill="url(#silver)"
+              stroke="url(#edge)"
+              stroke-width="1.15"
+            />
+            <use href="#version" y="3" class="deep" />
+            <use
+              href="#version"
+              fill="url(#lacquer)"
+              class="colored"
+              stroke-width="1"
+            />
+            <g clip-path="url(#mask)">
+              <rect
+                class="sweep"
+                x="-440"
+                y="-4"
+                width="390"
+                height="115"
+                fill="url(#shine)"
+              />
+            </g>
+          </svg>
+        </h1>
+        <p class="date">Coming soon in 2027</p>
+        <div class="actions">
+          <button class="cta" id="start" aria-label="Play intro">
+            <span
+              ><svg viewBox="0 0 20 20" fill="currentColor">
+                <path
+                  d="M4 2.8a1.2 1.2 0 0 1 1.8-1l12 7.15a1.2 1.2 0 0 1 0 2.1l-12 7.15A1.2 1.2 0 0 1 4 17.2Z"
+                /></svg
+              ><b>Play intro</b></span
+            >
+          </button>
+          <button id="trailerBtn" class="cta">
+            <span
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3 10h18v10H3zM3 10 2 5l18-3 1 5zM7 4l4 4m2-5 4 4"
+                /></svg
+              ><b>Watch trailer</b></span
+            >
+          </button>
+        </div>
+      </section>
+      <footer>
+        <div class="scene-id" aria-live="polite" aria-atomic="true">
+          <span class="number">01</span><i></i
+          ><span id="scene-name">Eclipse</span>
+        </div>
+        <nav aria-label="Choose a scene">
+          <button class="arrow" id="prev" aria-label="Previous scene">
+            <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+          </button>
+          <div class="views">
+            <button
+              class="thumb"
+              aria-label="Eclipse"
+              title="Eclipse"
+              aria-pressed="true"
+            >
+              <img src="assets/eclipse.webp" alt="" />
+            </button>
+            <button
+              class="thumb"
+              aria-label="Gateway"
+              title="Gateway"
+              aria-pressed="false"
+            >
+              <img src="assets/gate.webp" alt="" />
+            </button>
+            <button
+              class="thumb"
+              aria-label="Singularity"
+              title="Singularity"
+              aria-pressed="false"
+            >
+              <img src="assets/singularity.webp" alt="" />
+            </button>
+          </div>
+          <button class="arrow" id="next" aria-label="Next scene">
+            <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+          </button>
+        </nav>
+      </footer>
+      <section class="transport" hidden aria-label="Intro controls">
+        <button
+          id="pause"
+          aria-label="Pause intro"
+          title="Play or pause (Space)"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M8 5v14M16 5v14" stroke-width="4" />
+          </svg>
+        </button>
+        <time id="elapsed">0:00</time
+        ><input
+          type="range"
+          value="0"
+          min="0"
+          max="20"
+          step=".05"
+          aria-label="Intro position"
+        /><time>0:20</time>
+        <button id="skip">
+          Skip <svg viewBox="0 0 24 24"><path d="m6 6 7 6-7 6m11-12v12" /></svg>
+        </button>
+      </section>
+    </main>
+    <dialog id="theater" aria-labelledby="film-title">
+      <div class="film-head">
+        <strong id="film-title">Dilly: The AI Master</strong>
+        <button aria-label="Close trailer" id="close">
+          <svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19" /></svg>
+        </button>
+      </div>
+      <video
+        playsinline
+        controls
+        preload="none"
+        poster="assets/still.webp"
+        src="assets/trailer.mp4"
+        aria-label="Dilly: The AI Master trailer"
+      ></video>
+    </dialog>
+    <audio id="ambient" loop preload="none" src="assets/orbit.mp3"></audio>
+    <audio id="score" preload="auto" src="assets/reveal.mp3"></audio>
+    <dialog id="lab" aria-labelledby="demo-heading">
+      <div class="labbar">
+        <a href="#lab" aria-label="All demos" class="lab-home"
+          ><svg viewBox="0 0 24 24">
+            <path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" /></svg
+          >AI Lab</a
+        >
+        <a href="#command">Command Line</a>
+        <a href="#movies">Movies</a>
+        <button id="exit" aria-label="Close demo">
+          <svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19" /></svg>
+        </button>
+      </div>
+      <div id="panel"></div>
+    </dialog>
+    <script src="app.js"></script>
+    <script src="lab.js"></script>
+  </body>
+</html>

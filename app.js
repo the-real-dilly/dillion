@@ -81,6 +81,11 @@ views.home = () => {
     </div>
   </section>
 
+  <a class="dg-ai" href="dilly-ai/">
+    <div><span>Coming soon in 2027</span><strong>DILLY AI <b>2.0</b></strong></div>
+    <div class="dg-ai-action">Watch the reveal &amp; try the demos <svg aria-hidden="true" width="20" height="20" fill="none" stroke="#ff745b" stroke-width="2" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+  </a>
+
   <section id="dg-flagships" class="dg-section">
     <div class="dg-sec-head">
       <div>

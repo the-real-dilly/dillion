@@ -395,3 +395,21 @@ form.guess input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #ff7a4533}
 
 .promo-logo{display:block;width:min(100%,360px);height:auto;margin:2px 0 10px;filter:drop-shadow(0 4px 10px #000a)}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* Dilly AI launch */
+.dg-ai {
+  display:flex; align-items:center; justify-content:space-between; gap:20px;
+  border-radius:20px; overflow:hidden; margin:0 0 40px; padding:36px 4%;
+  color:white; text-decoration:none; border:1px solid #fe5b465c;
+  background:linear-gradient(90deg,#060409f5,transparent 46%,#0603098c 76%,#090609ed),url("dilly-ai/assets/eclipse.webp") center 38%/cover;
+  transition:border-color .24s,box-shadow .24s;
+}
+.dg-ai:is(:hover,:focus-visible) {border-color:#fa6959;box-shadow:0 10px 36px #fe3e241a}
+.dg-ai div:first-child span {font:700 11px var(--display);color:#ffb7a5;letter-spacing:.18em;text-transform:uppercase}
+.dg-ai strong {display:block;margin-top:4px;font:700 clamp(28px,4vw,48px)/1 var(--display);letter-spacing:-.03em}
+.dg-ai strong b {color:#ff503c}
+.dg-ai-action {display:flex;align-items:center;gap:12px;font-weight:700;font-size:14px}
+@media(max-width:700px){
+  .dg-ai{padding:26px 22px;flex-direction:column;align-items:start;background-position:center 45%;background-image:linear-gradient(90deg,#060409ea,#0604097d 68%,transparent),url("dilly-ai/assets/eclipse.webp")}
+  .dg-ai-action{font-size:13px}
+}
