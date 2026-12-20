@@ -63,6 +63,7 @@ let cleanup = () => {}; const onLeave = f => { cleanup = f; };
 
 // Title, genre, play URL, cover, description and optional second link.
 const library = [
+  ["Dilly: Blackout", "Survival thriller", "blackout/", "blackout/cover.webp", "Rome, NY. Winter 2027. Restore three power relays and descend beneath Griffiss to confront Dilly AI 2.0. Play solo or bring up to three friends. Use an EMP to escape hunters and choose how the blackout ends."],
   ["Thin Air", "Mountain survival", "thin-air.html", "img/cards/thin-air.jpg?v=2", "Our new flagship: rope up with your AI teammates and climb the Brinehorn from Base Camp to the summit. Kick-step up icy couloirs, balance on ladders over crevasses, clip into fixed ropes and brace in time when someone slips — or the whole team slides. The higher you go, the thinner the air: your oxygen gauge starts to lie and you see things nobody else can. Ping it to ask the team… if they say \"there's nothing there\", don't step on that ladder."],
   ["Saltbound", "Pirate adventure", "saltbound/", "img/cards/saltbound.jpg?v=2", "Captain the Red Finch through the Cinder Keys. Ring the spirit bell to drive off ghost ships, then head ashore to find the three seals that unlock the crown vault."],
   ["Dilly Gone Mad", "Open world", "dilly-gone-mad.html#play", "img/cards/dilly-gone-mad.jpg", "Our flagship cinematic 3D open-world sandbox across sunset-lit Los Pepinos and fortified Tomato Island. Steal supercars, launch F-14s & F-22s off the aircraft carrier, commandeer the armored war train and stealth submarine, survive the Tomato Island nuclear story campaign, and play live with friends on Dilly Cloud.", "dilly-gone-mad.html#trailer", "Trailer"],
@@ -81,9 +82,10 @@ const library = [
   ["Dilly Goes Wild", "Arcade action", "dilly-goes-wild.html#play", "img/cards/dilly-goes-wild.jpg", "Tear through a rain-soaked city after dark, snag fast rides, rack up cash combos, and outmaneuver the police in pure arcade style.", "dilly-goes-wild.html#trailer", "Trailer"]
 ];
 const spotlights = [
+  [library[0][3],"Dilly AI has cut the power in Rome, NY. Outrun its hunters and take back the grid, solo or with up to three friends."],
   ["img/cards/brinehorn.webp","Rope up on the Brinehorn. Race the weather and ration your oxygen on the climb to 8,540 meters."],
-  [library[1][3],"Captain the Red Finch through the Cinder Keys. Outrun ghost ships and unlock the Hollow Crown."],
-  [library[2][3],"Take the wheel in Los Pepinos. Steal a jet, board the war train or take the fight to Tomato Island."]
+  [library[2][3],"Captain the Red Finch through the Cinder Keys. Outrun ghost ships and unlock the Hollow Crown."],
+  [library[3][3],"Take the wheel in Los Pepinos. Steal a jet, board the war train or take the fight to Tomato Island."]
 ];
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>';
 const playIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 3q0-2 2-.8l11 6.6q1.8 1.2 0 2.4L6 17.8q-2 1.2-2-.8z"/></svg>';

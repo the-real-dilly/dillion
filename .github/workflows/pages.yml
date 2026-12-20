@@ -24,7 +24,7 @@ jobs:
       - name: Stage additional game library titles
         run: |
           cp missing-floppa.html john-pork.html _site/
-          cp -r high-peaks saltbound missing-floppa john-pork _site/
+          cp -r blackout high-peaks saltbound missing-floppa john-pork _site/
       - name: Stage Dilly Studios and Dilly AI
         run: |
           cp dilly-studios.html studios.css studios.js "dilly-mystery-basket-champion 2.mp4" _site/

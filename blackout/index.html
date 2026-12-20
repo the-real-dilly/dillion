@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <link rel="icon" href="../img/dilly-gaming-logo.png" />
+    <title>Dilly: Blackout • Dilly Gaming</title>
+    <meta name="theme-color" content="#071017" />
+    <meta
+      name="description"
+      content="Rome, NY. Winter 2027. Dilly AI has shut down the city. Restore power and reach the core alone or in a four-player squad."
+    />
+    <meta property="og:image" content="https://dillion.dillonmay.com/blackout/cover.webp" />
+    <link rel="preload" as="image" href="cover.webp" />
+    <link rel="stylesheet" href="style.css?v=1" />
+  </head>
+  <body>
+    <canvas id="world" hidden></canvas>
+    <div id="lens" hidden></div>
+    <main id="start">
+      <div class="keyart"></div>
+      <div class="flakes"></div>
+      <nav>
+        <a class="brand" href="../" aria-label="Back to Dilly Gaming"
+          ><svg viewBox="0 0 32 32">
+            <path
+              d="M3 4h15l10 10v5L19 28H3l5-6h9l5-6-6-6H3zM3 13h10l-5 6H3z"
+              fill="currentColor"
+              stroke="none"
+            />
+          </svg>
+          DILLY <span>GAMING</span></a
+        >
+        <div class="tools">
+          <button id="sound" aria-label="Toggle sound" title="Sound">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+              <path id="muted" d="m16 9 6 6m-6 0 6-6" />
+            </svg>
+          </button>
+          <button id="full" aria-label="Toggle fullscreen" title="Fullscreen">
+            <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
+          </button>
+        </div>
+      </nav>
+      <section class="titleblock">
+        <div class="series">DILLY</div>
+        <h1>BLACKOUT</h1>
+        <p class="tagline">You created it. Now survive it.</p>
+        <div class="starts">
+          <button class="primary" id="solo">
+            <svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z" fill="currentColor" /></svg> Play solo
+          </button>
+          <button id="coop">
+            <svg viewBox="0 0 24 24">
+              <circle cx="9" cy="8" r="3.5" />
+              <path d="M2 20q0-7 7-7t7 7M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6" /></svg
+            >Online co-op
+          </button>
+        </div>
+        <button id="guide" class="flat">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 4v16m4-11h5m-5 4h4" /></svg>Field manual
+        </button>
+      </section>
+      <footer>
+        <span><i></i> ROME, NY &nbsp; / &nbsp; WINTER 2027</span><span>43°12′N &nbsp; 75°27′W</span>
+      </footer>
+    </main>
+    <div id="hud" hidden>
+      <div id="controls">
+        <button id="map" aria-label="Map">
+          <svg viewBox="0 0 24 24">
+            <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15" />
+          </svg></button
+        ><button id="pause" aria-label="Pause">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></svg>
+        </button>
+      </div>
+      <div id="mission">
+        <small id="count"></small><strong id="goal"></strong><span id="squad"></span>
+      </div>
+      <div id="compass"></div>
+      <div id="aim"></div>
+      <div id="target">
+        <div id="diamond"></div>
+        <span id="dist"></span>
+      </div>
+      <div id="danger"></div>
+      <p id="toast"></p>
+      <button id="use" class="primary" hidden></button>
+      <div id="vitals">
+        <div><span id="health"></span><span id="condition"></span></div>
+        <div class="meter"><div id="bar"></div></div>
+      </div>
+      <div id="actions">
+        <button id="flash"><kbd>F</kbd> Light</button
+        ><button id="pulse"><kbd>Q</kbd><span id="cool">EMP</span></button>
+      </div>
+      <div id="stick"><div></div></div>
+    </div>
+    <div id="cinema" hidden>
+      <div id="subtitle"></div>
+      <button id="skip">Skip &nbsp; →</button>
+    </div>
+    <dialog id="panel"><div id="content"></div></dialog>
+    <audio id="music" src="score.mp3" loop preload="none"></audio>
+    <script type="module" src="game.js?v=1"></script>
+  </body>
+</html>
