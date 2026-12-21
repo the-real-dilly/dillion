@@ -1,5 +1,6 @@
-import { esc, brand, mediaUrl } from "../icons.js?v=1";
-import { publish } from "./publish.js?v=1";
+import { esc, brand, mediaUrl } from "/icons.js";
+import { request, publish, attach, admin } from "/admin.js";
+admin();
 const $ = (id) => document.getElementById(id);
 const form = $("edit"),
   dialog = $("confirm"),
@@ -27,22 +28,33 @@ document.addEventListener(
   "error",
   (e) => {
     if (e.target instanceof HTMLImageElement && !e.target.src.endsWith("/media/dilly-deli.webp"))
-      e.target.src = "../media/dilly-deli.webp";
+      e.target.src = "/media/dilly-deli.webp";
   },
   true,
 );
-const draftKey = () => "dilly-deli.editor." + (current?.id || "new");
-function retrieve(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key));
-  } catch {
-    return null;
-  }
+const draftKey = () => current?.id || "new";
+let drafts = {},
+  revision,
+  queue = Promise.resolve(),
+  files = {},
+  sampleUrls = [];
+function store(id, draft) {
+  drafts[id] = draft;
+  queue = queue
+    .then(() => request("/admin/drafts", { id, draft }))
+    .then(() => {
+      if (draft && id === draftKey() && drafts[id] === draft) $("draft").textContent = "Text draft saved";
+    })
+    .catch(() => {
+      $("draft").textContent = "Draft not saved. Check your connection.";
+    });
 }
 function forget() {
-  try {
-    localStorage.removeItem(draftKey());
-  } catch {}
+  if (saveTimer?.post === draftKey()) {
+    clearTimeout(saveTimer.timer);
+    saveTimer = null;
+  }
+  store(draftKey(), null);
   $("draft").textContent = "";
 }
 const msg = (value) => ($("feedback").textContent = value);
@@ -51,19 +63,46 @@ function read() {
   fields.forEach((id) => (value[id] = $(id).value.trim()));
   return value;
 }
+let saveTimer;
 function draft() {
-  try {
-    localStorage.setItem(
-      draftKey(),
-      JSON.stringify({
-        edits: read(),
-        original: current,
-        files: !!($("photo").files.length || $("movie").files.length),
-      }),
-    );
-    $("draft").textContent = "Text draft saved on this device";
-  } catch {
-    $("draft").textContent = "Draft storage unavailable";
+  if (saveTimer) {
+    clearTimeout(saveTimer.timer);
+    if (saveTimer.post !== draftKey()) store(saveTimer.post, drafts[saveTimer.post]);
+  }
+  const id = draftKey();
+  const data = { edits: read(), original: current, files: !!(files.photo || files.movie) };
+  drafts[id] = data;
+  $("draft").textContent = "Saving draft…";
+  saveTimer = {
+    post: id,
+    timer: setTimeout(() => {
+      saveTimer = null;
+      store(id, data);
+    }, 300),
+  };
+}
+function sample() {
+  sampleUrls.forEach((url) => URL.revokeObjectURL(url));
+  sampleUrls = [];
+  $("sample").replaceChildren();
+  for (const key of ["photo", "movie"]) {
+    if (!files[key]) continue;
+    const el = document.createElement(key === "movie" ? "video" : "img");
+    const url = URL.createObjectURL(files[key]);
+    sampleUrls.push(url);
+    el.src = url;
+    el.controls = el.playsInline = true;
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "more";
+    clear.textContent = "Remove " + (key === "movie" ? "video" : "photo");
+    clear.onclick = () => {
+      delete files[key];
+      $(key).value = "";
+      sample();
+      draft();
+    };
+    $("sample").append(el, clear);
   }
 }
 function kind() {
@@ -85,12 +124,14 @@ function display() {
     list
       .map(
         (p, i) =>
-          `<button type="button" aria-current="${p.id === current?.id}" data-i="${i}"><img loading="lazy" alt="" src="${esc(asset(p.image, "image") || "../media/dilly-deli.webp")}">${esc(p.title)}</button>`,
+          `<button type="button" aria-current="${p.id === current?.id}" data-i="${i}"><img loading="lazy" alt="" src="${esc(asset(p.image, "image") || "/media/dilly-deli.webp")}">${esc(p.title)}</button>`,
       )
       .join("") || "Add your first post.";
 }
 function fill(data) {
   form.reset();
+  files = {};
+  sample();
   for (let id of fields) {
     const val = data[id] ?? (id === "kind" ? "recipe" : "");
     $(id).value = Array.isArray(val) ? val.join("\n") : val;
@@ -100,10 +141,10 @@ function fill(data) {
 }
 function select(p = null, top = false) {
   if (
-    ($("photo").files.length || $("movie").files.length) &&
-    !confirm("Switch posts? Text drafts are saved on this device. You will need to choose the files again.")
+    (files.photo || files.movie) &&
+    !confirm("Switch posts? Reattach your files when returning to this draft. ")
   )
-    return;
+    return false;
   current = p;
   msg("");
   $("draft").textContent = "";
@@ -111,7 +152,7 @@ function select(p = null, top = false) {
   $("remove").hidden = !p;
   $("publish").textContent = p ? "Publish changes" : "Publish";
   fill(p || {});
-  const stored = retrieve(draftKey());
+  const stored = drafts[draftKey()];
   if (stored) {
     const stale = JSON.stringify(stored.original) !== JSON.stringify(p);
     const restore = document.createElement("button");
@@ -135,10 +176,11 @@ function select(p = null, top = false) {
   }
   display();
   if (top) $("composer").scrollIntoView({ block: "start" });
+  return true;
 }
 function asset(value, type) {
   const path = mediaUrl(value, type)?.file;
-  return path?.startsWith("media/") ? "../" + path : path;
+  return path?.startsWith("media/") ? "https://dillion.dillonmay.com/dilly-deli/" + path : path;
 }
 function rows(value) {
   return value
@@ -172,9 +214,9 @@ function prepare() {
   const uploads = [];
   for (const [type, field, limit, valid] of [
     ["image", "photo", 8, ["jpg", "jpeg", "png", "webp", "avif"]],
-    ["video", "movie", 24, ["mp4", "webm", "m4v"]],
+    ["video", "movie", 64, ["mp4", "webm", "m4v", "mov"]],
   ]) {
-    const file = $(field).files[0];
+    const file = files[field];
     if (file) {
       const ext = file.name.split(".").at(-1).toLowerCase();
       if (!valid.includes(ext) || !file.size || file.size > limit * 1024 * 1024)
@@ -211,7 +253,7 @@ function view() {
       media.image ||
       asset(p.image, "image") ||
       mediaUrl(p.video, "video")?.poster ||
-      "../media/dilly-deli.webp";
+      "/media/dilly-deli.webp";
     const video = media.video || asset(p.video, "video");
     const lines = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
     $("article").innerHTML =
@@ -239,9 +281,9 @@ function confirmPost(remove = false) {
     $("action").textContent = remove ? "Remove post?" : "Publish to Dilly Deli?";
     $("summary").textContent = remove
       ? "“" + current.title + "” will leave the public menu. Its media files will stay in the repository."
-      : "“" + task.entry.title + "” and any new uploads will be public.";
+      : "“" + task.entry.title + "” and any new uploads will be visible when the catalog is public.";
     $("commit").textContent = remove ? "Remove from site" : "Publish now";
-    $("key").value = "";
+
     $("progress").textContent = "";
     dialog.showModal();
   } catch (e) {
@@ -258,43 +300,40 @@ dialog.oncancel = (e) => {
   if (busy) e.preventDefault();
 };
 dialog.onclose = () => {
-  $("key").value = "";
   task = null;
 };
 $("approve").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
-  const token = $("key").value.trim();
-  $("key").value = "";
-  if (!token.startsWith("github_pat_")) {
-    $("progress").textContent = "Use a fine-grained GitHub token scoped to this repository.";
-    return;
-  }
   busy = true;
-  $("commit").disabled = $("cancel").disabled = $("key").disabled = true;
+  $("commit").disabled = $("cancel").disabled = true;
   try {
-    const { list: latest, sha } = await publish({
+    const { value: latest, revision: newRev } = await publish({
       ...task,
-      token,
+      revision,
       report: (s) => ($("progress").textContent = s),
     });
     list = latest;
+    revision = newRev;
+    clearTimeout(saveTimer?.timer);
+    saveTimer = null;
     const changed = task.entry;
     forget();
     form.reset();
+    files = {};
+    sample();
     dialog.close();
     select(changed);
-    $("feedback").innerHTML =
-      `Saved to GitHub. The public menu updates when <a href="https://github.com/the-real-dilly/dillion/actions/workflows/pages.yml" target="_blank" rel="noopener noreferrer">deployment finishes</a>. <a target="_blank" rel="noopener noreferrer" href="https://github.com/the-real-dilly/dillion/commit/${esc(sha)}">View commit</a>`;
+    msg(changed ? "Post saved to the kitchen catalog." : "Post removed from the catalog.");
     $("feedback").scrollIntoView({ block: "center" });
   } catch (e) {
     $("progress").textContent =
       e instanceof TypeError
-        ? "Connection interrupted. Check GitHub for a new commit before trying again."
+        ? "Connection interrupted. Refresh to check the catalog before trying again."
         : e.message;
   } finally {
     busy = false;
-    $("commit").disabled = $("cancel").disabled = $("key").disabled = false;
+    $("commit").disabled = $("cancel").disabled = false;
   }
 };
 $("list").onclick = (e) => {
@@ -305,20 +344,68 @@ $("new").onclick = () => select(null, true);
 $("preview").onclick = view;
 $("kind").onchange = kind;
 form.oninput = (e) => {
+  if (e.target.type === "file") return;
   msg("");
-  if (e.target.id === "photo" && e.target.files.length) $("image").value = "";
-  if (e.target.id === "movie" && e.target.files.length) $("video").value = "";
-  if (e.target.id === "video") $("movie").value = "";
-  if (e.target.id === "image") $("photo").value = "";
+  if (e.target.id === "video") {
+    delete files.movie;
+    $("movie").value = "";
+    sample();
+  }
+  if (e.target.id === "image") {
+    delete files.photo;
+    $("photo").value = "";
+    sample();
+  }
   draft();
 };
+async function receive(input, quick) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = "";
+  const video = file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
+  if (quick && drafts.new && !confirm("Replace the existing new-post draft?")) return;
+  $("upload-status").textContent = "Preparing your file…";
+  $("posts").inert = true;
+  try {
+    const processed = await attach(file, video);
+    if (quick) {
+      if (!select(null, true)) return;
+      $("kind").value = video ? "video" : "photo";
+      kind();
+      $("title").value =
+        (video ? "Kitchen clip" : "From my kitchen") + " · " + new Date().toLocaleDateString();
+      $("description").value = video
+        ? "A new cooking clip from Dilly Deli."
+        : "Fresh from the Dilly Deli kitchen.";
+    }
+    files[video ? "movie" : "photo"] = processed;
+    $(video ? "video" : "image").value = "";
+    sample();
+    draft();
+    msg("");
+  } catch (e) {
+    msg(e.message);
+    $("upload-status").textContent = e.message;
+    return;
+  } finally {
+    $("posts").inert = false;
+    if ($("upload-status").textContent === "Preparing your file…") $("upload-status").textContent = "";
+  }
+}
+for (const el of document.querySelectorAll("[data-file]")) {
+  const input = $(el.dataset.file);
+  el.onclick = () => input.click();
+  input.onchange = () => receive(input, true);
+}
+for (const k of ["photo", "movie"]) $(k).onchange = () => receive($(k), false);
 try {
-  const res = await fetch("../posts.json?v=1", { cache: "no-store" });
-  if (!res.ok) throw Error("Catalog unavailable");
-  list = await res.json();
+  const catalog = await request("/admin/catalog");
+  revision = catalog.revision;
+  list = catalog.value;
+  drafts = await request("/admin/drafts");
   $("composer").hidden = false;
   select();
 } catch (e) {
-  $("list").innerHTML = 'Unable to load posts. <a href="./">Reload the editor</a>';
+  $("list").textContent = e.message;
   $("new").disabled = true;
 }

@@ -1,0 +1,19 @@
+{
+  "name": "dilly-counter",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "build": "node build.mjs",
+    "dev": "node dev.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "otpauth": "^9.6.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "private": true
+}

@@ -1,6 +1,4 @@
-"""Browser smoke tests. Serve the repository on port 3817. GitHub writes are intercepted locally."""
-import base64
-import json
+"""Dillion browser smoke tests. Local checkout uses intercepted test data."""
 import shutil
 import sys
 from pathlib import Path
@@ -15,6 +13,12 @@ def public(page):
     page.goto(BASE, wait_until="domcontentloaded")
     page.click(".dg-deli")
     page.wait_for_selector(".hero")
+    if page.viewport_size["width"] == 320:
+        assert not page.locator("#opening").count()
+    else:
+        page.wait_for_function("document.querySelector('#opening video')?.currentTime>0")
+        page.click("#opening button")
+        page.wait_for_selector("#opening",state="detached")
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
     page.click('[data-step="1"]')
     page.wait_for_selector(".hero a[href='#post/biscuit-topped-cookies']")
@@ -55,81 +59,75 @@ def public(page):
         page.wait_for_selector("video", state="detached")
 
 
-def editor(page):
-    catalog = json.loads((DELI / "posts.json").read_text())
-    calls = []
-    updates = []
-    # Reject any request outside the editor's narrowly scoped mock GitHub endpoints.
-    def api(route):
-        req = route.request
-        endpoint = req.url.split("/dillion/")[-1].split("?")[0]
-        calls.append(endpoint)
-        if endpoint == "git/ref/heads/main":
-            return route.fulfill(json={"object": {"sha": "parent"}})
-        if endpoint == "git/commits/parent":
-            return route.fulfill(json={"tree": {"sha": "tree"}})
-        if endpoint == "contents/dilly-deli/posts.json":
-            raw = json.dumps(catalog).encode()
-            return route.fulfill(json={"content": base64.b64encode(raw).decode()})
-        if endpoint == "git/blobs":
-            assert req.post_data_json["encoding"] == "base64"
-            return route.fulfill(json={"sha": "file"})
-        if endpoint == "git/trees":
-            tree = req.post_data_json["tree"]
-            assert tree[-1]["path"] == "dilly-deli/posts.json"
-            updates.append(json.loads(tree[-1]["content"]))
-            return route.fulfill(json={"sha": "newtree"})
-        if endpoint == "git/commits":
-            assert req.post_data_json["parents"] == ["parent"]
-            return route.fulfill(json={"sha": "newcommit"})
-        if endpoint == "git/refs/heads/main":
-            assert req.method == "PATCH" and req.post_data_json["force"] is False
-            catalog[:] = updates[-1]
-            return route.fulfill(json={})
-        route.abort()
-
-    page.route("https://api.github.com/**", api)
-    page.goto(BASE + "dilly-deli/kitchen/")
-    page.wait_for_selector("#edit")
-    page.select_option("#kind", "video")
-    page.fill("#title", "Test <b>title</b>")
-    page.fill("#description", "Test cooking clip")
-    page.reload()
-    page.get_by_text("Restore draft").click()
-    assert page.input_value("#kind") == "video"
-    page.click("#preview")
-    assert "Choose a video" in page.inner_text("#feedback")
-    page.set_input_files("#photo", str(DELI / "media/italian.webp"))
-    page.set_input_files("#movie", str(DELI / "media/pickles.mp4"))
-    page.click("#preview")
-    page.wait_for_selector("#review video")
-    assert not page.locator("#review h2 b").count()
-    page.keyboard.press("Escape")
-
-    def confirm(action):
-        page.click(action)
-        page.fill("#key", "github_pat_" + "mock_value")
-        page.click("#commit")
-
-    confirm("#publish")
-    page.wait_for_selector("#feedback a")
-    assert calls.count("git/blobs") == 2
-    assert catalog[0]["video"].endswith(".mp4") and catalog[0]["image"].endswith(".webp")
-    assert "mock_value" not in page.evaluate("JSON.stringify(localStorage)")
-    page.fill("#title", "Revised clip")
-    confirm("#publish")
-    page.wait_for_selector("#feedback a")
-    assert catalog[0]["title"] == "Revised clip"
-    assert calls.count("git/blobs") == 2
-    confirm("#remove")
-    page.wait_for_selector("#feedback a")
-    assert catalog[0]["title"] != "Revised clip"
-    page.locator("#list button").first.click()
-    catalog[0]["title"] = "A newer edit"
-    confirm("#publish")
-    page.wait_for_selector('#progress:has-text("changed on GitHub")')
-    assert len(updates) == 3
+def builder(page, width):
+    page.goto(BASE + "dilly-deli/#order")
+    page.wait_for_selector(".stack")
+    assert not page.locator("#opening").count()
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    page.click('input[value="wheat"] + span')
+    page.click('input[value="turkey"] + span')
+    page.click('input[value="pickles"] + span')
+    page.click('input[value="onion"] + span')
+    page.click('input[value="mustard"] + span')
+    page.click('[data-act="more"]')
+    page.click('[data-act="layers"]')
+    assert page.locator(".stack.spread").count()
+    for key in ("wheat", "grain", "turkey", "pickles", "mustard"):
+        assert page.locator(f'.stack [data-name="{key}"]').count()
+    assert not page.locator('.stack [data-name="onion"]').count()
+    if width > 320:
+        page.click('[data-act="play"]')
+    page.wait_for_function("[...document.querySelectorAll('.stack img')].every(i=>i.naturalWidth>0)")
+    page.click('[data-act="add"]')
+    assert "Turkey" in page.inner_text(".bag article")
+    assert "2 ×" in page.inner_text(".bag article")
+    page.reload()
+    page.click('[data-act="bag"]')
+    page.click('[data-act="edit"]')
+    page.click('[data-act="less"]')
+    page.click('[data-act="add"]')
+    assert "1 ×" in page.inner_text(".bag article")
+    page.click('[data-act="remove"]')
+    assert "empty" in page.inner_text(".bag")
+    assert page.evaluate("document.body.scrollWidth<=innerWidth")
+
+
+def checkout(page):
+    # Exercise Dillion's public client using local fixtures only.
+    js = (DELI / "service.js").read_text().replace("connected = false", "connected = true")
+    page.route("**/service.js*", lambda route: route.fulfill(body=js, content_type="text/javascript"))
+    sent = []
+    def kitchen(route):
+        req = route.request
+        path = req.url.split("/api/")[-1]
+        headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type"}
+        if req.method == "OPTIONS":
+            return route.fulfill(headers=headers, status=204)
+        if path == "posts":
+            return route.fulfill(headers=headers, body=(DELI / "posts.json").read_text(), content_type="application/json")
+        if path == "menu":
+            return route.fulfill(headers=headers,json=dict(open=True,slots=["2099-11-03 13:00"],address="Test counter",
+                                                          revision=2,half=800,whole=1250,extra=150))
+        if path in ("orders", "track"):
+            if path == "orders":
+                sent.append(req.post_data_json)
+            return route.fulfill(headers=headers,json=dict(ticket="ABCD1234",status="new" if path=="orders" else "ready",
+                                                      pickup="2099-11-03 13:00",total=1400))
+        route.abort()
+    page.route("https://*.chatgpt.site/api/**", kitchen)
+    page.goto(BASE+"dilly-deli/#order")
+    page.reload()
+    page.wait_for_selector(".notice:has-text('Test counter')")
+    page.click('[data-act="add"]')
+    page.select_option("[name=pickup]",index=1)
+    page.fill("[name=name]", "Test guest")
+    page.fill("[name=phone]", "3155550100")
+    page.click("#checkout button")
+    page.wait_for_selector(".progress:has-text('Received')")
+    assert len(sent)==1 and sent[0]["total"]==1400 and sent[0]["revision"]==2
+    assert "Test guest" not in page.evaluate("JSON.stringify(localStorage)")
+    page.locator('[data-act="track"]').first.click()
+    page.wait_for_selector(".progress:has-text('Ready for pickup')")
 
 
 if __name__ == "__main__":
@@ -140,11 +138,11 @@ if __name__ == "__main__":
                                     reduced_motion="reduce" if w == 320 else "no-preference")
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.set_default_timeout(18000)
+            page.set_default_timeout(12500)
             public(page)
-            # Only run the fake publish flow on a local copy of the editor.
+            builder(page,w)
             if BASE.startswith("http://127.0.0.1:"):
-                editor(page)
+                checkout(page)
             assert not errors, errors
             print("Passed at", w, h, flush=True)
             page.close()

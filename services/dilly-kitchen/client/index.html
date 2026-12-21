@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Kitchen editor | Dilly Deli</title>
+    <link rel="icon" href="/media/dilly-deli.webp" />
+    <link rel="stylesheet" href="/deli.css" />
+    <link rel="stylesheet" href="/editor.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <a class="brand" href="https://dillion.dillonmay.com/dilly-deli/">Dilly Deli</a
+        ><a class="more" href="https://dillion.dillonmay.com/dilly-deli/">Visit the deli</a
+        ><button class="more" id="lock">Lock</button>
+      </div>
+    </header>
+    <main class="wrap dashboard">
+      <div class="intro">
+        <div class="flag">Dilly Deli</div>
+        <h1>Kitchen</h1>
+        <p id="private-note">
+          Your kitchen is private. New posts and pickup settings stay here until public access is enabled
+          for the Deli service.
+        </p>
+        <nav id="tabs">
+          <button data-tab="orders" aria-pressed="true">Orders <span id="count"></span></button>
+          <button data-tab="pickup">Pickup</button>
+          <button data-tab="posts">Posts</button>
+        </nav>
+      </div>
+      <section id="orders" class="panel">
+        <div class="row">
+          <h2>Order queue</h2>
+          <button class="btn soft" id="refresh">Refresh</button>
+        </div>
+        <label
+          >Show<select id="filter">
+            <option value="active">Open orders</option>
+            <option value="new">New</option>
+            <option value="making">Preparing</option>
+            <option value="ready">Ready</option>
+            <option value="past">Picked up or cancelled</option>
+            <option value="all">All orders</option>
+          </select></label
+        >
+        <p id="sync" role="status"></p>
+        <div id="tickets"></div>
+      </section>
+      <section id="pickup" class="panel" hidden>
+        <h2>Pickup settings</h2>
+        <p>
+          Set the next pickup day in New York time. Offer a slot every 15 minutes with 30 minutes of notice.
+          Orders are paid at pickup.
+        </p>
+        <form id="settings">
+          <label
+            >Public pickup location<input
+              name="address"
+              maxlength="180"
+              placeholder="Address and pickup instructions"
+          /></label>
+          <div class="row">
+            <label>Pickup date<input name="day" type="date" /></label>
+            <label>First slot<input required name="from" type="time" /></label
+            ><label>Last slot<input required name="to" type="time" /></label>
+          </div>
+          <label>Orders per slot<input required type="number" name="capacity" min="1" max="50" /></label>
+          <div class="row">
+            <label
+              >6 inch ($)<input required type="number" min="0.01" max="999.99" step="0.01" name="half"
+            /></label>
+            <label
+              >12 inch ($)<input required type="number" min="0.01" max="999.99" step="0.01" name="whole"
+            /></label>
+            <label
+              >Extra meat ($)<input required type="number" min="0" max="999.99" step="0.01" name="extra"
+            /></label>
+          </div>
+          <label class="check"><input name="open" type="checkbox" />Accept pickup orders</label>
+          <button class="btn red">Save pickup settings</button>
+          <p id="notice" role="status"></p>
+        </form>
+      </section>
+      <section id="posts" class="panel" hidden>
+        <h2>Post from your kitchen</h2>
+        <div class="quick">
+          <button class="btn red" data-file="library-file">Photos &amp; videos</button>
+          <button class="btn soft" data-file="snap">Take photo</button>
+          <button class="btn soft" data-file="record">Record video</button>
+        </div>
+        <input hidden id="library-file" type="file" accept="image/*,video/*" />
+        <input hidden id="snap" type="file" accept="image/*" capture="environment" />
+        <input hidden id="record" type="file" accept="video/*" capture="environment" />
+        <p id="upload-status" role="status"></p>
+        <div class="desk">
+          <aside id="library">
+            <button id="new" class="btn red">＋ New post</button>
+            <h3>On the menu</h3>
+            <div id="list">Loading posts…</div>
+          </aside>
+          <section id="composer" hidden>
+            <form id="edit">
+              <div class="row">
+                <h2 id="heading">New post</h2>
+                <span class="status" id="draft"></span>
+              </div>
+              <div class="row">
+                <label
+                  >Post type<select id="kind">
+                    <option value="recipe">Recipe</option>
+                    <option value="video">Video</option>
+                    <option value="photo">Gallery photo</option>
+                    <option value="note">Kitchen note</option>
+                  </select></label
+                >
+                <label
+                  >Category<input
+                    id="category"
+                    placeholder="Sandwiches"
+                    maxlength="32"
+                    list="categories" /><datalist id="categories"></datalist
+                ></label>
+              </div>
+              <label
+                >Title<input id="title" required maxlength="75" placeholder="Name your dish or post"
+              /></label>
+              <label
+                >Short description<textarea
+                  rows="2"
+                  required
+                  id="description"
+                  maxlength="185"
+                  placeholder="What makes it special?"
+                ></textarea>
+              </label>
+              <fieldset>
+                <legend>Photo &amp; video</legend>
+                <div id="sample"></div>
+                <div class="media-line">
+                  <label>Cover photo<input type="file" id="photo" accept="image/*" /></label
+                  ><label>Or photo URL<input id="image" placeholder="https://…" type="text" /></label>
+                </div>
+                <small
+                  >Phone photos are resized for the web. Leave blank to use the deli artwork or YouTube
+                  thumbnail.</small
+                >
+                <div class="media-line">
+                  <label>Cooking video<input type="file" id="movie" accept="video/*" /></label
+                  ><label>Or video URL<input id="video" placeholder="https://…" type="text" /></label>
+                </div>
+                <small
+                  >MP4, MOV, M4V or WebM up to 64 MB. For broad playback, record in Most Compatible mode.
+                  For longer videos, use a public YouTube, Vimeo or direct video link.</small
+                >
+              </fieldset>
+              <div id="recipe">
+                <div class="row">
+                  <label>Total time<input id="time" maxlength="28" placeholder="30 min" /></label>
+                  <label>Servings<input id="serves" maxlength="20" placeholder="4" /></label>
+                </div>
+                <label
+                  >Ingredients <small>One per line, including quantities</small
+                  ><textarea id="ingredients" rows="5" placeholder="4 slices of rye bread"></textarea>
+                </label>
+                <label
+                  >Directions <small>One step per line</small
+                  ><textarea
+                    id="steps"
+                    rows="6"
+                    placeholder="Heat a large skillet over medium heat."
+                  ></textarea>
+                </label>
+              </div>
+              <label
+                ><span id="body-label">Kitchen note</span
+                ><textarea
+                  id="body"
+                  rows="4"
+                  placeholder="Add a tip, a story or a serving suggestion…"
+                ></textarea>
+              </label>
+              <label class="check"
+                ><input type="checkbox" id="featured" />Feature first on the homepage</label
+              >
+              <div class="actions">
+                <button class="btn red" id="publish">Publish</button
+                ><button type="button" class="btn soft" id="preview">Preview</button
+                ><button type="button" id="remove" hidden>Remove post</button>
+              </div>
+              <p id="feedback" role="status"></p>
+            </form>
+          </section>
+        </div>
+      </section>
+    </main>
+    <dialog id="review">
+      <button class="round exit" type="button" aria-label="Close preview">×</button>
+      <div id="article"></div>
+    </dialog>
+    <dialog id="confirm">
+      <form id="approve" autocomplete="off">
+        <h2 id="action"></h2>
+        <p id="summary"></p>
+        <p>
+          Anyone with a link can view published files. Remove private details from video clips before
+          posting.
+        </p>
+        <div class="actions">
+          <button class="btn red" id="commit">Publish now</button
+          ><button type="button" class="btn soft" id="cancel">Cancel</button>
+        </div>
+        <p id="progress" role="status"></p>
+      </form>
+    </dialog>
+    <script type="module" src="/editor.js"></script>
+  </body>
+</html>

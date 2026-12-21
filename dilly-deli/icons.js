@@ -28,7 +28,7 @@ export const brand = `${icon("chef")}Dilly Deli`;
 export function mediaUrl(value, type) {
   const url = String(value || "").trim();
   if (!url) return null;
-  const allowed = type === "image" ? /\.(webp|png|jpe?g|avif|gif)$/i : /\.(mp4|webm|m4v)$/i;
+  const allowed = type === "image" ? /\.(webp|png|jpe?g|avif|gif)$/i : /\.(mp4|webm|m4v|mov)$/i;
   if (/^media\/[a-zA-Z0-9._-]+$/.test(url) && allowed.test(url)) return { file: url };
   try {
     const parsed = new URL(url);

@@ -256,3 +256,104 @@ summary {
 #composer {
   scroll-margin-top: 22px;
 }
+#tabs,
+.quick,
+.ticket {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#tabs {
+  margin: 22px 0 32px;
+  gap: 4px;
+}
+#tabs button {
+  padding: 12px 22px;
+  border-radius: 50px;
+  background: #f6ebd8;
+  font-weight: 700;
+}
+#tabs [aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--ink);
+}
+#count:not(:empty) {
+  background: var(--red);
+  padding: 1px 6px;
+  border-radius: 12px;
+  color: white;
+}
+#settings,
+#orders,
+#pickup {
+  display: grid;
+  gap: 16px;
+  max-width: 880px;
+}
+#tickets {
+  display: grid;
+  gap: 16px;
+}
+#tickets article {
+  background: #fffdfa;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.ticket {
+  justify-content: space-between;
+  color: var(--red);
+  margin-bottom: 16px;
+}
+#tickets article p {
+  margin: 8px 0;
+}
+.quick {
+  margin: 16px 0 0;
+}
+#sample img,
+#sample video {
+  width: 100%;
+  max-height: 245px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+#sample button {
+  margin: 8px 0 15px;
+  color: var(--red);
+}
+#settings input {
+  max-width: 100%;
+}
+#upload-status,
+#notice {
+  color: var(--red);
+  font-weight: 600;
+}
+@media (max-width: 650px) {
+  #tabs button {
+    padding: 10px 14px;
+  }
+  .quick .btn {
+    padding: 11px;
+    font-size: 15px;
+  }
+  .mast .brand {
+    font-size: 23px;
+  }
+  .mast a.more {
+    display: none;
+  }
+  #settings .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel {
+    min-width: 0;
+  }
+  .quick {
+    gap: 8px;
+  }
+}

@@ -1,0 +1,53 @@
+body {
+  min-height: 100dvh;
+  background:
+    linear-gradient(105deg, #130905dc 25%, #18090535),
+    url(/media/melt.webp) center/cover fixed;
+  display: grid;
+  align-items: center;
+}
+main {
+  margin: 4vw;
+  padding: clamp(23px, 4vw, 64px);
+  width: min(92vw, 550px);
+  background: var(--bg);
+  border-radius: 22px;
+}
+.brand {
+  font-size: 29px;
+  margin-bottom: 30px;
+}
+h1 {
+  font-size: clamp(34px, 5vw, 55px);
+}
+p {
+  margin: 16px 0;
+}
+label {
+  font-weight: 700;
+}
+input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 20px;
+  letter-spacing: 0.34em;
+  font-size: 21px;
+  display: block;
+  width: 100%;
+  margin: 7px 0 18px;
+}
+section {
+  margin-bottom: 20px;
+}
+section p {
+  margin: 7px 0;
+}
+code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+a:last-child,
+[role="alert"] {
+  font-weight: 650;
+  color: var(--red);
+}

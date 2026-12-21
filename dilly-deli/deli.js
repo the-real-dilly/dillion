@@ -1,5 +1,8 @@
 import { brand, icon, esc, mediaUrl } from "./icons.js?v=1";
 import { atmosphere } from "./steam.js?v=1";
+import { intro } from "./intro.js?v=1";
+import { api, connected } from "./service.js?v=1";
+import { counter } from "./counter.js?v=1";
 const $ = (s) => document.querySelector(s);
 const main = $("main"),
   modal = $("#modal");
@@ -11,6 +14,7 @@ const labels = {
   photos: "Gallery",
   about: "About",
   saved: "Saved",
+  order: "Build a sub",
 };
 const storage = "dilly-deli.saved.1";
 let stopEffects = () => {},
@@ -42,11 +46,11 @@ function head() {
    .slice(0, 6)
    .map(([key, label]) => `<a href="#${key}">${label}</a>`)
    .join("")}</nav>
- <div class="tools"><button class="round" data-do="search" aria-label="Search Dilly Deli">${icon("search")}</button>
+ <div class="tools"><a href="#order" class="order-link">Build a sub</a><button class="round" data-do="search" aria-label="Search Dilly Deli">${icon("search")}</button>
  <a href="#saved" class="saved" aria-label="Saved recipes and posts">${icon("save")}<span>Saved</span></a>
  <button id="menu" class="round" aria-label="Menu" aria-controls="nav" aria-expanded="false" data-do="menu">${icon("menu")}</button></div></div>`;
   $("footer").innerHTML =
-    `<div class="wrap foot"><a class="brand" href="#home">${brand}</a><nav aria-label="More"><a href="#about">About the deli</a><a href="../">Dilly Gaming</a><a href="../dilly-studios.html">Dilly Studios</a><a href="kitchen/">Kitchen editor ${icon("right")}</a></nav></div>`;
+    `<div class="wrap foot"><a class="brand" href="#home">${brand}</a><nav aria-label="More"><a href="#about">About the deli</a><a href="../">Dilly Gaming</a><a href="../dilly-studios.html">Dilly Studios</a><button class="replay" data-do="intro">Replay intro</button><a href="kitchen/">Kitchen editor ${icon("right")}</a></nav></div>`;
 }
 function toggleMenu(open = false) {
   $("#nav").classList.toggle("open", open);
@@ -244,7 +248,8 @@ function render() {
   if (route === "home") {
     home();
     stopEffects = atmosphere();
-  } else if (route === "post") detail(post(id));
+  } else if (route === "order") stopEffects = counter(main, message);
+  else if (route === "post") detail(post(id));
   else if (route === "about") main.innerHTML = about(true);
   else collection();
   window.scrollTo(0, 0);
@@ -312,6 +317,7 @@ document.addEventListener("click", (e) => {
     filter = d.cat;
     collection();
   }
+  if (d.do === "intro") intro(true);
   if (d.do === "print") window.print();
   if (d.do === "copy") copy();
   if (d.do === "menu") toggleMenu(!$("#nav").classList.contains("open"));
@@ -333,6 +339,7 @@ modal.onclick = (e) => {
     modal.close();
 };
 document.addEventListener("keydown", (e) => {
+  if ($("#opening")) return;
   if (e.key === "Escape") toggleMenu();
   if (e.key === "/" && !modal.open) {
     e.preventDefault();
@@ -349,10 +356,14 @@ document.addEventListener(
   true,
 );
 head();
+intro();
 try {
-  const res = await fetch("posts.json?v=1");
-  if (!res.ok) throw Error("Catalog unavailable");
-  posts = await res.json();
+  const local = async () => {
+    const res = await fetch("posts.json?v=1");
+    if (!res.ok) throw Error("Catalog unavailable");
+    return res.json();
+  };
+  posts = connected ? await api("posts").catch(local) : await local();
   features = posts.filter((p) => p.featured);
   if (!features.length) features = posts.slice(0, 3);
   render();

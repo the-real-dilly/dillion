@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Private kitchen | Dilly Deli</title>
+    <link rel="stylesheet" href="/deli.css" />
+    <link rel="stylesheet" href="/login.css" />
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="https://dillion.dillonmay.com/dilly-deli/">Dilly Deli</a>
+      <h1>Private kitchen</h1>
+      <p id="hint">Checking your account…</p>
+      <a class="btn red" target="_top" href="/signin-with-chatgpt" hidden id="sign">Sign in with ChatGPT</a>
+      <form hidden>
+        <section hidden>
+          <img width="190" height="190" alt="Scan this code with an authenticator app" />
+          <p>Or enter this setup key in your authenticator</p>
+          <code></code>
+        </section>
+        <label
+          >Authenticator code<input
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            required
+            placeholder="000000"
+        /></label>
+        <button class="btn red">Open kitchen</button>
+      </form>
+      <p role="alert"></p>
+      <a href="https://dillion.dillonmay.com/dilly-deli/">Return to the deli</a>
+    </main>
+    <script type="module" src="/login.js"></script>
+  </body>
+</html>
