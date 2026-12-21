@@ -7,7 +7,6 @@ export function intro(replay = false) {
     if ((location.hash && location.hash !== "#home") || navigator.connection?.saveData) return;
     try {
       if (sessionStorage.getItem("deli.opened")) return;
-      sessionStorage.setItem("deli.opened", "yes");
     } catch {}
   }
   const frame = document.createElement("dialog");
@@ -57,7 +56,7 @@ export function intro(replay = false) {
     if (!done) tick = requestAnimationFrame(animate);
   }
   const timeout = setTimeout(exit, 4800);
-  frame.querySelector("button").onclick = movie.onerror = movie.onended = exit;
+  frame.querySelector("button").onclick = movie.onended = exit;
   frame.oncancel = (e) => {
     e.preventDefault();
     exit();
@@ -66,5 +65,25 @@ export function intro(replay = false) {
   reduced.addEventListener("change", exit);
   frame.showModal();
   movie.muted = true;
-  movie.play().then(animate).catch(exit);
+  // A cached 404 can outlive a Pages deployment. Retry the stable media URL once.
+  async function start() {
+    try {
+      await movie.play();
+    } catch {
+      if (done || !movie.error) return exit();
+      movie.src = "media/sub.mp4";
+      try {
+        await movie.play();
+      } catch {
+        return exit();
+      }
+    }
+    if (done) return;
+    try {
+      sessionStorage.setItem("deli.opened", "yes");
+    } catch {}
+    movie.onerror = exit;
+    animate();
+  }
+  start();
 }
