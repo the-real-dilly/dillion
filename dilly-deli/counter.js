@@ -1,4 +1,5 @@
 import { icon, esc } from "./icons.js?v=1";
+import { ingredientDrag } from "./drag.js?v=1";
 import { api, connected } from "./service.js?v=1";
 import { cost, money, defaults, groups, ingredients, normalize, states, slotLabel } from "./menu.js?v=1";
 const preset = () => ({
@@ -50,33 +51,44 @@ const weight = {
   wheat: 12,
   sesame: 12,
 };
+function choice(key, k, name) {
+  const type = multiple(key) ? "checkbox" : "radio";
+  const checked = multiple(key) ? sub[key].includes(k) : sub[key] === k;
+  const tile = weight[k] ? `data-ingredient="${k}"` : "";
+  const photo = tile
+    ? `<i class="food-photo" aria-hidden="true"><img alt="" draggable="false" src="${file(k)}"></i>`
+    : "";
+  return `<label ${tile}><input type="${type}" name="${key}" value="${k}" ${checked ? "checked" : ""}><span>${photo}<span class="food-name">${name}</span>${key === "size" ? ` <b data-price="${k}"></b>` : ""}</span></label>`;
+}
 export function counter(main, message) {
   let m = { ...defaults, slots: [] },
     cancelled = false,
     spread = false,
     active = false,
-    tracking;
+    tracking,
+    beforeClear;
   const $ = (s) => main.querySelector(s);
   const total = () => bag.reduce((a, b) => a + cost(b, m), 0);
+  const hint = () =>
+    spread ? "Drag a filling down to remove it" : "Drag ingredients here or tap to choose";
   const bar = () => `<div class="counter-head"><a href="#home" class="more">${icon("left")} Dilly Deli</a>
   <div>${load("dilly.ticket", null) ? '<button data-act="track">Track order</button>' : ""}
   <button class="btn red" data-act="bag">Bag (${amount()})</button></div></div>`;
   function build() {
     clearTimeout(tracking);
+    beforeClear = null;
     main.innerHTML = `<section class="wrap counter">${bar()}<div class="studio">
     <aside class="showcase"><div class="eyebrow">${icon("star")} Dilly Deli ${icon("star")}</div>
-    <h1>Build your sub</h1><div class="spotlight"><div class="stack" role="img"></div></div>
-    <div class="viewer"><button data-act="play">${icon("play")} Watch it stack</button><button data-act="layers" aria-pressed="${spread}">${spread ? "Close layers" : "Split layers"}</button></div></aside>
+    <h1>Build your sub</h1>
+    <p class="drag-hint" role="status">${hint()}</p><div class="spotlight"><div class="stack" role="img"></div></div>
+    <div class="viewer"><button data-act="clear">Clear fillings</button><button data-act="play">${icon("play")} Watch it stack</button><button data-act="layers" aria-pressed="${spread}">${spread ? "Close layers" : "Split layers"}</button><span class="bin"></span></div></aside>
     <div class="pick"><div class="notice" role="status"></div>
       ${Object.entries(groups)
         .map(
-          ([key, [label, options]]) => `<fieldset><legend>${label}</legend>
+          ([key, [label, options]]) => `<fieldset data-group="${key}"><legend>${label}</legend>
       ${key === "meats" ? '<small class="extra"></small>' : ""}
       <div class="choices">${Object.entries(options)
-        .map(
-          ([k, name]) =>
-            `<label><input type="${multiple(key) ? "checkbox" : "radio"}" name="${key}" value="${k}" ${(multiple(key) ? sub[key].includes(k) : sub[key] === k) ? "checked" : ""}><span>${name}${key === "size" ? ` <b data-price="${k}"></b>` : ""}</span></label>`,
-        )
+        .map(([k, name]) => choice(key, k, name))
         .join("")}</div></fieldset>`,
         )
         .join("")}
@@ -95,6 +107,14 @@ export function counter(main, message) {
           : "Menu preview · Sample prices. Pickup ordering is closed.";
     $(".extra").textContent = "One included · " + money(m.extra) + " per additional meat";
     for (const size of ["half", "whole"]) $('[data-price="' + size + '"]').textContent = money(m[size]);
+    const clear = $('[data-act="clear"]');
+    clear.textContent = beforeClear ? "Undo clear" : "Clear fillings";
+    clear.disabled =
+      !beforeClear &&
+      !sub.meats.length &&
+      !sub.toppings.length &&
+      sub.cheese === "none" &&
+      sub.sauce === "dry";
     $("output").textContent = sub.qty;
     $('[data-act="add"]').textContent =
       (edit < 0 ? "Add to bag" : "Update bag") + " · " + money(cost(sub, m));
@@ -112,7 +132,7 @@ export function counter(main, message) {
       sub.bread,
     ].filter((k) => weight[k]);
     const height = order.reduce((v, k) => v + weight[k], 0);
-    const gap = spread ? Math.min(7, (77 - height) / (order.length - 1)) : 0;
+    const gap = spread ? Math.min(7, (72 - height) / (order.length - 1)) : 0;
     let y = (height + gap * (order.length - 1)) / 2;
     scene.setAttribute("aria-label", ingredients(sub));
     scene.classList.toggle("small", sub.size === "half");
@@ -128,9 +148,18 @@ export function counter(main, message) {
       node.style.top = 50 + y / 0.9 + "%";
       if (!old) {
         node.dataset.name = k;
-        node.innerHTML = `<img alt="" src="${file(k)}" style="--wait:${replay ? i * 0.155 : 0}s">`;
+        node.innerHTML = `<img alt="" draggable="false" src="${file(k)}" style="--wait:${replay ? i * 0.155 : 0}s">`;
+        if (i > 0 && i < order.length - 1) {
+          const grip = document.createElement("i");
+          grip.className = "layer-handle";
+          grip.title = "Drag to remove " + $('[data-ingredient="' + k + '"] .food-name').textContent;
+          node.append(grip);
+        }
         scene.append(node);
       }
+      // Limit the grab area to this ingredient's visible band. Layer images overlap.
+      const grip = node.querySelector(".layer-handle");
+      if (grip) grip.style.height = ((weight[k] + gap) * 770) / 364 + "%";
       y -= (i === 0 ? 0 : weight[k] / 2) + gap;
     });
   }
@@ -211,9 +240,20 @@ export function counter(main, message) {
       target.textContent = "Unable to check this order. Try again later.";
     }
   }
+  const endDragging = ingredientDrag(main, hint, (input, removing) => {
+    if (removing && !multiple(input.name)) {
+      input = $(input.name === "cheese" ? 'input[value="none"]' : 'input[value="dry"]');
+    }
+    const checked = !(removing && multiple(input.name));
+    if (input.checked === checked) return;
+    input.checked = checked;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  });
   main.onchange = (e) => {
     const { name, value, checked } = e.target;
     if (!Object.hasOwn(groups, name)) return;
+    if (name !== "size" && name !== "bread") beforeClear = null;
     sub[name] = multiple(name)
       ? checked
         ? [...sub[name], value]
@@ -227,10 +267,27 @@ export function counter(main, message) {
     if (!b || active) return;
     const act = b.dataset.act,
       i = Number(b.dataset.i);
+    if (act === "clear") {
+      if (beforeClear) {
+        Object.assign(sub, beforeClear);
+        beforeClear = null;
+      } else {
+        const { meats, toppings, sauce, cheese } = sub;
+        beforeClear = { meats, toppings, sauce, cheese };
+        Object.assign(sub, { meats: [], toppings: [], sauce: "dry", cheese: "none" });
+      }
+      for (const input of main.querySelectorAll(".choices input")) {
+        const value = sub[input.name];
+        input.checked = multiple(input.name) ? value.includes(input.value) : value === input.value;
+      }
+      update();
+      stack();
+    }
     if (act === "layers") {
       spread = !spread;
       b.setAttribute("aria-pressed", spread);
       b.textContent = spread ? "Close layers" : "Split layers";
+      $(".drag-hint").textContent = hint();
       stack();
     }
     if (act === "play") stack(true);
@@ -279,6 +336,7 @@ export function counter(main, message) {
       .catch(() => message("Pickup is offline. You can still build a sub."));
   return () => {
     cancelled = true;
+    endDragging();
     clearTimeout(tracking);
     main.onchange = main.onclick = null;
   };

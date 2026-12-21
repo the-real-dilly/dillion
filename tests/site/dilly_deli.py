@@ -59,13 +59,82 @@ def public(page):
         page.wait_for_selector("video", state="detached")
 
 
+def drag_checks(page, width):
+    session = page.context.new_cdp_session(page) if width < 600 else None
+
+    def center(locator):
+        b = locator.bounding_box()
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    def drag(key, remove=False, cancel=False):
+        if remove:
+            source = page.locator(f'[data-name="{key}"] .layer-handle')
+        else:
+            source = page.locator(f'[data-ingredient="{key}"] .food-photo')
+            # On small screens the sandwich and action bar are both sticky.
+            source.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                const top = innerWidth < 600 ? document.querySelector(".showcase").offsetHeight : 0;
+                window.scrollBy(0, r.y + r.height/2 - (top + innerHeight - 80)/2);
+            }""")
+        x, y = center(source)
+        tx, ty = center(page.locator(".viewer" if remove else ".stack"))
+        if session:
+            def finger(event, points):
+                session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
+
+            finger("touchStart", [{"x": x, "y": y}])
+            for f in (0.2, 0.5, 0.8, 1):
+                finger("touchMove", [{"x": x + f * (tx - x), "y": y + f * (ty - y)}])
+            page.wait_for_selector(".showcase.over-deli")
+            finger("touchCancel" if cancel else "touchEnd", [])
+        else:
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(tx, ty, steps=5)
+            page.wait_for_selector(".showcase.over-deli")
+            if cancel:
+                page.keyboard.press("Escape")
+            page.mouse.up()
+        assert not page.locator(".flying-food").count()
+
+    price = page.locator('[data-act="add"]')
+    original = price.inner_text()
+    drag("turkey", cancel=True)
+    assert not page.is_checked('input[value="turkey"]')
+    assert price.inner_text() == original
+    drag("turkey")
+    turkey_price = price.inner_text()
+    assert turkey_price != original
+    drag("turkey")
+    assert price.inner_text() == turkey_price
+    assert page.locator('[data-name="turkey"]').count() == 1
+    page.click('[data-act="layers"]')
+    page.wait_for_function("""() => [...document.querySelectorAll('.stack > div')].every(
+        el => el.getAnimations().length === 0)""")
+    drag("turkey", remove=True)
+    assert not page.is_checked('input[value="turkey"]')
+    assert price.inner_text() == original
+    page.click('[data-act="layers"]')
+    drag("wheat")
+    assert page.is_checked('input[value="wheat"]')
+    assert not page.is_checked('input[value="sesame"]')
+    page.click('[data-act="clear"]')
+    assert page.locator(".stack > div").count() == 2
+    page.click('[data-act="clear"]')
+    assert page.is_checked('input[value="ham"]')
+    drag("turkey")
+    if session:
+        session.detach()
+
+
+
 def builder(page, width):
     page.goto(BASE + "dilly-deli/#order")
     page.wait_for_selector(".stack")
     assert not page.locator("#opening").count()
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
-    page.click('input[value="wheat"] + span')
-    page.click('input[value="turkey"] + span')
+    drag_checks(page, width)
     page.click('input[value="pickles"] + span')
     page.click('input[value="onion"] + span')
     page.click('input[value="mustard"] + span')

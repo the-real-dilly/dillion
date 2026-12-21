@@ -16,6 +16,8 @@ Use **New post** for a recipe or note, or select a post to edit it. Text drafts 
 
 ## Pickup
 
+Drag an ingredient photo onto the sub, or tap the tile. Rolls, cheeses and sauces replace your current choice. Each meat or vegetable goes on once. Choose **Split layers** to see the fillings and drag one down to the removal area. **Clear fillings** leaves the bread in place. Choose **Undo clear** to bring the fillings back.
+
 The builder supports sizes, rolls, up to three meats, cheese, vegetables, sauce, quantities, and up to eight subs per bag. Prices use dollars and include the first meat. All prices on the initial menu are examples. Set the final prices, including any applicable tax, before opening.
 
 Under **Pickup**, choose the next date and pickup address, set the first and last slot, set the order capacity per 15 minutes and review prices. Times use New York time with at least 30 minutes of notice. Turn on **Accept pickup orders** and save. Turn it off to pause. Payment takes place at pickup. No cards are collected.
