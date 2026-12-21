@@ -180,7 +180,7 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
 .dg-credit:before {content:"✦";font-size:17px;color:var(--gold);margin-right:9px}
 .dg-credit b {color:white;font-weight:650}
 .dg-credit:hover b {color:var(--gold)}
-.dg-promos {display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:0 0 48px}
+.dg-promos {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:0 0 48px}
 .dg-promos a {
   display:flex;flex-direction:column;align-items:start;justify-content:center;isolation:isolate;position:relative;
   overflow:hidden;min-height:clamp(185px,15.6vw,255px);padding:22px 6%;
@@ -189,6 +189,7 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
 }
 .dg-ai {--accent:#ff7965;--art:url(dilly-ai/assets/teaser.webp);--shade:#1e0709}
 .dg-studio {--accent:#91ccff;--art:url(media/lodge.jpg);--shade:#071322}
+.dg-deli {--accent:#ffbf70;--art:url(dilly-deli/media/melt.webp);--shade:#1f0c02}
 .dg-promos a:before {
   position:absolute;inset:0;content:"";z-index:-1;
   background:linear-gradient(90deg,var(--shade),transparent 67%),var(--art) center 33%/cover;
@@ -197,6 +198,7 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
 .dg-promos a.dg-studio:before {
   background:linear-gradient(90deg,#060d18 8%,#09111df0 32%,transparent 79%),var(--art) right 34%/82% auto no-repeat;
 }
+.dg-promos a.dg-deli:before {background:linear-gradient(90deg,#1e0d05 4%,#1e0c06b8 41%,transparent 100%),var(--art) center/cover}
 .dg-promos a:hover {border-color:var(--accent)}
 .dg-promos a:hover:before {transform:scale(1.045)}
 .dg-promo-label {color:var(--accent);font-weight:700;letter-spacing:.15em;font-size:11px;text-transform:uppercase}
@@ -243,12 +245,14 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
   .top-nav{gap:18px}
   .top-left{gap:12px}
 }
-@media (max-width:920px) {
+@media (max-width:1000px) {
   .top-nav{display:none}
   .top-inner{height:64px}
   .dg-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .dg-lede{max-width: min(56vw,410px)}
   .dg-promos {gap:15px}
+  .dg-promo-label {font-size:10px;letter-spacing:.1em}
+  .dg-promos strong{font-size:clamp(26px,3.5vw,34px)}
   .dg-promos a {min-height:172px}
   .dg-promos a.dg-studio:before {background-size:auto,cover}
 }

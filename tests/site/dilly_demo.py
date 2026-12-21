@@ -19,6 +19,7 @@ def gaming(page):
     assert "Redesigned by Dilly AI 2.0" in page.inner_text(".dg-credit")
     assert page.get_attribute(".dg-studio", "href") == "dilly-studios.html"
     assert page.get_attribute("#hero-play", "href") == "blackout/"
+    assert page.get_attribute(".dg-deli", "href") == "dilly-deli/"
     for expected in ["thin-air.html", "saltbound/", "dilly-gone-mad.html#play", "blackout/"]:
         page.click("#dg-next")
         assert page.get_attribute("#hero-play", "href") == expected

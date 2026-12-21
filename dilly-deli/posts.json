@@ -1,0 +1,197 @@
+[
+  {
+    "id": "dilly-pastrami-melt",
+    "kind": "recipe",
+    "title": "The Dilly Pastrami Melt",
+    "description": "Peppery pastrami, melted Swiss and crunchy dill pickles on buttery, golden rye.",
+    "category": "Sandwiches",
+    "time": "20 min",
+    "serves": "2",
+    "image": "media/melt.webp",
+    "video": "media/melt.mp4",
+    "captions": "media/melt.vtt",
+    "featured": true,
+    "ingredients": [
+      "4 slices seeded rye bread",
+      "2 tbsp spicy brown mustard",
+      "8 oz thinly sliced deli pastrami",
+      "1 tbsp water",
+      "4 slices Swiss cheese",
+      "8 dill pickle chips, patted dry",
+      "2 tbsp softened butter"
+    ],
+    "steps": [
+      "Lay out the rye and spread one side of each slice with mustard. Blot the pickles with a clean towel to keep the bread crisp.",
+      "Put the pastrami and water in a wide skillet over medium heat. Cover and steam until hot, about 2 minutes. Transfer to a plate and wipe the skillet dry.",
+      "On each bottom slice, layer Swiss, loosely folded pastrami, pickles and another slice of Swiss. Close with the remaining bread, mustard facing in. Butter the outsides.",
+      "Cook in the skillet over medium-low heat, pressing lightly with a spatula, about 3 minutes per side. If the bread browns before the center melts, turn down the heat and cover for a minute.",
+      "Rest for a minute. Cut in half and serve with extra pickles."
+    ],
+    "body": "Fold the pastrami loosely and leave the edges a little ruffled. The pockets between the folds catch the melted Swiss."
+  },
+  {
+    "id": "biscuit-topped-cookies",
+    "kind": "photo",
+    "title": "Biscuit-Topped Cookies",
+    "description": "A batch from my kitchen, fresh on the cooling rack. Each cookie gets a crunchy biscuit and a generous drizzle.",
+    "image": "media/cookies.webp",
+    "category": "Baking",
+    "featured": true,
+    "credit": "Photo adapted from Dilly’s original with AI."
+  },
+  {
+    "id": "italian-grinder",
+    "kind": "recipe",
+    "title": "The Italian Grinder",
+    "description": "A sesame roll piled high with cold cuts, provolone and a tangy pepperoncini salad.",
+    "category": "Sandwiches",
+    "time": "15 min",
+    "serves": "2",
+    "image": "media/italian.webp",
+    "ingredients": [
+      "2 sesame sub rolls",
+      "2 tbsp mayonnaise",
+      "4 slices provolone",
+      "3 oz each thinly sliced salami, mortadella and capicola",
+      "1 large tomato, thinly sliced",
+      "2 cups shredded iceberg lettuce",
+      "¼ red onion, very thinly sliced",
+      "⅓ cup sliced pepperoncini",
+      "1 tbsp each olive oil and red wine vinegar",
+      "½ tsp dried oregano",
+      "Black pepper to taste"
+    ],
+    "steps": [
+      "Split the rolls lengthwise, leaving a hinge. If you like a crisp edge, toast cut-side up for a few minutes in a 375°F oven.",
+      "Spread the rolls with mayonnaise. Shingle the provolone and folds of salami, mortadella and capicola inside each one. Tuck in the tomato slices.",
+      "Toss the lettuce, onion and pepperoncini with oil, vinegar, oregano and black pepper just before serving.",
+      "Pile the salad inside. Fold the rolls closed and wrap tightly in parchment. Cut each sub in half through the paper, then unwrap before eating."
+    ],
+    "body": "For a lunchbox grinder, pack the dressed lettuce in its own small container and add it at the table."
+  },
+  {
+    "id": "roasted-tomato-soup",
+    "kind": "recipe",
+    "title": "Roasted Tomato Soup",
+    "description": "Roasted plum tomatoes, sweet garlic and basil with a swirl of cream and a handful of croutons.",
+    "category": "Soups",
+    "time": "50 min",
+    "serves": "4",
+    "image": "media/tomato.webp",
+    "featured": true,
+    "ingredients": [
+      "2 lb ripe plum tomatoes, halved",
+      "1 small yellow onion, cut into wedges",
+      "4 peeled garlic cloves",
+      "2 tbsp olive oil",
+      "¾ tsp salt, plus more to taste",
+      "2 cups vegetable broth",
+      "½ cup loosely packed basil leaves",
+      "¼ cup heavy cream",
+      "Black pepper and garlic croutons to serve"
+    ],
+    "steps": [
+      "Heat the oven to 425°F. Toss tomatoes, onion and garlic with olive oil and salt on a rimmed sheet pan. Turn tomatoes cut-side up and tuck garlic under the tomatoes.",
+      "Roast for 30 to 35 minutes, until the tomatoes slump and their edges begin to brown.",
+      "Scrape the vegetables and all their juices into a deep pot. Add the broth and simmer for 8 minutes.",
+      "Turn off the heat, add most of the basil and carefully purée with an immersion blender, keeping the head submerged. Stir in most of the cream.",
+      "Taste for salt and pepper. Spoon into bowls and finish with the remaining cream, basil and croutons."
+    ],
+    "body": "The browned juices on the pan carry a lot of flavor. Loosen them with a little broth and pour that into the pot."
+  },
+  {
+    "id": "garlic-dill-chips",
+    "kind": "recipe",
+    "title": "Garlic Dill Pickle Chips",
+    "description": "Cold-brined cucumber chips with fresh dill, garlic and a snap you can hear across the counter.",
+    "category": "Sides",
+    "time": "4 hr 10 min",
+    "serves": "6",
+    "image": "media/pickles.webp",
+    "video": "media/pickles.mp4",
+    "captions": "media/pickles.vtt",
+    "featured": true,
+    "ingredients": [
+      "2 small pickling cucumbers",
+      "2 garlic cloves, crushed",
+      "3 sprigs fresh dill",
+      "½ cup cold water",
+      "½ cup distilled white vinegar (5% acidity)",
+      "1 tsp fine salt",
+      "1 tsp sugar",
+      "A pinch each of yellow mustard seeds and black peppercorns"
+    ],
+    "steps": [
+      "Wash the cucumbers and trim the ends. Slice into rounds about ⅛ inch thick. Pack into a clean pint jar with the garlic and dill.",
+      "Stir together the cold water, vinegar, salt and sugar until the crystals dissolve.",
+      "Add the seeds and peppercorns to the jar. Pour over enough brine to cover the cucumbers, leaving a little space at the top. Discard any extra brine.",
+      "Cover and refrigerate immediately at 40°F or below. Chill at least 4 hours. For a stronger garlic flavor, leave overnight."
+    ],
+    "body": "These are refrigerator pickles. Keep them cold and eat within one week. This recipe is unsuitable for shelf-stable canning."
+  },
+  {
+    "id": "crispy-smashed-potatoes",
+    "kind": "recipe",
+    "title": "Parmesan Smashed Potatoes",
+    "category": "Sides",
+    "description": "Baby potatoes with lacy, crisp edges and a salty Parmesan crust.",
+    "time": "55 min",
+    "serves": "4",
+    "image": "media/potato.webp",
+    "ingredients": [
+      "1½ lb small yellow potatoes",
+      "1 tbsp salt for the boiling water",
+      "3 tbsp olive oil",
+      "½ tsp garlic powder",
+      "½ tsp kosher salt",
+      "¼ tsp black pepper",
+      "⅓ cup finely grated Parmesan",
+      "2 tbsp chopped fresh parsley"
+    ],
+    "steps": [
+      "Heat the oven to 450°F. Place the potatoes in a pot and cover with cold water by an inch. Add the tablespoon of salt. Bring to a boil and cook until a knife slides through, about 15 minutes.",
+      "Drain well and let the steam escape for 5 minutes. Brush a metal sheet pan with 1 tablespoon of oil.",
+      "Space the potatoes on the pan. Flatten each with the bottom of a glass to about ½ inch thick. Drizzle with the remaining oil and season with garlic powder, kosher salt and pepper.",
+      "Roast for 20 minutes, sprinkle with Parmesan and roast for 5 to 10 minutes more until deep gold. Scatter with parsley."
+    ],
+    "body": "Dry potatoes brown better. Give them room on the pan and use two pans if they start to overlap."
+  },
+  {
+    "id": "macaroni-salad",
+    "kind": "recipe",
+    "title": "Deli Macaroni Salad",
+    "category": "Sides",
+    "description": "Elbows, celery and sweet peppers tossed in a creamy dressing with a splash of pickle brine.",
+    "time": "40 min",
+    "serves": "6",
+    "image": "media/macaroni.webp",
+    "ingredients": [
+      "8 oz elbow macaroni",
+      "½ cup mayonnaise",
+      "2 tbsp dill pickle brine",
+      "1 tbsp Dijon mustard",
+      "1 tsp sugar",
+      "2 celery stalks, finely diced",
+      "½ red bell pepper, finely diced",
+      "2 tbsp chopped fresh dill",
+      "1 tbsp snipped chives",
+      "Salt and black pepper to taste"
+    ],
+    "steps": [
+      "Cook the macaroni in salted water according to the package directions until just tender. Rinse under cold water and drain thoroughly.",
+      "In a large bowl, whisk the mayonnaise, pickle brine, mustard and sugar until smooth.",
+      "Fold in the macaroni, vegetables, dill and chives. Taste for salt and pepper.",
+      "Cover and refrigerate for at least 20 minutes before serving. Stir again and add a teaspoon of cold water if the dressing seems too thick."
+    ],
+    "body": "For the best texture, chop the celery and peppers small enough to tuck inside an elbow."
+  },
+  {
+    "id": "choosing-rye",
+    "kind": "note",
+    "title": "Choosing Rye for a Better Melt",
+    "description": "A quick bread-counter test for a sandwich that holds together.",
+    "category": "Bread",
+    "image": "media/rye.webp",
+    "body": "Look at the cut face of the loaf. Small, evenly spaced holes make a good home for mustard and melted cheese. Big holes can send half the filling straight into the skillet.\n\nFor a loaded pastrami sandwich, ask for slices about half an inch thick. They’re sturdy enough to carry the filling and thin enough for the heat to reach the Swiss.\n\nIf the rye is very fresh, leave the slices on a rack for ten minutes while you gather the filling. The slightly drier surface takes a thin layer of butter beautifully."
+  }
+]

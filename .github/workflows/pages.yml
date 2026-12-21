@@ -25,10 +25,10 @@ jobs:
         run: |
           cp missing-floppa.html john-pork.html _site/
           cp -r blackout high-peaks saltbound missing-floppa john-pork _site/
-      - name: Stage Dilly Studios and Dilly AI
+      - name: Stage Dilly Studios, Dilly AI and Dilly Deli
         run: |
           cp dilly-studios.html studios.css studios.js "dilly-mystery-basket-champion 2.mp4" _site/
-          cp -r films dilly-ai _site/
+          cp -r films dilly-ai dilly-deli _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

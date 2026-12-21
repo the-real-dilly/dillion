@@ -102,6 +102,11 @@ const promos = `
       <strong>Dilly Studios</strong>
       <span class="dg-link">Watch now ${arrow}</span>
     </a>
+    <a class="dg-deli" href="dilly-deli/">
+      <span class="dg-promo-label">Recipes &amp; videos</span>
+      <strong>Dilly Deli</strong>
+      <span class="dg-link">Start cooking ${arrow}</span>
+    </a>
   </section>`;
 function gameShelf(all = false) {
   return `<section id="dg-catalog" class="dg-section">

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: https:; media-src 'self' blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'"
+    />
+    <title>Kitchen editor | Dilly Deli</title>
+    <link rel="icon" href="../media/dilly-deli.webp" />
+    <link rel="stylesheet" href="../deli.css?v=1" />
+    <link rel="stylesheet" href="editor.css?v=1" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <a class="brand" href="../">Dilly Deli</a><a class="more" href="../">Visit the deli</a>
+      </div>
+    </header>
+    <main class="wrap dashboard">
+      <section class="intro">
+        <div class="flag">Dilly Deli</div>
+        <h1>Kitchen editor</h1>
+        <p>
+          Write a recipe, upload a cooking video or share a photo or kitchen note. Only people with write
+          access to the Dillion repository can publish.
+        </p>
+      </section>
+      <div class="desk">
+        <aside id="library">
+          <button id="new" class="btn red">＋ New post</button>
+          <h3>On the menu</h3>
+          <div id="list">Loading posts…</div>
+        </aside>
+        <section id="composer" hidden>
+          <form id="edit">
+            <div class="row">
+              <h2 id="heading">New post</h2>
+              <span class="status" id="draft"></span>
+            </div>
+            <div class="row">
+              <label
+                >Post type<select id="kind">
+                  <option value="recipe">Recipe</option>
+                  <option value="video">Video</option>
+                  <option value="photo">Gallery photo</option>
+                  <option value="note">Kitchen note</option>
+                </select></label
+              >
+              <label
+                >Category<input
+                  id="category"
+                  placeholder="Sandwiches"
+                  maxlength="32"
+                  list="categories" /><datalist id="categories"></datalist
+              ></label>
+            </div>
+            <label
+              >Title<input id="title" required maxlength="75" placeholder="Name your dish or post"
+            /></label>
+            <label
+              >Short description<textarea
+                rows="2"
+                required
+                id="description"
+                maxlength="185"
+                placeholder="What makes it special?"
+              ></textarea>
+            </label>
+            <fieldset>
+              <legend>Photo &amp; video</legend>
+              <div class="media-line">
+                <label
+                  >Cover photo<input
+                    type="file"
+                    id="photo"
+                    accept="image/png,image/jpeg,image/webp,image/avif" /></label
+                ><label>Or photo URL<input id="image" placeholder="https://…" type="text" /></label>
+              </div>
+              <small
+                >JPG, PNG, WebP or AVIF up to 8 MB. Leave blank to use the deli artwork or YouTube
+                thumbnail.</small
+              >
+              <div class="media-line">
+                <label
+                  >Cooking video<input
+                    type="file"
+                    id="movie"
+                    accept="video/mp4,video/webm,video/x-m4v" /></label
+                ><label>Or video URL<input id="video" placeholder="https://…" type="text" /></label>
+              </div>
+              <small
+                >MP4, M4V or WebM up to 24 MB. For longer videos, use a public YouTube, Vimeo or direct
+                video link.</small
+              >
+            </fieldset>
+            <div id="recipe">
+              <div class="row">
+                <label>Total time<input id="time" maxlength="28" placeholder="30 min" /></label>
+                <label>Servings<input id="serves" maxlength="20" placeholder="4" /></label>
+              </div>
+              <label
+                >Ingredients <small>One per line, including quantities</small
+                ><textarea id="ingredients" rows="5" placeholder="4 slices of rye bread"></textarea>
+              </label>
+              <label
+                >Directions <small>One step per line</small
+                ><textarea
+                  id="steps"
+                  rows="6"
+                  placeholder="Heat a large skillet over medium heat."
+                ></textarea>
+              </label>
+            </div>
+            <label
+              ><span id="body-label">Kitchen note</span
+              ><textarea
+                id="body"
+                rows="4"
+                placeholder="Add a tip, a story or a serving suggestion…"
+              ></textarea>
+            </label>
+            <label class="check"
+              ><input type="checkbox" id="featured" />Feature first on the homepage</label
+            >
+            <div class="actions">
+              <button class="btn red" id="publish">Publish</button
+              ><button type="button" class="btn soft" id="preview">Preview</button
+              ><button type="button" id="remove" hidden>Remove post</button>
+            </div>
+            <p id="feedback" role="status"></p>
+          </form>
+        </section>
+      </div>
+    </main>
+    <dialog id="review">
+      <button class="round exit" type="button" aria-label="Close preview">×</button>
+      <div id="article"></div>
+    </dialog>
+    <dialog id="confirm">
+      <form id="approve" autocomplete="off">
+        <h2 id="action"></h2>
+        <p id="summary"></p>
+        <p>Publishing creates a commit on <b>the-real-dilly/dillion</b> and starts the Pages deployment.</p>
+        <details>
+          <summary>How to authorize publishing</summary>
+          <p>
+            On GitHub, create a
+            <a
+              href="https://github.com/settings/personal-access-tokens/new?name=Dilly%20Deli&amp;target_name=the-real-dilly&amp;contents=write"
+              target="_blank"
+              rel="noopener noreferrer"
+              >fine-grained token</a
+            >. Select only the <b>dillion</b> repository and give <b>Contents</b> read and write access.
+            Choose a short expiration. Keep the token private and out of recipes and chat.
+          </p>
+        </details>
+        <label
+          >GitHub fine-grained token<input
+            type="password"
+            id="key"
+            required
+            autocomplete="off"
+            spellcheck="false"
+            autocapitalize="off"
+            placeholder="github_pat_…"
+        /></label>
+        <small
+          >This editor sends it only to GitHub for this operation. It is never saved with your draft.</small
+        >
+        <div class="actions">
+          <button class="btn red" id="commit">Publish now</button
+          ><button type="button" class="btn soft" id="cancel">Cancel</button>
+        </div>
+        <p id="progress" role="status"></p>
+      </form>
+    </dialog>
+    <script type="module" src="editor.js?v=1"></script>
+  </body>
+</html>

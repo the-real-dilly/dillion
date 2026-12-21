@@ -56,3 +56,9 @@ Total: about 20.7 MB. `vendor/jsm/loaders/RGBELoader.js` is the unmodified three
 |---|---|---|---|---|---|
 | `assets/materials/island/rocky_terrain_02/color.jpg` | "Rocky Terrain 02" (grass/terrain) | Amal Kumar | https://polyhaven.com/a/rocky_terrain_02 | CC0 1.0 | 0.17 MB |
 | `assets/materials/island/dirty_concrete/color.jpg` | "Dirty Concrete" (paving, panel concrete) | Rob Tuytel | https://polyhaven.com/a/dirty_concrete | CC0 1.0 | 0.21 MB |
+
+## Dilly Deli
+
+- `dilly-deli/media/dilly-deli.webp` and `cookies.webp` are web adaptations of the owner's supplied chef and cookie images made with OpenAI ImageGen. The remaining starter photography and cooking process illustrations were generated with ImageGen for this project.
+- `dilly-deli/media/melt.mp4` and `pickles.mp4` are original illustrated recipe guides with synthesized music, narration using [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and matching English WebVTT captions.
+- The locally hosted [Fraunces](https://github.com/undercasetype/Fraunces) and [DM Sans](https://github.com/googlefonts/dm-fonts) variable fonts are from Fontsource. The SIL Open Font License files are included in `dilly-deli/fonts`.
