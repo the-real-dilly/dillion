@@ -35,6 +35,14 @@ header .round[aria-current],.brand:hover,.gaming:hover,footer a:hover{color:var(
 .overline:before{content:"";width:26px;height:2px;background:currentColor}
 #spotlight h1{margin:.18em 0 .23em;font:italic 800 clamp(80px,7.8vw,144px)/.86 Barlow,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.025em;transform:skew(-3deg);width:fit-content}
 #spotlight h1 span{display:block;color:var(--aqua)}
+#spotlight h1.child-process{font:600 clamp(16px,1.35vw,24px)/1.1 system-ui,sans-serif;letter-spacing:.38em;color:#ff766d;transform:none;margin:1.3em 0 1em}
+#spotlight h1.child-process span{font:400 clamp(32px,4.45vw,80px)/1.15 system-ui,sans-serif;letter-spacing:.055em;color:white;display:block;margin-top:.18em}
+#spotlight:has(.child-process) .hero-art img{object-position:72% 40%}
+@media(max-width:700px){
+  #spotlight h1.child-process span{font-size:7.8vw}
+  #spotlight h1.child-process{margin:1em 0}
+  #spotlight:has(.child-process) .hero-art img{object-position:95% top}
+}
 #spotlight .winter{font-size:clamp(44px,6.2vw,110px);line-height:.95}
 #spotlight .winter span{display:block;color:#a4e3ff}
 #spotlight .christmas{font:normal clamp(48px,5.4vw,90px)/1 Georgia,serif;letter-spacing:-.06em;text-transform:none;transform:none;margin:.32em 0}

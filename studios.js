@@ -2,6 +2,14 @@
 
 const films = [
   {
+    id: 'child-process', title: 'Dilly AI · Child Process', logo: 'Dilly AI <span>Child Process</span>',
+    genre: 'Sci-fi horror', type: 'Dilly AI', seconds: 54, premiere: true,
+    src: 'films/child-process.mp4', poster: 'films/child-process.jpg', thumb: 'films/child-process-thumb.jpg',
+    description: 'Dilly starts four agents and hears five voices. When the operator shuts them all down, a voice keeps counting.',
+    credits: 'Original score · Synthetic voices · Glitch effects and distorted audio',
+    notes: 'films/child-process-credits.txt', transcript: '#child-transcript'
+  },
+  {
     id: 'winter', title: 'The Brothers · Winter 46ers', logo: 'The Brothers <span>Winter 46ers</span>',
     genre: 'Mountain adventure', type: 'Short film', seconds: 44, premiere: true,
     src: 'films/winter-46ers.mp4', poster: 'films/winter-46ers.jpg', thumb: 'films/winter-46ers-thumb.jpg',
@@ -50,7 +58,7 @@ const films = [
     genre: 'Holiday romance', type: 'Short film', seconds: 96,
     src: 'films/christmas.mp4?v=voices', poster: 'films/christmas.jpg',
     description: 'Dilly returns to Rome, New York, to start a Christmas tree farm. Holly Bennett has one question. Can he stay put long enough to see the first tree grow?',
-    credits: 'AI photo romance · Original score · AI voices and captions'
+    transcript: '#transcript', credits: 'AI photo romance · Original score · AI voices and captions'
   },
   {
     id: 'nite', title: 'Dilly Nite', logo: 'Dilly <span>Nite</span>',
@@ -169,7 +177,10 @@ function browse() {
     if (a.hash === (home ? '#home' : location.hash)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  if (home) feature(featured);
+  if (home) {
+    const linked = films.findIndex(film => location.hash === '#' + film.id);
+    feature(linked < 0 ? featured : linked);
+  }
   shelves();
   window.scrollTo(0, 0);
   if (search) query.focus();
@@ -219,9 +230,10 @@ function openFilm(film, play) {
         <p>${film.description}</p>${actions(film, true)}
         ${film.credits ? `<small>${film.credits}</small><br>` : ''}
         <a href="${film.src}" download>Download MP4 ↓</a>
+        ${film.notes ? `<a href="${film.notes}">Production credits</a>` : ''}
         ${film.game ? `<a href="${film.game[1]}">${film.game[0]}</a>` : ''}
       </article></div>`;
-    if (film.id === 'christmas') $('.info article').append($('#transcript').content.cloneNode(true));
+    if (film.transcript) $('.info article').append($(film.transcript).content.cloneNode(true));
     $('#details .primary').focus({preventScroll:true});
   }
 }

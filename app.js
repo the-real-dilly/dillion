@@ -60,7 +60,8 @@ function route() {
   }
   cleanup();
   (views[name || "home"] || views.nf)(arg);
-  if (hash === "#dilly-online-hub" || hash === "#dg-catalog") $(hash).scrollIntoView();
+  if ($("#child-process")) setupTeaser();
+  if (["#dilly-online-hub", "#dg-catalog", "#child-process"].includes(hash)) $(hash).scrollIntoView();
   else window.scrollTo(0, 0);
   if (!["dive", "unl"].includes(name)) setDepth(name === "home" || !name ? (store.get("run:" + today())?.res ? depthOf(store.get("run:" + today())) : 0) : 0);
 }
@@ -116,7 +117,44 @@ const promos = `
       <strong>Dilly Deli</strong>
       <span class="dg-link">Start cooking ${arrow}</span>
     </a>
+  </section>
+  <section class="dg-teaser" id="child-process" aria-labelledby="teaser-name">
+    <span class="dg-promo-label">Dilly Studios &nbsp; / &nbsp; A Dilly AI short</span>
+    <h2 id="teaser-name">Child Process</h2>
+    <p>Four agents. Five voices.</p>
+    <div class="dg-actions">
+      <button type="button" aria-haspopup="dialog">${playIcon} Play teaser &nbsp;·&nbsp; 0:14</button>
+      <a class="dg-link" href="dilly-studios.html#child-process">Watch in Studios ${arrow}</a>
+    </div>
+    <dialog aria-label="Child Process teaser">
+      <div><strong>Child Process · Teaser</strong><button type="button" aria-label="Close teaser">×</button></div>
+      <video aria-label="Child Process teaser" playsinline controls preload="none"></video>
+      <div><small>Glitch effects and distorted audio</small>
+        <a class="dg-link" href="dilly-studios.html#child-process">Full film ${arrow}</a>
+      </div>
+    </dialog>
   </section>`;
+function setupTeaser() {
+  const dialog = $("#child-process dialog");
+  const video = dialog.querySelector("video");
+  const release = () => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  };
+  $("#child-process .dg-actions button").onclick = () => {
+    dialog.showModal();
+    video.src = "films/child-process-teaser.mp4";
+    video.play().catch(() => { /* Native controls allow manual playback. */ });
+  };
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclose = release;
+  onLeave(() => {
+    dialog.onclose = null;
+    if (dialog.open) dialog.close();
+    if (video.hasAttribute("src")) release();
+  });
+}
 function gameShelf(all = false) {
   return `<section id="dg-catalog" class="dg-section">
     <div class="dg-sec-head">

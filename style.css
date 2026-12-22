@@ -206,6 +206,47 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
 .dg-promos b {font-weight:inherit;color:#ff483a}
 .dg-link {display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650}
 .dg-link svg {color:var(--accent)}
+.dg-teaser {
+  --accent:#ff8278;
+  scroll-margin-top:100px;
+  margin:-26px 0 48px;
+  padding:clamp(30px,3.3vw,56px) 4%;
+  border:1px solid #ffffff26;
+  border-radius:17px;
+  background:linear-gradient(90deg,#050608 0%,#050608 30%,#05060800 62%),
+    #040408 url(films/child-process-teaser.jpg) right center / 58% auto no-repeat;
+}
+.dg-teaser h2 {margin:14px 0 0;font:400 clamp(28px,4vw,80px)/1.14 var(--font);text-transform:uppercase;letter-spacing:.1em}
+.dg-teaser p {margin:6px 0 22px;font-size:clamp(16px,1.35vw,22px);color:#d0d1d7}
+.dg-teaser .dg-actions {display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.dg-teaser .dg-actions button {
+  display:inline-flex;align-items:center;gap:7px;min-height:45px;padding:10px 18px;
+  border:0;border-radius:9px;background:#fff;color:#0d0e11;font-weight:650;font-size:14px;
+}
+.dg-teaser .dg-actions button:hover {background:#ffddd9}
+.dg-teaser a {text-decoration:none;color:white;min-height:44px}
+.dg-teaser a:hover {color:var(--accent)}
+.dg-teaser dialog {width:min(94vw,1200px,calc((100dvh - 126px)*16/9));max-width:100%;padding:0;border:1px solid #ffffff33;border-radius:14px;background:#090a0e;color:white}
+.dg-teaser dialog::backdrop {background:#000d}
+.dg-teaser dialog > div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 18px}
+.dg-teaser dialog button {font-size:27px;background:none;border:0;width:44px;height:44px}
+.dg-teaser video {display:block;width:100%;aspect-ratio:16/9;background:#000}
+.dg-teaser small {color:#c5c7ce}
+.dg-teaser dialog a {white-space:nowrap}
+body:has(.dg-teaser dialog[open]) {overflow:hidden}
+@media(max-width:760px) {
+  .dg-teaser {
+    margin:-18px 0 32px;padding:clamp(124px,38vw,218px) 5% 22px;
+    background:linear-gradient(0deg,#050608 0%,#050608 46%,transparent 78%),
+      #050608 url(films/child-process-teaser.jpg) center top / 100% auto no-repeat;
+  }
+  .dg-teaser h2 {font-size:clamp(23px,5.65vw,42px);margin-top:8px}
+  .dg-teaser .dg-promo-label {font-size:10px;letter-spacing:.1em}
+  .dg-teaser p {margin-bottom:15px}
+  .dg-teaser .dg-actions {gap:5px 16px}
+  .dg-teaser .dg-actions button {padding:9px 12px}
+  .dg-teaser dialog > div {padding:4px 10px}
+}
 #app > #dg-catalog:first-child {padding-top:36px}
 .dg-mini {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:14px}
 .dg-mini .card {margin:0;background:#14151b}
