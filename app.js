@@ -73,6 +73,7 @@ const library = [
   ["Saltbound", "Pirate adventure", "saltbound/", "img/cards/saltbound.jpg?v=2", "Captain the Red Finch through the Cinder Keys. Ring the spirit bell to drive off ghost ships, then head ashore to find the three seals that unlock the crown vault."],
   ["Dilly Gone Mad", "Open world", "dilly-gone-mad.html#play", "img/cards/dilly-gone-mad.jpg", "Our flagship cinematic 3D open-world sandbox across sunset-lit Los Pepinos and fortified Tomato Island. Steal supercars, launch F-14s & F-22s off the aircraft carrier, commandeer the armored war train and stealth submarine, survive the Tomato Island nuclear story campaign, and play live with friends on Dilly Cloud.", "dilly-gone-mad.html#trailer", "Trailer"],
   ["Dilly Deli: After Hours", "Fruit slicing arcade", "after-hours/", "after-hours/cover.webp", "Slice fruit and sandwich fixings to fill tickets in a midnight diner. Chain cuts, dodge hot pans and race the closing bell in a 60-second shift."],
+  ["Dilly Deli Tycoon", "Restaurant tycoon", "deli-tycoon/", "deli-tycoon/cover.webp", "Take over a tiny sandwich shop in Rome, NY. Serve the lunch rush, set prices, hire your crew and open six locations from New York to Los Angeles."],
   ["Dilly Exchange", "Stock market", "dilly-exchange/index.html", "img/cards/dilly-exchange.jpg", "Our flagship real-time stock exchange & prediction market on Dilly Cloud. Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO contracts, buy into live Empire Tycoon IPOs, and sync your portfolio across mobile & desktop with Dilly ID.", "empire-tycoon/index.html", "Empire Tycoon"],
   ["High Peaks", "Snowboarding", "high-peaks/", "img/cards/high-peaks.jpg", "Carve three downhill courses in the Adirondacks. Time your jumps and land spins on the way down."],
   ["Dilly Motorsport", "Racing", "dilly-motorsport.html", "img/cards/dilly-motorsport.jpg", "Wheel-to-wheel 3D motorsport sim featuring high-downforce Formula Brine open-wheelers and 30-car Pickle Cup V8 stock packs. Race Dill Valley GP, Harbor Lights at night, Brinewater Superspeedway's 30° banking, and the Gherkin Bowl bullring with slipstream drafting, live pit strategy, cockpit view, and telemetry HUD."],
@@ -92,7 +93,8 @@ const spotlights = [
   ["img/cards/brinehorn.webp","Rope up on the Brinehorn. Race the weather and ration your oxygen on the climb to 8,540 meters."],
   [library[2][3],"Captain the Red Finch through the Cinder Keys. Outrun ghost ships and unlock the Hollow Crown."],
   [library[3][3],"Take the wheel in Los Pepinos. Steal a jet, board the war train or take the fight to Tomato Island."],
-  [library[4][3],"Swipe through flying fruit and deli fixings. Fill the midnight rush orders before the kitchen closes."]
+  [library[4][3],"Swipe through flying fruit and deli fixings. Fill the midnight rush orders before the kitchen closes."],
+  [library[5][3],"Turn a corner sandwich shop in Rome, NY into a coast-to-coast franchise. Set prices, hire your crew and handle the lunch rush."]
 ];
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>';
 const playIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 3q0-2 2-.8l11 6.6q1.8 1.2 0 2.4L6 17.8q-2 1.2-2-.8z"/></svg>';

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#103f36" />
+    <title>Dilly Deli Tycoon · Dilly Gaming</title>
+    <meta
+      name="description"
+      content="Run a tiny sandwich shop in Rome, NY. Serve hungry customers, build a team and grow Dilly Deli into a coast-to-coast franchise."
+    />
+    <link rel="icon" href="../img/dilly-gaming-logo.png" />
+    <link rel="preload" href="shop.webp" as="image" />
+    <link rel="preload" href="../dilly-deli/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="modulepreload" href="business.js?v=1" />
+    <link rel="modulepreload" href="art.js?v=1" />
+    <link rel="modulepreload" href="scene.js?v=1" />
+    <link rel="stylesheet" href="style.css?v=1" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a
+          id="back"
+          class="icon"
+          href="../#dg-catalog"
+          aria-label="Back to Dilly Gaming"
+          title="Back to Dilly Gaming"
+          data-icon="back"
+        ></a>
+        <h1>
+          <img data-sprite="sub0" alt="" /><span>Dilly Deli <b>Tycoon</b></span>
+        </h1>
+        <div class="bank">
+          <button id="wallet" title="View earnings" aria-label="Cash and earnings" data-act="report">
+            <img data-sprite="coin" alt="" /><strong id="money">$150</strong><i data-icon="chart"></i>
+          </button>
+          <button id="rating" title="Customer rating" aria-label="Customer rating" data-act="report">
+            <img data-sprite="star" alt="" /><strong id="stars">4.5</strong>
+          </button>
+          <button id="network" title="View franchises" data-tab="cities">
+            <img data-sprite="shop" alt="" /><strong id="shops">1/6</strong>
+          </button>
+        </div>
+        <div class="tools">
+          <button
+            id="pause"
+            class="icon"
+            data-act="pause"
+            aria-label="Pause"
+            title="Pause (P)"
+            data-icon="pause"
+          ></button>
+          <button id="speed" data-act="speed" title="Change game speed">1×</button>
+          <button
+            id="sound"
+            class="icon"
+            data-act="sound"
+            aria-label="Sound"
+            title="Sound"
+            data-icon="sound"
+          ></button>
+          <button
+            id="settings"
+            class="icon"
+            data-act="settings"
+            aria-label="Settings and instructions"
+            title="Settings and instructions"
+            data-icon="gear"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section id="shop" aria-label="Dilly Deli counter">
+        <div class="window">
+          <canvas id="floor" width="768" height="512" aria-hidden="true"></canvas>
+          <div id="meta">
+            <button id="location" data-tab="cities">
+              <i data-icon="pin"></i>Rome, NY <i data-icon="chevron"></i>
+            </button>
+            <button id="day" data-act="report">
+              <i data-icon="sun"></i><span id="day-number">Day 1</span><span id="time">8:00 AM</span
+              ><span id="track"></span>
+            </button>
+          </div>
+          <div id="rush" hidden>Lunch rush</div>
+          <button id="catering" data-act="offer" hidden>Catering</button>
+          <span id="auto" hidden></span>
+        </div>
+        <div class="counter">
+          <div class="ticket">
+            <img id="dish" data-sprite="sub0" alt="" />
+            <div>
+              <small id="queue">Next order</small>
+              <h2 id="order">Dilly Classic</h2>
+              <p id="value"></p>
+            </div>
+          </div>
+          <button id="serve" data-act="serve" disabled><span>Opening…</span><kbd>Space</kbd></button>
+        </div>
+      </section>
+      <aside>
+        <section id="manage" aria-label="Manage your deli">
+          <nav aria-label="Business tools">
+            <button data-tab="shop"><i data-icon="shop"></i>Shop</button>
+            <button data-tab="staff"><i data-icon="staff"></i>Staff</button>
+            <button data-tab="menu"><i data-icon="menu"></i>Menu</button>
+            <button data-tab="cities"><i data-icon="map"></i>Cities</button>
+          </nav>
+          <div id="panel"></div>
+        </section>
+        <section id="goal" aria-label="Franchise goals"></section>
+      </aside>
+    </main>
+    <footer>
+      <button data-act="settings"><i data-icon="help"></i>How to play</button>
+      <button id="report" data-act="report"><i data-icon="chart"></i>Daily report</button>
+      <span id="saved"><i data-icon="save"></i>Saved on this device</span>
+    </footer>
+    <dialog aria-labelledby="modal-title" id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <noscript>Enable JavaScript to run Dilly Deli Tycoon.</noscript>
+    <script type="module" src="game.js?v=1"></script>
+  </body>
+</html>
