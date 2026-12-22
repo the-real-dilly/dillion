@@ -579,3 +579,5 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("resize", resize);
 resize();
 menu();
+if ($("#play span")) $("#play span").textContent = "Start shift";
+for (const id of ["#play", "#guide", "#sound"]) $(id).disabled = false;

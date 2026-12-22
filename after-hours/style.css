@@ -576,3 +576,8 @@ dialog .buttons button {
     top: 55px;
   }
 }
+button:disabled {
+  cursor: progress;
+  opacity: .76;
+  transform: none;
+}

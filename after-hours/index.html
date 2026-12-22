@@ -11,8 +11,10 @@
     <title>After Hours · Dilly Deli | Dilly Gaming</title>
     <link rel="icon" href="../img/dilly-gaming-logo.png" />
     <link rel="preload" href="../media/barlow.woff" as="font" type="font/woff" crossorigin />
+    <link rel="modulepreload" href="game.js?v=2" />
+    <link rel="modulepreload" href="produce.js?v=1" />
     <link rel="preload" href="cover.webp" as="image" />
-    <link rel="stylesheet" href="style.css?v=1" />
+    <link rel="stylesheet" href="style.css?v=2" />
   </head>
   <body>
     <main id="kitchen">
@@ -32,12 +34,12 @@
           <h1>After <span>Hours</span></h1>
           <p>Slice the ingredients. Fill the tickets.<br />Beat the closing bell.</p>
           <div class="buttons">
-            <button class="primary" id="play">
+            <button class="primary" id="play" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="currentColor" stroke="none" d="m6 3 15 9-15 9Z" /></svg
-              >Start shift
+              ><span>Loading…</span>
             </button>
-            <button id="guide">How to play</button>
+            <button id="guide" disabled>How to play</button>
           </div>
           <div class="record">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -50,7 +52,7 @@
         ><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Dilly Gaming</a
       >
       <div id="controls">
-        <button id="sound" class="icon" aria-label="Sound" aria-pressed="true">
+        <button id="sound" disabled class="icon" aria-label="Sound" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 9h4l5-5v16l-5-5H3Z" />
             <path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
@@ -60,7 +62,7 @@
         <button id="pause" class="icon" hidden aria-label="Pause">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M8 5v14M16 5v14" /></svg>
         </button>
-        <button id="full" class="icon" aria-label="Fullscreen">
+        <button id="full" hidden class="icon" aria-label="Fullscreen">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6" /></svg>
         </button>
       </div>
@@ -84,6 +86,6 @@
       </dialog>
       <noscript>This game requires JavaScript.</noscript>
     </main>
-    <script type="module" src="game.js?v=1"></script>
+    <script type="module" src="game.js?v=2"></script>
   </body>
 </html>
