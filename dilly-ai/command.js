@@ -26,9 +26,21 @@ function commandLine({
     draft = "",
     busy = false;
 
+  const enterprise = [
+    ["handoff", "Dilly Handoff", "Prepare or receive an on-call shift brief", /\b(hand[ -]?off|shift|on[ -]?call)\b/],
+    ["twin", "Digital Twin", "Simulate a change in traffic or an outage", /\b(digital twin|simulate|simulation)\b/],
+    ["mission", "Mission Control", "Review and approve a simulated recovery", /\b(mission control|recovery plan|approvals?)\b/],
+    ["incident", "Incident Commander", "Track a capacity incident and draft an update", /\b(incident|outage)\b/],
+    ["deals", "Deal Room", "Check contract clauses against sample rules", /\b(contracts?|deal room|clauses?)\b/],
+    ["atlas", "Dilly Atlas", "Map services, owners and launch risks", /\b(atlas|enterprise|service map|launch risk|who owns)\b/],
+  ];
   const examples = [
     ["ask", "Ask about Dilly AI or the lab", "What can you do?"],
     ["story", "Pitch a sci-fi movie from a title"],
+    ...enterprise.map(([cmd, name, hint]) => [cmd, hint]),
+    ["forge", "Build a race from a phrase", "fast frozen peaks"],
+    ["compose", "Mix a soundtrack and save a WAV", "ambient starlight"],
+    ["replay", "Watch a race or share a ghost challenge"],
     ["warp", "Switch worlds and change the glow"],
     ["remix", "Shuffle three films into a trailer"],
     ["worlds", "Build a world from its name"],
@@ -196,6 +208,11 @@ function commandLine({
   }
   function answer(raw) {
     const q = raw.toLowerCase();
+    const tool = enterprise.find(([, , , pattern]) => pattern.test(q));
+    if (tool) return [tool[2] + " in the local enterprise demo.", "enterprise/#" + tool[0], "Open " + tool[1]];
+    if (/game forge|hover race/.test(q)) return ["Build a circuit from a phrase and race your friends’ ghosts.", "#forge", "Try Game Forge"];
+    if (/composer|soundtrack/.test(q)) return ["Mix a four-part score and download it as a WAV file.", "#compose", "Open Composer"];
+    if (/dilly replay|race replay/.test(q)) return ["Scrub your last run and share a challenge link.", "#replay", "Open Replay"];
     const concept = concepts.find(([name]) => q.includes(name.toLowerCase()));
     if (concept)
       return [
@@ -301,7 +318,7 @@ function commandLine({
       )
     )
       return [
-        "I’m the local Dilly AI 2.0 preview. Try /story to pitch a film, /worlds Nova to build a skyline, or /remix to cut a trailer. Type / to see every command.",
+        "I’m the local Dilly AI 2.0 preview. Try /atlas to explore a service map, /handoff to brief the next shift, or /remix to cut a trailer. Type / to see every command.",
         "#lab",
         "Explore AI Lab",
       ];
@@ -336,6 +353,7 @@ function commandLine({
       return fly(raw, answer(raw), "ask");
     if (!commands.has(cmd))
       return write("Unknown slash command. Type / to see the list.");
+    if (enterprise.some(([name]) => name === cmd)) return location.assign("enterprise/#" + cmd);
     if (cmd === "ask")
       return arg ? fly(arg, answer(arg), "ask") : fill("/ask ");
     if (cmd === "story") return fly(arg || "Pitch a film", pitch(arg), "story");

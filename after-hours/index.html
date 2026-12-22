@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#040d1a" />
+    <meta
+      name="description"
+      content="Take the midnight shift at Dilly Deli. Slice flying fruit, fill tickets and avoid hot pans in a 60-second arcade game."
+    />
+    <title>After Hours · Dilly Deli | Dilly Gaming</title>
+    <link rel="icon" href="../img/dilly-gaming-logo.png" />
+    <link rel="preload" href="../media/barlow.woff" as="font" type="font/woff" crossorigin />
+    <link rel="preload" href="cover.webp" as="image" />
+    <link rel="stylesheet" href="style.css?v=1" />
+  </head>
+  <body>
+    <main id="kitchen">
+      <canvas
+        id="counter"
+        aria-label="Slice by dragging across ingredients or pressing the number on an ingredient."
+      ></canvas>
+      <section id="title">
+        <div class="intro">
+          <div class="sign">
+            <svg viewBox="0 0 42 32" aria-hidden="true">
+              <path
+                d="M12 26h18m-19-5h20v-3C44 19 43 1 30 6 23-2 17 1 12 6 0 2-2 19 11 18Zm10-4v-6m-5 6-2-5m12 5 2-5"
+              /></svg
+            >Dilly Deli
+          </div>
+          <h1>After <span>Hours</span></h1>
+          <p>Slice the ingredients. Fill the tickets.<br />Beat the closing bell.</p>
+          <div class="buttons">
+            <button class="primary" id="play">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" stroke="none" d="m6 3 15 9-15 9Z" /></svg
+              >Start shift
+            </button>
+            <button id="guide">How to play</button>
+          </div>
+          <div class="record">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3h12v5c0 10-12 10-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-5 1h10" /></svg
+            >Best shift <b id="best">0</b>
+          </div>
+        </div>
+      </section>
+      <a id="home" href="../#dg-catalog"
+        ><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Dilly Gaming</a
+      >
+      <div id="controls">
+        <button id="sound" class="icon" aria-label="Sound" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-5v16l-5-5H3Z" />
+            <path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+            <path class="mute" d="m16 9 6 6m0-6-6 6" />
+          </svg>
+        </button>
+        <button id="pause" class="icon" hidden aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M8 5v14M16 5v14" /></svg>
+        </button>
+        <button id="full" class="icon" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6" /></svg>
+        </button>
+      </div>
+      <section id="hud" hidden>
+        <div id="points"><small>Score</small><strong id="score">0</strong><span id="combo"></span></div>
+        <div id="ticket">
+          <div><small id="order-id"></small><strong id="recipe"></strong></div>
+          <div id="items"></div>
+        </div>
+        <div id="clock"><small>Time</small><strong id="timer">60</strong></div>
+        <div id="hint">Swipe to slice</div>
+        <div id="meter"><div></div></div>
+      </section>
+      <dialog id="overlay" aria-labelledby="heading">
+        <div id="kicker"></div>
+        <h2 id="heading"></h2>
+        <div id="details"></div>
+        <div class="buttons">
+          <button id="confirm" class="primary"></button><button id="cancel"></button>
+        </div>
+      </dialog>
+      <noscript>This game requires JavaScript.</noscript>
+    </main>
+    <script type="module" src="game.js?v=1"></script>
+  </body>
+</html>

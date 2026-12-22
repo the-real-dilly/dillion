@@ -13,6 +13,8 @@ files += sorted(str(f.relative_to(root)) for f in (root / "thin-air").glob("*.js
 files += sorted(str(f.relative_to(root)) for f in (root / "john-pork").glob("*.js"))
 files += ["blackout/index.html", "blackout/game.js", "blackout/view.js", "blackout/net.js"]
 files += [str(f.relative_to(root)) for f in (root / "dilly-deli").rglob("*") if f.suffix in {".html", ".js"}]
+files += [str(f.relative_to(root)) for f in (root / "dilly-ai").rglob("*") if f.suffix in {".html", ".js"}]
+files += ["after-hours/index.html", "after-hours/game.js"]
 for name in files:
     p = root / name
     if not p.exists():

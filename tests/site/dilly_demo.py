@@ -15,12 +15,12 @@ def send(page, text):
 def gaming(page):
     page.goto(BASE, wait_until="domcontentloaded")
     page.wait_for_selector("#hero-play")
-    assert page.locator(".dg-game").count() == 17
+    assert page.locator(".dg-game").count() == 18
     assert "Redesigned by Dilly AI 2.0" in page.inner_text(".dg-credit")
     assert page.get_attribute(".dg-studio", "href") == "dilly-studios.html"
     assert page.get_attribute("#hero-play", "href") == "blackout/"
     assert page.get_attribute(".dg-deli", "href") == "dilly-deli/"
-    for expected in ["thin-air.html", "saltbound/", "dilly-gone-mad.html#play", "blackout/"]:
+    for expected in ["thin-air.html", "saltbound/", "dilly-gone-mad.html#play", "after-hours/", "blackout/"]:
         page.click("#dg-next")
         assert page.get_attribute("#hero-play", "href") == expected
     page.click('a[href="#dg-catalog"]')
@@ -74,7 +74,7 @@ def demo(page, reduced):
     page.click("#close")
     page.keyboard.press("/")
     page.wait_for_selector("#picker")
-    assert page.locator("#options [role=option]").count() == 24
+    assert page.locator("#options [role=option]").count() == 33
     page.press("#prompt", "ArrowDown")
     assert page.get_attribute("#prompt", "aria-activedescendant") == "cmd-story"
     page.press("#prompt", "Escape")

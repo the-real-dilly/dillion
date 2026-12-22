@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 440 260" fill="none">
+  <defs>
+    <radialGradient id="halo"><stop stop-color="#8b58ff" stop-opacity=".52"/><stop offset="1" stop-color="#6945ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shell" x1="0%" y1="0%" x2="100%" y2="95%"><stop stop-color="#d3afff"/><stop offset=".48" stop-color="#9187ff"/><stop offset="1" stop-color="#525bb0"/></linearGradient>
+    <g id="point"><circle r="14" fill="url(#halo)"/><circle r="6" stroke="#e9daff" stroke-width=".5"/><circle r="3" fill="#fff"/></g>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1" fill="#bcabff" opacity=".28"/></pattern>
+  </defs>
+  <ellipse cx="238" cy="125" rx="228" ry="207" fill="url(#halo)"/>
+  <path d="M22 0h418v260H22z" fill="url(#dots)"/>
+  <g transform="translate(247 133) rotate(-24)" stroke="url(#shell)" stroke-width=".82">
+    <circle r="108" fill="#151431" fill-opacity=".6"/>
+    <ellipse rx="108" ry="37"/><ellipse rx="108" ry="76"/><ellipse rx="108" ry="98"/>
+    <ellipse rx="36" ry="108"/><ellipse rx="70" ry="108"/><ellipse rx="96" ry="108"/>
+    <ellipse rx="184" ry="50" stroke-width="1.6"/><ellipse rx="208" ry="60" stroke-dasharray="4 9"/>
+    <ellipse rx="144" ry="64" transform="rotate(76)" stroke-dasharray="3 4"/>
+    <path d="M-162-23-64-79 19-37 93-7 135 34M-64-79-43 31 19-37 29 98 93-7M-43 31 29 98" stroke="#d5c6ff" stroke-width="1.5"/>
+  </g>
+  <use xlink:href="#point" x="90" y="178"/><use xlink:href="#point" x="156" y="87"/><use xlink:href="#point" x="249" y="92"/><use xlink:href="#point" x="220" y="179"/><use xlink:href="#point" x="313" y="211"/><use xlink:href="#point" x="329" y="89"/><use xlink:href="#point" x="384" y="109"/>
+</svg>

@@ -84,6 +84,9 @@
       "Watch the new Dilly AI films, shorts and trailer.",
       getFilm("frontier").image,
     ],
+    ["forge", "Dilly Game Forge", "Build a hover race from a phrase.", "assets/forge.webp"],
+    ["compose", "Dilly Composer", "Mix and download your race soundtrack.", "assets/compose.webp"],
+    ["replay", "Dilly Replay", "Replay a run or share a ghost challenge.", "assets/replay.webp"],
     [
       "director",
       "Director mode",
@@ -131,20 +134,8 @@
       "Direct a cast of original digital characters who remember their roles across scenes.",
     ],
     [
-      "Dilly Game Forge",
-      "Describe a boss fight, tune its difficulty and invite your friends to play it.",
-    ],
-    [
-      "Dilly Replay",
-      "Turn your best gaming moments into a highlight reel with play-by-play commentary.",
-    ],
-    [
       "Dilly Live Dub",
       "Translate a film into multiple languages while keeping the timing of every scene.",
-    ],
-    [
-      "Dilly Composer",
-      "Create a score that changes with the action on screen, from a single heartbeat to a full orchestra.",
     ],
     [
       "Dilly Vision",
@@ -167,10 +158,6 @@
       "Carry a custom character, gear and story choices between Dilly games.",
     ],
     [
-      "Dilly Mission Control",
-      "Coordinate research, writing and design assistants on one project and review their work before release.",
-    ],
-    [
       "Dilly 3D",
       "Sketch a vehicle and turn it into a rigged, playable 3D model.",
     ],
@@ -191,6 +178,9 @@
     lab: () => gallery(false),
     concepts: () => gallery(true),
     command: terminal,
+    forge: (code,name) => DillyForge.open("forge",panel,title,code,name),
+    compose: (code,name) => DillyForge.open("compose",panel,title,code,name),
+    replay: (code,name) => DillyForge.open("replay",panel,title,code,name),
     movies: cinema,
     director,
     worlds: landscape,
@@ -277,7 +267,10 @@
   <div class="tabs"><a href="#lab" class="${!future ? "chosen" : ""}">Try now</a><a class="${future ? "chosen" : ""}" href="#concepts">2027 concepts</a></div></div>` +
       (future
         ? `<p class="caption">Ideas for the next generation of Dilly AI. These concepts are still on the drawing board.</p><div class="ideas">${concepts.map(([name, text], i) => `<article><span>${String(i + 1).padStart(2, "0")}</span><h3>${name}</h3><p>${text}</p></article>`).join("")}</div>`
-        : `<div class="labcards">${demos.map(([key, name, info, src]) => `<a href="#${key}" class="card card-${key}"><img src="${src}" alt=""><b>${name} <i><svg aria-hidden="true" class="arrow-up" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></i></b><span>${info}</span></a>`).join("")}</div>`);
+        : `<section class="enterprise-feature"><small>Enterprise preview</small>
+        <h3>Dilly Atlas</h3><p>Trace a service outage, test a recovery plan and brief the next shift.</p>
+        <div><a href="enterprise/#atlas">Explore Atlas <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="enterprise/#handoff">Dilly Handoff <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div></section>
+        <div class="labcards">${demos.map(([key, name, info, src]) => `<a href="#${key}" class="card card-${key}"><img src="${src}" alt=""><b>${name} <i><svg aria-hidden="true" class="arrow-up" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></i></b><span>${info}</span></a>`).join("")}</div>`);
   }
   function terminal() {
     const browse = showCommands;

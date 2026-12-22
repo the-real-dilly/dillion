@@ -480,3 +480,8 @@ form.guess input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #ff7a4533}
   #dilly-online-hub .dg-lb-table :is(td,th){padding:8px 4px}
 }
 @media(max-width:350px){.nav-cta svg{display:none}.nav-cta{white-space:nowrap}.top-left{gap:4px}}
+.dg-hero[data-slide="4"] #hero-art {object-position:72% center}
+.dg-hero[data-slide="4"] h1 {font-size:clamp(56px,6.4vw,105px);max-width:9em}
+@media(max-width:760px){
+  .dg-hero[data-slide="4"] h1 {font-size:clamp(37px,10.5vw,61px)}
+}
