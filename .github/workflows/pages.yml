@@ -29,8 +29,12 @@ jobs:
         run: |
           cp dilly-studios.html studios.css studios.js "dilly-mystery-basket-champion 2.mp4" _site/
           cp -r films dilly-ai dilly-deli _site/
+      # A retry can still see the previous attempt's upload for this run.
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

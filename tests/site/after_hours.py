@@ -8,6 +8,25 @@ from playwright.sync_api import expect, sync_playwright
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3817").rstrip("/") + "/"
 
 
+def check_loading(browser):
+    page = browser.new_page(viewport=dict(width=390, height=844), has_touch=True)
+    pending = []
+    page.route("**/produce.js*", lambda route: pending.append(route))
+    page.goto(BASE + "after-hours/", wait_until="commit")
+    expect(page.locator("#play")).to_be_disabled()
+    expect(page.locator("#guide")).to_be_disabled()
+    for _ in range(60):
+        if pending:
+            break
+        page.wait_for_timeout(100)
+    assert pending, "Game module was never requested"
+    for route in pending:
+        route.continue_()
+    page.tap("#play")
+    expect(page.locator("#hud")).to_be_visible()
+    page.close()
+
+
 def check(browser, touch):
     size = dict(width=390, height=844) if touch else dict(width=1280, height=800)
     page = browser.new_page(viewport=size, has_touch=touch)
@@ -76,6 +95,7 @@ def check(browser, touch):
 if __name__ == "__main__":
     with sync_playwright() as driver:
         browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM") or shutil.which("chromium"))
+        check_loading(browser)
         check(browser, True)
         if "--quick" not in sys.argv:
             check(browser, False)
