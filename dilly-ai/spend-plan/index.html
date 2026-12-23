@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#070605" />
+    <meta
+      name="description"
+      content="Dilly AI 2.0 — Spend Plan (powered by Dillarium): 100% local Rust spending dashboard, duplicate guard, regex rules, and aggregates-only AI dashboard builder for Amex, Chase, and Excel statements. Watch the Windows 11 demo and try it live."
+    />
+    <title>Dilly AI 2.0 — Spend Plan · Windows 11 Demo &amp; Live Dashboard</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../assets/space.woff2" crossorigin />
+    <link rel="stylesheet" href="spend-plan.css?v=2" />
+  </head>
+  <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="../">
+          <img src="../assets/mark.svg" alt="" width="28" height="20" />
+          <span class="brand-main">DILLY AI <b>2.0</b></span>
+          <span class="brand-sep">/</span>
+          <span class="brand-sub">SPEND PLAN</span>
+        </a>
+        <nav class="nav-links" aria-label="Spend Plan navigation">
+          <a href="#video-demo">Windows 11 Demo</a>
+          <a href="#demo">Live Sandbox</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#download">Download</a>
+          <a href="../stratos/">STRATOS</a>
+          <a href="../vault/">VAULT</a>
+          <a href="../echo/">ECHO</a>
+          <a href="../">Dilly AI 2.0</a>
+        </nav>
+        <a class="nav-dl" href="../downloads/dilly-ai-2.0-spend-plan-v0.1.0.zip" download>
+          Download v0.1.0
+        </a>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO -->
+      <section class="hero">
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          DILLY AI 2.0 · RELEASE v0.1.0 · POWERED BY DILLARIUM · WINDOWS · MACOS · LINUX
+        </div>
+        <h1>
+          <span class="kicker">DILLY AI 2.0</span>
+          <span class="wordmark">SPEND PLAN</span>
+        </h1>
+        <p class="hero-copy">
+          See where your money goes — without handing it to anyone. Powered by <b>Dillarium</b>, a fast
+          local Rust engine that parses <b>Amex</b>, <b>Chase</b>, and <b>Excel</b> statements on your own machine,
+          catches <b>anomalies &amp; duplicate uploads</b>, and lets you build custom views with an optional
+          <b>aggregates-only AI Dashboard Builder</b>.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn-primary" href="../downloads/dilly-ai-2.0-spend-plan-v0.1.0.zip" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            Download Spend Plan v0.1.0 (.zip)
+          </a>
+          <a class="btn-secondary btn-video" href="#video-demo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            Watch Windows 11 Demo (0:44)
+          </a>
+          <a class="btn-secondary" href="#demo">
+            Try Live Dashboard
+          </a>
+          <a class="btn-ghost" href="https://github.com/the-real-dilly/spend-plan" target="_blank" rel="noopener">
+            GitHub Repo ↗
+          </a>
+        </div>
+        <div class="backend-strip" aria-label="Spend Plan capabilities">
+          <span>Local Rust Engine</span>
+          <span>Amex &amp; Chase CSV / PDF</span>
+          <span>Excel (.xlsx / .xls / .ods)</span>
+          <span>Duplicate Guard</span>
+          <span>Aggregates-Only AI Builder</span>
+          <span>Editable Regex Rules</span>
+          <span>Local, S3 &amp; Postgres Mirror</span>
+          <span>Offline Single-File UI</span>
+        </div>
+      </section>
+
+      <!-- OFFICIAL WINDOWS 11 DEMO VIDEO -->
+      <section id="video-demo" class="video-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">OFFICIAL WINDOWS 11 DEMO · 1080P · 0:44</p>
+            <h2>Watch Spend Plan Run Locally on Windows 11</h2>
+          </div>
+          <p class="sec-sub">
+            Booting <b>Dillarium</b> from Windows PowerShell on <code>127.0.0.1:4317</code>: surfacing
+            <b>Needs Attention</b> anomalies, snapping Windows File Explorer to drag in a Chase CSV with
+            count-aware <b>Duplicate Guard</b>, generating a 4-widget custom dashboard via the
+            <b>AI Builder</b>, and retroactively applying a live regex rule.
+          </p>
+        </div>
+
+        <div class="video-cinema-frame">
+          <div class="video-cinema-bar">
+            <div class="video-cinema-meta">
+              <span class="cinema-dot"></span>
+              <span>SPEND PLAN v0.1.0 (Dillarium) · Windows 11 · Full HD 1080p</span>
+            </div>
+            <div class="video-cinema-actions">
+              <a href="spend-plan-demo.mp4?v=1" download="Dilly-AI-2.0-Spend-Plan-Windows-11-Demo.mp4">Download MP4</a>
+              <a href="#demo">Jump to Live Sandbox ↓</a>
+            </div>
+          </div>
+
+          <div class="video-player-wrap">
+            <video
+              id="sp-demo-video"
+              controls
+              playsinline
+              preload="metadata"
+              poster="spend-plan-poster.webp"
+              src="spend-plan-demo.mp4?v=1"
+              aria-label="Dilly AI 2.0 Spend Plan running on Windows 11 demo video"
+            ></video>
+          </div>
+
+          <div class="video-chapters" role="toolbar" aria-label="Demo video chapters">
+            <button type="button" class="chapter-jump active" data-seek="3.2" data-end="9.0">
+              <b>0:03</b> Launch on Windows 11
+            </button>
+            <button type="button" class="chapter-jump" data-seek="9.0" data-end="17.5">
+              <b>0:09</b> Overview &amp; Anomalies
+            </button>
+            <button type="button" class="chapter-jump" data-seek="17.5" data-end="24.0">
+              <b>0:18</b> Snap + Duplicate Guard
+            </button>
+            <button type="button" class="chapter-jump" data-seek="24.0" data-end="32.8">
+              <b>0:24</b> AI Dashboard Builder
+            </button>
+            <button type="button" class="chapter-jump" data-seek="32.8" data-end="39.8">
+              <b>0:33</b> Regex Rules &amp; Privacy
+            </button>
+            <button type="button" class="chapter-jump" data-seek="39.8" data-end="44.0">
+              <b>0:40</b> Windows 11 Download
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE LIVE SANDBOX -->
+      <section id="demo" class="demo-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">LIVE IN-BROWSER ENGINE · 100% CLIENT-SIDE</p>
+            <h2>Explore Spend Plan (Dillarium) Live</h2>
+          </div>
+          <p class="sec-sub">
+            Preloaded with <b>172 real sample transactions</b> across 6 months. Click categories or merchants
+            to filter, bulk-recategorize rows, test the <b>AI Dashboard Builder</b>, edit live regex rules,
+            or drop your own Amex/Chase CSV (never leaves your browser).
+          </p>
+        </div>
+
+        <div class="sp-window" id="sp-window">
+          <div class="sp-w11-bar">
+            <div class="sp-w11-left">
+              <span class="sp-w11-tab"><i></i>Dillarium — Spend Plan</span>
+              <span class="sp-w11-url">🔒 http://127.0.0.1:4317/ (browser sandbox)</span>
+            </div>
+            <div class="sp-w11-right">
+              <button type="button" class="sp-btn sm" id="sp-theme-btn">Theme: Dark</button>
+              <button type="button" class="sp-btn sm primary" id="sp-quick-ai">✦ Build with AI</button>
+            </div>
+          </div>
+
+          <div class="sp-shell">
+            <aside class="sp-sidebar" aria-label="Spend Plan views">
+              <div class="sp-logo">
+                <span class="sp-logo-badge">D</span>
+                <div class="sp-logo-text">
+                  <b>Dillarium</b>
+                  <span>Spend Plan v0.1</span>
+                </div>
+              </div>
+              <button type="button" class="sp-nav-btn active" data-view="overview"><code>OV</code> Overview</button>
+              <button type="button" class="sp-nav-btn" data-view="dashboards"><code>DB</code> Dashboards</button>
+              <button type="button" class="sp-nav-btn" data-view="uploads"><code>UP</code> Uploads</button>
+              <button type="button" class="sp-nav-btn" data-view="categories"><code>CT</code> Categories</button>
+
+              <div class="sp-sidebar-card">
+                <strong>100% On-Device</strong>
+                All CSV parsing, duplicate checks, regex rules &amp; analytics run locally in memory.
+              </div>
+            </aside>
+
+            <div class="sp-main">
+              <div class="sp-header">
+                <div>
+                  <h3>Dillarium</h3>
+                  <div class="sp-status-line">
+                    <span class="sp-live-dot"></span>
+                    <span id="sp-status-text">Loading 172 sample transactions...</span>
+                  </div>
+                </div>
+                <div class="sp-header-tools">
+                  <button type="button" class="sp-btn" id="sp-goto-uploads">Upload CSV</button>
+                  <button type="button" class="sp-btn" id="sp-export-csv">Export CSV</button>
+                  <button type="button" class="sp-btn" id="sp-reset-demo">Reset Demo</button>
+                </div>
+              </div>
+
+              <div class="sp-toast" id="sp-toast" hidden role="status"></div>
+
+              <!-- TAB 1: OVERVIEW -->
+              <div class="sp-pane" id="pane-overview">
+                <div class="sp-card">
+                  <div class="sp-card-head">
+                    <h4>Needs Attention <span class="sp-count-badge" id="attn-count">0</span></h4>
+                    <button type="button" class="sp-btn sm" id="btn-toggle-alert-form">+ Add alert rule</button>
+                  </div>
+                  <div class="sp-attn-list" id="attn-list"></div>
+                  <form class="sp-alert-form" id="alert-form" hidden>
+                    <select class="sp-select" id="alert-cat" aria-label="Alert category"></select>
+                    <input class="sp-input" id="alert-limit" type="number" min="10" step="10" value="400" placeholder="Monthly limit ($)" style="width:140px" />
+                    <button type="submit" class="sp-btn sm primary">Save alert</button>
+                  </form>
+                </div>
+
+                <div class="sp-tiles" id="sp-tiles"></div>
+
+                <div class="sp-grid-2">
+                  <div class="sp-card">
+                    <div class="sp-card-head">
+                      <h4>Spend by category</h4>
+                      <span class="sp-card-sub">Click a row to filter</span>
+                    </div>
+                    <div class="sp-bar-list" id="cat-bars"></div>
+                  </div>
+                  <div class="sp-card">
+                    <div class="sp-card-head">
+                      <h4>Monthly trend</h4>
+                      <span class="sp-card-sub" id="trend-subtitle">Total spend per month</span>
+                    </div>
+                    <div class="sp-trend-wrap" id="ov-trend"></div>
+                  </div>
+                </div>
+
+                <div class="sp-grid-2">
+                  <div class="sp-card">
+                    <div class="sp-card-head">
+                      <h4>Top merchants</h4>
+                      <span class="sp-card-sub">Normalized names · click to filter</span>
+                    </div>
+                    <div class="sp-bar-list" id="merchant-bars"></div>
+                  </div>
+                  <div class="sp-card">
+                    <div class="sp-card-head">
+                      <h4>Recurring subscriptions</h4>
+                      <span class="sp-card-sub">Auto-detected monthly cadence</span>
+                    </div>
+                    <div class="sp-sub-list" id="ov-recurring"></div>
+                  </div>
+                </div>
+
+                <div class="sp-card" style="margin-top:12px">
+                  <div class="sp-card-head">
+                    <h4>Transactions <span class="sp-card-sub" id="txn-showing"></span></h4>
+                    <div class="sp-table-tools" style="margin:0">
+                      <input class="sp-input" id="txn-search" type="search" placeholder="Search merchant, date, category..." aria-label="Search transactions" />
+                      <select class="sp-select" id="txn-source" aria-label="Filter by source">
+                        <option value="">All sources</option>
+                      </select>
+                      <button type="button" class="sp-btn sm" id="txn-clear-filters" hidden>Clear filters</button>
+                    </div>
+                  </div>
+
+                  <div class="sp-bulk-bar" id="bulk-bar" hidden>
+                    <strong id="bulk-count">0 selected</strong>
+                    <span>Move to category:</span>
+                    <input class="sp-input" id="bulk-cat-input" list="sp-cat-datalist" placeholder="Type existing or new category" />
+                    <datalist id="sp-cat-datalist"></datalist>
+                    <button type="button" class="sp-btn sm primary" id="bulk-apply">Pin override</button>
+                    <button type="button" class="sp-btn sm" id="bulk-clear">Cancel</button>
+                  </div>
+
+                  <div class="sp-table-wrap">
+                    <table class="sp-table">
+                      <thead>
+                        <tr>
+                          <th style="width:32px"><input type="checkbox" id="txn-select-all" aria-label="Select visible rows" /></th>
+                          <th data-sort="date">Date</th>
+                          <th data-sort="description">Description</th>
+                          <th data-sort="category">Category</th>
+                          <th data-sort="source">Source</th>
+                          <th data-sort="amount" class="num">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody id="txn-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TAB 2: CUSTOM DASHBOARDS + AI BUILDER -->
+              <div class="sp-pane" id="pane-dashboards" hidden>
+                <div class="sp-dash-bar">
+                  <div class="sp-dash-tabs" id="dash-tabs"></div>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                    <label style="font-size:12px;color:var(--app-muted)">From <input class="sp-input" type="date" id="dash-from" /></label>
+                    <label style="font-size:12px;color:var(--app-muted)">To <input class="sp-input" type="date" id="dash-to" /></label>
+                    <button type="button" class="sp-btn sm" id="dash-clear-dates">All dates</button>
+                    <button type="button" class="sp-btn sm ai" id="btn-open-ai">✦ Build with AI</button>
+                    <button type="button" class="sp-btn sm" id="btn-export-dash">Export JSON</button>
+                  </div>
+                </div>
+                <div id="dash-drill-row" style="margin-bottom:10px" hidden></div>
+                <div class="sp-tiles" id="dash-tiles" style="margin-top:0"></div>
+                <div class="sp-grid-2" id="dash-widgets"></div>
+              </div>
+
+              <!-- TAB 3: UPLOADS & DUPLICATE GUARD -->
+              <div class="sp-pane" id="pane-uploads" hidden>
+                <div class="sp-dropzone" id="sp-dropzone">
+                  <input type="file" id="sp-file-input" accept=".csv,.json" multiple hidden />
+                  <h4>Drop Amex or Chase CSV statements here</h4>
+                  <p>Parsed 100% locally in your browser · Automatic bank sign detection &amp; count-aware duplicate guard.</p>
+                  <div class="sp-drop-btns">
+                    <button type="button" class="sp-btn primary" id="btn-pick-csv">Choose Local CSV</button>
+                    <button type="button" class="sp-btn" id="btn-load-chase">+ Load Chase Sample CSV</button>
+                    <button type="button" class="sp-btn danger" id="btn-test-dupes">⚡ Test Duplicate Guard</button>
+                  </div>
+                </div>
+
+                <div class="sp-card" style="margin-top:12px">
+                  <div class="sp-card-head">
+                    <h4>Loaded statement files</h4>
+                    <span class="sp-card-sub" id="uploads-summary"></span>
+                  </div>
+                  <div id="uploads-list" style="display:flex;flex-direction:column;gap:8px"></div>
+                </div>
+              </div>
+
+              <!-- TAB 4: EDITABLE REGEX CATEGORIES -->
+              <div class="sp-pane" id="pane-categories" hidden>
+                <div class="sp-card">
+                  <div class="sp-card-head">
+                    <h4>Auto-categorization regex rules</h4>
+                    <button type="button" class="sp-btn sm" id="btn-try-cafe-rule">Try: CAFE LUNA → Coffee &amp; Cafes</button>
+                  </div>
+                  <p class="sp-card-sub" style="margin:0 0 12px">
+                    Checked top-to-bottom case-insensitively against merchant descriptions. First matching rule wins and retroactively updates all loaded transactions (pinned manual overrides always take precedence).
+                  </p>
+                  <form class="sp-rule-form" id="rule-form">
+                    <input class="sp-input" id="rule-pattern" placeholder="Regex pattern (e.g. CAFE LUNA)" required />
+                    <input class="sp-input" id="rule-category" placeholder="Category (e.g. Coffee &amp; Cafes)" required />
+                    <button type="submit" class="sp-btn primary">+ Add Rule</button>
+                  </form>
+                  <div class="sp-rules-list" id="rules-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ARCHITECTURE & CAPABILITIES -->
+      <section id="architecture" class="backends-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">RUST CORE · ZERO CLOUD TRACKING · OPEN SOURCE</p>
+            <h2>Built for Privacy, Speed &amp; Real Financial Clarity</h2>
+          </div>
+          <p class="sec-sub">
+            One fast Rust binary with an embedded single-file React UI, flat <code>dillarium.properties</code>
+            config, and optional local AI, S3, or Postgres integrations.
+          </p>
+        </div>
+
+        <div class="backend-cards">
+          <article class="b-card featured">
+            <div class="b-tag">LOCAL RUST + REACT</div>
+            <h3>Single Binary · 127.0.0.1 Server</h3>
+            <p>Embeds the compiled single-file React UI directly into the Rust executable and binds strictly to loopback — or double-click <code>dillarium-standalone.html</code> completely offline.</p>
+            <code>dillarium samples\amex_6mo_demo.csv</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">MULTI-BANK PARSERS</div>
+            <h3>Amex, Chase &amp; Excel</h3>
+            <p>Reads Amex CSV/PDF, Chase CSV/PDF, and generic <code>.xlsx/.xls/.ods</code> workbooks with automatic sign-convention normalization and payment/refund exclusion.</p>
+            <code>cargo run -- amex.csv chase.pdf budget.xlsx</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">DUPLICATE GUARD</div>
+            <h3>Count-Aware Deduplication</h3>
+            <p>Overlapping monthly exports never double-count. Matches by <code>(date, description, amount)</code> count so two identical coffees on the same day are preserved.</p>
+            <code>skipped-rows.json · Skip / Import / Cancel</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">AGGREGATES-ONLY AI</div>
+            <h3>LangGraph Dashboard Builder</h3>
+            <p>Optional Python FastAPI + LangGraph sidecar generates validated 12-column widget layouts from natural language using category &amp; monthly totals only — never raw transactions.</p>
+            <code>agent.enabled=true · agent.url=http://127.0.0.1:8787</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">SMART INSIGHTS</div>
+            <h3>Anomalies, Pace &amp; Subscriptions</h3>
+            <p>Automatically surfaces 2× category anomalies, projected month-end pace alerts, recurring monthly subscriptions, and custom per-category budget caps.</p>
+            <code>alert-rules.json · dashboards.json</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">SELF-HOSTED DATA</div>
+            <h3>Local Folder, S3 &amp; Postgres SQL</h3>
+            <p>Persist raw statements locally or to self-hosted S3/MinIO, and mirror parsed transactions plus a <code>category_totals</code> SQL view straight into Postgres.</p>
+            <code>storage.backend=s3 · postgres.enabled=true</code>
+          </article>
+        </div>
+      </section>
+
+      <!-- DOWNLOAD HUB -->
+      <section id="download" class="download-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">FREE · OPEN SOURCE · WINDOWS · MACOS · LINUX</p>
+            <h2>Download Dilly AI 2.0 — Spend Plan v0.1.0</h2>
+          </div>
+          <p class="sec-sub">
+            Includes the double-click offline single-file HTML dashboard, native Rust server installers,
+            <code>dillarium.properties</code>, and 6 months of demo statements.
+          </p>
+        </div>
+
+        <div class="dl-grid">
+          <div class="dl-card primary-dl">
+            <div class="dl-badge">RECOMMENDED · ALL PLATFORMS</div>
+            <h3>Complete Spend Plan Bundle</h3>
+            <p>Includes offline <code>dillarium-standalone.html</code>, Windows PowerShell &amp; macOS/Linux installers, default rules, and sample CSV/Excel statements.</p>
+            <div class="dl-meta">dilly-ai-2.0-spend-plan-v0.1.0.zip · ~136 KB · v0.1.0</div>
+            <a class="btn-primary full" href="../downloads/dilly-ai-2.0-spend-plan-v0.1.0.zip" download>
+              Download .zip Bundle
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">WINDOWS 10 / 11</div>
+            <h3>PowerShell Installer</h3>
+            <p>Installs into <code>%LOCALAPPDATA%\DillyAI\SpendPlan</code>, compiles native <code>dillarium.exe</code>, links PATH, and unpacks sample statements.</p>
+            <div class="copy-cmd">
+              <code id="cmd-win">irm https://dillion.dillonmay.com/dilly-ai/downloads/install-spend-plan-windows.ps1 | iex</code>
+              <button type="button" class="copy-btn" data-copy="cmd-win">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-spend-plan-windows.ps1" download>
+              Download install-spend-plan-windows.ps1
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">MACOS &amp; LINUX</div>
+            <h3>One-Click Shell Installer</h3>
+            <p>Builds native Rust <code>dillarium</code> into <code>~/.dilly-ai/spend-plan</code> and symlinks <code>dillarium</code> &amp; <code>dilly-spend-plan</code> to PATH.</p>
+            <div class="copy-cmd">
+              <code id="cmd-unix">curl -fsSL https://dillion.dillonmay.com/dilly-ai/downloads/install-spend-plan-mac-linux.sh | bash</code>
+              <button type="button" class="copy-btn" data-copy="cmd-unix">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-spend-plan-mac-linux.sh" download>
+              Download install-spend-plan-mac-linux.sh
+            </a>
+          </div>
+        </div>
+
+        <div class="dl-links-row">
+          <a href="../downloads/SHA256SUMS-spend-plan.txt" download>SHA-256 Checksums</a>
+          <a href="https://github.com/the-real-dilly/spend-plan" target="_blank" rel="noopener">Source Repository (spend-plan) ↗</a>
+          <a href="../stratos/">Dilly AI 2.0 — STRATOS</a>
+          <a href="../vault/">Dilly AI 2.0 — VAULT</a>
+          <a href="../echo/">Dilly AI 2.0 — ECHO</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- MODAL: AI DASHBOARD BUILDER -->
+    <div class="sp-modal-backdrop" id="ai-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+      <div class="sp-modal">
+        <div class="sp-modal-head">
+          <h3 id="ai-modal-title">✦ Build a dashboard with AI</h3>
+          <button type="button" class="sp-btn sm" id="ai-close">Close</button>
+        </div>
+        <div class="sp-privacy-box">
+          🔒 <b>Privacy-first:</b> Only spending totals by category and month (plus your date range and card sources) are sent — <b>never</b> individual transactions, descriptions, or merchant names.
+        </div>
+        <form id="ai-form">
+          <label for="ai-prompt" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">What should it show?</label>
+          <div style="display:flex;gap:8px">
+            <input class="sp-input" id="ai-prompt" style="flex:1" value="dining and groceries over the last 3 months" placeholder="e.g. dining and groceries over the last 3 months" />
+            <button type="submit" class="sp-btn primary">Generate</button>
+          </div>
+        </form>
+        <div class="sp-ai-chips" aria-label="Example prompts">
+          <button type="button" class="sp-ai-chip" data-prompt="dining and groceries over the last 3 months">Dining &amp; groceries (3 mo)</button>
+          <button type="button" class="sp-ai-chip" data-prompt="subscriptions and entertainment tracker">Subscriptions &amp; entertainment</button>
+          <button type="button" class="sp-ai-chip" data-prompt="travel and shopping budget under $1200">Travel &amp; shopping ($1,200 cap)</button>
+          <button type="button" class="sp-ai-chip" data-prompt="august daily spending heatmap and unusual charges">August heatmap &amp; anomalies</button>
+        </div>
+        <div class="sp-ai-preview" id="ai-preview" hidden>
+          <h4 id="ai-prev-name"></h4>
+          <div class="sp-card-sub" id="ai-prev-range"></div>
+          <ul id="ai-prev-list"></ul>
+          <div class="sp-modal-foot">
+            <button type="button" class="sp-btn primary" id="ai-confirm-add">Add this dashboard</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: DUPLICATE DETECTOR -->
+    <div class="sp-modal-backdrop" id="dup-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dup-modal-title">
+      <div class="sp-modal">
+        <div class="sp-modal-head">
+          <h3 id="dup-modal-title">Duplicate transactions detected</h3>
+          <span class="sp-card-sub" id="dup-filename"></span>
+        </div>
+        <p id="dup-summary" style="font-size:13.5px;color:#cbd5e1;margin:0 0 12px"></p>
+        <div id="dup-list" style="background:#0a0b10;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:10px 12px;font-family:var(--mono);font-size:12px;max-height:220px;overflow:auto"></div>
+        <div class="sp-modal-foot">
+          <button type="button" class="sp-btn" id="dup-cancel">Cancel</button>
+          <button type="button" class="sp-btn" id="dup-all">Import anyway</button>
+          <button type="button" class="sp-btn primary" id="dup-skip">Skip duplicates</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <div>DILLY AI 2.0 — SPEND PLAN (Dillarium) · Local-First Open Source</div>
+      <div class="footer-links">
+        <a href="../stratos/">STRATOS</a>
+        <a href="../vault/">VAULT</a>
+        <a href="../echo/">ECHO</a>
+        <a href="../">Dilly AI 2.0</a>
+        <a href="../../">Dillion</a>
+      </div>
+    </footer>
+
+    <script src="spend-plan.js?v=1"></script>
+  </body>
+</html>

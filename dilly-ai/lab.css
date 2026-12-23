@@ -77,10 +77,12 @@
 }
 .labbar {
   height: 62px;
-  gap: 28px;
+  gap: clamp(14px, 2.2vw, 24px);
   color: #a8a9b5;
   padding: 0 clamp(18px, 3vw, 34px);
   border-bottom: 1px solid #ffffff18;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 #lab .labbar a:is(:hover, .active) {
   color: #fff;
@@ -476,11 +478,15 @@
     top: 48px;
     left: 50%;
     transform: translateX(-50%);
-    gap: 24px;
+    gap: 6px 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100vw - 24px);
   }
   .portals a {
     font-size: 13px;
     gap: 6px;
+    min-height: 32px;
   }
   .labcards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -677,6 +683,15 @@
 }
 .portals .echo-link {
   color: #e9d5ff;
+}
+.portals .spend-plan-link {
+  color: #fcd34d;
+}
+.film-links {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 4px;
+  max-width: min(640px, 90vw);
 }
 .suite-pair {
   display: grid;

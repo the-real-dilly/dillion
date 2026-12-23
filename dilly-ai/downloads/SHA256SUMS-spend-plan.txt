@@ -1,0 +1,3 @@
+fde27ebd0f46c57f2466cef03487e2cf1ad0ded8033bd9b6f622de54fed4b875  dilly-ai-2.0-spend-plan-v0.1.0.zip
+905864d5dbe6f7c80bd2f89cd190c6b37fd2f047423b7f74d3afffbef6b01a67  install-spend-plan-mac-linux.sh
+d113d6f2a2f688b813de09b22cedc62864469d10ee7b3a97372fd050c8ca319e  install-spend-plan-windows.ps1

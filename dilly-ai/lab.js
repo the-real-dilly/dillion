@@ -53,6 +53,14 @@
       "New",
     ],
     [
+      "spend-plan-demo",
+      "Dilly AI 2.0 — Spend Plan · Windows 11 Demo",
+      "0:44",
+      "spend-plan/spend-plan-poster.webp",
+      "spend-plan/spend-plan-demo.mp4?v=1",
+      "New",
+    ],
+    [
       "reacts",
       "Super Dilly Intelligence · The World Reacts",
       "1:09",
@@ -76,7 +84,9 @@
     src,
     badge,
   }));
-  const clips = films.filter((f) => f.key !== "trailer");
+  const clips = films.filter(
+    (f) => f.key !== "trailer" && !f.key.endsWith("-demo"),
+  );
   const getFilm = (key) => films.find((f) => f.key === key);
   const play = (f) => playFilm(f.title, f.src, f.image);
   const demos = [
@@ -278,6 +288,9 @@
         : `<section class="enterprise-feature" style="border-color:rgba(56,189,248,.48);background:linear-gradient(135deg,rgba(56,189,248,.14),rgba(11,17,32,.85))"><small style="color:#7dd3fc">Desktop Agent · Free Download v0.2.0</small>
         <h3>Dilly AI 2.0 — STRATOS</h3><p>Real-time desktop computer-use &amp; teaching overlay powered by Ollama, OpenAI Codex, Devin, Gemini, or Anthropic Claude Code CLI.</p>
         <div><a href="stratos/#video-demo">Watch Windows 11 Demo (0:44) <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1v14l12-7z"/></svg></a><a href="stratos/#demo">Try Interactive Sandbox <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="downloads/dilly-ai-2.0-stratos-v0.2.0.zip" download>Download v0.2.0 (.zip) <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></a></div></section>
+        <section class="enterprise-feature" style="border-color:rgba(245,158,11,.5);background:linear-gradient(135deg,rgba(245,158,11,.15),rgba(20,16,9,.88))"><small style="color:#fcd34d">Local Spending Intelligence · Dillarium v0.1.0</small>
+        <h3>Dilly AI 2.0 — Spend Plan</h3><p>100% local Rust spending dashboard for Amex, Chase &amp; Excel statements with duplicate guard, editable regex rules, and aggregates-only AI dashboard builder.</p>
+        <div><a href="spend-plan/#video-demo" style="background:#fbbf24;color:#160d02">Watch Windows 11 Demo (0:44) <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1v14l12-7z"/></svg></a><a href="spend-plan/#demo">Try Live Dashboard <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="downloads/dilly-ai-2.0-spend-plan-v0.1.0.zip" download>Download v0.1.0 (.zip) <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></a></div></section>
         <div class="suite-pair">
         <section class="enterprise-feature suite-card" style="border-color:rgba(16,185,129,.48);background:linear-gradient(135deg,rgba(16,185,129,.14),rgba(7,15,18,.88))"><small style="color:#34d399">Local Semantic Memory · v0.1.0</small>
         <h3>Dilly AI 2.0 — VAULT</h3><p>100% on-device hybrid FTS5 + vector search over PDFs, codebases, screenshots, and ECHO transcripts with Privacy Shield.</p>
