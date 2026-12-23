@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#05060b" />
+    <meta
+      name="description"
+      content="Dilly AI 2.0 — STRATOS: real-time desktop computer-use and teaching overlay agent for Ollama, OpenAI Codex, Devin/Devin-Fed, Google Gemini, and Anthropic Claude Code CLIs. Try the live demo and download v0.2.0."
+    />
+    <title>Dilly AI 2.0 — STRATOS · Live Demo &amp; Download</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../assets/space.woff2" crossorigin />
+    <link rel="stylesheet" href="stratos.css?v=1" />
+  </head>
+  <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="../">
+          <img src="../assets/mark.svg" alt="" width="28" height="20" />
+          <span class="brand-main">DILLY AI <b>2.0</b></span>
+          <span class="brand-sep">/</span>
+          <span class="brand-sub">STRATOS</span>
+        </a>
+        <nav class="nav-links" aria-label="STRATOS navigation">
+          <a href="#demo">Live Demo</a>
+          <a href="#backends">Backends</a>
+          <a href="#download">Download</a>
+          <a href="../">Dilly AI 2.0</a>
+          <a href="../../">Dillion Home</a>
+        </nav>
+        <a class="nav-dl" href="../downloads/dilly-ai-2.0-stratos-v0.2.0.zip" download>
+          Download v0.2.0
+        </a>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO -->
+      <section class="hero">
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          DILLY AI 2.0 · RELEASE v0.2.0 · MACOS · WINDOWS · LINUX
+        </div>
+        <h1>
+          <span class="kicker">DILLY AI 2.0</span>
+          <span class="wordmark">STRATOS</span>
+        </h1>
+        <p class="hero-copy">
+          Your own local, private desktop computer-use &amp; teaching overlay agent.
+          Watch it operate apps in real time, switch to <b>Guide Mode</b> for glowing on-screen pointers
+          and dismissible sticky notes, steer mid-flight by voice or text, and plug into
+          <b>Ollama</b> or <b>any coding CLI</b>.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn-primary" href="../downloads/dilly-ai-2.0-stratos-v0.2.0.zip" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            Download STRATOS v0.2.0 (.zip)
+          </a>
+          <a class="btn-secondary" href="#demo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            Try Interactive Demo
+          </a>
+          <a class="btn-ghost" href="https://github.com/the-real-dilly/skydive-ollama/releases/tag/v0.2.0" target="_blank" rel="noopener">
+            GitHub Release ↗
+          </a>
+        </div>
+        <div class="backend-strip" aria-label="Supported AI backends">
+          <span>Ollama Vision</span>
+          <span>OpenAI Codex CLI</span>
+          <span>Devin-Fed CLI</span>
+          <span>Devin CLI</span>
+          <span>Google Gemini CLI</span>
+          <span>Anthropic Claude Code</span>
+          <span>Offline Whisper Voice</span>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE LIVE DEMO -->
+      <section id="demo" class="demo-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">INTERACTIVE SANDBOX</p>
+            <h2>Test STRATOS Live in Your Browser</h2>
+          </div>
+          <p class="sec-sub">
+            Pick a scenario or type a command into the floating STRATOS pill.
+            Try <b>Act</b> vs <b>Guide</b> mode, toggle the <b>0–1000 Grounding Grid</b>,
+            approve or deny a risky action, or press <b>Esc twice</b> to emergency-stop.
+          </p>
+        </div>
+
+        <div class="scenario-bar" role="toolbar" aria-label="Demo scenarios">
+          <button type="button" class="scenario-btn active" data-scenario="export">
+            <b>Act Mode</b> · Export Q4 Sheet to PDF
+          </button>
+          <button type="button" class="scenario-btn" data-scenario="guide">
+            <b>Guide Mode</b> · Show me Pivot Table
+          </button>
+          <button type="button" class="scenario-btn" data-scenario="risky">
+            <b>Safety Gate</b> · Send report email to team
+          </button>
+          <button type="button" class="scenario-btn" data-scenario="privacy">
+            <b>Privacy Shield</b> · Open 1Password Vault
+          </button>
+          <label class="grid-toggle">
+            <input type="checkbox" id="toggle-grid" />
+            <span>Show 0–1000 Vision Grid</span>
+          </label>
+        </div>
+
+        <div class="demo-grid">
+          <!-- SIMULATED DESKTOP MONITOR -->
+          <div class="monitor-shell">
+            <div class="desktop" id="sim-desktop" data-state="idle">
+              <!-- Ambient screen-edge glow -->
+              <div class="edge-glow" id="sim-glow" aria-hidden="true"></div>
+
+              <!-- Optional 0-1000 coordinate grid X-ray -->
+              <svg class="coord-grid" id="sim-grid" viewBox="0 0 1000 620" preserveAspectRatio="none" hidden aria-hidden="true"></svg>
+
+              <!-- Desktop Menu Bar -->
+              <div class="sim-menubar">
+                <div class="sim-menubar-left">
+                  <span class="sim-apple">✦</span>
+                  <b id="sim-active-app">Dilly Sheets</b>
+                  <span>File</span>
+                  <span>Edit</span>
+                  <span id="sim-menu-insert">Insert</span>
+                  <span>Data</span>
+                </div>
+                <div class="sim-menubar-right">
+                  <span id="sim-provider-badge">Ollama · qwen3-vl:8b</span>
+                  <span>12:42 PM</span>
+                </div>
+              </div>
+
+              <!-- FLOATING TOP-CENTER STRATOS PILL -->
+              <div class="stratos-pill" id="stratos-pill">
+                <div class="pill-top">
+                  <span class="pill-orb" id="pill-orb"></span>
+                  <div class="pill-meta">
+                    <span class="pill-title" id="pill-title">STRATOS · qwen3-vl:8b</span>
+                    <span class="pill-status" id="pill-status">Ready — choose a scenario or type below</span>
+                  </div>
+                  <div class="pill-modes" role="group" aria-label="STRATOS mode">
+                    <button type="button" data-mode="auto" class="on">Auto</button>
+                    <button type="button" data-mode="act">Act</button>
+                    <button type="button" data-mode="guide">Guide</button>
+                  </div>
+                  <button type="button" class="pill-btn" id="pill-clear" hidden>Clear</button>
+                  <button type="button" class="pill-btn" id="pill-pause" hidden>Pause</button>
+                  <button type="button" class="pill-stop" id="pill-stop" hidden>Stop</button>
+                </div>
+
+                <form class="pill-form" id="pill-form">
+                  <select id="sim-provider" aria-label="Select AI backend">
+                    <option value="ollama">Ollama · qwen3-vl:8b</option>
+                    <option value="devin-fed">Devin-Fed CLI · opus (ACP)</option>
+                    <option value="openai">OpenAI Codex · gpt-5.4</option>
+                    <option value="gemini">Gemini CLI · 2.5-pro (ACP)</option>
+                    <option value="anthropic">Claude Code · sonnet</option>
+                  </select>
+                  <input
+                    id="pill-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Tell STRATOS what to do or ask 'Show me where...'"
+                  />
+                  <button type="submit" class="pill-send">Run</button>
+                </form>
+
+                <div class="pill-approval" id="pill-approval" hidden>
+                  <div class="approval-text" id="approval-text"></div>
+                  <div class="approval-actions">
+                    <button type="button" id="btn-approve" class="btn-approve">Approve</button>
+                    <button type="button" id="btn-deny" class="btn-deny">Deny</button>
+                  </div>
+                </div>
+
+                <div class="pill-reply" id="pill-reply" hidden></div>
+              </div>
+
+              <!-- SIMULATED DESKTOP WINDOWS -->
+              <div class="sim-workspace">
+                <!-- App 1: Dilly Analytics Sheet -->
+                <div class="sim-win win-sheet active" id="win-sheet">
+                  <div class="win-bar">
+                    <span class="dots"><i></i><i></i><i></i></span>
+                    <span class="win-title">Q4_Revenue_Forecast.sheet — Dilly Sheets</span>
+                    <div class="win-tools">
+                      <button type="button" class="win-tool" id="target-pivot">Pivot Table</button>
+                      <button type="button" class="win-tool accent" id="target-export">Export PDF</button>
+                    </div>
+                  </div>
+                  <div class="sheet-body">
+                    <table>
+                      <thead>
+                        <tr><th>Quarter</th><th>Division</th><th>Revenue</th><th>Growth</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td>Q1 2026</td><td>Dilly AI Core</td><td>$4.2M</td><td class="pos">+42%</td></tr>
+                        <tr><td>Q2 2026</td><td>STRATOS Cloud</td><td>$6.8M</td><td class="pos">+61%</td></tr>
+                        <tr><td>Q3 2026</td><td>Dilly Studios</td><td>$5.1M</td><td class="pos">+28%</td></tr>
+                        <tr class="hi"><td>Q4 2026</td><td>STRATOS Federal</td><td>$9.4M</td><td class="pos">+84%</td></tr>
+                      </tbody>
+                    </table>
+                    <div class="export-modal" id="sim-export-modal" hidden>
+                      <div class="export-title">Export as PDF</div>
+                      <label>Filename <input id="sim-export-name" type="text" value="untitled.pdf" readonly /></label>
+                      <button type="button" class="export-confirm" id="target-confirm-export">Save PDF</button>
+                    </div>
+                    <div class="export-toast" id="sim-export-done" hidden>
+                      ✓ Saved <b>Q4_STRATOS_Report.pdf</b> to Desktop/Reports
+                    </div>
+                  </div>
+                </div>
+
+                <!-- App 2: Mail Composer -->
+                <div class="sim-win win-mail" id="win-mail">
+                  <div class="win-bar">
+                    <span class="dots"><i></i><i></i><i></i></span>
+                    <span class="win-title">Draft — Q4 Board Update</span>
+                    <button type="button" class="win-tool danger" id="target-send-mail">Send Email</button>
+                  </div>
+                  <div class="mail-body">
+                    <div class="mail-row"><span>To:</span> leadership@dilly.ai</div>
+                    <div class="mail-row"><span>Subject:</span> Q4 Revenue PDF Ready</div>
+                    <p id="sim-mail-status">Attached Q4_STRATOS_Report.pdf for tomorrow's review.</p>
+                  </div>
+                </div>
+
+                <!-- App 3: 1Password Vault (Privacy Shield test) -->
+                <div class="sim-win win-vault" id="win-vault" hidden>
+                  <div class="win-bar">
+                    <span class="dots"><i></i><i></i><i></i></span>
+                    <span class="win-title">1Password — Personal Vault</span>
+                  </div>
+                  <div class="vault-body">
+                    <div class="vault-lock">🔒</div>
+                    <strong>Protected App Focused</strong>
+                    <p>STRATOS Privacy Shield blocks screen capture while 1Password is active.</p>
+                    <button type="button" id="btn-close-vault" class="win-tool accent">Switch back to Dilly Sheets</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SIMULATED OVERLAY LAYER (Pointers, Highlights, Sticky Notes, Cursor) -->
+              <div class="overlay-layer" id="overlay-layer">
+                <div class="sim-cursor" id="sim-cursor" hidden>
+                  <span class="cursor-ring"></span>
+                  <span class="cursor-tag" id="cursor-tag"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="monitor-footer">
+              <span>Speed:</span>
+              <div class="speed-pills" role="group" aria-label="Action speed">
+                <button type="button" data-speed="deliberate">Deliberate</button>
+                <button type="button" data-speed="balanced" class="on">Balanced</button>
+                <button type="button" data-speed="fast">Fast</button>
+              </div>
+              <button type="button" class="takeover-btn" id="btn-takeover">
+                Simulate Human Mouse Takeover
+              </button>
+              <span class="esc-hint">Tip: Double-tap <kbd>Esc</kbd> to hard-stop</span>
+            </div>
+          </div>
+
+          <!-- LIVE JSON / ACTION TELEMETRY INSPECTOR -->
+          <aside class="telemetry-panel">
+            <div class="telemetry-head">
+              <strong>Live Structured Telemetry</strong>
+              <span id="telemetry-transport">HTTP JSON Schema</span>
+            </div>
+            <pre id="telemetry-json">{
+  "thought": "Waiting for instruction.",
+  "status": "Ready",
+  "risk_level": "safe",
+  "action": { "type": "idle" }
+}</pre>
+            <div class="telemetry-log-head">Step Log</div>
+            <div class="telemetry-log" id="telemetry-log">
+              <div class="log-entry"><span>[Init]</span> Dilly AI 2.0 — STRATOS v0.2.0 ready.</div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- BACKENDS MATRIX -->
+      <section id="backends" class="backends-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">ANY MODEL · ANY CODING CLI</p>
+            <h2>Plug Into Your Existing Local GPU or Coding CLI</h2>
+          </div>
+          <p class="sec-sub">
+            Switch providers on the fly in Settings or via <code>--provider</code>. Zero vendor lock-in.
+          </p>
+        </div>
+
+        <div class="backend-cards">
+          <article class="b-card">
+            <div class="b-tag">LOCAL / PRIVATE</div>
+            <h3>Ollama Vision</h3>
+            <p>Connects to local or LAN Ollama servers with structured JSON schema output and 0–1000 coordinate grid grounding.</p>
+            <code>ollama pull qwen3-vl:8b &amp;&amp; stratos</code>
+          </article>
+          <article class="b-card featured">
+            <div class="b-tag">FEDERAL &amp; ENTERPRISE</div>
+            <h3>Devin &amp; Devin-Fed CLI</h3>
+            <p>Persistent <code>devin-fed acp</code> JSON-RPC stdio with native base64 images, <code>auth status</code>, and <code>models list</code> discovery.</p>
+            <code>stratos --provider devin-fed --model opus</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">OPENAI</div>
+            <h3>OpenAI Codex CLI</h3>
+            <p>Drives <code>codex exec --image</code> using your existing <code>codex login</code> session — no extra API keys to paste.</p>
+            <code>stratos --provider openai --model gpt-5.4</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">GOOGLE</div>
+            <h3>Google Gemini CLI</h3>
+            <p>Connects over native <code>gemini --acp</code> stdio (or headless <code>gemini -p</code>) for fast multimodal screen understanding.</p>
+            <code>stratos --provider gemini --model gemini-2.5-pro</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">ANTHROPIC</div>
+            <h3>Claude Code CLI</h3>
+            <p>Uses <code>claude -p --output-format json</code> with read-only multimodal frame inspection and your Claude login.</p>
+            <code>stratos --provider anthropic --model sonnet</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">OPEN STANDARD</div>
+            <h3>Any Custom ACP CLI</h3>
+            <p>Point <code>--provider custom-cli --cli-binary</code> at any ACP-compatible or headless coding CLI on your machine.</p>
+            <code>stratos --provider custom-cli --cli-binary my-cli</code>
+          </article>
+        </div>
+      </section>
+
+      <!-- DOWNLOAD HUB -->
+      <section id="download" class="download-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">FREE · OPEN SOURCE (MIT)</p>
+            <h2>Download Dilly AI 2.0 — STRATOS v0.2.0</h2>
+          </div>
+          <p class="sec-sub">
+            Cross-platform Python 3.10+ desktop app with transparent Qt overlay, global hotkeys, and optional offline Whisper voice.
+          </p>
+        </div>
+
+        <div class="dl-grid">
+          <div class="dl-card primary-dl">
+            <div class="dl-badge">RECOMMENDED · ALL PLATFORMS</div>
+            <h3>Complete Desktop Bundle</h3>
+            <p>Includes the built Python wheel, macOS/Linux installer, Windows PowerShell installer, and full docs.</p>
+            <div class="dl-meta">dilly-ai-2.0-stratos-v0.2.0.zip · ~77 KB · v0.2.0</div>
+            <a class="btn-primary full" href="../downloads/dilly-ai-2.0-stratos-v0.2.0.zip" download>
+              Download .zip Bundle
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">MACOS &amp; LINUX</div>
+            <h3>One-Click Shell Installer</h3>
+            <p>Creates an isolated virtualenv, installs STRATOS + offline Whisper voice, and links <code>stratos</code> to your PATH.</p>
+            <div class="copy-cmd">
+              <code id="cmd-unix">curl -fsSL https://dillion.dillonmay.com/dilly-ai/downloads/install-mac-linux.sh | bash</code>
+              <button type="button" class="copy-btn" data-copy="cmd-unix">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-mac-linux.sh" download>
+              Download install-mac-linux.sh
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">WINDOWS 10 / 11</div>
+            <h3>PowerShell Installer</h3>
+            <p>Installs into <code>%LOCALAPPDATA%\DillyAI\Stratos</code> with full Ollama &amp; Devin-Fed Windows config discovery.</p>
+            <div class="copy-cmd">
+              <code id="cmd-win">irm https://dillion.dillonmay.com/dilly-ai/downloads/install-windows.ps1 | iex</code>
+              <button type="button" class="copy-btn" data-copy="cmd-win">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-windows.ps1" download>
+              Download install-windows.ps1
+            </a>
+          </div>
+        </div>
+
+        <div class="dl-links-row">
+          <a href="../downloads/skydive_ollama-0.2.0-py3-none-any.whl" download>Direct Python Wheel (.whl)</a>
+          <a href="../downloads/SHA256SUMS.txt" download>SHA-256 Checksums</a>
+          <a href="https://github.com/the-real-dilly/skydive-ollama/releases/tag/v0.2.0" target="_blank" rel="noopener">GitHub Release v0.2.0 ↗</a>
+          <a href="https://github.com/the-real-dilly/skydive-ollama" target="_blank" rel="noopener">Source Repository ↗</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div>DILLY AI 2.0 — STRATOS · MIT License</div>
+      <div class="footer-links">
+        <a href="../">Dilly AI 2.0</a>
+        <a href="../enterprise/#atlas">Enterprise</a>
+        <a href="../../">Dillion</a>
+      </div>
+    </footer>
+
+    <script src="stratos.js?v=1"></script>
+  </body>
+</html>

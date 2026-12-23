@@ -1,0 +1,5 @@
+3825a44a1097f515d87668a05d53b6b37acbc526dac7787fef3fc32b626cc8c8  dilly-ai-2.0-stratos-v0.2.0.zip
+95c3d452529b2dfed4c7e4a81bea86b1bf662d2a62278ccf89403d83ab1ed265  install-mac-linux.sh
+926b5198a8fcda0108f35925c7d18fec9c489026d24dc6798b818cbd99649598  install-windows.ps1
+265e8cd477bf11d9767f743faf321d50f2942daf5461c77ad74853777ec31aa2  skydive_ollama-0.2.0-py3-none-any.whl
+1a83c178d83e41acf107f5a36db3506f2dabfb1a7ae7d90fa8a997e761fe195d  skydive_ollama-0.2.0.tar.gz
