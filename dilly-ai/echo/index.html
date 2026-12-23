@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#06050c" />
+    <meta
+      name="description"
+      content="Dilly AI 2.0 — ECHO: 100% offline local Whisper voice & meeting copilot turning calls, lectures, and voice notes into action items, decisions, and Obsidian Markdown via Ollama or any coding CLI."
+    />
+    <title>Dilly AI 2.0 — ECHO · Offline Voice &amp; Meeting Copilot</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../assets/space.woff2" crossorigin />
+    <link rel="stylesheet" href="echo.css?v=1" />
+  </head>
+  <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="../">
+          <img src="../assets/mark.svg" alt="" width="28" height="20" />
+          <span class="brand-main">DILLY AI <b>2.0</b></span>
+          <span class="brand-sep">/</span>
+          <span class="brand-sub">ECHO</span>
+        </a>
+        <nav class="nav-links" aria-label="ECHO navigation">
+          <a href="#demo">Live Studio</a>
+          <a href="#backends">Workflow</a>
+          <a href="#download">Download</a>
+          <a href="../stratos/">STRATOS</a>
+          <a href="../vault/">VAULT</a>
+          <a href="../">Dilly AI 2.0</a>
+        </nav>
+        <a class="nav-dl" href="../downloads/dilly-ai-2.0-echo-v0.1.0.zip" download>
+          Download v0.1.0
+        </a>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO -->
+      <section class="hero">
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          DILLY AI 2.0 · RELEASE v0.1.0 · 100% OFFLINE WHISPER AUDIO · MACOS · WINDOWS · LINUX
+        </div>
+        <h1>
+          <span class="kicker">DILLY AI 2.0</span>
+          <span class="wordmark">ECHO</span>
+        </h1>
+        <p class="hero-copy">
+          Your 100% offline local voice &amp; meeting copilot. Record calls, lectures, or rambling
+          voice memos with local <b>faster-whisper</b>, bookmark key moments live, extract structured
+          <b>decisions &amp; action items</b> via <b>Ollama</b> or <b>any coding CLI</b>, and export straight
+          to <b>Obsidian</b> &amp; <b>Dilly VAULT</b>.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn-primary" href="../downloads/dilly-ai-2.0-echo-v0.1.0.zip" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            Download ECHO v0.1.0 (.zip)
+          </a>
+          <a class="btn-secondary" href="#demo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg>
+            Try Live Meeting Studio
+          </a>
+          <a class="btn-ghost" href="https://github.com/the-real-dilly/dilly-echo/releases/tag/v0.1.0" target="_blank" rel="noopener">
+            GitHub Release ↗
+          </a>
+        </div>
+        <div class="backend-strip" aria-label="ECHO capabilities">
+          <span>Offline faster-whisper</span>
+          <span>Live RMS VAD &amp; Bookmarks</span>
+          <span>Ollama JSON Summary</span>
+          <span>OpenAI Codex CLI</span>
+          <span>Devin CLI</span>
+          <span>Google Gemini CLI</span>
+          <span>Anthropic Claude Code</span>
+          <span>Obsidian + SRT + VAULT Sync</span>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE LIVE MEETING STUDIO -->
+      <section id="demo" class="demo-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">INTERACTIVE VOICE &amp; MEETING STUDIO</p>
+            <h2>Record, Transcribe &amp; Export to Obsidian</h2>
+          </div>
+          <p class="sec-sub">
+            Replay a realistic multi-speaker meeting with live Whisper streaming, test your real
+            browser microphone, or paste your own transcript — then check off tasks and download ready-to-use
+            <b>Obsidian Markdown</b> or <b>SRT subtitles</b>.
+          </p>
+        </div>
+
+        <div class="preset-bar" role="toolbar" aria-label="Session presets">
+          <button type="button" class="preset-btn active" data-preset="launch">
+            <b>Meeting</b> · STRATOS + VAULT + ECHO Sync
+          </button>
+          <button type="button" class="preset-btn" data-preset="arch">
+            <b>Tech Review</b> · Local GPU &amp; Ollama Sizing
+          </button>
+          <button type="button" class="preset-btn" data-preset="memo">
+            <b>Voice Memo</b> · Solo Feature Brainstorm
+          </button>
+          <button type="button" class="preset-btn mic-btn" id="btn-live-mic">
+            🎙 Use Browser Mic
+          </button>
+          <button type="button" class="preset-btn" id="btn-custom-toggle">
+            ✎ Paste Transcript
+          </button>
+        </div>
+
+        <div class="echo-studio">
+          <!-- LEFT COLUMN: RECORDER + TRANSCRIPT -->
+          <div class="studio-left">
+            <div class="recorder-deck">
+              <div class="deck-top">
+                <div class="rec-status">
+                  <span class="rec-dot" id="rec-dot"></span>
+                  <strong id="rec-state">Ready to transcribe</strong>
+                </div>
+                <div class="rec-meta">
+                  <span id="rec-whisper">Whisper · base.en (offline)</span>
+                  <time id="rec-timer">00:00</time>
+                </div>
+              </div>
+
+              <canvas id="waveform" width="760" height="96" aria-label="Live audio waveform"></canvas>
+
+              <div class="deck-controls">
+                <button type="button" class="ctrl-btn primary" id="btn-play-rec">▶ Start Live Transcription</button>
+                <button type="button" class="ctrl-btn" id="btn-pause-rec" disabled>Pause</button>
+                <button type="button" class="ctrl-btn star" id="btn-bookmark" disabled>⭐ Bookmark Moment</button>
+                <button type="button" class="ctrl-btn" id="btn-finish" disabled>Summarize Now</button>
+              </div>
+            </div>
+
+            <!-- Optional Custom Transcript Paste Drawer -->
+            <form class="custom-drawer" id="custom-drawer" hidden>
+              <label for="custom-text">Paste meeting notes or voice transcript (format optional: <code>Speaker: text</code>)</label>
+              <textarea id="custom-text" rows="4" placeholder="Dillon: Let's ship VAULT and ECHO v0.1.0 today.&#10;Alex: I will verify the Windows PowerShell installer before 5 PM.&#10;Dillon: Should we enable automatic Obsidian export by default?"></textarea>
+              <div class="drawer-actions">
+                <button type="submit" class="ctrl-btn primary">Ingest &amp; Extract Notes</button>
+                <button type="button" class="ctrl-btn" id="btn-custom-close">Close</button>
+              </div>
+            </form>
+
+            <div class="transcript-panel">
+              <div class="tp-head">
+                <strong id="session-title">STRATOS + VAULT + ECHO Launch Sync</strong>
+                <input id="transcript-filter" type="search" placeholder="Filter transcript..." aria-label="Filter transcript" />
+              </div>
+              <div class="transcript-list" id="transcript-list" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: INTELLIGENCE + OBSIDIAN EXPORT -->
+          <div class="studio-right">
+            <div class="intel-bar">
+              <div class="intel-tabs" role="tablist" aria-label="Output views">
+                <button type="button" class="itab active" data-tab="summary">Summary &amp; Tasks</button>
+                <button type="button" class="itab" data-tab="obsidian">Obsidian Markdown</button>
+                <button type="button" class="itab" data-tab="vault">VAULT Sync</button>
+              </div>
+              <select id="echo-provider" aria-label="Summarization provider">
+                <option value="ollama">Ollama · qwen3:8b (local JSON)</option>
+                <option value="openai">OpenAI Codex CLI · gpt-5.4</option>
+                <option value="devin">Devin CLI · opus</option>
+                <option value="gemini">Gemini CLI · 2.5-pro</option>
+                <option value="anthropic">Claude Code · sonnet</option>
+              </select>
+            </div>
+
+            <!-- TAB 1: STRUCTURED SUMMARY -->
+            <div class="tab-pane" id="pane-summary">
+              <div class="intel-card">
+                <div class="ic-kicker">EXECUTIVE SUMMARY</div>
+                <p id="sum-exec"></p>
+                <div class="topic-tags" id="sum-topics"></div>
+              </div>
+
+              <div class="intel-card">
+                <div class="ic-kicker">ACTION ITEMS (CLICK TO CHECK OFF)</div>
+                <div class="action-list" id="sum-actions"></div>
+              </div>
+
+              <div class="intel-grid-2">
+                <div class="intel-card">
+                  <div class="ic-kicker">KEY DECISIONS</div>
+                  <ul class="bullet-list" id="sum-decisions"></ul>
+                </div>
+                <div class="intel-card">
+                  <div class="ic-kicker">OPEN QUESTIONS</div>
+                  <ul class="bullet-list" id="sum-questions"></ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: OBSIDIAN MARKDOWN -->
+            <div class="tab-pane" id="pane-obsidian" hidden>
+              <div class="export-bar">
+                <span id="obs-filename">2026-12-23-stratos-launch-sync.md</span>
+                <div class="export-btns">
+                  <button type="button" class="ctrl-btn" id="btn-copy-md">Copy Markdown</button>
+                  <button type="button" class="ctrl-btn primary" id="btn-dl-md">Download .md</button>
+                  <button type="button" class="ctrl-btn" id="btn-dl-srt">Download .srt</button>
+                </div>
+              </div>
+              <pre class="md-preview" id="md-preview"></pre>
+            </div>
+
+            <!-- TAB 3: DILLY VAULT HANDOFF -->
+            <div class="tab-pane" id="pane-vault" hidden>
+              <div class="vault-bridge-card">
+                <div class="ic-kicker">DILLY AI 2.0 SUITE PIPELINE · ECHO → VAULT</div>
+                <h3>Auto-Index Every Spoken Note Into Dilly VAULT</h3>
+                <p>
+                  Configure <code>obsidian_vault_dir</code> or pass <code>--obsidian ~/Vault/Meetings</code> when running
+                  <b>Dilly ECHO</b>. Every recorded call or voice memo exports clean frontmatter Markdown that
+                  <b>Dilly VAULT</b> automatically indexes into SQLite FTS5 + local vector memory.
+                </p>
+                <pre class="bridge-cmd">dilly-echo record --title "Weekly Sync" --obsidian ~/Vault/Meetings
+# Meanwhile, Dilly VAULT watches ~/Vault/Meetings:
+vault search "what did we decide about local GPU sizing?"</pre>
+                <div class="bridge-actions">
+                  <button type="button" class="ctrl-btn primary" id="btn-sim-sync">Simulate Sync to VAULT</button>
+                  <a class="ctrl-btn" href="../vault/#demo">Open Live VAULT Demo ↗</a>
+                </div>
+                <div class="bridge-status" id="bridge-status">Ready to export session note to ~/Vault/Meetings/</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORKFLOW & BACKENDS -->
+      <section id="backends" class="backends-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">100% OFFLINE AUDIO · ANY CODING CLI</p>
+            <h2>From Microphone to Actionable Notes in Seconds</h2>
+          </div>
+          <p class="sec-sub">
+            Zero meeting bots joining your calls. Zero audio uploaded to third-party servers.
+          </p>
+        </div>
+
+        <div class="backend-cards">
+          <article class="b-card featured">
+            <div class="b-tag">OFFLINE TRANSCRIPTION</div>
+            <h3>Local faster-whisper + VAD</h3>
+            <p>Records 16 kHz mono WAV or imports MP3/M4A/WAV files with RMS voice-activity detection, live timestamps, and bookmark markers.</p>
+            <code>dilly-echo record --title "Design Review"</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">LOCAL &amp; CLI INTELLIGENCE</div>
+            <h3>Ollama &amp; Coding CLI Summaries</h3>
+            <p>Extracts executive summaries, decisions, owners, and open questions via Ollama, OpenAI Codex, Devin, Gemini, Claude Code, or offline fallback.</p>
+            <code>dilly-echo transcribe call.wav --summarize</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">KNOWLEDGE EXPORT</div>
+            <h3>Obsidian, SRT, VTT &amp; JSON</h3>
+            <p>Generates Obsidian notes with YAML frontmatter, <code>- [ ]</code> tasks, <code>[[wikilinks]]</code>, and collapsible transcripts — plus SRT captions.</p>
+            <code>dilly-echo export 1 --format obsidian</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">SEARCHABLE ARCHIVE</div>
+            <h3>SQLite FTS5 Session History</h3>
+            <p>Every call and voice memo stays searchable forever on your machine with full-text SQLite FTS5 indexing and checkable tasks.</p>
+            <code>dilly-echo search "release checklist"</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">BUILT-IN STUDIO</div>
+            <h3>Localhost Web Studio UI</h3>
+            <p>Launch a dark glassmorphic studio at <code>127.0.0.1:8766</code> to review transcripts, check off action items, and preview Obsidian exports.</p>
+            <code>dilly-echo ui --port 8766</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">SUITE INTEGRATION</div>
+            <h3>Seamless Dilly VAULT Sync</h3>
+            <p>Drop exported Markdown straight into a folder watched by <b>Dilly VAULT</b> so spoken decisions show up alongside PDFs and code.</p>
+            <code>dilly-echo record --obsidian ~/Vault/Meetings</code>
+          </article>
+        </div>
+      </section>
+
+      <!-- DOWNLOAD HUB -->
+      <section id="download" class="download-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">FREE · OPEN SOURCE (MIT)</p>
+            <h2>Download Dilly AI 2.0 — ECHO v0.1.0</h2>
+          </div>
+          <p class="sec-sub">
+            Cross-platform Python 3.10+ offline Whisper recorder, summarizer CLI, Obsidian exporter, and 127.0.0.1 Web Studio.
+          </p>
+        </div>
+
+        <div class="dl-grid">
+          <div class="dl-card primary-dl">
+            <div class="dl-badge">RECOMMENDED · ALL PLATFORMS</div>
+            <h3>Complete ECHO Bundle</h3>
+            <p>Includes the Python wheel, macOS/Linux shell installer, Windows PowerShell installer, and full README.</p>
+            <div class="dl-meta">dilly-ai-2.0-echo-v0.1.0.zip · v0.1.0</div>
+            <a class="btn-primary full" href="../downloads/dilly-ai-2.0-echo-v0.1.0.zip" download>
+              Download .zip Bundle
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">MACOS &amp; LINUX</div>
+            <h3>One-Click Shell Installer</h3>
+            <p>Creates an isolated virtualenv in <code>~/.dilly-ai/echo</code> with offline Whisper voice and links <code>dilly-echo</code> &amp; <code>echo-ai</code>.</p>
+            <div class="copy-cmd">
+              <code id="cmd-unix">curl -fsSL https://dillion.dillonmay.com/dilly-ai/downloads/install-echo-mac-linux.sh | bash</code>
+              <button type="button" class="copy-btn" data-copy="cmd-unix">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-echo-mac-linux.sh" download>
+              Download install-echo-mac-linux.sh
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">WINDOWS 10 / 11</div>
+            <h3>PowerShell Installer</h3>
+            <p>Installs into <code>%LOCALAPPDATA%\DillyAI\Echo</code> with offline faster-whisper, Obsidian export, and coding CLI support.</p>
+            <div class="copy-cmd">
+              <code id="cmd-win">irm https://dillion.dillonmay.com/dilly-ai/downloads/install-echo-windows.ps1 | iex</code>
+              <button type="button" class="copy-btn" data-copy="cmd-win">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-echo-windows.ps1" download>
+              Download install-echo-windows.ps1
+            </a>
+          </div>
+        </div>
+
+        <div class="dl-links-row">
+          <a href="../downloads/dilly_echo-0.1.0-py3-none-any.whl" download>Direct Python Wheel (.whl)</a>
+          <a href="../downloads/SHA256SUMS-echo.txt" download>SHA-256 Checksums</a>
+          <a href="https://github.com/the-real-dilly/dilly-echo/releases/tag/v0.1.0" target="_blank" rel="noopener">GitHub Release v0.1.0 ↗</a>
+          <a href="https://github.com/the-real-dilly/dilly-echo" target="_blank" rel="noopener">Source Repository ↗</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div>DILLY AI 2.0 — ECHO · MIT License · 100% Offline Audio</div>
+      <div class="footer-links">
+        <a href="../stratos/">STRATOS</a>
+        <a href="../vault/">VAULT</a>
+        <a href="../">Dilly AI 2.0</a>
+        <a href="../../">Dillion</a>
+      </div>
+    </footer>
+
+    <script src="echo.js?v=1"></script>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+4bf782bf15abc3740978b5b9d906de18791a162b64e378aa151bae2f7a920489  dilly_echo-0.1.0-py3-none-any.whl
+de4c8f16843ba9948c5d76f8da4d9e0bfb5d51f8d42efe7ce483ad7dd35e2fd0  dilly_echo-0.1.0.tar.gz
+d780155c2e7cb4cf86dac073e38b681899e2ccb409a7259b75b846477cc3a1f6  dilly-ai-2.0-echo-v0.1.0.zip
+04a392450f6c94c492e3a23869dc5f2506fe99014121b42aaee3a433e0e9e8d7  install-echo-mac-linux.sh
+01bc321840290cbbaa581e279670ebc3ee6571f9f80e4d0d48bd6b50253f4631  install-echo-windows.ps1

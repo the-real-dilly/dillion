@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#05080b" />
+    <meta
+      name="description"
+      content="Dilly AI 2.0 — VAULT: 100% local private semantic file, PDF, code, and screen memory search powered by SQLite FTS5, Ollama, and OpenAI Codex, Devin, Gemini, or Anthropic Claude Code CLIs."
+    />
+    <title>Dilly AI 2.0 — VAULT · Local Semantic Memory &amp; Download</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="../assets/space.woff2" crossorigin />
+    <link rel="stylesheet" href="vault.css?v=1" />
+  </head>
+  <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="../">
+          <img src="../assets/mark.svg" alt="" width="28" height="20" />
+          <span class="brand-main">DILLY AI <b>2.0</b></span>
+          <span class="brand-sep">/</span>
+          <span class="brand-sub">VAULT</span>
+        </a>
+        <nav class="nav-links" aria-label="VAULT navigation">
+          <a href="#demo">Live Vault</a>
+          <a href="#backends">Architecture</a>
+          <a href="#download">Download</a>
+          <a href="../stratos/">STRATOS</a>
+          <a href="../echo/">ECHO</a>
+          <a href="../">Dilly AI 2.0</a>
+        </nav>
+        <a class="nav-dl" href="../downloads/dilly-ai-2.0-vault-v0.1.0.zip" download>
+          Download v0.1.0
+        </a>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO -->
+      <section class="hero">
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          DILLY AI 2.0 · RELEASE v0.1.0 · 100% ON-DEVICE MEMORY · MACOS · WINDOWS · LINUX
+        </div>
+        <h1>
+          <span class="kicker">DILLY AI 2.0</span>
+          <span class="wordmark">VAULT</span>
+        </h1>
+        <p class="hero-copy">
+          Your private on-device memory across <b>PDFs</b>, <b>codebases</b>, <b>Markdown notes</b>,
+          <b>ECHO meeting transcripts</b>, and <b>screenshots</b>. Search for
+          <em>“that benchmark chart I saw on Tuesday”</em> with local SQLite FTS5 + vector embeddings,
+          grounded citations, and a strict <b>Privacy Shield</b> that never leaks secrets.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn-primary" href="../downloads/dilly-ai-2.0-vault-v0.1.0.zip" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            Download VAULT v0.1.0 (.zip)
+          </a>
+          <a class="btn-secondary" href="#demo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            Try Interactive Vault
+          </a>
+          <a class="btn-ghost" href="https://github.com/the-real-dilly/dilly-vault/releases/tag/v0.1.0" target="_blank" rel="noopener">
+            GitHub Release ↗
+          </a>
+        </div>
+        <div class="backend-strip" aria-label="Vault capabilities">
+          <span>SQLite FTS5 + Vector RRF</span>
+          <span>Ollama Embeddings &amp; Vision</span>
+          <span>OpenAI Codex CLI</span>
+          <span>Devin CLI</span>
+          <span>Google Gemini CLI</span>
+          <span>Anthropic Claude Code</span>
+          <span>Privacy Shield &amp; Secret Redaction</span>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE VAULT SANDBOX -->
+      <section id="demo" class="demo-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">LIVE IN-BROWSER HYBRID ENGINE</p>
+            <h2>Search &amp; Ask Your Local Memory</h2>
+          </div>
+          <p class="sec-sub">
+            Runs real client-side <b>BM25 + hashed semantic vector RRF</b> search over pre-indexed
+            screenshots, PDFs, code, and ECHO meetings — or <b>drop your own local text/Markdown file</b>
+            into memory (never leaves your browser).
+          </p>
+        </div>
+
+        <div class="vault-app">
+          <!-- LEFT SIDEBAR: SOURCES & PRIVACY -->
+          <aside class="vault-sidebar">
+            <div class="sb-block">
+              <div class="sb-title">Indexed Sources</div>
+              <div class="kind-filters" id="kind-filters" role="tablist" aria-label="Filter by source kind">
+                <button type="button" class="kind-btn active" data-kind="all">
+                  <span>All Memory</span><b id="cnt-all">0</b>
+                </button>
+                <button type="button" class="kind-btn" data-kind="screenshot">
+                  <span>Screenshots (OCR)</span><b id="cnt-screenshot">0</b>
+                </button>
+                <button type="button" class="kind-btn" data-kind="code">
+                  <span>Codebases</span><b id="cnt-code">0</b>
+                </button>
+                <button type="button" class="kind-btn" data-kind="pdf">
+                  <span>PDF Reports</span><b id="cnt-pdf">0</b>
+                </button>
+                <button type="button" class="kind-btn" data-kind="meeting">
+                  <span>ECHO Meetings</span><b id="cnt-meeting">0</b>
+                </button>
+                <button type="button" class="kind-btn" data-kind="note">
+                  <span>Notes &amp; Drops</span><b id="cnt-note">0</b>
+                </button>
+              </div>
+            </div>
+
+            <div class="sb-block">
+              <div class="sb-title">Index Local File / Note</div>
+              <div class="drop-zone" id="drop-zone">
+                <input type="file" id="file-input" accept=".txt,.md,.py,.js,.ts,.json,.csv,.html,.css,.yml,.yaml" hidden />
+                <p>Drop a <code>.md</code>, <code>.txt</code>, or code file here — or click to index locally in browser RAM.</p>
+                <button type="button" class="btn-mini" id="btn-pick-file">Choose Local File</button>
+              </div>
+              <form class="quick-note-form" id="quick-note-form">
+                <input id="note-title" type="text" placeholder="Filename (e.g. standup.md or .env)" />
+                <textarea id="note-body" rows="3" placeholder="Paste any note or try pasting sk-proj-secret1234567890 to test Privacy Shield..."></textarea>
+                <button type="submit" class="btn-mini accent">Index Into Vault</button>
+              </form>
+            </div>
+
+            <div class="sb-block shield-box">
+              <div class="shield-head">
+                <span class="shield-dot"></span>
+                <b>Privacy Shield Active</b>
+              </div>
+              <p class="shield-copy">
+                Blocks <code>.env</code>, <code>*.key</code>, <code>1Password</code>, <code>Bitwarden</code>, and redacts API tokens automatically.
+              </p>
+              <button type="button" class="btn-mini danger" id="btn-test-shield">
+                Test Privacy Shield (.env + API Key)
+              </button>
+              <div class="shield-log" id="shield-log" aria-live="polite">
+                0 blocked · 100% local index
+              </div>
+            </div>
+          </aside>
+
+          <!-- MAIN WORKSPACE: SEARCH + ASK + CITATION INSPECTOR -->
+          <div class="vault-main">
+            <div class="search-toolbar">
+              <div class="mode-switch" role="group" aria-label="Search or Ask mode">
+                <button type="button" class="mode-btn active" data-mode="hybrid">Hybrid Search</button>
+                <button type="button" class="mode-btn" data-mode="ask">Ask Vault (RAG)</button>
+              </div>
+              <select id="vault-provider" aria-label="Select RAG backend">
+                <option value="ollama">Ollama · qwen3:8b + nomic-embed-text</option>
+                <option value="openai">OpenAI Codex CLI · gpt-5.4</option>
+                <option value="devin">Devin CLI · opus (ACP)</option>
+                <option value="gemini">Gemini CLI · 2.5-pro</option>
+                <option value="anthropic">Claude Code · sonnet</option>
+              </select>
+            </div>
+
+            <form class="search-form" id="search-form">
+              <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input
+                id="vault-query"
+                type="text"
+                autocomplete="off"
+                placeholder="Ask anything or search across screenshots, PDFs, code &amp; meetings..."
+                value="benchmark chart Tuesday"
+              />
+              <button type="submit" class="search-submit" id="search-submit">Search</button>
+            </form>
+
+            <div class="query-chips" role="toolbar" aria-label="Sample queries">
+              <span>Try:</span>
+              <button type="button" class="q-chip" data-q="benchmark chart Tuesday">“that benchmark chart I saw on Tuesday”</button>
+              <button type="button" class="q-chip" data-q="Privacy Shield redact secrets 1Password">How does Privacy Shield work?</button>
+              <button type="button" class="q-chip" data-q="ECHO launch sync action items">Launch sync decisions</button>
+              <button type="button" class="q-chip" data-q="RTX 4070 VRAM budget GPU">GPU &amp; VRAM budget</button>
+            </div>
+
+            <!-- GROUNDED RAG ANSWER BOX (shown in Ask mode or when clicking Ask) -->
+            <div class="rag-card" id="rag-card" hidden>
+              <div class="rag-head">
+                <div>
+                  <span class="rag-badge">GROUNDED LOCAL ANSWER</span>
+                  <span class="rag-meta" id="rag-meta">Ollama · qwen3:8b</span>
+                </div>
+                <span class="rag-latency" id="rag-latency">0.08s · 100% local</span>
+              </div>
+              <div class="rag-body" id="rag-body"></div>
+              <div class="rag-citations" id="rag-citations"></div>
+            </div>
+
+            <!-- RESULTS + DETAIL SPLIT -->
+            <div class="results-split">
+              <div class="results-pane">
+                <div class="pane-head">
+                  <strong id="results-count">0 matches</strong>
+                  <span>Ranked by SQLite FTS5 BM25 + Vector Cosine RRF</span>
+                </div>
+                <div class="results-list" id="results-list"></div>
+              </div>
+
+              <div class="inspector-pane" id="inspector-pane">
+                <div class="pane-head">
+                  <strong id="insp-title">Select a memory chunk</strong>
+                  <span id="insp-kind">—</span>
+                </div>
+                <div class="insp-path" id="insp-path">Click any result to inspect chunk metadata and score breakdown.</div>
+                <div class="score-bars" id="insp-scores"></div>
+                <pre class="insp-content" id="insp-content"></pre>
+                <div class="insp-tags" id="insp-tags"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ARCHITECTURE & BACKENDS -->
+      <section id="backends" class="backends-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">ZERO CLOUD · HYBRID INDEX · ANY CLI</p>
+            <h2>Built for Speed, Privacy &amp; Local AI Workflows</h2>
+          </div>
+          <p class="sec-sub">
+            Index folders once, keep them synced with <code>vault watch</code>, and query from your terminal or built-in Local Web UI.
+          </p>
+        </div>
+
+        <div class="backend-cards">
+          <article class="b-card featured">
+            <div class="b-tag">HYBRID RETRIEVAL</div>
+            <h3>SQLite FTS5 + Vector RRF</h3>
+            <p>Combines exact BM25 keyword matching with local Ollama embeddings (<code>nomic-embed-text</code>) plus a deterministic offline vector fallback.</p>
+            <code>vault index ~/Projects ~/Documents</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">VISUAL MEMORY</div>
+            <h3>Screenshot &amp; PDF OCR</h3>
+            <p>Extracts text from PDFs and indexes screenshots using Ollama vision models (<code>qwen3-vl:8b</code>) so visual charts become searchable.</p>
+            <code>vault search "benchmark chart Tuesday"</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">GROUNDED RAG</div>
+            <h3>Ollama &amp; Any Coding CLI</h3>
+            <p>Ask natural-language questions with exact <code>[1] file:line</code> citations via Ollama, OpenAI Codex, Devin, Gemini, or Claude Code CLI.</p>
+            <code>vault ask "how does auth work?" --provider devin</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">PRIVACY SHIELD</div>
+            <h3>Zero Secret Leakage</h3>
+            <p>Automatically skips <code>.env</code>, private keys, <code>.git</code>, and password manager windows while redacting bearer tokens and API keys.</p>
+            <code>vault privacy --check .env</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">BUILT-IN STUDIO</div>
+            <h3>Localhost Glass Web UI</h3>
+            <p>Launch a zero-dependency local web interface bound strictly to <code>127.0.0.1:8765</code> for instant desktop search and RAG.</p>
+            <code>vault ui --port 8765</code>
+          </article>
+          <article class="b-card">
+            <div class="b-tag">SUITE SYNC</div>
+            <h3>Native Dilly ECHO Pipeline</h3>
+            <p>Point <code>vault watch</code> at your <b>Dilly ECHO</b> Obsidian folder so every voice note and meeting summary is searchable within seconds.</p>
+            <code>vault watch ~/Vault/Meetings</code>
+          </article>
+        </div>
+      </section>
+
+      <!-- DOWNLOAD HUB -->
+      <section id="download" class="download-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">FREE · OPEN SOURCE (MIT)</p>
+            <h2>Download Dilly AI 2.0 — VAULT v0.1.0</h2>
+          </div>
+          <p class="sec-sub">
+            Cross-platform Python 3.10+ local search engine, watcher daemon, CLI, and 127.0.0.1 Web UI.
+          </p>
+        </div>
+
+        <div class="dl-grid">
+          <div class="dl-card primary-dl">
+            <div class="dl-badge">RECOMMENDED · ALL PLATFORMS</div>
+            <h3>Complete VAULT Bundle</h3>
+            <p>Includes the Python wheel, macOS/Linux shell installer, Windows PowerShell installer, and full README.</p>
+            <div class="dl-meta">dilly-ai-2.0-vault-v0.1.0.zip · v0.1.0</div>
+            <a class="btn-primary full" href="../downloads/dilly-ai-2.0-vault-v0.1.0.zip" download>
+              Download .zip Bundle
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">MACOS &amp; LINUX</div>
+            <h3>One-Click Shell Installer</h3>
+            <p>Creates an isolated virtualenv in <code>~/.dilly-ai/vault</code> and links <code>vault</code> &amp; <code>dilly-vault</code> to your PATH.</p>
+            <div class="copy-cmd">
+              <code id="cmd-unix">curl -fsSL https://dillion.dillonmay.com/dilly-ai/downloads/install-vault-mac-linux.sh | bash</code>
+              <button type="button" class="copy-btn" data-copy="cmd-unix">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-vault-mac-linux.sh" download>
+              Download install-vault-mac-linux.sh
+            </a>
+          </div>
+
+          <div class="dl-card">
+            <div class="dl-badge">WINDOWS 10 / 11</div>
+            <h3>PowerShell Installer</h3>
+            <p>Installs into <code>%LOCALAPPDATA%\DillyAI\Vault</code> with PDF support, SQLite FTS5, and automatic Ollama &amp; coding CLI discovery.</p>
+            <div class="copy-cmd">
+              <code id="cmd-win">irm https://dillion.dillonmay.com/dilly-ai/downloads/install-vault-windows.ps1 | iex</code>
+              <button type="button" class="copy-btn" data-copy="cmd-win">Copy</button>
+            </div>
+            <a class="btn-secondary full" href="../downloads/install-vault-windows.ps1" download>
+              Download install-vault-windows.ps1
+            </a>
+          </div>
+        </div>
+
+        <div class="dl-links-row">
+          <a href="../downloads/dilly_vault-0.1.0-py3-none-any.whl" download>Direct Python Wheel (.whl)</a>
+          <a href="../downloads/SHA256SUMS-vault.txt" download>SHA-256 Checksums</a>
+          <a href="https://github.com/the-real-dilly/dilly-vault/releases/tag/v0.1.0" target="_blank" rel="noopener">GitHub Release v0.1.0 ↗</a>
+          <a href="https://github.com/the-real-dilly/dilly-vault" target="_blank" rel="noopener">Source Repository ↗</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div>DILLY AI 2.0 — VAULT · MIT License · 100% On-Device</div>
+      <div class="footer-links">
+        <a href="../stratos/">STRATOS</a>
+        <a href="../echo/">ECHO</a>
+        <a href="../">Dilly AI 2.0</a>
+        <a href="../../">Dillion</a>
+      </div>
+    </footer>
+
+    <script src="vault.js?v=1"></script>
+  </body>
+</html>
