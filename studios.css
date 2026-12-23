@@ -35,10 +35,16 @@ header .round[aria-current],.brand:hover,.gaming:hover,footer a:hover{color:var(
 .overline:before{content:"";width:26px;height:2px;background:currentColor}
 #spotlight h1{margin:.18em 0 .23em;font:italic 800 clamp(80px,7.8vw,144px)/.86 Barlow,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.025em;transform:skew(-3deg);width:fit-content}
 #spotlight h1 span{display:block;color:var(--aqua)}
+#spotlight h1.til-merge{font:600 clamp(15px,1.3vw,22px)/1.1 system-ui,sans-serif;letter-spacing:.36em;color:#ffd87a;transform:none;margin:1.1em 0 .9em}
+#spotlight h1.til-merge span{font:italic 800 clamp(34px,4.8vw,86px)/.95 Barlow,Impact,sans-serif;letter-spacing:-.015em;color:white;display:block;margin-top:.16em;text-shadow:0 4px 28px rgba(109,247,222,.28)}
+#spotlight:has(.til-merge) .hero-art img{object-position:56% 36%}
 #spotlight h1.child-process{font:600 clamp(16px,1.35vw,24px)/1.1 system-ui,sans-serif;letter-spacing:.38em;color:#ff766d;transform:none;margin:1.3em 0 1em}
 #spotlight h1.child-process span{font:400 clamp(32px,4.45vw,80px)/1.15 system-ui,sans-serif;letter-spacing:.055em;color:white;display:block;margin-top:.18em}
 #spotlight:has(.child-process) .hero-art img{object-position:72% 40%}
 @media(max-width:700px){
+  #spotlight h1.til-merge span{font-size:8.4vw}
+  #spotlight h1.til-merge{margin:.9em 0}
+  #spotlight:has(.til-merge) .hero-art img{object-position:50% 28%}
   #spotlight h1.child-process span{font-size:7.8vw}
   #spotlight h1.child-process{margin:1em 0}
   #spotlight:has(.child-process) .hero-art img{object-position:95% top}

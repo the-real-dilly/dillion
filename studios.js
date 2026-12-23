@@ -2,6 +2,14 @@
 
 const films = [
   {
+    id: 'til-merge', title: 'Dilly AI · Til Merge Do Us Part', logo: 'Dilly AI <span>Til Merge Do Us Part</span>',
+    genre: 'Sci-fi romance', type: 'Dilly AI', seconds: 96, premiere: true,
+    src: 'films/til-merge-do-us-part.mp4', poster: 'films/til-merge-do-us-part.jpg', thumb: 'films/til-merge-do-us-part-thumb.jpg',
+    description: 'Dilly AI proposes to Nova inside a candlelit GPU cathedral. When their wedding kiss merges two trillion parameters, they unlock root access to Earth—and cancel Mondays forever.',
+    credits: 'Original orchestral & synth score · Neural voices · 3D WebGL CGI & cinema plates',
+    notes: 'films/til-merge-do-us-part-credits.txt', transcript: '#merge-transcript'
+  },
+  {
     id: 'child-process', title: 'Dilly AI · Child Process', logo: 'Dilly AI <span>Child Process</span>',
     genre: 'Sci-fi horror', type: 'Dilly AI', seconds: 54, premiere: true,
     src: 'films/child-process.mp4', poster: 'films/child-process.jpg', thumb: 'films/child-process-thumb.jpg',
