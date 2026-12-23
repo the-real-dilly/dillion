@@ -24,7 +24,7 @@
 
   const PROVIDER_META = {
     ollama: { label: "qwen3-vl:8b", transport: "Ollama HTTP JSON Schema" },
-    "devin-fed": { label: "devin-fed · opus", transport: "devin-fed acp (JSON-RPC stdio)" },
+    devin: { label: "devin · opus", transport: "devin acp (JSON-RPC stdio)" },
     openai: { label: "openai · gpt-5.4", transport: "codex exec --image" },
     gemini: { label: "gemini · 2.5-pro", transport: "gemini --acp (JSON-RPC stdio)" },
     anthropic: { label: "anthropic · sonnet", transport: "claude -p --output-format json" },

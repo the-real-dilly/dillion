@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#05060b" />
     <meta
       name="description"
-      content="Dilly AI 2.0 — STRATOS: real-time desktop computer-use and teaching overlay agent for Ollama, OpenAI Codex, Devin/Devin-Fed, Google Gemini, and Anthropic Claude Code CLIs. Try the live demo and download v0.2.0."
+      content="Dilly AI 2.0 — STRATOS: real-time desktop computer-use and teaching overlay agent for Ollama, OpenAI Codex, Devin, Google Gemini, and Anthropic Claude Code CLIs. Try the live demo and download v0.2.0."
     />
     <title>Dilly AI 2.0 — STRATOS · Live Demo &amp; Download</title>
     <link rel="icon" href="../assets/mark.svg" />
@@ -75,7 +75,6 @@
         <div class="backend-strip" aria-label="Supported AI backends">
           <span>Ollama Vision</span>
           <span>OpenAI Codex CLI</span>
-          <span>Devin-Fed CLI</span>
           <span>Devin CLI</span>
           <span>Google Gemini CLI</span>
           <span>Anthropic Claude Code</span>
@@ -93,7 +92,7 @@
           <p class="sec-sub">
             Booting on Windows 11 with PowerShell and offline Whisper voice: opening Microsoft Edge,
             searching 2026 local Ollama vision benchmarks, snapping Notepad side-by-side to write and
-            save Markdown notes, switching to <b>Devin-Fed ACP Guide Mode</b> on Windows Settings, and
+            save Markdown notes, switching to <b>Devin ACP Guide Mode</b> on Windows Settings, and
             gating an Outlook send for human approval.
           </p>
         </div>
@@ -105,7 +104,7 @@
               <span>STRATOS v0.2.0 · Windows 11 · Full HD 1080p</span>
             </div>
             <div class="video-cinema-actions">
-              <a href="stratos-demo.mp4" download="Dilly-AI-2.0-STRATOS-Windows-11-Demo.mp4">Download MP4</a>
+              <a href="stratos-demo.mp4?v=2" download="Dilly-AI-2.0-STRATOS-Windows-11-Demo.mp4">Download MP4</a>
               <a href="#demo">Jump to Live Sandbox ↓</a>
             </div>
           </div>
@@ -117,7 +116,7 @@
               playsinline
               preload="metadata"
               poster="stratos-poster.webp"
-              src="stratos-demo.mp4"
+              src="stratos-demo.mp4?v=2"
               aria-label="Dilly AI 2.0 STRATOS running on Windows 11 demo video"
             ></video>
           </div>
@@ -225,7 +224,7 @@
                 <form class="pill-form" id="pill-form">
                   <select id="sim-provider" aria-label="Select AI backend">
                     <option value="ollama">Ollama · qwen3-vl:8b</option>
-                    <option value="devin-fed">Devin-Fed CLI · opus (ACP)</option>
+                    <option value="devin">Devin CLI · opus (ACP)</option>
                     <option value="openai">OpenAI Codex · gpt-5.4</option>
                     <option value="gemini">Gemini CLI · 2.5-pro (ACP)</option>
                     <option value="anthropic">Claude Code · sonnet</option>
@@ -271,7 +270,7 @@
                         <tr><td>Q1 2026</td><td>Dilly AI Core</td><td>$4.2M</td><td class="pos">+42%</td></tr>
                         <tr><td>Q2 2026</td><td>STRATOS Cloud</td><td>$6.8M</td><td class="pos">+61%</td></tr>
                         <tr><td>Q3 2026</td><td>Dilly Studios</td><td>$5.1M</td><td class="pos">+28%</td></tr>
-                        <tr class="hi"><td>Q4 2026</td><td>STRATOS Federal</td><td>$9.4M</td><td class="pos">+84%</td></tr>
+                        <tr class="hi"><td>Q4 2026</td><td>STRATOS Enterprise</td><td>$9.4M</td><td class="pos">+84%</td></tr>
                       </tbody>
                     </table>
                     <div class="export-modal" id="sim-export-modal" hidden>
@@ -377,10 +376,10 @@
             <code>ollama pull qwen3-vl:8b &amp;&amp; stratos</code>
           </article>
           <article class="b-card featured">
-            <div class="b-tag">FEDERAL &amp; ENTERPRISE</div>
-            <h3>Devin &amp; Devin-Fed CLI</h3>
-            <p>Persistent <code>devin-fed acp</code> JSON-RPC stdio with native base64 images, <code>auth status</code>, and <code>models list</code> discovery.</p>
-            <code>stratos --provider devin-fed --model opus</code>
+            <div class="b-tag">COGNITION / DEVIN</div>
+            <h3>Devin CLI</h3>
+            <p>Persistent <code>devin acp</code> JSON-RPC stdio with native base64 images, <code>auth status</code>, and <code>models list</code> discovery.</p>
+            <code>stratos --provider devin --model opus</code>
           </article>
           <article class="b-card">
             <div class="b-tag">OPENAI</div>
@@ -448,7 +447,7 @@
           <div class="dl-card">
             <div class="dl-badge">WINDOWS 10 / 11</div>
             <h3>PowerShell Installer</h3>
-            <p>Installs into <code>%LOCALAPPDATA%\DillyAI\Stratos</code> with full Ollama &amp; Devin-Fed Windows config discovery.</p>
+            <p>Installs into <code>%LOCALAPPDATA%\DillyAI\Stratos</code> with automatic Ollama &amp; coding CLI discovery.</p>
             <div class="copy-cmd">
               <code id="cmd-win">irm https://dillion.dillonmay.com/dilly-ai/downloads/install-windows.ps1 | iex</code>
               <button type="button" class="copy-btn" data-copy="cmd-win">Copy</button>
@@ -477,6 +476,6 @@
       </div>
     </footer>
 
-    <script src="stratos.js?v=2"></script>
+    <script src="stratos.js?v=3"></script>
   </body>
 </html>
