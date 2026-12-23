@@ -45,6 +45,14 @@
       "../media/the-brothers-hunt-for-bigfoot.mp4",
     ],
     [
+      "stratos-demo",
+      "Dilly AI 2.0 — STRATOS · Windows 11 Demo",
+      "0:44",
+      "stratos/stratos-poster.webp",
+      "stratos/stratos-demo.mp4",
+      "New",
+    ],
+    [
       "reacts",
       "Super Dilly Intelligence · The World Reacts",
       "1:09",
@@ -269,7 +277,7 @@
         ? `<p class="caption">Ideas for the next generation of Dilly AI. These concepts are still on the drawing board.</p><div class="ideas">${concepts.map(([name, text], i) => `<article><span>${String(i + 1).padStart(2, "0")}</span><h3>${name}</h3><p>${text}</p></article>`).join("")}</div>`
         : `<section class="enterprise-feature" style="border-color:rgba(56,189,248,.48);background:linear-gradient(135deg,rgba(56,189,248,.14),rgba(11,17,32,.85))"><small style="color:#7dd3fc">Desktop Agent · Free Download v0.2.0</small>
         <h3>Dilly AI 2.0 — STRATOS</h3><p>Real-time desktop computer-use &amp; teaching overlay powered by Ollama, OpenAI Codex, Devin/Devin-Fed, Gemini, or Anthropic Claude Code CLI.</p>
-        <div><a href="stratos/#demo">Try Interactive Demo <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="downloads/dilly-ai-2.0-stratos-v0.2.0.zip" download>Download v0.2.0 (.zip) <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></a></div></section>
+        <div><a href="stratos/#video-demo">Watch Windows 11 Demo (0:44) <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1v14l12-7z"/></svg></a><a href="stratos/#demo">Try Interactive Sandbox <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="downloads/dilly-ai-2.0-stratos-v0.2.0.zip" download>Download v0.2.0 (.zip) <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></a></div></section>
         <section class="enterprise-feature"><small>Enterprise preview</small>
         <h3>Dilly Atlas</h3><p>Trace a service outage, test a recovery plan and brief the next shift.</p>
         <div><a href="enterprise/#atlas">Explore Atlas <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="enterprise/#handoff">Dilly Handoff <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div></section>

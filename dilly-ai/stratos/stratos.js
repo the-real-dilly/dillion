@@ -559,4 +559,36 @@
       });
     };
   });
+
+  // Official Windows 11 Demo Video chapter controls
+  const demoVideo = $("#stratos-demo-video");
+  const chapterBtns = [...document.querySelectorAll(".chapter-jump")];
+  if (demoVideo && chapterBtns.length) {
+    const syncChapter = () => {
+      const t = demoVideo.currentTime;
+      let activeBtn = chapterBtns[0];
+      for (const btn of chapterBtns) {
+        const start = parseFloat(btn.dataset.seek);
+        const end = parseFloat(btn.dataset.end);
+        if (t >= start - 0.15 && t < end) {
+          activeBtn = btn;
+          break;
+        }
+        if (t >= start) activeBtn = btn;
+      }
+      chapterBtns.forEach((b) => b.classList.toggle("active", b === activeBtn));
+    };
+
+    chapterBtns.forEach((btn) => {
+      btn.onclick = () => {
+        const target = parseFloat(btn.dataset.seek) || 0;
+        demoVideo.currentTime = target;
+        demoVideo.play().catch(() => {});
+        chapterBtns.forEach((b) => b.classList.toggle("active", b === btn));
+      };
+    });
+
+    demoVideo.addEventListener("timeupdate", syncChapter);
+    demoVideo.addEventListener("seeked", syncChapter);
+  }
 })();

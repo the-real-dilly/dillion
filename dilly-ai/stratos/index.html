@@ -11,7 +11,7 @@
     <title>Dilly AI 2.0 — STRATOS · Live Demo &amp; Download</title>
     <link rel="icon" href="../assets/mark.svg" />
     <link rel="preload" as="font" type="font/woff2" href="../assets/space.woff2" crossorigin />
-    <link rel="stylesheet" href="stratos.css?v=1" />
+    <link rel="stylesheet" href="stratos.css?v=2" />
   </head>
   <body>
     <div class="bg-grid" aria-hidden="true"></div>
@@ -26,7 +26,8 @@
           <span class="brand-sub">STRATOS</span>
         </a>
         <nav class="nav-links" aria-label="STRATOS navigation">
-          <a href="#demo">Live Demo</a>
+          <a href="#video-demo">Demo Video</a>
+          <a href="#demo">Live Sandbox</a>
           <a href="#backends">Backends</a>
           <a href="#download">Download</a>
           <a href="../">Dilly AI 2.0</a>
@@ -60,9 +61,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
             Download STRATOS v0.2.0 (.zip)
           </a>
-          <a class="btn-secondary" href="#demo">
+          <a class="btn-secondary btn-video" href="#video-demo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            Try Interactive Demo
+            Watch Windows 11 Demo (0:44)
+          </a>
+          <a class="btn-secondary" href="#demo">
+            Interactive Sandbox
           </a>
           <a class="btn-ghost" href="https://github.com/the-real-dilly/skydive-ollama/releases/tag/v0.2.0" target="_blank" rel="noopener">
             GitHub Release ↗
@@ -76,6 +80,68 @@
           <span>Google Gemini CLI</span>
           <span>Anthropic Claude Code</span>
           <span>Offline Whisper Voice</span>
+        </div>
+      </section>
+
+      <!-- OFFICIAL WINDOWS 11 DEMO VIDEO -->
+      <section id="video-demo" class="video-section">
+        <div class="section-head">
+          <div>
+            <p class="sec-kicker">OFFICIAL WINDOWS 11 DEMO · 1080P · 0:44</p>
+            <h2>Watch STRATOS Search the Web &amp; Operate Windows 11</h2>
+          </div>
+          <p class="sec-sub">
+            Booting on Windows 11 with PowerShell and offline Whisper voice: opening Microsoft Edge,
+            searching 2026 local Ollama vision benchmarks, snapping Notepad side-by-side to write and
+            save Markdown notes, switching to <b>Devin-Fed ACP Guide Mode</b> on Windows Settings, and
+            gating an Outlook send for human approval.
+          </p>
+        </div>
+
+        <div class="video-cinema-frame">
+          <div class="video-cinema-bar">
+            <div class="video-cinema-meta">
+              <span class="cinema-dot"></span>
+              <span>STRATOS v0.2.0 · Windows 11 · Full HD 1080p</span>
+            </div>
+            <div class="video-cinema-actions">
+              <a href="stratos-demo.mp4" download="Dilly-AI-2.0-STRATOS-Windows-11-Demo.mp4">Download MP4</a>
+              <a href="#demo">Jump to Live Sandbox ↓</a>
+            </div>
+          </div>
+
+          <div class="video-player-wrap">
+            <video
+              id="stratos-demo-video"
+              controls
+              playsinline
+              preload="metadata"
+              poster="stratos-poster.webp"
+              src="stratos-demo.mp4"
+              aria-label="Dilly AI 2.0 STRATOS running on Windows 11 demo video"
+            ></video>
+          </div>
+
+          <div class="video-chapters" role="toolbar" aria-label="Demo video chapters">
+            <button type="button" class="chapter-jump active" data-seek="3.4" data-end="8.5">
+              <b>0:03</b> Launch on Windows 11
+            </button>
+            <button type="button" class="chapter-jump" data-seek="8.5" data-end="17.5">
+              <b>0:09</b> Web Search in Edge
+            </button>
+            <button type="button" class="chapter-jump" data-seek="17.5" data-end="21.8">
+              <b>0:18</b> Read Benchmarks
+            </button>
+            <button type="button" class="chapter-jump" data-seek="21.8" data-end="29.0">
+              <b>0:22</b> Snap + Notepad Save
+            </button>
+            <button type="button" class="chapter-jump" data-seek="29.0" data-end="35.0">
+              <b>0:29</b> Coding CLIs &amp; Guide Mode
+            </button>
+            <button type="button" class="chapter-jump" data-seek="35.0" data-end="39.6">
+              <b>0:35</b> Safety Review Gate
+            </button>
+          </div>
         </div>
       </section>
 
@@ -411,6 +477,6 @@
       </div>
     </footer>
 
-    <script src="stratos.js?v=1"></script>
+    <script src="stratos.js?v=2"></script>
   </body>
 </html>
