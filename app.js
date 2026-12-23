@@ -118,29 +118,6 @@ const promos = `
       <span class="dg-link">Start cooking ${arrow}</span>
     </a>
   </section>
-  <section class="dg-stratos" id="stratos-promo" aria-labelledby="stratos-promo-name">
-    <div class="dg-stratos-copy">
-      <span class="dg-promo-label">Dilly AI 2.0 &nbsp; / &nbsp; Desktop Agent &nbsp;·&nbsp; Free Download v0.2.0</span>
-      <h2 id="stratos-promo-name">STRATOS</h2>
-      <p>Control your desktop at the speed of thought — powered by Ollama, OpenAI Codex, Devin / Devin-Fed, Gemini, or Anthropic Claude Code CLI, plus offline Whisper voice.</p>
-      <div class="dg-stratos-chips" aria-label="Supported backends">
-        <span>Ollama</span><span>OpenAI Codex</span><span>Devin-Fed CLI</span><span>Gemini CLI</span><span>Claude Code</span><span>Guide Overlay</span>
-      </div>
-      <div class="dg-actions">
-        <a class="dg-stratos-btn" href="dilly-ai/stratos/#demo">${playIcon} Launch Interactive Demo</a>
-        <a class="dg-link" href="dilly-ai/downloads/dilly-ai-2.0-stratos-v0.2.0.zip" download>Download v0.2.0 (.zip) ${arrow}</a>
-        <a class="dg-link" href="dilly-ai/stratos/#download">Installers &amp; CLI Guide ${arrow}</a>
-      </div>
-    </div>
-    <a class="dg-stratos-preview" href="dilly-ai/stratos/#demo" aria-label="Open STRATOS interactive desktop demo">
-      <div class="dg-sp-pill"><i class="dg-sp-orb"></i><b>STRATOS · qwen3-vl:8b</b><span>Clicking Export PDF…</span></div>
-      <div class="dg-sp-card">
-        <div class="dg-sp-bar"><i></i><i></i><i></i><span>Q4_Revenue_Forecast.sheet</span><em class="dg-sp-btn">Export PDF</em></div>
-        <div class="dg-sp-rows"><span></span><span></span><span class="hi"></span></div>
-        <div class="dg-sp-pointer"><span>Pivot Table lives here</span></div>
-      </div>
-    </a>
-  </section>
   <section class="dg-teaser" id="child-process" aria-labelledby="teaser-name">
     <span class="dg-promo-label">Dilly Studios &nbsp; / &nbsp; A Dilly AI short</span>
     <h2 id="teaser-name">Child Process</h2>
