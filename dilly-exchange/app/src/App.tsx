@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowUpRight,
   BarChart3,
   Building2,
   Cloud,
   Flame,
+  Globe,
+  LineChart,
+  Search,
   Send,
   Sparkles,
   TrendingDown,
@@ -21,6 +23,7 @@ import {
 import { sfx } from './audio/sfx';
 import { AccountModal, type DxSyncState } from './components/AccountModal';
 import { CandlestickChart, type ChartPriceMarker } from './components/CandlestickChart';
+import { MarketOverview } from './components/MarketOverview';
 import { OptionsChainPanel } from './components/OptionsChainPanel';
 import { PressConferenceBanner } from './components/PressConferenceBanner';
 import {
@@ -76,9 +79,33 @@ import type {
   TraderProfile,
 } from './types';
 
-type DxTab = 'stocks' | 'kalshi' | 'ventures' | 'pit';
+type DxTab = 'overview' | 'stocks' | 'kalshi' | 'ventures' | 'pit';
 type SchwabDockTab = 'positions' | 'orders' | 'options' | 'depth';
 type OrderMode = 'BUY' | 'SELL' | 'SHORT' | 'COVER';
+
+function resolveInitialRoute(): { tab: DxTab; ticker?: string } {
+  if (typeof window === 'undefined') return { tab: 'overview' };
+  const params = new URLSearchParams(window.location.search);
+  const rawHash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  const [seg, arg] = rawHash.split('/');
+  const qTicker = params.get('ticker')?.toUpperCase() || (arg ? arg.toUpperCase() : undefined);
+  const qView = params.get('view')?.toLowerCase();
+  if (qView === 'trade' || seg === 'trade' || seg === 'stocks' || qTicker) {
+    return { tab: 'stocks', ticker: qTicker };
+  }
+  if (seg === 'predictions' || seg === 'dillycast' || seg === 'kalshi') return { tab: 'kalshi' };
+  if (seg === 'ipos' || seg === 'listings' || seg === 'ventures') return { tab: 'ventures' };
+  if (seg === 'portfolio' || seg === 'floor' || seg === 'pit') return { tab: 'pit' };
+  return { tab: 'overview' };
+}
+
+const TAB_TO_HASH: Record<DxTab, string> = {
+  overview: '#markets',
+  stocks: '#trade',
+  kalshi: '#predictions',
+  ventures: '#ipos',
+  pit: '#portfolio',
+};
 
 interface ToastMsg {
   id: number;
@@ -113,10 +140,13 @@ export default function App() {
     localEngineRef.current = new LocalExchangeEngine();
   }
 
+  const initialRoute = useMemo(() => resolveInitialRoute(), []);
   const [snapshot, setSnapshot] = useState<ExchangeSnapshot>(() => localEngineRef.current!.snapshot());
-  const [tab, setTab] = useState<DxTab>('stocks');
+  const [tab, setTabState] = useState<DxTab>(initialRoute.tab);
   const [schwabDockTab, setSchwabDockTab] = useState<SchwabDockTab>('positions');
-  const [selectedTicker, setSelectedTicker] = useState<string>('DLAI');
+  const [selectedTicker, setSelectedTicker] = useState<string>(initialRoute.ticker || 'DLAI');
+  const [navSearch, setNavSearch] = useState<string>('');
+  const [navSearchFocused, setNavSearchFocused] = useState<boolean>(false);
   const [orderMode, setOrderMode] = useState<OrderMode>('BUY');
   const [shareQty, setShareQty] = useState<number>(10);
   const [leverage, setLeverage] = useState<number>(1);
@@ -124,6 +154,30 @@ export default function App() {
   const [pendingOrders, setPendingOrders] = useState<PendingStockOrder[]>([]);
   const [pendingOptionOrders, setPendingOptionOrders] = useState<PendingOptionOrder[]>([]);
   const schwabDockRef = useRef<HTMLDivElement | null>(null);
+
+  const setTab = useCallback((next: DxTab) => {
+    setTabState(next);
+    if (typeof window !== 'undefined') {
+      const targetHash = TAB_TO_HASH[next];
+      if (window.location.hash !== targetHash) {
+        window.history.pushState(null, '', targetHash);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => {
+      const r = resolveInitialRoute();
+      setTabState(r.tab);
+      if (r.ticker) setSelectedTicker(r.ticker);
+    };
+    window.addEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onHash);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('popstate', onHash);
+    };
+  }, []);
 
   // Live Dilly Cloud WebSocket state (always connects to cloud first)
   const [wsStatus, setWsStatus] = useState<'local' | 'connecting' | 'rust'>('connecting');
@@ -2155,6 +2209,34 @@ export default function App() {
     return total;
   }, [snapshot.stocks, profile.longs, profile.shorts]);
 
+  const navSearchResults = useMemo(() => {
+    const q = navSearch.trim().toLowerCase();
+    if (!q) return snapshot.stocks.slice(0, 6);
+    return snapshot.stocks
+      .filter(
+        (s) =>
+          s.ticker.toLowerCase().includes(q) ||
+          s.name.toLowerCase().includes(q) ||
+          s.sector.toLowerCase().includes(q),
+      )
+      .slice(0, 6);
+  }, [navSearch, snapshot.stocks]);
+
+  const openTickerTerminal = useCallback(
+    (ticker: string, openOptions = false) => {
+      setSelectedTicker(ticker);
+      setTab('stocks');
+      setNavSearch('');
+      setNavSearchFocused(false);
+      if (openOptions) {
+        window.setTimeout(() => jumpToDock('options', ticker), 60);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [jumpToDock, setTab],
+  );
+
   return (
     <div className="min-h-dvh flex flex-col">
       {/* Live Global Scrolling Ticker Strip */}
@@ -2166,10 +2248,7 @@ export default function App() {
               <button
                 key={`${st.ticker}-${idx}`}
                 type="button"
-                onClick={() => {
-                  setSelectedTicker(st.ticker);
-                  setTab('stocks');
-                }}
+                onClick={() => openTickerTerminal(st.ticker)}
                 className="inline-flex items-center gap-1.5 hover:brightness-125 cursor-pointer shrink-0"
               >
                 {st.worldRank <= 3 && (
@@ -2188,36 +2267,113 @@ export default function App() {
         </div>
       </div>
 
-      {/* Institutional Header (Compact on Mobile, Full Terminal on Desktop) */}
-      <header className="sticky top-0 z-30 bg-[#060a15]/95 backdrop-blur-md border-b border-slate-800/80">
-        <div className="max-w-[1560px] mx-auto px-3 sm:px-5 py-2 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-3">
-          {/* Row 1 on Mobile: Brand + Connection + Sound */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <a
-                href="../index.html"
-                aria-label="Back to Dilly Gaming Studio"
-                className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 inline-flex items-center gap-1 shrink-0"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Studio</span>
-              </a>
+      {/* Standalone Financial Portal Masthead */}
+      <header className="sticky top-0 z-30 bg-[#060a15]/96 backdrop-blur-md border-b border-slate-800/90">
+        <div className="max-w-[1560px] mx-auto px-3 sm:px-5 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          {/* Row 1: Standalone Dilly Stock Market Brand + Global Symbol Search + Mobile Utilities */}
+          <div className="flex items-center justify-between gap-2 sm:gap-3 flex-1 min-w-0">
+            <button
+              type="button"
+              id="dx-brand-home"
+              onClick={() => {
+                setTab('overview');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="flex items-center gap-2 sm:gap-2.5 min-w-0 text-left cursor-pointer group flex-1 lg:flex-initial lg:shrink-0"
+            >
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#071324] border border-emerald-400/40 flex items-center justify-center shrink-0 shadow-sm group-hover:border-emerald-300 transition">
+                <svg viewBox="0 0 36 36" className="w-5 h-5 sm:w-6 sm:h-6" fill="none" aria-hidden="true">
+                  <path
+                    d="M5 25L12.5 17.5L18.5 21L29 9.5"
+                    stroke="#10b981"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M23.5 9.5H29V15"
+                    stroke="#38bdf8"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <rect x="6" y="28" width="4" height="4" rx="1" fill="#334155" />
+                  <rect x="13" y="26" width="4" height="6" rx="1" fill="#0ea5e9" />
+                  <rect x="20" y="23.5" width="4" height="8.5" rx="1" fill="#10b981" />
+                  <rect x="27" y="20" width="4" height="12" rx="1" fill="#34d399" />
+                </svg>
+              </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <h1 className="font-display text-sm sm:text-xl font-bold tracking-tight text-white truncate">
-                    DILLY <span className="text-emerald-400">EXCHANGE</span>
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <h1 className="font-display text-[13px] sm:text-lg font-bold tracking-tight text-white truncate">
+                    DILLY <span className="text-emerald-400">STOCK MARKET</span>
                   </h1>
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 font-mono-num text-[9px] sm:text-[10px] font-black text-emerald-300 shrink-0">
+                  <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-emerald-500/18 border border-emerald-400/40 font-mono-num text-[10px] font-black text-emerald-300 shrink-0">
                     DX
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-400 hidden sm:block">
-                  Global Stock Exchange · DillyCast Predictions · Live Empire Tycoon IPOs
+                <div className="text-[10px] text-slate-400 hidden sm:flex items-center gap-2">
+                  <span>Live Equities · Options · Event Contracts</span>
+                  <span className="text-emerald-400 font-mono-num font-semibold">● 24/7 OPEN</span>
                 </div>
               </div>
+            </button>
+
+            {/* Desktop Global Symbol Search Bar */}
+            <div className="hidden xl:block relative flex-1 max-w-xs">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="dx-global-search"
+                type="search"
+                value={navSearch}
+                onFocus={() => setNavSearchFocused(true)}
+                onBlur={() => window.setTimeout(() => setNavSearchFocused(false), 160)}
+                onChange={(e) => setNavSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && navSearchResults[0]) {
+                    openTickerTerminal(navSearchResults[0].ticker);
+                  }
+                }}
+                placeholder="Quote lookup (e.g. DLAI, DELI, QNTX)…"
+                aria-label="Search stock ticker or company"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700/90 focus:border-sky-400 focus:outline-none text-xs text-white placeholder:text-slate-500"
+              />
+              {navSearchFocused && navSearchResults.length > 0 && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 rounded-xl bg-[#091120] border border-slate-700/90 shadow-2xl overflow-hidden z-50">
+                  <div className="px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold text-slate-400 border-b border-slate-800">
+                    Listed Equities
+                  </div>
+                  {navSearchResults.map((st) => {
+                    const up = st.changePct >= 0;
+                    return (
+                      <button
+                        key={`sr-${st.ticker}`}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          openTickerTerminal(st.ticker);
+                        }}
+                        className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-800/75 text-left text-xs cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-mono-num font-bold text-sky-300">${st.ticker}</span>
+                          <span className="text-slate-300 ml-2 truncate">{st.name}</span>
+                        </div>
+                        <div className="font-mono-num shrink-0 flex items-center gap-2">
+                          <span className="text-white font-semibold">${st.price.toFixed(2)}</span>
+                          <span className={up ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                            {up ? '+' : ''}
+                            {st.changePct.toFixed(1)}%
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            {/* Mobile-only right utility cluster (keeps header slim on phones!) */}
+            {/* Mobile-only right utility cluster */}
             <div className="flex lg:hidden items-center gap-1 shrink-0">
               <button
                 type="button"
@@ -2259,7 +2415,7 @@ export default function App() {
                   {wsStatus === 'rust'
                     ? `${pingMs ?? 1}ms`
                     : wsStatus === 'connecting'
-                      ? 'Cloud…'
+                      ? 'Feed…'
                       : 'Local'}
                 </span>
               </button>
@@ -2274,8 +2430,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Account Equity Strip (Compact 2-col bar on Mobile, Inline on Desktop) */}
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+          {/* Account Equity Strip & Utilities */}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 text-xs shrink-0">
             <div className="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-emerald-500/25 min-w-0">
               <div className="text-[9px] uppercase text-slate-400 font-bold">Buying Power</div>
               <div id="dx-cash" className="font-mono-num text-xs sm:text-sm font-extrabold text-emerald-400 truncate">
@@ -2288,8 +2444,8 @@ export default function App() {
                 {formatUsd(netWorth)}
               </div>
             </div>
-            <div className="hidden md:block px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800">
-              <div className="text-[9px] uppercase text-slate-400 font-bold">Rank</div>
+            <div className="hidden 2xl:block px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800">
+              <div className="text-[9px] uppercase text-slate-400 font-bold">Tier</div>
               <div className="font-bold text-slate-100">
                 {rank.badge} {rank.title}
               </div>
@@ -2341,21 +2497,14 @@ export default function App() {
                 {wsStatus === 'rust'
                   ? `Dilly Cloud · ${pingMs ?? 1}ms`
                   : wsStatus === 'connecting'
-                    ? 'Connecting to Cloud…'
-                    : 'Local Mode · Retry Cloud'}
+                    ? 'Connecting Feed…'
+                    : 'Local Feed · Retry'}
               </span>
             </button>
 
-            <a
-              href="../empire-tycoon/index.html"
-              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold text-xs"
-            >
-              <span>Empire Tycoon</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
-
             <button
               type="button"
+              aria-label={profile.muted ? 'Unmute audio' : 'Mute audio'}
               onClick={() => setProfile((p) => ({ ...p, muted: !p.muted }))}
               className="hidden lg:inline-flex p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white cursor-pointer"
             >
@@ -2364,49 +2513,82 @@ export default function App() {
           </div>
         </div>
 
-        {/* Desktop Navigation Tabs (Mobile uses Native Bottom Tab Bar below!) */}
-        <nav className="hidden lg:flex max-w-[1560px] mx-auto px-5 pb-2 gap-1.5 overflow-x-auto no-scrollbar">
-          {(
-            [
-              ['stocks', `📈 Stock Market (${snapshot.stocks.length})`, BarChart3],
-              ['kalshi', `🔮 DillyCast (${snapshot.predictions.length})`, Sparkles],
-              ['ventures', `🏛️ Tycoon Ventures (${snapshot.ventures.length})`, Building2],
-              ['pit', '🏆 Pit, Portfolio & Dilly Cloud', Trophy],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              id={`dx-tab-${id}`}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer ${
-                tab === id
-                  ? 'bg-emerald-400 text-slate-950 shadow'
-                  : 'bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-white'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        {/* Desktop Primary Website Navigation Bar */}
+        <nav
+          aria-label="Primary market sections"
+          className="hidden lg:flex items-center justify-between max-w-[1560px] mx-auto px-5 border-t border-slate-800/70"
+        >
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {(
+              [
+                ['overview', 'Market Overview', Globe, null],
+                ['stocks', `Trade & Charts (${snapshot.stocks.length})`, LineChart, null],
+                ['kalshi', `Prediction Markets (${snapshot.predictions.length})`, Sparkles, null],
+                ['ventures', `IPO Listings (${snapshot.ventures.length})`, Building2, snapshot.ventures.some((v) => v.isLivePlayer) ? 'LIVE' : null],
+                ['pit', 'Portfolio & Trading Floor', Trophy, null],
+              ] as const
+            ).map(([id, label, Icon, tag]) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  id={`dx-tab-${id}`}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className={`relative px-3.5 py-2.5 text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    active ? 'text-white' : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-emerald-400' : 'text-slate-500'}`} />
+                  <span>{label}</span>
+                  {tag && (
+                    <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[9px] font-black">
+                      {tag}
+                    </span>
+                  )}
+                  {active && (
+                    <span className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-emerald-400" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="text-[11px] font-mono-num text-slate-400 shrink-0 pl-4">
+            DX COMPOSITE · {snapshot.online > 1 ? `${snapshot.online} Active Traders` : 'Continuous 24/7 Session'}
+          </div>
         </nav>
       </header>
 
-      {/* Main Content Workspace (Extra bottom clearance on mobile for Bottom Tab Bar) */}
-      <main className="flex-1 max-w-[1560px] w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 pb-24 lg:pb-6 space-y-3 sm:space-y-4">
-        {/* DX-TV Live Fake Press Conference Stage (Always Visible Above Workspace!) */}
+      {/* Main Content Workspace */}
+      <main className="flex-1 max-w-[1560px] w-full mx-auto px-3 sm:px-5 py-3.5 sm:py-5 pb-6 space-y-4">
+        {/* DX-TV Live Market News & CEO Press Wire */}
         <PressConferenceBanner
           press={snapshot.press}
           nextPressIn={snapshot.nextPressIn}
           selectedTicker={selectedTicker}
           onTriggerPress={triggerPressConf}
-          onFocusTicker={(tk) => {
-            setSelectedTicker(tk);
-            setTab('stocks');
-          }}
+          onFocusTicker={(tk) => openTickerTerminal(tk)}
           onJumpKalshi={() => setTab('kalshi')}
         />
 
-        {/* ==================== TAB 1: GLOBAL STOCK MARKET TERMINAL (CHARLES SCHWAB STYLE) ==================== */}
+        {/* ==================== VIEW 0: STANDALONE MARKET OVERVIEW HOMEPAGE ==================== */}
+        {tab === 'overview' && (
+          <MarketOverview
+            snapshot={snapshot}
+            profile={profile}
+            balances={schwabBalances}
+            wsStatus={wsStatus}
+            authUser={authUser}
+            onTradeTicker={openTickerTerminal}
+            onOpenTab={(next) => {
+              setTab(next);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAccount={() => setAccountModalOpen(true)}
+          />
+        )}
+
+        {/* ==================== VIEW 1: GLOBAL STOCK MARKET TERMINAL (CHARLES SCHWAB STYLE) ==================== */}
         {tab === 'stocks' && activeStock && (
           <div className="space-y-3 sm:space-y-4">
             {snapshot.marketHalted && (
@@ -3513,18 +3695,104 @@ export default function App() {
         )}
       </main>
 
+      {/* Standalone Dilly Stock Market Website Footer */}
+      <footer
+        id="dx-site-footer"
+        className="border-t border-slate-800/80 bg-[#040710] text-slate-400 pb-24 lg:pb-8"
+      >
+        <div className="max-w-[1560px] mx-auto px-3 sm:px-5 py-7 grid grid-cols-1 md:grid-cols-12 gap-6 text-xs">
+          <div className="md:col-span-5 space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="font-display font-bold text-sm text-white tracking-tight">
+                DILLY <span className="text-emerald-400">STOCK MARKET</span>
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 font-mono-num text-[9px] font-black text-emerald-300">
+                DX
+              </span>
+            </div>
+            <p className="text-slate-400 leading-relaxed max-w-md">
+              Independent financial portal for real-time equities, live benchmark indices, Black-Scholes options chains, DillyCast prediction contracts, and public IPO listings on Dilly Cloud.
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Simulated continuous 24/7 market exchange for entertainment and educational strategy. No real-money securities are offered.
+            </p>
+          </div>
+
+          <div className="md:col-span-3 space-y-2">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">
+              Market Sections
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {(
+                [
+                  ['overview', 'Market Overview'],
+                  ['stocks', 'Trade & Charts Terminal'],
+                  ['kalshi', 'DillyCast Prediction Markets'],
+                  ['ventures', 'IPO & Venture Listings'],
+                  ['pit', 'Portfolio & Trading Floor'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={`ft-${id}`}
+                  type="button"
+                  onClick={() => {
+                    setTab(id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="text-left text-slate-400 hover:text-emerald-300 cursor-pointer w-fit"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="md:col-span-4 space-y-2">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">
+              Dilly Network
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <a href="../dilly-ai/" className="inline-flex items-center gap-1 text-slate-300 hover:text-emerald-300">
+                <span>Dilly AI 2.0</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </a>
+              <a href="../dilly-studios.html" className="inline-flex items-center gap-1 text-slate-300 hover:text-emerald-300">
+                <span>Dilly Studios</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </a>
+              <a href="../dilly-deli/" className="inline-flex items-center gap-1 text-slate-300 hover:text-emerald-300">
+                <span>Dilly Deli</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </a>
+              <a href="../index.html" className="inline-flex items-center gap-1 text-slate-300 hover:text-emerald-300">
+                <span>Dilly Gaming</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </a>
+              <a href="../empire-tycoon/index.html" className="inline-flex items-center gap-1 text-slate-300 hover:text-amber-300">
+                <span>Empire Tycoon</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </a>
+            </div>
+            <div className="pt-2 text-[11px] text-slate-500">
+              © Dilly Stock Market (DX) · Powered by Dilly Cloud
+            </div>
+          </div>
+        </div>
+      </footer>
+
       {/* Native-Style Fixed Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-800/90 bg-[#050914]/96 backdrop-blur-xl px-2 pt-1.5 pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-800/90 bg-[#050914]/96 backdrop-blur-xl px-1.5 pt-1.5 pb-safe"
       >
-        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {(
             [
-              ['stocks', 'Market', BarChart3, null],
-              ['kalshi', 'DillyCast', Sparkles, snapshot.predictions.length],
+              ['overview', 'Markets', Globe, null],
+              ['stocks', 'Trade', BarChart3, null],
+              ['kalshi', 'Cast', Sparkles, snapshot.predictions.length],
               ['ventures', 'IPOs', Building2, snapshot.ventures.some((v) => v.isLivePlayer) ? 'LIVE' : snapshot.ventures.length],
-              ['pit', 'Pit', Trophy, null],
+              ['pit', 'Desk', Trophy, null],
             ] as const
           ).map(([id, label, Icon, badge]) => {
             const active = tab === id;
@@ -3537,17 +3805,17 @@ export default function App() {
                   setTab(id);
                   window.scrollTo(0, 0);
                 }}
-                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-extrabold transition cursor-pointer min-h-[48px] ${
+                className={`relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl text-[10px] font-extrabold transition cursor-pointer min-h-[48px] ${
                   active
                     ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-400/35'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
               >
                 <Icon className={`w-4 h-4 mb-0.5 ${active ? 'text-emerald-400' : 'text-slate-400'}`} />
-                <span>{label}</span>
+                <span className="truncate">{label}</span>
                 {badge !== null && (
                   <span
-                    className={`absolute top-1 right-2 px-1 rounded-full font-mono-num text-[8px] font-black leading-tight ${
+                    className={`absolute top-1 right-1 px-1 rounded-full font-mono-num text-[8px] font-black leading-tight ${
                       badge === 'LIVE'
                         ? 'bg-emerald-400 text-slate-950'
                         : 'bg-slate-800 text-amber-300 border border-slate-700'

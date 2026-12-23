@@ -50,7 +50,7 @@ function head() {
  <a href="#saved" class="saved" aria-label="Saved recipes and posts">${icon("save")}<span>Saved</span></a>
  <button id="menu" class="round" aria-label="Menu" aria-controls="nav" aria-expanded="false" data-do="menu">${icon("menu")}</button></div></div>`;
   $("footer").innerHTML =
-    `<div class="wrap foot"><a class="brand" href="#home">${brand}</a><nav aria-label="More"><a href="#about">About the deli</a><a href="../">Dilly Gaming</a><a href="../dilly-studios.html">Dilly Studios</a><button class="replay" data-do="intro">Replay intro</button><a href="kitchen/">Kitchen editor ${icon("right")}</a></nav></div>`;
+    `<div class="wrap foot"><a class="brand" href="#home">${brand}</a><nav aria-label="More"><a href="#about">About the deli</a><a href="../">Dilly Gaming</a><a href="../dilly-exchange/">Dilly Stock Market</a><a href="../dilly-studios.html">Dilly Studios</a><button class="replay" data-do="intro">Replay intro</button><a href="kitchen/">Kitchen editor ${icon("right")}</a></nav></div>`;
 }
 function toggleMenu(open = false) {
   $("#nav").classList.toggle("open", open);

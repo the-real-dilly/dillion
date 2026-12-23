@@ -74,12 +74,11 @@ const library = [
   ["Dilly Gone Mad", "Open world", "dilly-gone-mad.html#play", "img/cards/dilly-gone-mad.jpg", "Our flagship cinematic 3D open-world sandbox across sunset-lit Los Pepinos and fortified Tomato Island. Steal supercars, launch F-14s & F-22s off the aircraft carrier, commandeer the armored war train and stealth submarine, survive the Tomato Island nuclear story campaign, and play live with friends on Dilly Cloud.", "dilly-gone-mad.html#trailer", "Trailer"],
   ["Dilly Deli: After Hours", "Fruit slicing arcade", "after-hours/", "after-hours/cover.webp", "Slice fruit and sandwich fixings to fill tickets in a midnight diner. Chain cuts, dodge hot pans and race the closing bell in a 60-second shift."],
   ["Dilly Deli Tycoon", "Restaurant tycoon", "deli-tycoon/", "deli-tycoon/cover.webp", "Take over a tiny sandwich shop in Rome, NY. Serve the lunch rush, set prices, hire your crew and open six locations from New York to Los Angeles."],
-  ["Dilly Exchange", "Stock market", "dilly-exchange/index.html", "img/cards/dilly-exchange.jpg", "Our flagship real-time stock exchange & prediction market on Dilly Cloud. Trade live 1Hz candlestick charts, Level-2 order books, and 5× leveraged shorts on the world's top corporations—led by #1 Dilly AI, #2 Dilly Gaming, and #3 Dilly Deli. Watch chaotic DX-TV Fake Press Conferences shock the tape, bet DillyCast YES/NO contracts, buy into live Empire Tycoon IPOs, and sync your portfolio across mobile & desktop with Dilly ID.", "empire-tycoon/index.html", "Empire Tycoon"],
   ["High Peaks", "Snowboarding", "high-peaks/", "img/cards/high-peaks.jpg", "Carve three downhill courses in the Adirondacks. Time your jumps and land spins on the way down."],
   ["Dilly Motorsport", "Racing", "dilly-motorsport.html", "img/cards/dilly-motorsport.jpg", "Wheel-to-wheel 3D motorsport sim featuring high-downforce Formula Brine open-wheelers and 30-car Pickle Cup V8 stock packs. Race Dill Valley GP, Harbor Lights at night, Brinewater Superspeedway's 30° banking, and the Gherkin Bowl bullring with slipstream drafting, live pit strategy, cockpit view, and telemetry HUD."],
   ["The Case of the Missing Floppa", "Detective mystery", "missing-floppa.html", "img/cards/missing-floppa.jpg", "“Find Floppa. Trust nobody.” A LucasArts-style detective adventure: search Floppa's apartment, interrogate Bingus, crack Tim Cheese's lab, connect red-string clues on your Evidence Board, and descend into the Floppa Underground to uncover The Great Floppenning."],
   ["The Hunt for John Pork", "Detective adventure", "john-pork.html", "img/cards/john-pork.jpg", "“He called. You declined. Now he’s missing.” Explore Porksville, Tim Cheese’s Hideout, the Free John Pork Protest Zone & The Pork Underground. Drive the Ham-Borghini and Floppermobile, toss live Floppers, decode secret transmissions, and unravel a 15-mission internet conspiracy."],
-  ["Empire Tycoon", "Business sim", "empire-tycoon/index.html", "img/cards/empire-tycoon.jpg", "Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a 3D metropolis rise across 8 districts, gild franchises ×7.77 in the Empire Points Vault, auto-IPO live onto Dilly Exchange, and seamlessly continue your empire across mobile & desktop on Dilly Cloud."],
+  ["Empire Tycoon", "Business sim", "empire-tycoon/index.html", "img/cards/empire-tycoon.jpg", "Start with $10 and a Lemonade Stand. Scale 27 businesses with arbitrary-precision finance, watch a 3D metropolis rise across 8 districts, gild franchises ×7.77 in the Empire Points Vault, auto-IPO live onto Dilly Stock Market, and seamlessly continue your empire across mobile & desktop on Dilly Cloud."],
   ["Imperium Royale", "Card strategy", "rome-royale/index.html", "img/cards/rome-royale.jpg", "Build your 8-card Roman battle deck with Julius Caesar, War Elephants, Equites Chariots, Aquila Eagles, and Greek Fire. Fight across the twin Tiber River bridges against tactical Roman Legates solo or duel live players on Dilly Cloud."],
   ["Dilly Strike", "Tactical shooter", "dilly-strike/index.html", "img/cards/dilly-strike.jpg", "Competitive 3D tactical shooter on Dustline Citadel. Buy Vandals, Phantoms & scoped Operators, deploy Flashbangs, Smokes & Dashes, and battle Tactical Bots or live players on Dilly Cloud.", "dilly-strike/index.html#trailer", "Trailer"],
   ["DillyVerse", "Sandbox", "dillyverse/index.html", "img/cards/dillyverse.jpg", "Build. Explore. Survive. Infinite chunk-based 3D worlds with 5 biomes, 3D caves, ores, 3×3 crafting, furnaces, creatures, persistent worlds, and live multiplayer powered by Dilly Cloud."],
@@ -100,7 +99,12 @@ const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6
 const playIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 3q0-2 2-.8l11 6.6q1.8 1.2 0 2.4L6 17.8q-2 1.2-2-.8z"/></svg>';
 const credit = '<a class="dg-credit" href="dilly-ai/">Redesigned by <b>Dilly AI 2.0</b></a>';
 const promos = `
-  <section class="dg-promos" aria-label="Dilly previews">
+  <section class="dg-promos" aria-label="Dilly sites">
+    <a class="dg-markets" href="dilly-exchange/">
+      <span class="dg-promo-label">Live equities · DX</span>
+      <strong>Dilly Stock Market</strong>
+      <span class="dg-link">Open markets ${arrow}</span>
+    </a>
     <a class="dg-ai" href="dilly-ai/">
       <span class="dg-promo-label">Coming 2027</span>
       <strong>Dilly AI <b>2.0</b></strong>
@@ -194,7 +198,7 @@ views.home = () => {
   </section>
   <footer class="dg-footer">
     <img src="img/dilly-gaming-logo.png" alt="Dilly Gaming">
-    <p>Dilly ID syncs your Empire Tycoon and Dilly Exchange progress across devices.</p>
+    <p>Dilly ID syncs your Empire Tycoon and Dilly Stock Market accounts across devices.</p>
     ${credit}
   </footer>`;
   const buttons = [...app.querySelectorAll(".dg-pick")];

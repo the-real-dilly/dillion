@@ -123,8 +123,8 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
 .brand-img {height:33px;filter:none}
 .brand-word {color:white; font:800 25px DGDisplay,sans-serif;letter-spacing:.025em; white-space:nowrap;transform:skew(-7deg)}
 .brand-word b {font-weight:inherit;color:var(--gold)}
-.top-nav {height:100%;gap:clamp(20px,3vw,50px)}
-.top-nav a {display:inline-flex;align-items:center;height:100%;gap:5px;color:#babcc6;font-size:15px;position:relative}
+.top-nav {height:100%;gap:clamp(14px,2.1vw,36px)}
+.top-nav a {display:inline-flex;align-items:center;height:100%;gap:5px;color:#babcc6;font-size:15px;position:relative;white-space:nowrap}
 .top-nav a[aria-current] {color:white}
 .top-nav a[aria-current]:after {content:"";position:absolute;bottom:0;width:100%;height:3px;background:var(--gold)}
 .top-nav b {color:var(--gold)}
@@ -180,13 +180,14 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
 .dg-credit:before {content:"✦";font-size:17px;color:var(--gold);margin-right:9px}
 .dg-credit b {color:white;font-weight:650}
 .dg-credit:hover b {color:var(--gold)}
-.dg-promos {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:0 0 48px}
+.dg-promos {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0 0 48px}
 .dg-promos a {
   display:flex;flex-direction:column;align-items:start;justify-content:center;isolation:isolate;position:relative;
-  overflow:hidden;min-height:clamp(185px,15.6vw,255px);padding:22px 6%;
+  overflow:hidden;min-height:clamp(185px,15vw,245px);padding:22px 7%;
   border-radius:17px;border:1px solid #ffffff26;text-decoration:none;color:white;background:#08090c;
   transition:border-color .25s;
 }
+.dg-markets {--accent:#34d399;--art:url(img/cards/dilly-exchange.jpg);--shade:#041a14}
 .dg-ai {--accent:#ff7965;--art:url(dilly-ai/assets/teaser.webp);--shade:#1e0709}
 .dg-studio {--accent:#91ccff;--art:url(media/lodge.jpg);--shade:#071322}
 .dg-deli {--accent:#ffbf70;--art:url(dilly-deli/media/melt.webp);--shade:#1f0c02}
@@ -195,14 +196,17 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
   background:linear-gradient(90deg,var(--shade),transparent 67%),var(--art) center 33%/cover;
   transition:transform .48s;
 }
+.dg-promos a.dg-markets:before {
+  background:linear-gradient(90deg,#031010 14%,#041715eb 52%,#04171588 78%,transparent 100%),var(--art) right center/cover;
+}
 .dg-promos a.dg-studio:before {
   background:linear-gradient(90deg,#060d18 8%,#09111df0 32%,transparent 79%),var(--art) right 34%/82% auto no-repeat;
 }
 .dg-promos a.dg-deli:before {background:linear-gradient(90deg,#1e0d05 4%,#1e0c06b8 41%,transparent 100%),var(--art) center/cover}
 .dg-promos a:hover {border-color:var(--accent)}
 .dg-promos a:hover:before {transform:scale(1.045)}
-.dg-promo-label {color:var(--accent);font-weight:700;letter-spacing:.15em;font-size:11px;text-transform:uppercase}
-.dg-promos strong {font:800 clamp(32px,3.4vw,60px)/1.12 DGDisplay,sans-serif;letter-spacing:-.014em;text-transform:uppercase;margin:7px 0 21px;text-shadow:0 2px 12px #0008}
+.dg-promo-label {color:var(--accent);font-weight:700;letter-spacing:.14em;font-size:11px;text-transform:uppercase}
+.dg-promos strong {font:800 clamp(25px,2.35vw,42px)/1.08 DGDisplay,sans-serif;letter-spacing:-.014em;text-transform:uppercase;margin:7px 0 18px;text-shadow:0 2px 12px #0008}
 .dg-promos b {font-weight:inherit;color:#ff483a}
 .dg-link {display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650}
 .dg-link svg {color:var(--accent)}
@@ -242,17 +246,19 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
 .dg-footer .dg-credit {margin-left:auto}
 @media (max-width:1120px) {
   .dg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .top-nav{gap:18px}
+  .dg-promos{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .top-nav{gap:14px}
+  .top-nav a{font-size:14px}
   .top-left{gap:12px}
 }
-@media (max-width:1000px) {
+@media (max-width:1040px) {
   .top-nav{display:none}
   .top-inner{height:64px}
   .dg-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .dg-lede{max-width: min(56vw,410px)}
   .dg-promos {gap:15px}
   .dg-promo-label {font-size:10px;letter-spacing:.1em}
-  .dg-promos strong{font-size:clamp(26px,3.5vw,34px)}
+  .dg-promos strong{font-size:clamp(26px,3.5vw,36px)}
   .dg-promos a {min-height:172px}
   .dg-promos a.dg-studio:before {background-size:auto,cover}
 }
@@ -260,7 +266,7 @@ body {background:#090a0d;--font:Space,system-ui,sans-serif;--display:Space,syste
   .dg-promos{grid-template-columns:1fr;gap:14px;margin-bottom:32px}
   .dg-promos a{min-height:clamp(150px,41vw,208px)}
   .dg-promos a.dg-studio:before {background-size:auto,83% auto}
-  .dg-promos strong{font-size:clamp(34px,8vw,50px);margin:4px 0 12px}
+  .dg-promos strong{font-size:clamp(32px,7.6vw,48px);margin:4px 0 12px}
   .dg-hero {min-height:525px;align-items:flex-end;padding:145px var(--gutter) 84px}
   #hero-art{object-position:78% 50%;height:86%}
   .dg-hero[data-slide="0"] #hero-art{object-position:82% top}

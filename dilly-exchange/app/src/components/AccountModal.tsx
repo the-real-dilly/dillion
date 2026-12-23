@@ -146,7 +146,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Sync your Dilly Exchange portfolio, DillyCast bets &amp; Empire Tycoon across every device.
+                Sync your Dilly Stock Market portfolio, DillyCast contracts &amp; Dilly Cloud accounts across every device.
               </p>
             </div>
           </div>
