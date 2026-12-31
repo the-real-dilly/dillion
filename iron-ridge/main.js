@@ -212,7 +212,7 @@ function deploy() {
 }
 $("deploy").onclick = deploy;
 $("deploy").textContent = "Deploy  ›";
-$("deploy").disabled = false;
+for (const id of ["manual", "audio", "map", "deploy"]) $(id).disabled = false;
 function finish() {
   state = "done";
   reset();

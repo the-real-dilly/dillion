@@ -12,6 +12,7 @@
     />
     <link rel="preload" as="image" href="cover.webp" />
     <link rel="stylesheet" href="style.css?v=1" />
+    <link rel="modulepreload" href="../vendor/three.module.js" />
   </head>
   <body>
     <canvas id="field" aria-label="Iron Ridge battlefield"></canvas>
@@ -19,7 +20,10 @@
     <main id="garage">
       <header>
         <a href="../#/games"><span>‹</span> Dilly Gaming</a>
-        <div><button id="manual">How to play</button><button id="audio">Sound on</button></div>
+        <div>
+          <button id="manual" disabled>How to play</button>
+          <button id="audio" disabled>Sound on</button>
+        </div>
       </header>
       <section class="intro">
         <div class="eyebrow"><i></i> 3 vs 3 &nbsp; / &nbsp; Armored combat</div>
@@ -32,7 +36,7 @@
         <div id="stats"></div>
         <div class="launch">
           <label
-            >Battlefield<select id="map" aria-label="Battlefield">
+            >Battlefield<select id="map" aria-label="Battlefield" disabled>
               <option value="0">Copper Pass</option>
               <option value="1">Frost Basin</option>
             </select></label
@@ -60,6 +64,6 @@
       <div id="content"></div>
       <div id="actions"></div>
     </dialog>
-    <script type="module" src="main.js?v=1"></script>
+    <script type="module" src="main.js?v=2"></script>
   </body>
 </html>

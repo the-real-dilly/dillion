@@ -48,6 +48,25 @@ def test_game(browser, width, height):
     page.close()
 
 
+def test_loading(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    # Hold the renderer download until the garage is visible on a cold visit.
+    pending = []
+    page.route("**/vendor/three.module.js", lambda route: pending.append(route))
+    page.goto(base + "iron-ridge/", wait_until="commit")
+    page.wait_for_selector("#manual")
+    for control in ["#manual", "#audio", "#map", "#deploy"]:
+        expect(page.locator(control)).to_be_disabled()
+    assert len(pending) == 1
+    pending[0].continue_()
+    page.tap("#manual")
+    expect(page.locator("#panel")).to_be_visible()
+    for control in ["#manual", "#audio", "#map", "#deploy"]:
+        expect(page.locator(control)).to_be_enabled()
+    print("Cold start passed", flush=True)
+    page.close()
+
+
 def test_rematch(browser):
     page = browser.new_page(viewport={"width": 840, "height": 490})
     errors = []
@@ -83,5 +102,6 @@ with sync_playwright() as driver:
     for size in [(1200, 720), (390, 844)]:
         test_game(browser, *size)
     if base.startswith("http://127.0.0.1:"):
+        test_loading(browser)
         test_rematch(browser)
     browser.close()
