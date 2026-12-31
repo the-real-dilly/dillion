@@ -159,12 +159,22 @@ function playFilm(
   title = "Dilly: The AI Master",
   src = "assets/trailer.mp4",
   poster = "assets/still.webp",
+  captions,
 ) {
   $("#film-title").textContent = title;
   film.setAttribute("aria-label", title);
   $("#close").setAttribute("aria-label", "Close player");
   film.poster = poster;
   film.preload = "metadata";
+  film.querySelector("track")?.remove();
+  if (captions) {
+    const track = document.createElement("track");
+    track.kind = "captions";
+    track.label = "English";
+    track.srclang = "en";
+    track.src = captions;
+    film.append(track);
+  }
   film.src = src;
   trailer.showModal();
   syncAudio();

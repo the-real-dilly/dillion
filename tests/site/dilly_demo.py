@@ -18,9 +18,9 @@ def gaming(page):
     assert page.locator(".dg-game").count() == 19
     assert "Redesigned by Dilly AI 2.0" in page.inner_text(".dg-credit")
     assert page.get_attribute(".dg-studio", "href") == "dilly-studios.html"
-    assert page.get_attribute("#hero-play", "href") == "blackout/"
+    assert page.get_attribute("#hero-play", "href") == "iron-ridge/"
     assert page.get_attribute(".dg-deli", "href") == "dilly-deli/"
-    for expected in ["thin-air.html", "saltbound/", "dilly-gone-mad.html#play", "after-hours/", "deli-tycoon/", "blackout/"]:
+    for expected in ["blackout/", "thin-air.html", "saltbound/", "dilly-gone-mad.html#play", "after-hours/", "deli-tycoon/", "iron-ridge/"]:
         page.click("#dg-next")
         assert page.get_attribute("#hero-play", "href") == expected
     page.click('a[href="#dg-catalog"]')
@@ -126,7 +126,11 @@ def demo(page, reduced):
     send(page, "When is the launch?")
     page.click('.labbar a[href="#movies"]')
     page.wait_for_selector(".film")
-    assert page.locator(".film").count() == 8
+    assert page.locator(".film").count() == 10
+    page.click('.film[data-film="stratos-demo"]')
+    page.wait_for_function("document.querySelector('#theater video').currentTime > 0.1")
+    assert page.eval_on_selector("#theater video", "v => v.duration === 44 && v.textTracks.length === 1")
+    page.click("#close")
     assert page.evaluate("document.querySelector('#panel').scrollWidth <= document.querySelector('#panel').clientWidth")
     page.click("#exit")
 

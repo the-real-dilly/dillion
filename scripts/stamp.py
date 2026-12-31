@@ -16,6 +16,7 @@ files += [str(f.relative_to(root)) for f in (root / "dilly-deli").rglob("*") if 
 files += [str(f.relative_to(root)) for f in (root / "dilly-ai").rglob("*") if f.suffix in {".html", ".js"}]
 files += ["after-hours/index.html", "after-hours/game.js"]
 files += [str(f.relative_to(root)) for f in (root / "deli-tycoon").glob("*") if f.suffix in {".html", ".js"}]
+files += [str(f.relative_to(root)) for f in (root / "iron-ridge").glob("*") if f.suffix in {".html", ".js"}]
 for name in files:
     p = root / name
     if not p.exists():

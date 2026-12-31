@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>Iron Ridge · Dilly Gaming</title>
+    <meta name="theme-color" content="#121516" />
+    <meta
+      name="description"
+      content="A 3D tank battle in the mountains. Command your platoon and seize the ridge in a 3-on-3 armored skirmish."
+    />
+    <link rel="preload" as="image" href="cover.webp" />
+    <link rel="stylesheet" href="style.css?v=1" />
+  </head>
+  <body>
+    <canvas id="field" aria-label="Iron Ridge battlefield"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <main id="garage">
+      <header>
+        <a href="../#/games"><span>‹</span> Dilly Gaming</a>
+        <div><button id="manual">How to play</button><button id="audio">Sound on</button></div>
+      </header>
+      <section class="intro">
+        <div class="eyebrow"><i></i> 3 vs 3 &nbsp; / &nbsp; Armored combat</div>
+        <h1>Iron <em>Ridge</em></h1>
+        <p>Capture the radio tower or destroy all three enemy tanks. Two AI wingmen have your back.</p>
+      </section>
+      <section class="loadout">
+        <div class="row"><b>Choose your tank</b><span id="record"></span></div>
+        <div id="models" aria-label="Tank selection"></div>
+        <div id="stats"></div>
+        <div class="launch">
+          <label
+            >Battlefield<select id="map" aria-label="Battlefield">
+              <option value="0">Copper Pass</option>
+              <option value="1">Frost Basin</option>
+            </select></label
+          >
+          <button class="gold" id="deploy" disabled>Loading…</button>
+        </div>
+        <p id="warning" role="alert"></p>
+      </section>
+    </main>
+    <div id="hud" hidden>
+      <button id="pause" aria-label="Pause game">II</button>
+      <div id="hint">
+        WASD drive &nbsp; · &nbsp; Drag to aim &nbsp; · &nbsp; F lock &nbsp; · &nbsp; Click or Space fire
+        &nbsp; · &nbsp; Shift zoom &nbsp; · &nbsp; R repair
+      </div>
+      <div id="pad"><span></span></div>
+      <div id="buttons">
+        <button id="aim">Lock</button><button id="scope">Zoom</button> <button id="heal">Repair</button
+        ><button id="shoot">Fire</button>
+      </div>
+    </div>
+    <dialog id="panel">
+      <div class="eyebrow" id="sub"></div>
+      <h2 id="heading"></h2>
+      <div id="content"></div>
+      <div id="actions"></div>
+    </dialog>
+    <script type="module" src="main.js?v=1"></script>
+  </body>
+</html>

@@ -48,8 +48,8 @@
       "stratos-demo",
       "Dilly AI 2.0 — STRATOS · Windows 11 Demo",
       "0:44",
-      "stratos/stratos-poster.webp",
-      "stratos/stratos-demo.mp4?v=2",
+      "stratos/stratos-poster.webp?v=3",
+      "stratos/stratos-demo.mp4?v=3",
       "New",
     ],
     [
@@ -88,7 +88,8 @@
     (f) => f.key !== "trailer" && !f.key.endsWith("-demo"),
   );
   const getFilm = (key) => films.find((f) => f.key === key);
-  const play = (f) => playFilm(f.title, f.src, f.image);
+  const play = (f) =>
+    playFilm(f.title, f.src, f.image, f.key === "stratos-demo" ? "stratos/stratos-en.vtt" : undefined);
   const demos = [
     [
       "command",
