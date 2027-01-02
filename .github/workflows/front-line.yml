@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           sparse-checkout: |
             fpv-front-line
@@ -22,7 +22,7 @@ jobs:
             media/barlow.woff
             dilly-ai/assets/space.woff2
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Verify simulation, visibility and recovery
@@ -32,8 +32,8 @@ jobs:
           export FRONT_KEY="$(openssl rand -hex 32)"
           export FRONT_ORIGIN=http://127.0.0.1:8411
           compose() { docker compose -f services/front-line/compose.yaml "$@"; }
-          trap 'compose down --volumes' EXIT
-          compose up -d --build
+          trap 'compose logs --tail 40 || true; compose down --volumes' EXIT
+          compose up -d --build --wait --wait-timeout 75
           curl -fsS --retry 10 --retry-delay 1 --retry-connrefused "$FRONT_ORIGIN/fpv-api/health" | grep '"online":true'
           curl -fsS "$FRONT_ORIGIN/fpv-front-line/" | grep -q 'FPV Front Line'
           curl -fsS "$FRONT_ORIGIN/fpv-api/join" -H "Origin: $FRONT_ORIGIN" -H 'Content-Type: application/json' \
