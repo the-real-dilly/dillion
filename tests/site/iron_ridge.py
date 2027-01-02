@@ -14,7 +14,7 @@ def test_game(browser, width, height):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.goto(base, wait_until="domcontentloaded")
-    expect(page.locator("#hero-play")).to_have_attribute("href", "iron-ridge/", timeout=20000)
+    expect(page.locator('.dg-shot[href="iron-ridge/"]')).to_be_attached(timeout=20000)
     page.fill("#filter-games", "tank")
     expect(page.locator(".dg-game:visible")).to_have_count(1)
     page.click(".dg-game:visible .dg-shot")

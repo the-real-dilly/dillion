@@ -1,0 +1,16 @@
+services:
+  front-line:
+    build:
+      context: ../..
+      dockerfile: services/front-line/Dockerfile
+    restart: unless-stopped
+    environment:
+      FRONT_ORIGIN: ${FRONT_ORIGIN:?Set exact browser origin}
+      FRONT_KEY: ${FRONT_KEY:?Set private join key}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:8411:8411"]
+    volumes: [front-state:/data]
+volumes:
+  front-state: {}

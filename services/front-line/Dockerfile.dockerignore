@@ -1,0 +1,13 @@
+**
+!fpv-front-line/
+!fpv-front-line/**
+!services/
+!services/front-line/
+!services/front-line/*.mjs
+!services/front-line/migrations/
+!services/front-line/migrations/*.sql
+!media/
+!media/barlow.woff
+!dilly-ai/
+!dilly-ai/assets/
+!dilly-ai/assets/space.woff2

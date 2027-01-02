@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>FPV Front Line · Dilly Gaming</title>
+    <meta name="theme-color" content="#071319" />
+    <meta
+      name="description"
+      content="Fly a quadcopter through a mountain pass, challenge a moving convoy, or command the Vale Union in a persistent winter campaign."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="preload" as="image" href="cover.webp" />
+    <link rel="stylesheet" href="./style.css?v=1" />
+  </head>
+  <body>
+    <canvas id="world" aria-label="Mountain valley"></canvas>
+    <main id="home">
+      <header>
+        <a href="../#/games"><span>‹</span> Dilly Gaming</a>
+        <nav>
+          <span id="padStatus"
+            ><svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M9 5C6 3 4 4 3 7L1 15C1 19 5 19 8 14H16C19 19 23 19 23 15L21 7C20 4 18 3 15 5Z" />
+              <path d="M7 7v5M4.5 9.5h5M15 10h2m.5-2h2" /></svg
+            ><span id="device">Press a controller button</span></span
+          >
+          <button id="sound" aria-label="Toggle sound">Sound on</button><button id="help">Controls</button>
+        </nav>
+      </header>
+      <div class="intro">
+        <div class="tag"><i></i> Dilly Gaming &nbsp; / &nbsp; Mountain operations</div>
+        <h1><em>FPV</em> FRONT LINE</h1>
+        <p id="desc">
+          Fly through a frozen mountain pass. Stop all seven vehicles in a Russian military column before time
+          runs out.
+        </p>
+      </div>
+      <section class="setup">
+        <div class="label">Select operation <span id="career"></span></div>
+        <div id="modes">
+          <button id="run" aria-pressed="true"><small>02:00 &nbsp; / &nbsp; Arcade</small>Column run</button>
+          <button id="campaign" aria-pressed="false">
+            <small>Persistent &nbsp; / &nbsp; Sandbox</small>Vale campaign
+          </button>
+        </div>
+        <div id="options">
+          <button id="quality">Graphics · Balanced</button><button id="gear" hidden>Kit · Scout</button>
+          <button id="fresh" hidden>New campaign</button><button id="online" hidden>Join co-op</button>
+        </div>
+        <button class="primary" id="launch" disabled>Loading…</button>
+        <div role="alert" id="error"></div>
+      </section>
+    </main>
+    <section id="hud" hidden>
+      <canvas id="lens" aria-label="Flight instruments and visible contacts"></canvas>
+      <button id="pause" aria-label="Pause game">II</button>
+      <button id="change" aria-label="Change camera">View</button>
+      <button id="orders" hidden>Map</button>
+      <span id="message" role="status"></span>
+      <div id="touch">
+        <div id="left" class="stick"><b></b></div>
+        <div id="right" class="stick"><b></b></div>
+        <div id="actions">
+          <button data-hold="ShiftLeft">Boost</button><button id="switch" hidden>Walk</button
+          ><button id="use" hidden>Ride</button><button id="medic" hidden>Heal</button
+          ><button id="service" hidden>Fix</button><button id="pulse" data-hold="Fire" hidden>Fire</button>
+        </div>
+      </div>
+    </section>
+    <dialog id="panel">
+      <div class="tag" id="heading"></div>
+      <h2 id="title"></h2>
+      <div id="body"></div>
+      <div id="choices"></div>
+    </dialog>
+    <script type="module" src="./main.js?v=1"></script>
+  </body>
+</html>
